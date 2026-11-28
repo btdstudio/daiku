@@ -118,6 +118,53 @@ describe("StatusBar", () => {
     expect(onNudge).toHaveBeenCalledOnce();
   });
 
+  it("puts the nudge after the location, with a separator and a capped location", () => {
+    const { container } = render(
+      <StatusBar
+        fold="wide"
+        name="ws"
+        tab="build"
+        active={{ name: "S-0024", phase: "ship" }}
+        nudge="Next: start publish for 1-x"
+        onNudge={() => {}}
+      />,
+    );
+    expect(container.textContent).toBe("ws · Build · S-0024 ship·Next: start publish for 1-x");
+    const location = (container.querySelector("footer") as HTMLElement).firstElementChild as HTMLElement;
+    expect(location.className).toContain("max-w-1/2");
+    expect(location.className).toContain("truncate");
+    const button = screen.getByRole("button", { name: "Next: start publish for 1-x" });
+    expect(button.className).toContain("text-left");
+    expect(button.className).toContain("focus-visible:ring-inset");
+  });
+
+  it("puts the nudge before the warnings, and only the warnings give up width", () => {
+    const { container } = render(
+      <StatusBar
+        fold="wide"
+        name="ws"
+        tab="build"
+        warnings={["a long warning"]}
+        nudge="Next: N-1 is a draft."
+        onNudge={() => {}}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Next: N-1 is a draft." });
+    const feedback = container.querySelector('[data-slot="feedback"]') as HTMLElement;
+    expect(button.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.className).toContain("shrink-0");
+    expect(button.className).toContain("max-w-full");
+    expect(feedback.className).not.toContain("shrink-0");
+  });
+
+  it("has no separator without a workspace name", () => {
+    const { container } = render(
+      <StatusBar fold="wide" name={null} tab="build" nudge="Nothing is waiting on you" />,
+    );
+    expect(container.querySelector('[data-slot="separator"]')).toBeNull();
+    expect(container.textContent).toBe("Nothing is waiting on you");
+  });
+
   it("adds nothing for no warnings, keeping the 30px bar and its left text", () => {
     const { container } = render(<StatusBar fold="folded" name="ws" tab="plan" nudge={null} />);
     expect(container.querySelector('[data-slot="feedback"]')).toBeNull();
