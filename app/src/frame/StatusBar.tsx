@@ -19,14 +19,17 @@ interface Props {
   onNudge?: () => void;
 }
 
-const NUDGE = "min-w-0 max-w-[60%] truncate whitespace-nowrap text-attention-ink";
+const NUDGE = "min-w-0 max-w-full shrink-0 truncate whitespace-nowrap text-attention-ink";
 
-/** 30px. Left: the workspace, the tab (wide only, D14) and the active change with its
- *  phase. Right: the queries' warnings/error (S-0019) and the nudge (S-0023). */
+/** 30px, left-aligned: the workspace, the tab (wide only, D14) and the active change
+ *  with its phase; then, after a `·`, the nudge (S-0023) and the warnings or failure
+ *  (S-0019). The location takes at most half the bar, and the nudge keeps its width
+ *  before the warnings get any, so neither can push it out. */
 export function StatusBar({ fold, name, tab, active, warnings = [], error, nudge, onNudge }: Props) {
+  const hasMore = warnings.length > 0 || error != null || nudge !== null;
   return (
-    <footer className="flex h-[30px] shrink-0 items-center justify-between gap-3 border-t border-line bg-surface-chrome px-3 text-label text-ink-muted">
-      <span className="min-w-0 truncate">
+    <footer className="flex h-[30px] shrink-0 items-center gap-2 overflow-hidden border-t border-line bg-surface-chrome px-3 text-label text-ink-muted">
+      <span className="min-w-0 max-w-1/2 shrink-0 truncate">
         {name && <span className="font-mono text-ink-secondary">{name}</span>}
         {name && fold === "wide" && <span> · {tab === "plan" ? "Plan" : "Build"}</span>}
         {name && active && (
@@ -37,26 +40,33 @@ export function StatusBar({ fold, name, tab, active, warnings = [], error, nudge
           </span>
         )}
       </span>
-      {(warnings.length > 0 || error != null || nudge !== null) && (
-        <span className="flex min-w-0 items-center justify-end gap-3">
-          <QueryFeedback inline warnings={warnings} error={error} />
-          {nudge !== null &&
-            (onNudge ? (
-              <button
-                type="button"
-                data-slot="nudge"
-                title={nudge}
-                onClick={onNudge}
-                className={`${NUDGE} cursor-pointer text-right outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring`}
-              >
-                {nudge}
-              </button>
-            ) : (
-              <span data-slot="nudge" title={nudge} className={NUDGE}>
-                {nudge}
-              </span>
-            ))}
-        </span>
+      {hasMore && (
+        <>
+          {name && (
+            <span aria-hidden="true" data-slot="separator" className="shrink-0">
+              ·
+            </span>
+          )}
+          <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            {nudge !== null &&
+              (onNudge ? (
+                <button
+                  type="button"
+                  data-slot="nudge"
+                  title={nudge}
+                  onClick={onNudge}
+                  className={`${NUDGE} cursor-pointer text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                >
+                  {nudge}
+                </button>
+              ) : (
+                <span data-slot="nudge" title={nudge} className={NUDGE}>
+                  {nudge}
+                </span>
+              ))}
+            <QueryFeedback inline warnings={warnings} error={error} />
+          </span>
+        </>
       )}
     </footer>
   );

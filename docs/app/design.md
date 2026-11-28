@@ -287,7 +287,10 @@ Build board's Closed column.
 ### The nudge
 
 The status bar carries the nudge: the first item of "what's next". It starts
-"Next: …". For example:
+"Next: …" and follows where you are, after a `·`, left-aligned. Where you are takes
+at most half the bar, and warnings come after the nudge and give up their width
+first, so neither a long change name nor a long warning can push the nudge out.
+For example:
 
 > Next: N-0020 is a draft. Start its build when you're ready.
 
