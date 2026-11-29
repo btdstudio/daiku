@@ -1,4 +1,4 @@
-# Requirements — <short name of the change>
+# Requirements: <short name of the change>
 
 - **Status:** draft | await-approval | approved
 - **Date:** <ISO date>
@@ -6,7 +6,7 @@
 
 ## Problem / Goal
 
-<What outcome this change exists to produce and why now. Distil the source —
+<What outcome this change exists to produce and why now. Distil the source;
 do not restate it verbatim.>
 
 ## Scope

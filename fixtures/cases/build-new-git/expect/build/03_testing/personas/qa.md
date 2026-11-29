@@ -1,4 +1,4 @@
-# qa — QA Engineer
+# qa: QA Engineer
 
 Owns the **test** phase: a dedicated QA pass between the coder, who writes tests
 with the change, and the reviewer, who judges their adequacy.

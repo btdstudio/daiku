@@ -1,4 +1,4 @@
-## <date> — <what this session was about>
+## <date>: <what this session was about>
 
 **Questions asked**
 -

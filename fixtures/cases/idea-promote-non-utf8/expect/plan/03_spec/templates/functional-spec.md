@@ -6,7 +6,7 @@
 
 ## Problem / Goal
 
-<What outcome this change exists to produce and why now. Distil the source —
+<What outcome this change exists to produce and why now. Distil the source;
 do not restate it verbatim.>
 
 ## Scope

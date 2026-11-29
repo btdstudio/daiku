@@ -1,4 +1,4 @@
-# ideas — ideas room
+# ideas: ideas room
 
 Where a half-formed idea is worked through before anything is decided. An idea isn't
 a change: it has no gates and no phases, and nothing about it goes in `STATE.json`.
@@ -9,11 +9,11 @@ Open one when you aren't ready for an intake, and promote it when you are.
 One folder per idea, `ideas/<n>-<slug>/`. Ids are sequential and never reused while
 a folder exists.
 
-- `summary.md` — frontmatter (`id`, `title`, `status`, `reason`, `updated`,
+- `summary.md`: frontmatter (`id`, `title`, `status`, `reason`, `updated`,
   `changes`), then sections for the problem, options considered, cuts and no-gos,
-  open questions, references cited and resulting changes. You can edit it by hand:
-  `daiku idea` rewrites only the frontmatter lines it owns.
-- `log.md` — append-only. Session entries use the shape in `templates/log-entry.md`,
+  open questions, references cited and resulting changes. You can edit it by hand,
+  and `daiku idea` rewrites only the frontmatter lines it owns.
+- `log.md`: append-only. Session entries use the shape in `templates/log-entry.md`,
   and `daiku idea` adds a dated line for each status change.
 - Any other file in the folder is an attachment.
 

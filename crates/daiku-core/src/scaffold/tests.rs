@@ -732,3 +732,60 @@ fn assembled_agents_has_no_command_tables() {
 fn no_em_dash_in_agents() {
     assert!(!agents::assemble(&["plan", "build"]).contains('\u{2014}'));
 }
+
+/// N-0030: the scaffold prose has no em-dash, except the lines that teach or
+/// show a format daiku parses. A moved line still matches (it compares text).
+#[test]
+fn no_em_dash_in_scaffold_prose() {
+    const KEPT: [(&str, &str); 8] = [
+        (
+            "plan/03_spec/templates/functional-spec.md",
+            "# Functional spec \u{2014} <short name of the change>",
+        ),
+        (
+            "plan/03_spec/templates/functional-spec.md",
+            "- R1. <capability, verifiable> \u{2014} **must | should | could**",
+        ),
+        (
+            "plan/03_spec/templates/functional-spec.md",
+            "- N1. <constraint: performance, security, operability> \u{2014} **must**",
+        ),
+        (
+            "plan/03_spec/personas/analyst.md",
+            "- Keep each requirement's id and its priority (`\u{2014} **must**`, `**should**` or",
+        ),
+        (
+            "plan/04_architecture/templates/adr.md",
+            "# NNNN \u{2014} <title>",
+        ),
+        (
+            "build/01_design/templates/requirements.md",
+            "- R1. <capability, verifiable> \u{2014} **must | should | could**",
+        ),
+        (
+            "build/01_design/templates/requirements.md",
+            "- N1. <constraint: performance, security, operability> \u{2014} **must**",
+        ),
+        (
+            "references/context.md",
+            "- `design/zumen-tomo-design.md` \u{2014} Zumen + Tomo design v2",
+        ),
+    ];
+    let mut found = Vec::new();
+    for (t, prefix) in [("root", ""), ("build", "build"), ("plan", "plan")] {
+        for (rel, data) in engine::walk_tree(t, prefix, false) {
+            for line in String::from_utf8_lossy(data).lines() {
+                if line.contains('\u{2014}') {
+                    found.push((rel.clone(), line.to_string()));
+                }
+            }
+        }
+    }
+    found.sort();
+    let mut want: Vec<(String, String)> = KEPT
+        .iter()
+        .map(|(p, l)| (p.to_string(), l.to_string()))
+        .collect();
+    want.sort();
+    assert_eq!(found, want);
+}

@@ -6,7 +6,7 @@
 
 ## Context
 
-<What forces this decision — the problem, constraints, and options considered.>
+<What forces this decision: the problem, constraints, and options considered.>
 
 ## Decision
 

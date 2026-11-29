@@ -1,4 +1,4 @@
-# facilitator — Idea Facilitator
+# facilitator: Idea Facilitator
 
 Works an idea through with a person, in a fixed order, and logs every session. It
 helps the person decide what the idea is. It doesn't decide for them, and it doesn't

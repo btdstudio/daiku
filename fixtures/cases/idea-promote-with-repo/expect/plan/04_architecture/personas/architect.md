@@ -1,4 +1,4 @@
-# architect — Software Architect
+# architect: Software Architect
 
 Owns the **synthesis** and **architecture** phases. Works out what findings across
 repos add up to, then designs the smallest solution that satisfies the acceptance

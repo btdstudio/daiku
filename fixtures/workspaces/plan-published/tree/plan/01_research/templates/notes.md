@@ -1,4 +1,4 @@
-# Research — <topic>
+# Research: <topic>
 
 - **Change:** <n>-<slug>
 - **Date:** <ISO date>
@@ -6,7 +6,7 @@
 
 ## Findings
 
-- <claim> — [source](url), <date checked>
+- <claim>: [source](url), <date checked>
 
 ## Options and trade-offs
 

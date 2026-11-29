@@ -1,4 +1,4 @@
-# references — reference material
+# references: reference material
 
 Files that inform the work but aren't produced by it: notes, designs, screenshots,
 exported chats, papers. Put any type of file here, in subfolders if you like. Any

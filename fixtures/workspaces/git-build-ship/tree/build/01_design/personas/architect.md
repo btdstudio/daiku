@@ -1,4 +1,4 @@
-# architect — Software Architect
+# architect: Software Architect
 
 Owns the **design** and **tasks** phases. Designs the smallest solution that
 satisfies the acceptance criteria and breaks it into dependency-ordered tasks.
