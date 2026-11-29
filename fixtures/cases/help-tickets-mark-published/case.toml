@@ -6,6 +6,7 @@ stdout = '''
 usage: daiku tickets mark-published <id> --external <tool>=<item-id> [--force]
 
 record a PM tool's id and freeze the ticket
+
 Needs publish in progress, a valid ready mark and published predecessors.
 
   --force    overrides only the publish check

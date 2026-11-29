@@ -6,6 +6,7 @@ stdout = '''
 usage: daiku reopen <phase> --reason <r> [--force]
 
 move back to a phase, clearing later approvals
+
 Clears the approvals after that phase.
 
   --force    for a build, override the repo lock

@@ -6,6 +6,7 @@ stdout = '''
 usage: daiku tickets check
 
 validate every ticket
+
 Checks schema, parents, cycles, repos, readiness and drift. Errors (✗) exit 1;
 warnings (!) don't.
 '''

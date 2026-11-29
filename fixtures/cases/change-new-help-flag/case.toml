@@ -6,5 +6,6 @@ stdout = '''
 usage: daiku change new <title> [--repo <name|path>]... [--rev <r>] [--body <b>]
 
 create a plan change + intake + switch
+
 Creates plan/ the first time.
 '''

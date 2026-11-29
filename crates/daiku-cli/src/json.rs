@@ -25,6 +25,8 @@ use crate::{usage, workspace};
 
 /// Runs `daiku <command> <args>` when it's a `--json` read form, and returns its
 /// exit code; `None` when it isn't one.
+/// The closing paragraph of `usage()` in usage.rs lists these commands. Keep them
+/// in step.
 pub fn run(command: &str, args: &[String], stdout: &mut impl Write) -> Option<u8> {
     let (rest, json) = take_flag(args);
     if !json {

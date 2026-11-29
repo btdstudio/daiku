@@ -3,7 +3,7 @@ args = ["help", "help"]
 [expect]
 exit = 0
 stdout = '''
-daiku — folder-driven planning workspace
+daiku (folder-driven planning workspace)
 
 Usage:
   daiku init [dir] [--no-git] [--force]    scaffold the planning ICM structure
@@ -67,4 +67,10 @@ Usage:
   daiku check                              validate the embedded scaffold
   daiku version                            print the version
   daiku help [<command> [<verb>]]          this help, or one command's
+
+daiku <command> [<verb>] --help (or -h) prints one command's page, with its
+notes. Read commands accept --json and print JSON instead of text: version,
+settings, artifacts, next, status, env, repo list, tickets check, status, list
+and order, references check, source and adr list and show, and idea list and
+show. switch takes it with --all, and pr with --template.
 '''

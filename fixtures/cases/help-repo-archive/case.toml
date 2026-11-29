@@ -6,5 +6,6 @@ stdout = '''
 usage: daiku repo archive <name> [--reason <r>]
 
 mark a repo archived: no clones, no new builds
-Kept for its history, but not cloned and given no new builds.
+
+Kept for its history.
 '''
