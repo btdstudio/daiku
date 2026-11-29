@@ -13,5 +13,5 @@ usage:
   daiku idea drop <id> --reason <r>        drop an open idea, with a reason (the folder stays)
   daiku idea reopen <id> --reason <r>      reopen a parked or dropped idea, with a reason
   daiku idea promote <id> --title <t> [--repo <name|path>]... [--rev <r>]
-                                           start a change from an idea
+                                           start a plan change from an idea
 '''

@@ -5,5 +5,5 @@ workspace = "init"
 exit = 1
 stderr = '''
 usage:
-  daiku references check                   warn about unindexed references and bad index entries
+  daiku references check                   warn about unindexed files and bad index entries
 '''

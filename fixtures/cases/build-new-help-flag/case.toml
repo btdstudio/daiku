@@ -6,4 +6,7 @@ stdout = '''
 usage: daiku build new <ticket-id>
 
 build a ticket in its repo; creates build/ the first time
+Named by the ticket id, in its repo. The ticket is read in place:
+plan/specs/<n>-<slug>/tickets/ for a ready or published planned ticket, else
+build/tickets/.
 '''

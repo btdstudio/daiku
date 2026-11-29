@@ -8,7 +8,7 @@ stdout = '''
   "schema": 1,
   "error": {
     "kind": "Usage",
-    "message": "usage:\n  daiku references check                   warn about unindexed references and bad index entries"
+    "message": "usage:\n  daiku references check                   warn about unindexed files and bad index entries"
   }
 }
 '''

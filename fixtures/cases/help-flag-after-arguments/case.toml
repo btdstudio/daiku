@@ -6,4 +6,5 @@ stdout = '''
 usage: daiku tickets ready <id>... | --all [--force]
 
 ready draft tickets once breakdown is approved
+All or none: if one id can't be readied, none is.
 '''

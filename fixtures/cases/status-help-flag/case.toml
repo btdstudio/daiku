@@ -6,4 +6,7 @@ stdout = '''
 usage: daiku status [<plan-change>]
 
 show the active change and the board, or a plan's tickets
+Without <plan-change>: the active change, then every open change by room and
+repo, and which build holds each repo. With one: the plan's tickets and how far
+each one's build has got.
 '''
