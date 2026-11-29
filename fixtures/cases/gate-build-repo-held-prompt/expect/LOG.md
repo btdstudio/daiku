@@ -24,4 +24,4 @@
 - {TIMESTAMP} N-0001: design → approved
 - {TIMESTAMP} N-0001: tasks → approved
 - {TIMESTAMP} N-0001: implement → in-progress
-- {TIMESTAMP} N-0001: override: daiku: api is locked by S-0002 (implement in-progress) — finish, close or reopen it to tasks
+- {TIMESTAMP} N-0001: override: daiku: api is locked by S-0002 (implement in-progress); finish, close or reopen it to tasks

@@ -169,7 +169,7 @@ fn ac6_legacy_workspaces_are_refused() {
         std::fs::create_dir(t.p(&format!("ws/.{tool}"))).unwrap();
         let before = snapshot(&t.p("ws"));
         let want = format!(
-            "daiku: this is a {tool} workspace (found .{tool}/) — use {tool}, or start a new daiku workspace"
+            "daiku: this is a {tool} workspace (found .{tool}/); use {tool}, or start a new daiku workspace"
         );
         let new = ws.change_new(&daiku_core::changes::ChangeNewOptions {
             title: "x".into(),

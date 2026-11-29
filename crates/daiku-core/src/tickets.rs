@@ -905,7 +905,7 @@ fn publish_problems(t: &Ticket, tool: &str, index: &BTreeMap<&str, Vec<&Ticket>>
     match t.status.as_str() {
         STATUS_DRAFT => add(
             &mut problems,
-            format!("is a draft — run `daiku tickets ready {}` first", t.id),
+            format!("is a draft; run `daiku tickets ready {}` first", t.id),
         ),
         STATUS_READY => problems.extend(ticket::validate_file(t)),
         STATUS_PUBLISHED => {}

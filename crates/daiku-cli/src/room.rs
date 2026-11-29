@@ -267,7 +267,7 @@ pub fn idea(args: &[String], stdout: &mut impl Write, stderr: &mut impl Write) -
                 let mut parts: Vec<&[u8]> = vec![head.as_bytes(), i.title.as_bytes()];
                 let set_aside = i.status == "parked" || i.status == "dropped";
                 if set_aside && !i.reason.is_empty() {
-                    parts.extend([" — reason: ".as_bytes(), i.reason.as_bytes()]);
+                    parts.extend([" (reason: ".as_bytes(), i.reason.as_bytes(), b")"]);
                 }
                 line(stdout, &parts);
             }
@@ -534,7 +534,7 @@ pub fn overview(args: &[String], stdout: &mut impl Write, stderr: &mut impl Writ
     } else if doc.up_to_date {
         let _ = writeln!(stdout, "{} is up to date", doc.rel);
     } else {
-        let _ = writeln!(stdout, "{} is out of date — run daiku overview", doc.rel);
+        let _ = writeln!(stdout, "{} is out of date; run daiku overview", doc.rel);
         return 1;
     }
     0

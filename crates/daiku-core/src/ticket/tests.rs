@@ -851,7 +851,7 @@ fn a_written_ticket_keeps_body_bytes_that_arent_utf8() {
     let t = Ticket::parse(&data).unwrap();
     assert_eq!(
         t.check_writable().unwrap_err().to_string(),
-        "daiku: ticket S-0001: its frontmatter isn't valid UTF-8 — fix the file first"
+        "daiku: ticket S-0001: its frontmatter isn't valid UTF-8; fix the file first"
     );
     // Unfreeze, which validates nothing, refuses rather than write U+FFFD (D2).
     let mut text = data.clone();

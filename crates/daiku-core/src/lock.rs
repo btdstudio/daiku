@@ -89,7 +89,7 @@ mod tests {
                 status: "in-progress".into()
             }
             .to_string(),
-            "daiku: api is locked by S-0001 (implement in-progress) — finish, close or reopen it to tasks"
+            "daiku: api is locked by S-0001 (implement in-progress); finish, close or reopen it to tasks"
         );
     }
 }

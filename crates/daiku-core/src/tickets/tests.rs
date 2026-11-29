@@ -390,7 +390,7 @@ fn mark_published_collects_every_problem() {
         text,
         [
             "1-x: daiku: mark-published requires publish in-progress for 1-x (it's \"unset\") (pass --force to override)",
-            "S-0001: is a draft — run `daiku tickets ready S-0001` first",
+            "S-0001: is a draft; run `daiku tickets ready S-0001` first",
             "S-0001: depends_on S-0009 not found",
         ]
     );

@@ -99,7 +99,7 @@ fn repo_add(args: &[String], stdout: &mut impl Write, stderr: &mut impl Write) -
         workspace().repo_add(pos[0], pos[1], path, &branch),
         stderr,
         |name| {
-            let _ = writeln!(stdout, "added {name} — commit REPOS.json to share it");
+            let _ = writeln!(stdout, "added {name}; commit REPOS.json to share it");
         },
     )
 }
@@ -153,7 +153,7 @@ fn repo_doctor(args: &[String], stdout: &mut impl Write, stderr: &mut impl Write
             CloneStep::NoPath { repo } => {
                 let _ = writeln!(
                     stderr,
-                    "{repo}: no local path — pass --into <dir> or run `daiku repo path {repo} <path>`"
+                    "{repo}: no local path; pass --into <dir> or run `daiku repo path {repo} <path>`"
                 );
             }
             CloneStep::Failed { error, .. } | CloneStep::SaveFailed { error } => {

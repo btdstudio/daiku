@@ -305,7 +305,7 @@ fn legacy_workspaces_are_refused() {
         let (t, c) = (Temp::new(), Temp::new());
         std::fs::create_dir_all(t.p(&format!(".{tool}"))).unwrap();
         let want = format!(
-            "daiku: this is a {tool} workspace (found .{tool}/) — use {tool}, or start a new daiku workspace"
+            "daiku: this is a {tool} workspace (found .{tool}/); use {tool}, or start a new daiku workspace"
         );
         assert_eq!(
             ws(&t.0, &c)
@@ -660,7 +660,7 @@ fn a_symlinked_room_is_refused() {
     std::os::unix::fs::symlink(&outside.0, t.p("build")).unwrap();
     assert_eq!(
         w.ensure_room("build", "dev").unwrap_err().to_string(),
-        "daiku: build/ is a symlink, which could lead outside the workspace — replace it with a folder"
+        "daiku: build/ is a symlink, which could lead outside the workspace; replace it with a folder"
     );
     assert_eq!(std::fs::read_dir(&outside.0).unwrap().count(), 0);
 }

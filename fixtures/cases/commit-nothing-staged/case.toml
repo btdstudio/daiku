@@ -4,4 +4,4 @@ git = true
 
 [expect]
 exit = 1
-stderr = "daiku commit: nothing staged — stage one logical change with `git add`, then commit it\n"
+stderr = "daiku commit: nothing staged; stage one logical change with `git add`, then commit it\n"

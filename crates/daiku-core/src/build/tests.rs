@@ -107,7 +107,7 @@ fn repo_add_list_and_path() {
     );
     assert_eq!(
         ws.repo_path("nope", "/x").unwrap_err().to_string(),
-        "daiku: unknown repo \"nope\" — run `daiku repo add`"
+        "daiku: unknown repo \"nope\"; run `daiku repo add`"
     );
     // A refused add leaves both files as they were.
     let before = (t.read("REPOS.json"), t.read(".daiku/paths.json"));
@@ -440,7 +440,7 @@ fn env_lists_the_active_changes_repos() {
     let (ws, _, _) = workspace(&t);
     assert_eq!(
         ws.env_flags().unwrap_err().to_string(),
-        "daiku: no active change — run `daiku switch <change>` first"
+        "daiku: no active change; run `daiku switch <change>` first"
     );
     std::fs::create_dir_all(t.p("code/api")).unwrap();
     std::fs::create_dir_all(t.p("code/my web")).unwrap();
@@ -568,7 +568,7 @@ fn build_new_for_an_inbox_ticket_by_number() {
     assert!(!again.room_created);
     assert_eq!(
         err_of(again),
-        "daiku: N-0001 is already a change — run `daiku switch N-0001`"
+        "daiku: N-0001 is already a change; run `daiku switch N-0001`"
     );
 }
 
@@ -637,7 +637,7 @@ fn build_new_refuses_what_cant_be_built_before_writing_anything() {
         ),
         (
             "S-0003",
-            "daiku: S-0003's repo \"web\" isn't registered — run `daiku repo add web <remote>`",
+            "daiku: S-0003's repo \"web\" isn't registered; run `daiku repo add web <remote>`",
         ),
         (
             "N-0004",
@@ -645,7 +645,7 @@ fn build_new_refuses_what_cant_be_built_before_writing_anything() {
         ),
         (
             "S-0005",
-            "daiku: S-0005 is a planned ticket in the inbox — planned tickets live under plan/specs/",
+            "daiku: S-0005 is a planned ticket in the inbox; planned tickets live under plan/specs/",
         ),
         (
             "N-0006",
@@ -807,7 +807,7 @@ fn commit_refuses_when_nothing_is_staged_and_reports_a_failed_commit() {
     reply(&p, 0, "");
     assert_eq!(
         ws.commit(&[]).unwrap_err().to_string(),
-        "daiku commit: nothing staged — stage one logical change with `git add`, then commit it"
+        "daiku commit: nothing staged; stage one logical change with `git add`, then commit it"
     );
     assert!(p.attached.borrow().is_empty(), "git commit never ran");
     reply(&p, 0, "true\n");
@@ -878,7 +878,7 @@ fn pr_uses_a_given_title_and_warns_about_a_branch_without_the_id() {
     assert_eq!(out.warnings.len(), 1);
     assert_eq!(
         out.warnings[0].message,
-        "branch main doesn't include S-0014 — `daiku status` shows the suggested name"
+        "branch main doesn't include S-0014; `daiku status` shows the suggested name"
     );
     assert_eq!(out.value.args[4..], ["--title", "My title"]);
     // A flag first means no title argument, so the ticket's is used.
@@ -914,13 +914,13 @@ fn commit_and_pr_need_an_active_build_in_a_usable_checkout() {
     let (ws, p, _) = workspace(&t);
     assert_eq!(
         ws.commit(&[]).unwrap_err().to_string(),
-        "daiku: commit and pr need an active build — run `daiku build new <ticket-id>`"
+        "daiku: commit and pr need an active build; run `daiku build new <ticket-id>`"
     );
     assert_eq!(
         ws.pr_command(&PrOptions::default())
             .unwrap_err()
             .to_string(),
-        "daiku: commit and pr need an active build — run `daiku build new <ticket-id>`"
+        "daiku: commit and pr need an active build; run `daiku build new <ticket-id>`"
     );
     assert!(p.calls.borrow().is_empty());
 }
@@ -942,7 +942,7 @@ fn repo_dir_must_be_a_folder_inside_a_git_work_tree() {
     assert_eq!(
         ws.commit(&[]).unwrap_err().to_string(),
         format!(
-            "daiku: api's local path {checkout} isn't a git checkout — run `daiku repo path api <dir>`"
+            "daiku: api's local path {checkout} isn't a git checkout; run `daiku repo path api <dir>`"
         )
     );
     // Prints something other than `true` (a bare repo).
@@ -958,7 +958,7 @@ fn repo_dir_must_be_a_folder_inside_a_git_work_tree() {
     assert_eq!(
         ws.commit(&[]).unwrap_err().to_string(),
         format!(
-            "daiku: api has no usable local path ({checkout}) — run `daiku repo path api <dir>`"
+            "daiku: api has no usable local path ({checkout}); run `daiku repo path api <dir>`"
         )
     );
 }

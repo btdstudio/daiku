@@ -722,7 +722,7 @@ impl<'a> Store<'a> {
     fn commit(&self, message: &str, paths: &[String]) -> Result<(), Error> {
         if self.git(&["rev-parse", "--is-inside-work-tree"]).is_err() {
             self.warn(format!(
-                "{} is not in a git repo — this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local",
+                "{} is not in a git repo, so this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local",
                 gofmt::to_slash(&self.root.to_string_lossy())
             ));
             return Ok(());

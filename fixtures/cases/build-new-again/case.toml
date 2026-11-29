@@ -3,4 +3,4 @@ workspace = "build-ticket-draft"
 
 [expect]
 exit = 1
-stderr = "daiku: S-0002 is already a change — run `daiku switch S-0002`\n"
+stderr = "daiku: S-0002 is already a change; run `daiku switch S-0002`\n"

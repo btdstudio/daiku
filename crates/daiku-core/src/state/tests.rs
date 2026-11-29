@@ -475,7 +475,7 @@ fn reads_refuse_bad_files() {
         (
             "{\"schema\":99,\"changes\":{}}",
             format!(
-                "daiku: {path} has schema 99, newer than this version supports (1) — upgrade daiku"
+                "daiku: {path} has schema 99, newer than this version supports (1); upgrade daiku"
             ),
         ),
         (
@@ -526,7 +526,7 @@ fn legacy_workspaces_are_refused_on_every_read() {
         let (env, _) = scripted(&t);
         let s = Store::reader(t.path(), &env);
         let want = format!(
-            "daiku: this is a {tool} workspace (found .{tool}/) — use {tool}, or start a new daiku workspace"
+            "daiku: this is a {tool} workspace (found .{tool}/); use {tool}, or start a new daiku workspace"
         );
         assert_eq!(s.read_changes().unwrap_err().to_string(), want);
         assert_eq!(s.load().unwrap_err().to_string(), want);
@@ -595,12 +595,12 @@ fn advance_and_reopen_need_an_active_folder() {
         s.advance("intake", APPROVED, "", &[])
             .unwrap_err()
             .to_string(),
-        "daiku: no active change — run `daiku switch <change>` first"
+        "daiku: no active change; run `daiku switch <change>` first"
     );
     s.seed("1-x", PLAN_LOOP, opts()).unwrap();
     std::fs::remove_dir_all(t.p("plan/specs/1-x")).unwrap();
     let want =
-        "daiku: active change \"1-x\" has no folder plan/specs/1-x/ — run `daiku switch <change>`";
+        "daiku: active change \"1-x\" has no folder plan/specs/1-x/; run `daiku switch <change>`";
     assert_eq!(
         s.advance("intake", APPROVED, "", &[])
             .unwrap_err()
@@ -613,7 +613,7 @@ fn advance_and_reopen_need_an_active_folder() {
         s.advance("intake", APPROVED, "", &[])
             .unwrap_err()
             .to_string(),
-        "daiku: active change \"9-unrecorded\" has no folder — run `daiku switch <change>`"
+        "daiku: active change \"9-unrecorded\" has no folder; run `daiku switch <change>`"
     );
 }
 
@@ -871,7 +871,7 @@ fn outside_git_warns_and_still_applies() {
     let w = s.take_warnings();
     assert_eq!(w.len(), 1);
     assert!(w[0].message.ends_with(
-        " is not in a git repo — this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local"
+        " is not in a git repo, so this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local"
     ));
     assert_eq!(s.load().unwrap().name, "1-x");
 }

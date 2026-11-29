@@ -5,6 +5,6 @@ workspace = "ideas"
 exit = 0
 stdout = '''
 1 [open] Faster sync
-2 [parked] Dark mode, caf\xe9 — reason: apr\xe8s the beta
-3 [dropped] Offline edits — reason: out of scope
+2 [parked] Dark mode, caf\xe9 (reason: apr\xe8s the beta)
+3 [dropped] Offline edits (reason: out of scope)
 '''

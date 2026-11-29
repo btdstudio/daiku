@@ -2,4 +2,4 @@ args = ["repo", "path", "api", "{ROOT}"]
 
 [expect]
 exit = 1
-stderr = "daiku: unknown repo \"api\" — run `daiku repo add`\n"
+stderr = "daiku: unknown repo \"api\"; run `daiku repo add`\n"

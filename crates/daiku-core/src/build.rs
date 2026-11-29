@@ -636,7 +636,7 @@ impl crate::Workspace {
                 if !branch.to_lowercase().contains(&t.id.to_lowercase()) {
                     warnings.push(crate::Warning {
                         message: format!(
-                            "branch {branch} doesn't include {} — `daiku status` shows the suggested name",
+                            "branch {branch} doesn't include {}; `daiku status` shows the suggested name",
                             t.id
                         ),
                     });

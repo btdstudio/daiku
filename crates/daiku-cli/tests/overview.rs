@@ -202,7 +202,7 @@ fn overview_check() {
     std::fs::write(&ticket, changed).unwrap();
     let (code, out, _) = f.overview(&["1-auth-flow", "--check"]);
     assert!(
-        code == 1 && out.contains("is out of date — run daiku overview"),
+        code == 1 && out.contains("is out of date; run daiku overview"),
         "{code} {out}"
     );
     assert_eq!(f.readme(), before, "--check changed the file");
