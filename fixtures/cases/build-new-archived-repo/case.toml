@@ -3,4 +3,4 @@ workspace = "plan-breakdown-approved"
 
 [expect]
 exit = 1
-stderr = "daiku: repo \"api\" is archived — run `daiku repo unarchive api` to work on it\n"
+stderr = "daiku: repo \"api\" is archived; run `daiku repo unarchive api` to work on it\n"

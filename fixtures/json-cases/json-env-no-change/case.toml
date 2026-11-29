@@ -8,7 +8,7 @@ stdout = '''
   "schema": 1,
   "error": {
     "kind": "NoActiveChange",
-    "message": "daiku: no active change — run `daiku switch <change>` first"
+    "message": "daiku: no active change; run `daiku switch <change>` first"
   }
 }
 '''

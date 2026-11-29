@@ -2,4 +2,4 @@ args = ["env"]
 
 [expect]
 exit = 1
-stderr = "daiku: no active change — run `daiku switch <change>` first\n"
+stderr = "daiku: no active change; run `daiku switch <change>` first\n"

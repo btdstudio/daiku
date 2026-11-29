@@ -4,4 +4,4 @@ skip_on = ["windows"]
 
 [expect]
 exit = 1
-stderr = "daiku: build/ is a symlink, which could lead outside the workspace — replace it with a folder\n"
+stderr = "daiku: build/ is a symlink, which could lead outside the workspace; replace it with a folder\n"

@@ -382,7 +382,7 @@ fn parse_lines(lines: Vec<String>, body: String, eol: &'static str) -> Result<Do
         if line.starts_with("- ") {
             return Err(line_err(
                 line_no,
-                "block lists aren't supported — use [a, b]",
+                "block lists aren't supported; use [a, b]",
             ));
         }
         let (key, raw_value) = split_key(line, line_no)?;
@@ -466,7 +466,7 @@ fn parse_sub(line: &str, line_no: usize) -> Result<(String, String), Error> {
     if inner.starts_with("- ") {
         return Err(line_err(
             line_no,
-            "block lists aren't supported — use [a, b]",
+            "block lists aren't supported; use [a, b]",
         ));
     }
     let (key, raw) = split_key(inner, line_no)?;

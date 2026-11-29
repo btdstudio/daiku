@@ -3,7 +3,7 @@ workspace = "init"
 
 [expect]
 exit = 0
-stdout = "added web — commit REPOS.json to share it\n"
+stdout = "added web; commit REPOS.json to share it\n"
 changes = [
   "+ f .daiku/paths.json",
   "~ f REPOS.json",

@@ -83,11 +83,11 @@ fn load_and_resolve() {
     );
     assert_eq!(
         reg.resolve("lib", &dirs).unwrap_err().to_string(),
-        "daiku: repo \"lib\" has no local path — run `daiku repo path lib <path>`"
+        "daiku: repo \"lib\" has no local path; run `daiku repo path lib <path>`"
     );
     assert_eq!(
         reg.resolve("nope", &dirs).unwrap_err().to_string(),
-        "daiku: unknown repo \"nope\" — run `daiku repo add`"
+        "daiku: unknown repo \"nope\"; run `daiku repo add`"
     );
     t.write("REPOS.json", "{\"repos\": 1}");
     assert_eq!(
@@ -204,12 +204,12 @@ fn add_defaults_the_branch_and_refuses_bad_input() {
         (
             "tok",
             "https://x-access-token:secret@github.com/org/x",
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
         ),
         (
             "tok",
             "https://secret@github.com/org/x",
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
         ),
         ("tok", "", "daiku: a remote is required"),
         (
@@ -273,7 +273,7 @@ fn a_password_in_any_scheme_is_refused_and_a_user_alone_is_not() {
     ] {
         assert_eq!(
             check_remote(remote).unwrap_err().to_string(),
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
             "{remote:?}"
         );
     }
@@ -318,7 +318,7 @@ fn set_path_makes_absolute_but_keeps_tilde() {
     assert_eq!(r.paths["x"], "~");
     assert_eq!(
         r.set_path("nope", "/x", &d).unwrap_err().to_string(),
-        "daiku: unknown repo \"nope\" — run `daiku repo add`"
+        "daiku: unknown repo \"nope\"; run `daiku repo add`"
     );
     assert_eq!(
         r.set_path("x", "", &d).unwrap_err().to_string(),
@@ -921,7 +921,7 @@ fn clone_refuses_a_hostile_committed_remote() {
     assert!(p.calls.borrow().is_empty());
     assert_eq!(
         r.clone_repo("nope", "x", &d, &p).unwrap_err().to_string(),
-        "daiku: unknown repo \"nope\" — run `daiku repo add`"
+        "daiku: unknown repo \"nope\"; run `daiku repo add`"
     );
 }
 
@@ -941,7 +941,7 @@ fn clone_refuses_a_committed_remote_with_a_password() {
     let p = ScriptedProcess::default();
     assert_eq!(
         r.clone_repo("x", "x", &d, &p).unwrap_err().to_string(),
-        "daiku: remote has credentials in it, and REPOS.json is committed — remove them"
+        "daiku: remote has credentials in it, and REPOS.json is committed; remove them"
     );
     assert!(p.calls.borrow().is_empty());
 }
@@ -982,7 +982,7 @@ fn clone_refuses_a_committed_http_remote_with_a_token_user() {
     let p = ScriptedProcess::default();
     assert_eq!(
         r.clone_repo("x", "x", &d, &p).unwrap_err().to_string(),
-        "daiku: remote has credentials in it, and REPOS.json is committed — remove them"
+        "daiku: remote has credentials in it, and REPOS.json is committed; remove them"
     );
     assert!(p.calls.borrow().is_empty());
 }
@@ -1022,7 +1022,7 @@ fn env_flags_quote_and_refuse_partial_lists() {
     assert_eq!(
         r.env_flags(&names(&["gone"]), &d).unwrap_err().to_string(),
         format!(
-            "daiku: repo \"gone\" is missing on disk: {} — run `daiku repo doctor`",
+            "daiku: repo \"gone\" is missing on disk: {}; run `daiku repo doctor`",
             at("gone")
         )
     );
@@ -1095,7 +1095,7 @@ fn a_credentialed_remote_with_an_escaped_ascii_host_is_refused_unlike_go() {
     ] {
         assert_eq!(
             check_remote(remote).unwrap_err().to_string(),
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
             "{remote}"
         );
     }
@@ -1113,7 +1113,7 @@ fn a_password_in_any_scheme_is_refused_unlike_go() {
     for remote in ["ssh://u:p@h/x", "ftp://u:p@h/x", "https://h#u:p@h"] {
         assert_eq!(
             check_remote(remote).unwrap_err().to_string(),
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
             "{remote}"
         );
     }
@@ -1143,7 +1143,7 @@ fn a_user_in_an_unparsed_http_remote_is_refused_unlike_go() {
     ] {
         assert_eq!(
             check_remote(remote).unwrap_err().to_string(),
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
             "{remote:?}"
         );
     }
@@ -1165,7 +1165,7 @@ fn an_http_user_is_refused_whether_or_not_the_url_parses() {
     ] {
         assert_eq!(
             check_remote(remote).unwrap_err().to_string(),
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
             "{remote:?}"
         );
     }
@@ -1210,7 +1210,7 @@ fn a_control_character_in_a_remote_is_refused_unlike_go() {
     for remote in ["https://tok@h\u{1}/x", "\thttps://tok@h/x"] {
         assert_eq!(
             check_remote(remote).unwrap_err().to_string(),
-            "daiku: remote has credentials in it, and REPOS.json is committed — remove them",
+            "daiku: remote has credentials in it, and REPOS.json is committed; remove them",
             "{remote:?}"
         );
     }

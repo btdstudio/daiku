@@ -156,7 +156,7 @@ impl Ticket {
             return Err(refused(
                 &self.id,
                 format!(
-                    "published_hash {} isn't a valid v2 hash — unfreeze it to re-freeze",
+                    "published_hash {} isn't a valid v2 hash; unfreeze it to re-freeze",
                     gofmt::quote(&self.published_hash)
                 ),
             ));
@@ -166,7 +166,7 @@ impl Ticket {
             return Err(refused(
                 &self.id,
                 format!(
-                    "{} since it was published — unfreeze it or write a superseding ticket",
+                    "{} since it was published; unfreeze it or write a superseding ticket",
                     drift_message(body, fm)
                 ),
             ));

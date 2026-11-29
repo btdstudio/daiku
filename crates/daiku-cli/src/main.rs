@@ -358,7 +358,7 @@ fn switch(args: &[String], stdout: &mut impl Write, stderr: &mut impl Write) -> 
             if changes.is_empty() {
                 let _ = writeln!(
                     stdout,
-                    "no changes yet — run `daiku change new <title>` first"
+                    "no changes yet; run `daiku change new <title>` first"
                 );
                 return;
             }

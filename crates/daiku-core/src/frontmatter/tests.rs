@@ -255,7 +255,7 @@ fn messages_match_the_fixtures() {
     );
     assert_eq!(
         e("---\n- a\n---\n"),
-        "frontmatter: line 2: block lists aren't supported — use [a, b]"
+        "frontmatter: line 2: block lists aren't supported; use [a, b]"
     );
 }
 

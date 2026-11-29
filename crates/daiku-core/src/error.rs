@@ -72,7 +72,7 @@ pub enum Error {
     InitSettingsNotObject { file: String },
 
     #[error(
-        "daiku: {room}/ is a symlink, which could lead outside the workspace — replace it with a folder"
+        "daiku: {room}/ is a symlink, which could lead outside the workspace; replace it with a folder"
     )]
     RoomSymlink { room: String },
 
@@ -81,7 +81,7 @@ pub enum Error {
 
     /// A zumen or tomo workspace.
     #[error(
-        "daiku: this is a {tool} workspace (found .{tool}/) — use {tool}, or start a new daiku workspace"
+        "daiku: this is a {tool} workspace (found .{tool}/); use {tool}, or start a new daiku workspace"
     )]
     LegacyWorkspace { tool: &'static str },
 
@@ -154,7 +154,7 @@ pub enum Error {
     StateParse { path: String, detail: String },
 
     #[error(
-        "daiku: {path} has schema {schema}, newer than this version supports (1) — upgrade daiku"
+        "daiku: {path} has schema {schema}, newer than this version supports (1); upgrade daiku"
     )]
     StateSchema { path: String, schema: i64 },
 
@@ -180,16 +180,16 @@ pub enum Error {
     )]
     WontCreate { rel: String, link: String },
 
-    #[error("daiku: no active change — run `daiku switch <change>` first")]
+    #[error("daiku: no active change; run `daiku switch <change>` first")]
     NoActiveChange,
 
-    #[error("daiku: active change {} isn't a valid change folder — run `daiku switch <change>`", gofmt::quote(.name))]
+    #[error("daiku: active change {} isn't a valid change folder; run `daiku switch <change>`", gofmt::quote(.name))]
     ActiveInvalid { name: String },
 
-    #[error("daiku: active change {} has no folder — run `daiku switch <change>`", gofmt::quote(.name))]
+    #[error("daiku: active change {} has no folder; run `daiku switch <change>`", gofmt::quote(.name))]
     ActiveNoFolder { name: String },
 
-    #[error("daiku: active change {} has no folder {rel}/ — run `daiku switch <change>`", gofmt::quote(.name))]
+    #[error("daiku: active change {} has no folder {rel}/; run `daiku switch <change>`", gofmt::quote(.name))]
     ActiveNoFolderAt { name: String, rel: String },
 
     /// The state was saved but a git step failed; `detail` is `git <cmd>: …`.
@@ -197,10 +197,10 @@ pub enum Error {
     NotCommitted { detail: String },
 
     // Repos.
-    #[error("daiku: unknown repo {} — run `daiku repo add`", gofmt::quote(.name))]
+    #[error("daiku: unknown repo {}; run `daiku repo add`", gofmt::quote(.name))]
     UnknownRepo { name: String },
 
-    #[error("daiku: repo {} has no local path — run `daiku repo path {name} <path>`", gofmt::quote(.name))]
+    #[error("daiku: repo {} has no local path; run `daiku repo path {name} <path>`", gofmt::quote(.name))]
     RepoNoPath { name: String },
 
     /// Go's `os.UserHomeDir` error.
@@ -229,7 +229,7 @@ pub enum Error {
     #[error("daiku: repo {} isn't archived", gofmt::quote(.name))]
     RepoNotArchived { name: String },
 
-    #[error("daiku: repo {} is archived — run `daiku repo unarchive {name}` to work on it", gofmt::quote(.name))]
+    #[error("daiku: repo {} is archived; run `daiku repo unarchive {name}` to work on it", gofmt::quote(.name))]
     RepoIsArchived { name: String },
 
     #[error("daiku: a remote is required")]
@@ -243,7 +243,7 @@ pub enum Error {
     #[error("daiku: remote helpers aren't allowed: {}", gofmt::quote(.remote))]
     RemoteHelper { remote: String },
 
-    #[error("daiku: remote has credentials in it, and REPOS.json is committed — remove them")]
+    #[error("daiku: remote has credentials in it, and REPOS.json is committed; remove them")]
     RemoteCredentials,
 
     #[error("daiku: a path is required")]
@@ -255,7 +255,7 @@ pub enum Error {
     #[error("daiku: {} isn't a ticket id", gofmt::quote(.arg))]
     NotATicketId { arg: String },
 
-    #[error("daiku: {id} is already a change — run `daiku switch {id}`")]
+    #[error("daiku: {id} is already a change; run `daiku switch {id}`")]
     BuildExists { id: String },
 
     #[error("daiku: no ticket {id} in plan/specs/*/tickets/ or build/tickets/")]
@@ -264,9 +264,7 @@ pub enum Error {
     #[error("daiku: ticket {id} is in more than one place: {places}")]
     TicketInManyPlaces { id: String, places: String },
 
-    #[error(
-        "daiku: {id} is a planned ticket in the inbox — planned tickets live under plan/specs/"
-    )]
+    #[error("daiku: {id} is a planned ticket in the inbox; planned tickets live under plan/specs/")]
     PlannedInInbox { id: String },
 
     #[error("daiku: {rel}: {cause}")]
@@ -282,19 +280,19 @@ pub enum Error {
     #[error("daiku: invalid ticket: {problem}")]
     InvalidBuildTicket { problem: String },
 
-    #[error("daiku: commit and pr need an active build — run `daiku build new <ticket-id>`")]
+    #[error("daiku: commit and pr need an active build; run `daiku build new <ticket-id>`")]
     NoActiveBuild,
 
-    #[error("daiku: {repo} has no usable local path ({dir}) — run `daiku repo path {repo} <dir>`")]
+    #[error("daiku: {repo} has no usable local path ({dir}); run `daiku repo path {repo} <dir>`")]
     NoUsablePath { repo: String, dir: String },
 
     #[error(
-        "daiku: {repo}'s local path {dir} isn't a git checkout — run `daiku repo path {repo} <dir>`"
+        "daiku: {repo}'s local path {dir} isn't a git checkout; run `daiku repo path {repo} <dir>`"
     )]
     NotACheckout { repo: String, dir: String },
 
     #[error(
-        "daiku commit: nothing staged — stage one logical change with `git add`, then commit it"
+        "daiku commit: nothing staged; stage one logical change with `git add`, then commit it"
     )]
     NothingStaged,
 
@@ -306,10 +304,10 @@ pub enum Error {
     #[error("daiku: {id} is {status}; only a ready or published planned ticket can be built")]
     NotBuildable { id: String, status: String },
 
-    #[error("daiku: {id} has no repo — a build needs one")]
+    #[error("daiku: {id} has no repo; a build needs one")]
     NoBuildRepo { id: String },
 
-    #[error("daiku: {id}'s repo {} isn't registered — run `daiku repo add {repo} <remote>`", gofmt::quote(.repo))]
+    #[error("daiku: {id}'s repo {} isn't registered; run `daiku repo add {repo} <remote>`", gofmt::quote(.repo))]
     BuildRepoNotRegistered { id: String, repo: String },
 
     #[error("daiku: cloning {name}: {cause}: {output}")]
@@ -319,11 +317,11 @@ pub enum Error {
         output: String,
     },
 
-    #[error("daiku: repo {} is missing on disk: {path} — run `daiku repo doctor`", gofmt::quote(.name))]
+    #[error("daiku: repo {} is missing on disk: {path}; run `daiku repo doctor`", gofmt::quote(.name))]
     RepoMissingOnDisk { name: String, path: String },
 
     #[error(
-        "daiku: {repo} is locked by {holder} ({phase} {status}) — finish, close or reopen it to tasks"
+        "daiku: {repo} is locked by {holder} ({phase} {status}); finish, close or reopen it to tasks"
     )]
     RepoLocked {
         repo: String,
@@ -382,9 +380,9 @@ pub enum Error {
     },
 
     // Overview (Go's `buildOverview` and `requirePlan`).
-    #[error("daiku: no active change — name one, or run `daiku switch <change>` first")]
+    #[error("daiku: no active change; name one, or run `daiku switch <change>` first")]
     NoActiveOverview,
-    #[error("daiku: {name} is a build change — {verb} works on plan changes")]
+    #[error("daiku: {name} is a build change; {verb} works on plan changes")]
     BuildChange { name: String, verb: &'static str },
     #[error("daiku: no change named {}", gofmt::quote(.name))]
     NoChangeNamed { name: String },
@@ -418,10 +416,10 @@ pub enum Error {
     #[error("{}", gate_refused(.violations))]
     GateRefused { violations: Vec<String> },
 
-    #[error("daiku: {} isn't registered — run `daiku repo add` for each repo in a multi-repo change", gofmt::quote(.name))]
+    #[error("daiku: {} isn't registered; run `daiku repo add` for each repo in a multi-repo change", gofmt::quote(.name))]
     RepoNotRegistered { name: String },
 
-    #[error("daiku: {name} isn't a plan change in this workspace{}", if *.build { " (it's a build — bare daiku status lists it)" } else { "" })]
+    #[error("daiku: {name} isn't a plan change in this workspace{}", if *.build { " (it's a build; bare daiku status lists it)" } else { "" })]
     NotAPlan { name: String, build: bool },
 
     /// A ticket model refusal, worded as Go's `ticket` package (`ticket S-0001: …`).
@@ -434,7 +432,7 @@ pub enum Error {
 
     /// A write to a ticket whose frontmatter isn't valid UTF-8, which would change
     /// it (S-0007 D2; Go writes the bytes back).
-    #[error("daiku: ticket {id}: its frontmatter isn't valid UTF-8 — fix the file first")]
+    #[error("daiku: ticket {id}: its frontmatter isn't valid UTF-8; fix the file first")]
     TicketNotUtf8 { id: String },
 
     #[error("daiku: no ticket {id}")]
@@ -446,7 +444,7 @@ pub enum Error {
     #[error("daiku: a {typ} needs --repo <name>")]
     TicketNeedsRepo { typ: String },
 
-    #[error("daiku: repo {} isn't registered — run `daiku repo add`", gofmt::quote(.repo))]
+    #[error("daiku: repo {} isn't registered; run `daiku repo add`", gofmt::quote(.repo))]
     TicketRepoNotRegistered { repo: String },
 
     #[error("daiku tickets new: {}", .problems.join("; "))]
@@ -472,7 +470,7 @@ pub enum Error {
     #[error("daiku: an inbox ticket needs a repo (--repo <name>)")]
     InboxNeedsRepo,
 
-    #[error("daiku: repo {} isn't registered — run `daiku repo add {repo} <remote>`", gofmt::quote(.repo))]
+    #[error("daiku: repo {} isn't registered; run `daiku repo add {repo} <remote>`", gofmt::quote(.repo))]
     InboxRepoNotRegistered { repo: String },
 
     #[error("daiku: cannot read {file}: {cause}")]

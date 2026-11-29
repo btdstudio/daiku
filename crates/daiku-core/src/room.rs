@@ -454,7 +454,7 @@ mod tests {
         assert_eq!(e, r#"daiku: no change named "9-nope""#);
         std::fs::remove_file(t.p(".daiku/active")).unwrap();
         let e = ws.overview(None, false).unwrap_err().to_string();
-        assert!(e.starts_with("daiku: no active change — name one"), "{e}");
+        assert!(e.starts_with("daiku: no active change; name one"), "{e}");
     }
 
     fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
