@@ -203,7 +203,7 @@ impl<'a> Store<'a> {
                     name: c.name.clone(),
                 });
             };
-            if !repos::NAME_RE.is_match(repo) {
+            if repos::invalid_repo_name_reason(repo).is_some() {
                 return Err(Error::BuildInvalidRepo {
                     name: c.name.clone(),
                     repo: repo.clone(),

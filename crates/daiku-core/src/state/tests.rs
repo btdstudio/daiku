@@ -724,14 +724,16 @@ fn build_changes_live_under_their_repo() {
         s.seed("1-x", BUILD_LOOP, opts()).unwrap_err().to_string(),
         "daiku: invalid change name \"1-x\""
     );
-    let bad = SeedOptions {
-        repos: vec!["../x".into()],
-        ..opts()
-    };
-    assert_eq!(
-        s.seed("S-0002", BUILD_LOOP, bad).unwrap_err().to_string(),
-        "build change \"S-0002\" has an invalid repo name \"../x\""
-    );
+    for name in ["../x", "con", "a."] {
+        let bad = SeedOptions {
+            repos: vec![name.into()],
+            ..opts()
+        };
+        assert_eq!(
+            s.seed("S-0002", BUILD_LOOP, bad).unwrap_err().to_string(),
+            format!("build change \"S-0002\" has an invalid repo name \"{name}\"")
+        );
+    }
     assert_eq!(
         s.seed("S-0003", BUILD_LOOP, opts())
             .unwrap_err()
@@ -751,6 +753,31 @@ fn build_changes_live_under_their_repo() {
         (known[0].name.as_str(), known[0].loop_.as_str()),
         ("S-0001", BUILD_LOOP)
     );
+}
+
+#[test]
+fn loaded_state_json_never_makes_an_unsafe_repo_folder() {
+    let t = Temp::new();
+    let (env, _) = scripted(&t);
+    local(&t);
+    let s = Store::reader(t.path(), &env);
+    for repo in ["con", "a."] {
+        t.write(
+            "STATE.json",
+            &format!(r#"{{"changes":{{"S-0002":{{"loop":"build","repos":["{repo}"]}}}}}}"#),
+        );
+        // Loading is unchanged: the check sits where the folder is resolved.
+        let c = s.read_changes().unwrap().remove("S-0002").unwrap();
+        let msg = format!("build change \"S-0002\" has an invalid repo name \"{repo}\"");
+        let e = s.rel_dir(&c).unwrap_err();
+        assert!(matches!(e, crate::Error::BuildInvalidRepo { .. }), "{e:?}");
+        assert_eq!(e.to_string(), msg);
+        let e = s.change_dir(&c).unwrap_err();
+        assert!(matches!(e, crate::Error::BuildInvalidRepo { .. }), "{e:?}");
+        assert_eq!(e.to_string(), msg);
+        assert!(!t.exists(&format!("build/{repo}")));
+        assert!(!t.exists("build"));
+    }
 }
 
 // --- commits (state_test.go's git tests, refresh_test.go) ---
