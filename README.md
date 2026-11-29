@@ -216,6 +216,10 @@ cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+`git config core.hooksPath .githooks` turns on a pre-commit check that fails a commit when
+the code isn't formatted. It checks the files on disk, not only what's staged. Skip it
+with `--no-verify`.
+
 The fixture cases live in `fixtures/cases/` and `fixtures/json-cases/`.
 [`AGENTS.md`](AGENTS.md) has the rules for changing the code, and covers how to check,
 capture and measure the fixtures.
