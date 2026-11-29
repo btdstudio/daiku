@@ -1,0 +1,6 @@
+args = ["repo", "add", "web.", "https://example.invalid/web.git"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: invalid repo name \"web.\" (a trailing '.' is not allowed on Windows)\n"

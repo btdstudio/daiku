@@ -1,0 +1,6 @@
+args = ["repo", "list"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: REPOS.json: invalid repo name \"con\" (reserved device names are not allowed on Windows)\n"

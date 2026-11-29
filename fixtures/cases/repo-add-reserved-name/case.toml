@@ -1,0 +1,6 @@
+args = ["repo", "add", "nul.git", "https://example.invalid/web.git"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: invalid repo name \"nul.git\" (reserved device names are not allowed on Windows)\n"

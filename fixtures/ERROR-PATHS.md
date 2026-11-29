@@ -431,7 +431,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | `repo-add-through-symlink` |
 | corrupt | `repo-add-corrupt-repos` |
-| other | `repo-add`, `repo-add-control-char`, `repo-add-dash-credentials`, `repo-add-dash-remote`, `repo-add-existing-name`, `repo-add-help-flag`, `repo-add-home-path`, `repo-add-https-token`, `repo-add-invalid-name`, `repo-add-path-branch`, `repo-add-relative-path`, `repo-add-remote-credentials`, `repo-add-remote-helper`, `repo-add-ssh-password` |
+| other | `repo-add`, `repo-add-control-char`, `repo-add-dash-credentials`, `repo-add-dash-remote`, `repo-add-existing-name`, `repo-add-help-flag`, `repo-add-home-path`, `repo-add-https-token`, `repo-add-invalid-name`, `repo-add-path-branch`, `repo-add-relative-path`, `repo-add-remote-credentials`, `repo-add-remote-helper`, `repo-add-reserved-name`, `repo-add-ssh-password`, `repo-add-trailing-dot` |
 
 ## daiku repo list
 
@@ -441,7 +441,7 @@ The classes:
 | context | `repo-list-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
-| corrupt | `repo-list-corrupt-paths`, `repo-list-corrupt-repos`, `repo-list-invalid-repo-name` |
+| corrupt | `repo-list-corrupt-paths`, `repo-list-corrupt-repos`, `repo-list-invalid-repo-name`, `repo-list-reserved-repo-name` |
 | other | `repo-list`, `repo-list-archived`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-no-path` |
 
 ## daiku repo path
