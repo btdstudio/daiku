@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-set -e
-
-# Format root Cargo workspace and app/src-tauri
-if command -v cargo >/dev/null 2>&1; then
-  cargo fmt --all
-  if [ -d "app/src-tauri" ]; then
-    (cd app/src-tauri && cargo fmt)
-  fi
+# Fails the commit when the code isn't formatted. Never touches the index.
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "pre-commit: cargo not found, skipping the format check" >&2
+  exit 0
 fi
 
-# Re-stage formatted files that were already staged
-git update-index --again
+ok=1
+cargo fmt --all --check -- -l 2>/dev/null || ok=0
+if [ -d "app/src-tauri" ]; then
+  (cd app/src-tauri && cargo fmt --check -- -l 2>/dev/null) || ok=0
+fi
+
+if [ "$ok" = 0 ]; then
+  echo "pre-commit: run cargo fmt (or commit with --no-verify)" >&2
+  exit 1
+fi
