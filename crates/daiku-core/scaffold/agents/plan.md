@@ -42,29 +42,6 @@ Under `vcs: git`, a plan gate also commits the change's folders under
 `plan/01_research/` and `plan/02_explore/`. Commit ADRs yourself; they aren't per
 change.
 
-## Plan commands
-
-| Command | Purpose |
-|---|---|
-| `daiku source new --title <t> [--repo <path>] [--rev <r>] [--body <b>]` | add an intake source to `plan/00_intake/` |
-| `daiku source list` | list intake sources |
-| `daiku source show <id>` | show an intake source |
-| `daiku adr new --title <t> [--deciders <d>] [--context <c>] [--decision <d>] [--consequences <c>] [--file <path>]` | create an ADR in `plan/04_architecture/adr/` (`--file` reads the body from a file) |
-| `daiku adr list` | list ADRs |
-| `daiku adr show <number>` | show an ADR |
-| `daiku change new <title> [--repo <name\|path>]... [--rev <r>] [--body <b>]` | create a plan change + intake + switch; creates `plan/` the first time |
-| `daiku tickets new <type> <title> [--parent <id>] [--repo <name>] [--depends <id,id>] [--requirements <id,id>] [--inbox]` | create a ticket in the active change, citing the spec's requirements; with `--inbox`, or no open plan change, an `N-` task in `build/tickets/` |
-| `daiku tickets check` | validate every ticket: schema, parents, cycles, repos, readiness, drift. Errors (`✗`) exit 1; warnings (`!`) don't |
-| `daiku tickets status` | list tickets by draft, ready, published and drifted |
-| `daiku tickets list` | list every ticket with its fields, from every plan and the inbox (`--json` for the app) |
-| `daiku tickets order` | list tickets in publish order |
-| `daiku tickets ready <id>... \| --all [--force]` | ready draft tickets once breakdown is approved, all or none |
-| `daiku tickets mark-published <id> --external <tool>=<item-id> [--force]` | record a PM tool's id and freeze the ticket; needs publish in-progress (`--force` overrides only that), a valid ready mark, and published predecessors |
-| `daiku tickets unfreeze <id> --reason <r>` | clear a ticket's freeze, so the next sync updates it |
-| `daiku overview [<change>] [--check] [--stdout]` | write or check `plan/specs/<change>/README.md`: the narrative region is yours, the generated region is rewritten; `--check` exits 1 if it's out of date |
-
-Prefer `daiku <command>` over hand-editing `plan/00_intake/`.
-
 ## Plan routing
 
 | Task / Intent | Directory | Persona | Model | Read | Skip |

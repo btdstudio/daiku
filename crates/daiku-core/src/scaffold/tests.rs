@@ -698,3 +698,31 @@ fn check_allows_the_links_placeholder_only() {
     assert!(flagged("{{links}} and {{title}}"));
     assert!(flagged("{{ links }}"));
 }
+
+/// AC1 and AC3 on the assembled scaffold: no command tables, and the pointer and the
+/// three rules are in the workflow rules.
+#[test]
+fn assembled_agents_has_no_command_tables() {
+    let text = agents::assemble(&["plan", "build"]);
+    for gone in [
+        "## Commands",
+        "## Plan commands",
+        "## Build commands",
+        "| Command |",
+    ] {
+        assert!(!text.contains(gone), "still has {gone:?}");
+    }
+    for kept in [
+        "`daiku help`",
+        "--help",
+        "act on the\n  active change",
+        "hand-editing",
+        "`STATE.json`",
+        "`plan/00_intake/`",
+        "human approval",
+        "only use it when a human says so",
+        "A subagent never",
+    ] {
+        assert!(text.contains(kept), "lost {kept:?}");
+    }
+}

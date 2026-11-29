@@ -24,44 +24,6 @@ used yet has no sections here.
   repo, in the `build/` room: requirements, design, tasks, code, review and a
   pull request. The ticket can be planned, created here, or pulled from a PM tool.
 
-## Commands (the `daiku` CLI)
-
-| Command | Purpose |
-|---|---|
-| `daiku init [dir] [--no-git] [--force]` | scaffold a daiku workspace, root only (`--no-git`: a local workspace, vcs: none; `--force`: overwrite existing files) |
-| `daiku update` | refresh managed files to the installed version |
-| `daiku status [<plan-change>]` | show the active change and every open change by room and repo, or a plan's tickets and their builds |
-| `daiku artifacts <change>` | list a change's files by phase, for a plan or a build |
-| `daiku next` | list what is waiting on you: gates to approve, phases to start, tickets ready to build |
-| `daiku settings` | show/merge settings |
-| `daiku switch [--all] [<change>]` | list changes (`--all` includes closed ones), or switch the active change |
-| `daiku change close <change> --reason <r>` | close a change |
-| `daiku gate <phase> <status> [--reason <r>] [--force]` | advance the active change's gate (earlier phases must be approved or skipped); `skipped` needs a reason |
-| `daiku reopen <phase> --reason <r> [--force]` | move back to a phase and clear later approvals; for a build, `--force` overrides the repo lock |
-| `daiku idea new <title>` | create an idea in `ideas/`, from the summary template |
-| `daiku idea list` | list ideas with their status, and the reason for a parked or dropped one |
-| `daiku idea show <id>` | print an idea's summary and status |
-| `daiku idea park <id> --reason <r>` | set an open idea aside, with a reason |
-| `daiku idea drop <id> --reason <r>` | drop an open idea, with a reason; its folder stays |
-| `daiku idea reopen <id> --reason <r>` | reopen a parked or dropped idea, with a reason |
-| `daiku idea promote <id> --title <t> [--repo <name\|path>]... [--rev <r>]` | start a plan change from an idea: its intake is the idea's summary, and an idea can be promoted more than once |
-| `daiku references check` | warn about unindexed files in `references/` and index entries that lack a file or a field |
-| `daiku repo add <name> <remote> [--path <p>] [--branch <b>]` | register a repo this workspace works with |
-| `daiku repo list` | list repos and their local paths |
-| `daiku repo path <name> <path>` | set a repo's local path |
-| `daiku repo archive <name> [--reason <r>]` | mark a repo archived: kept for its history, but not cloned and given no new builds |
-| `daiku repo unarchive <name>` | make an archived repo live again |
-| `daiku repo doctor [--clone] [--into <dir>]` | check repos; `--clone` fetches missing ones |
-| `daiku env` | print harness flags (`--add-dir <path>`) for the active change's repos |
-| `daiku check` | validate the embedded scaffold |
-| `daiku version` | print the version |
-| `daiku help [<command> [<verb>]]` | usage; `daiku <command> --help` (or `-h`) prints one command's usage |
-
-`status`, `switch`, `gate`, `reopen`, `change close` and `env` act on the active
-change, whichever room it's in. The folders/personas describe *what* to do;
-`daiku` is a plain CLI — run it like `git` or `gh`. Prefer `daiku <command>` over
-hand-editing `STATE.json` when the binary is on your PATH.
-
 ## Routing
 
 | Task / Intent | Directory | Persona | Model | Read | Skip |
@@ -81,6 +43,11 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
 
 ## Workflow rules
 
+- `daiku` is a plain CLI; run it like `git` or `gh`. `daiku help` lists every
+  command, and `daiku <command> [<verb>] --help` prints one with its notes.
+  `status`, `switch`, `gate`, `reopen`, `change close` and `env` act on the
+  active change, whichever room it's in. Prefer `daiku <command>` over
+  hand-editing `STATE.json` or `plan/00_intake/`.
 - Each phase in order: a phase can't be gated until the earlier ones are approved,
   skipped or complete.
 - Each phase stops at a gate for human approval — never proceed past a gate on

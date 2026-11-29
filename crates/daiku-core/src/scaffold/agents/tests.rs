@@ -479,3 +479,41 @@ fn merge_keeps_an_edited_model_routing() {
     assert_eq!(got, user);
     assert!(got.contains("We use opus for everything deep."));
 }
+
+/// N-0027 on the real scaffold: the three retired command sections are dropped from an
+/// old `AGENTS.md`; the user's sections are kept byte for byte; a second merge changes
+/// nothing.
+#[test]
+fn merge_drops_the_retired_command_sections() {
+    let real = assemble(&["plan", "build"]);
+    let doc = parse(real.as_bytes());
+    let retired = [
+        ("Routing", "Commands (the `daiku` CLI)"),
+        ("Plan routing", "Plan commands"),
+        ("Build routing", "Build commands"),
+    ];
+    let edited = "## Tech stack & standards\n\n- Rust, edited\n\n";
+    let routing = "## Model routing\n\n| Tier | Model |\n|---|---|\n| `deep` | mine |\n\n";
+    let notes = "## Notes\n\nkeep me\n";
+    let mut user = format!("{}\n", joined(&doc.preamble));
+    for sec in &doc.sections {
+        if let Some((_, old)) = retired.iter().find(|(before, _)| *before == sec.heading) {
+            user += &format!("## {old}\n\n| Command | Purpose |\n|---|---|\n| `x` | y |\n\n");
+        }
+        user += &match sec.heading.as_str() {
+            "Tech stack & standards" => edited.to_string(),
+            "Model routing" => routing.to_string(),
+            _ => format!("{}\n\n", joined(&sec.body)),
+        };
+    }
+    user += notes;
+    let got = merge_s(&user, &real).unwrap();
+    for (_, old) in retired {
+        assert!(!got.contains(&format!("## {old}")), "{old} survived");
+    }
+    assert!(!got.contains("| Command |"));
+    for kept in [edited, routing, notes] {
+        assert!(got.contains(kept.trim_end()), "lost {kept:?}");
+    }
+    assert_eq!(merge_s(&got, &real).unwrap(), got);
+}
