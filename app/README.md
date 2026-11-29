@@ -58,15 +58,13 @@ A median worse than twice its target is called out here.
 
 | What | Method | Machine | Date | Result | Target |
 |---|---|---|---|---|---|
-| Cold start (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready` once the first `status` data is rendered, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 698, 341, 385, 393, 366 ms | macOS 27.2.1, Apple M4 | 2026-11-23 | 385 ms | 2 s |
-| Watcher delay (median of 10) | `src-tauri/examples/watch_probe.rs` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from the command's exit to the probe's `event` line. Runs: -18, -7, -7, -7, -7, -8, -6, -8, -5, -8 ms (re-run for the review) | macOS 27.2.1, Apple M4 | 2026-11-23 | -7 ms | 1 s |
-| `.app` size | `du -sk` of `daiku.app`: default build 13964 KB, measure build 13968 KB | macOS 27.2.1, Apple M4 | 2026-11-23 | 13.6 MB | none |
+| Cold start (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready` once the first `status` data is rendered, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 551, 344, 333, 334, 349 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 344 ms | 2 s |
+| Watcher delay (median of 10) | `src-tauri/examples/watch_probe.rs` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from just before the command runs to the probe's `event` line. Runs: 25, 19, 17, 18, 20, 20, 20, 20, 17, 17 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 19 ms | 1 s |
+| `.app` size | `du -sk` of `daiku.app`: default build 15828 KB, measure build 15824 KB | macOS 27.2.1, Apple M4 | 2026-11-28 | 15.5 MB | none |
 
-Neither median is over twice its target. The watcher figure is negative because the
-probe sees the write a few milliseconds before the `daiku` command exits: the delay
-from write to event is under about 20 ms here. This is the raw watcher; the
-production watcher (S-0019) adds its own debounce on top. The bundle includes every
-subset of the Inter and JetBrains Mono fonts.
+Neither median is over twice its target. The watcher delay is timed from just before
+`daiku gate` runs. This is the raw watcher; the production watcher (S-0019) adds its own
+debounce on top. The bundle includes every subset of the Inter and JetBrains Mono fonts.
 
 To measure again: `npm run measure -- <path to a daiku workspace>`. It reads that
 workspace and changes only a copy of it.
