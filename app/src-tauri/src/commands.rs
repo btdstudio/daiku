@@ -220,11 +220,15 @@ fn read_capped(ws: &Workspace, rel: &str) -> Value {
 }
 
 /// The saved view state with a [`WorkspaceRef`] for every root in it. Plain values,
-/// not the envelope: these aren't core calls. Pruning runs off the main thread here.
+/// not the envelope: these aren't core calls. The probing runs on the blocking pool,
+/// with no lock held, and each root is probed once.
 #[tauri::command]
-pub fn view_state_load(store: State<ViewStateStore>) -> Value {
-    let state = store.prune();
-    serde_json::json!({ "state": state, "refs": store.refs() })
+pub async fn view_state_load(app: AppHandle) -> Result<Value, String> {
+    let (state, refs) =
+        tauri::async_runtime::spawn_blocking(move || app.state::<ViewStateStore>().load_reply())
+            .await
+            .map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "state": state, "refs": refs }))
 }
 
 /// Replaces the saved view state (the window size stays Rust's) and writes it.
