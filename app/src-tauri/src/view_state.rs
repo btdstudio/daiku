@@ -4,6 +4,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
@@ -112,6 +113,9 @@ pub struct ViewStateStore {
     /// that `probe_workspace` found to be a workspace. Commands that read a
     /// workspace accept only these and the open set (S-0020 security finding 1).
     allowed: Mutex<Vec<String>>,
+    /// Set once `load_reply` has probed the saved roots. Until then the saved open
+    /// set isn't trusted: it may name folders that are gone or aren't workspaces.
+    checked: AtomicBool,
 }
 
 fn dedupe(roots: Vec<String>) -> Vec<String> {
@@ -132,6 +136,7 @@ impl ViewStateStore {
             path: None,
             state: Mutex::new(ViewState::default()),
             allowed: Mutex::new(Vec::new()),
+            checked: AtomicBool::new(true),
         }
     }
 
@@ -156,24 +161,64 @@ impl ViewStateStore {
             path: Some(path),
             state: Mutex::new(state),
             allowed: Mutex::new(Vec::new()),
+            checked: AtomicBool::new(false),
         }
     }
 
-    /// Prunes roots that are no longer workspaces in memory and adjusts selection.
-    pub fn prune(&self) -> ViewState {
+    /// The state with the roots that aren't workspaces dropped, and a ref for each
+    /// root kept (open, then recents, without repeats). Each root is probed once,
+    /// with no lock held, so call this off the main thread. Marks the saved roots as
+    /// checked.
+    pub fn load_reply(&self) -> (ViewState, Vec<WorkspaceRef>) {
+        self.load_reply_with(probe)
+    }
+
+    fn load_reply_with(
+        &self,
+        probe: impl Fn(&str) -> WorkspaceRef,
+    ) -> (ViewState, Vec<WorkspaceRef>) {
+        let (open, recents) = {
+            let state = self.lock();
+            (
+                dedupe(state.open.clone())
+                    .into_iter()
+                    .take(OPEN_CAP)
+                    .collect::<Vec<_>>(),
+                dedupe(state.recents.clone())
+                    .into_iter()
+                    .take(RECENTS_CAP)
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let roots = dedupe(open.into_iter().chain(recents).collect());
+        let refs: Vec<WorkspaceRef> = roots.iter().map(|r| probe(r)).collect();
+        let state = self.apply(&refs);
+        (state, refs.into_iter().filter(|r| r.is_workspace).collect())
+    }
+
+    /// Drops the open and recent roots that `refs` says aren't workspaces, fixes the
+    /// selection and marks the store checked. It filters the state as it is now, so a
+    /// root saved since the probe (no ref) is kept.
+    fn apply(&self, refs: &[WorkspaceRef]) -> ViewState {
+        let is_workspace = |r: &String| {
+            refs.iter()
+                .find(|w| &w.root == r)
+                .is_none_or(|w| w.is_workspace)
+        };
         let mut state = self.lock();
         state.open = dedupe(std::mem::take(&mut state.open))
             .into_iter()
             .take(OPEN_CAP)
-            .filter(|r| probe(r).is_workspace)
+            .filter(is_workspace)
             .collect();
         state.recents = dedupe(std::mem::take(&mut state.recents))
             .into_iter()
             .take(RECENTS_CAP)
-            .filter(|r| probe(r).is_workspace)
+            .filter(is_workspace)
             .collect();
         let keep = state.selected.take().filter(|s| state.open.contains(s));
         state.selected = keep.or_else(|| state.open.first().cloned());
+        self.checked.store(true, Ordering::SeqCst);
         state.clone()
     }
 
@@ -190,16 +235,15 @@ impl ViewStateStore {
         }
     }
 
-    /// Whether a command may read the workspace at `root`: it's in the open set, or
-    /// was opened this session.
+    /// Whether a command may read the workspace at `root`: it was opened this session,
+    /// or (once `load_reply` has checked the saved roots) it's in the open set.
     pub fn allows(&self, root: &str) -> bool {
-        self.lock().open.iter().any(|r| r == root)
-            || self
-                .allowed
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .iter()
-                .any(|r| r == root)
+        self.allowed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|r| r == root)
+            || (self.checked.load(Ordering::SeqCst) && self.lock().open.iter().any(|r| r == root))
     }
 
     /// A copy of the current state.
@@ -224,18 +268,6 @@ impl ViewStateStore {
     pub fn flush(&self) {
         let state = self.lock();
         self.write(&state);
-    }
-
-    /// A ref for every root in `open` then `recents`, without repeats.
-    pub fn refs(&self) -> Vec<WorkspaceRef> {
-        let state = self.lock();
-        let mut roots: Vec<&String> = Vec::new();
-        for r in state.open.iter().chain(state.recents.iter()) {
-            if !roots.contains(&r) {
-                roots.push(r);
-            }
-        }
-        roots.into_iter().map(|r| probe(r)).collect()
     }
 
     /// Atomic write (design D3): a temp file beside the target, then rename. A
@@ -334,7 +366,7 @@ mod tests {
     }
 
     #[test]
-    fn prune_drops_gone_and_non_workspaces_and_moves_selected() {
+    fn load_reply_drops_gone_and_non_workspaces_and_moves_selected() {
         let cfg = TempDir::new().unwrap();
         let ws = TempDir::new().unwrap();
         let gone = workspace(ws.path(), "gone");
@@ -351,14 +383,16 @@ mod tests {
         };
         fs::write(cfg.path().join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
         let store = ViewStateStore::load(cfg.path());
-        let got = store.prune();
+        let (got, refs) = store.load_reply();
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].root, real);
         assert_eq!(got.open, vec![real.clone()]);
         assert_eq!(got.recents, vec![real.clone()]);
         assert_eq!(got.selected, Some(real));
     }
 
     #[test]
-    fn prune_leaves_no_selection_when_nothing_is_open() {
+    fn load_reply_leaves_no_selection_when_nothing_is_open() {
         let cfg = TempDir::new().unwrap();
         let view = ViewState {
             open: vec!["/no/such/folder".into()],
@@ -366,7 +400,7 @@ mod tests {
             ..ViewState::default()
         };
         fs::write(cfg.path().join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
-        let got = ViewStateStore::load(cfg.path()).prune();
+        let (got, _) = ViewStateStore::load(cfg.path()).load_reply();
         assert!(got.open.is_empty());
         assert_eq!(got.selected, None);
     }
@@ -447,6 +481,7 @@ mod tests {
         store.allow(&ws);
         assert!(store.allows(&ws));
         assert!(!store.allows("/"));
+        store.load_reply();
         let other = workspace(dir.path(), "other");
         let mut view = store.current();
         view.open = vec![other.clone()];
@@ -468,7 +503,7 @@ mod tests {
         fs::write(cfg.path().join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
         let store = ViewStateStore::load(cfg.path());
         assert_eq!(store.current().open.len(), 32);
-        assert_eq!(store.prune().open.len(), 32);
+        assert_eq!(store.load_reply().0.open.len(), 32);
     }
 
     #[test]
@@ -484,7 +519,7 @@ mod tests {
             store.current().open,
             vec!["/non/existent/path/ws".to_string()]
         );
-        assert!(store.prune().open.is_empty());
+        assert!(store.load_reply().0.open.is_empty());
     }
 
     #[test]
@@ -501,5 +536,69 @@ mod tests {
         });
         store.flush();
         assert_eq!(store.current().open, vec!["/some/root".to_string()]);
+    }
+
+    #[test]
+    fn load_reply_probes_each_root_once() {
+        use std::cell::Cell;
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let b = workspace(ws.path(), "b");
+        let view = ViewState {
+            open: vec![a.clone(), b.clone(), a.clone()],
+            recents: vec![b.clone(), a.clone()],
+            ..ViewState::default()
+        };
+        fs::write(cfg.path().join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
+        let store = ViewStateStore::load(cfg.path());
+        let calls = Cell::new(0);
+        let (state, refs) = store.load_reply_with(|r| {
+            calls.set(calls.get() + 1);
+            probe(r)
+        });
+        assert_eq!(calls.get(), 2);
+        assert_eq!(
+            refs.iter().map(|r| r.root.clone()).collect::<Vec<_>>(),
+            vec![a.clone(), b.clone()]
+        );
+        assert_eq!(state.open, vec![a, b]);
+    }
+
+    #[test]
+    fn allows_refuses_a_saved_root_until_load_reply() {
+        let dir = TempDir::new().unwrap();
+        let cfg = dir.path().join("cfg");
+        let ws = workspace(dir.path(), "ws");
+        let view = ViewState {
+            open: vec![ws.clone()],
+            ..ViewState::default()
+        };
+        fs::create_dir_all(&cfg).unwrap();
+        fs::write(cfg.join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
+        let store = ViewStateStore::load(&cfg);
+        assert!(!store.allows(&ws));
+        store.load_reply();
+        assert!(store.allows(&ws));
+        assert!(ViewStateStore::isolated().checked.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn apply_keeps_a_root_saved_after_the_probe() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let late = "/saved/after/the/probe".to_string();
+        let store = ViewStateStore::load(cfg.path());
+        let refs = vec![probe(&a)];
+        store.save(ViewState {
+            open: vec![a.clone(), late.clone()],
+            selected: Some(late.clone()),
+            ..ViewState::default()
+        });
+        let got = store.apply(&refs);
+        assert_eq!(got.open, vec![a, late.clone()]);
+        assert_eq!(got.selected, Some(late));
+        assert_eq!(store.current(), got);
     }
 }
