@@ -1,4 +1,4 @@
-# <project> — daiku workspace
+# <project> (daiku workspace)
 
 Layer 1 root map (Interpretable Context Methodology). Every agent reads this
 file first, then navigates by the routing below. `CLAUDE.md` imports this
@@ -13,14 +13,14 @@ This workspace has a room for each kind of work. A room appears the first time
 it's used, and its sections are added to this file then, so a room you haven't
 used yet has no sections here.
 
-- **Think an idea through** — `daiku idea new "Title"`, then work it with the
+- **Think an idea through**: `daiku idea new "Title"`, then work it with the
   facilitator (`ideas/personas/facilitator.md`). When it's ready,
   `daiku idea promote <id> --title "Title" --repo <name>` turns it into a plan
   change, with the idea's summary as its intake.
-- **Plan an initiative** — `daiku change new "Title"` (add `--repo <name>` for
+- **Plan an initiative**: `daiku change new "Title"` (add `--repo <name>` for
   each repo in scope) creates the `plan/` room and a plan change: research,
   spec, architecture and tickets, ending in tickets published to a PM tool.
-- **Build a ticket** — `daiku build new <ticket-id>` builds one ticket in one
+- **Build a ticket**: `daiku build new <ticket-id>` builds one ticket in one
   repo, in the `build/` room: requirements, design, tasks, code, review and a
   pull request. The ticket can be planned, created here, or pulled from a PM tool.
 
@@ -50,7 +50,7 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
   hand-editing `STATE.json` or `plan/00_intake/`.
 - Each phase in order: a phase can't be gated until the earlier ones are approved,
   skipped or complete.
-- Each phase stops at a gate for human approval — never proceed past a gate on
+- Each phase stops at a gate for human approval. Never proceed past a gate on
   your own. Record transitions with `daiku gate <phase> <status>`. `--force`
   overrides the order check and is logged; only use it when a human says so.
 - Run each task on its routing row's model tier, mapped in `## Model routing`.
@@ -79,7 +79,7 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
 
 ## Tech stack & standards
 
-- <FILL IN: the target systems' stacks, or "greenfield — to be decided in architecture">
+- <FILL IN: the target systems' stacks, or "greenfield, to be decided in architecture">
 
 ## Model routing
 

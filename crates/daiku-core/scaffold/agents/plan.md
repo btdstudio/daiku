@@ -10,29 +10,29 @@ section does.
 
 `intake → [research] → [explore] → [synthesis] → spec → architecture → breakdown → publish`
 
-- **intake** — the goal, constraints, stakeholders and repos in scope: a prose
+- **intake**: the goal, constraints, stakeholders and repos in scope, as a prose
   issue/idea, or a pointer to an existing codebase.
-- **research** (researcher) — external investigation: docs, vendors, prior art,
+- **research** (researcher): external investigation of docs, vendors, prior art,
   subject-matter experts.
-- **explore** (explorer) — one findings report per repo (system map, entry points,
+- **explore** (explorer): one findings report per repo (system map, entry points,
   module responsibilities, data flow, cited `file:line`, debt/risk observations).
   Observation only; no prescription.
-- **synthesis** (architect) — what the findings add up to across repos: common
-  patterns, divergences, constraints.
-- **spec** (analyst) — unambiguous, verifiable system-level requirements with
+- **synthesis** (architect): what the findings add up to across repos, covering
+  common patterns, divergences, constraints.
+- **spec** (analyst): unambiguous, verifiable system-level requirements with
   Given/When/Then acceptance criteria.
-- **architecture** (architect) — the smallest solution: decisions with rationale and
-  rejected alternatives, component map, interfaces, data flow. Record durable
-  decisions as ADRs under `plan/04_architecture/adr/`.
-- **breakdown** (architect) — stories and tasks as ticket files, each one repo's work
+- **architecture** (architect): the smallest solution, covering decisions with
+  rationale and rejected alternatives, component map, interfaces, data flow. Record
+  durable decisions as ADRs under `plan/04_architecture/adr/`.
+- **breakdown** (architect): stories and tasks as ticket files, each one repo's work
   in one reviewable PR; features and epics only where grouping helps.
-- **publish** (publisher) — sync tickets to a PM tool, then freeze them. A run phase.
+- **publish** (publisher): sync tickets to a PM tool, then freeze them. A run phase.
 
 Each phase writes its artifact and stops at a gate for human approval.
 
 To start one:
 
-1. **Create a change** — `daiku change new "Title"` (add `--repo <name>` for
+1. **Create a change**: `daiku change new "Title"` (add `--repo <name>` for
    each registered repo, or `--repo <path>` for a single unregistered one). This
    writes the intake (`plan/00_intake/<id>.md`), makes a `plan/specs/<n>-<slug>/`
    folder, seeds `STATE.json`, and switches to it.
@@ -46,7 +46,7 @@ change.
 
 | Task / Intent | Directory | Persona | Model | Read | Skip |
 |---|---|---|---|---|---|
-| Define the base source | `plan/00_intake/` | — | `fast` | `plan/00_intake/context.md`, `references/index.md` | `plan/specs/*` |
+| Define the base source | `plan/00_intake/` | none | `fast` | `plan/00_intake/context.md`, `references/index.md` | `plan/specs/*` |
 | External research | `plan/01_research/` | researcher | `standard` | `plan/01_research/context.md`, `plan/00_intake/<id>.md`, `references/index.md` | `plan/specs/*`, the repos |
 | Explore the repos | `plan/02_explore/` | explorer | `standard` | `plan/02_explore/context.md`, the repos (`daiku repo list`), `references/index.md` | `plan/specs/*` |
 | Synthesize findings | `plan/02_explore/` | architect | `deep` | `plan/02_explore/context.md`, `plan/02_explore/<n>-<slug>/*`, `references/index.md` | `plan/specs/*` |
