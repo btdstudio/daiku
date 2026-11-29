@@ -6,4 +6,5 @@ stdout = '''
 usage: daiku idea list
 
 list ideas with their status
+A parked or dropped idea shows its reason.
 '''

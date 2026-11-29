@@ -6,4 +6,5 @@ stdout = '''
 usage: daiku tickets list
 
 list every ticket with its fields, from every plan and the inbox
+  --json   the same, as JSON (the app uses it)
 '''

@@ -12,4 +12,8 @@ open a pull request from the active build's repo, linking its ticket
 The body starts from the first template found: the repo's pull_request_template.md
 (.github/, the repo root, then docs/), the workspace's
 build/05_ship/templates/pull-request.md, then daiku's built-in copy.
+
+The body links the ticket, its external ids, its plan folder, spec and ADRs.
+daiku warns when the branch lacks the ticket id. Fill in --template's output,
+then pass it back with --body-file.
 '''

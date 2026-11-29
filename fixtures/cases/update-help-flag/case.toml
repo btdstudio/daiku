@@ -5,5 +5,7 @@ exit = 0
 stdout = '''
 usage: daiku update
 
-refresh managed files
+refresh managed files to the installed version
+Merges AGENTS.md: daiku's sections are refreshed; Tech stack & standards,
+Model routing and your own sections are kept.
 '''

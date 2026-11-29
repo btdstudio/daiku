@@ -6,4 +6,6 @@ stdout = '''
 usage: daiku tickets pull <file>
 
 record a ticket fetched from a PM tool as X-<pm-id> in build/tickets/
+<file> is a ticket fetched through sync.md. Pulling the same item again
+replaces it.
 '''

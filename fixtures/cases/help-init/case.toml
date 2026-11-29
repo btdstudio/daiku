@@ -8,4 +8,6 @@ usage: daiku init [dir] [--no-git] [--force]
 scaffold the planning ICM structure
   --no-git   a local workspace (vcs: none)
   --force    overwrite files that already exist
+
+Writes the root only; a room's folders appear the first time it's used.
 '''

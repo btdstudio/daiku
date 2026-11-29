@@ -6,4 +6,8 @@ stdout = '''
 usage: daiku gate <phase> <status> [--reason <r>] [--force]
 
 advance the active change's gate
+Earlier phases must be approved, skipped or complete.
+
+  --reason   why; required for skipped
+  --force    override the order check (logged); only when a human says so
 '''

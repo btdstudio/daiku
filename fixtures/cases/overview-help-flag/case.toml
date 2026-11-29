@@ -6,4 +6,9 @@ stdout = '''
 usage: daiku overview [<change>] [--check] [--stdout]
 
 write or check the change's README overview
+Writes plan/specs/<change>/README.md. The narrative region is yours; the
+generated region is rewritten.
+
+  --check    exit 1 if it's out of date
+  --stdout   print instead of writing
 '''
