@@ -7,17 +7,17 @@ gated, and security can be skipped with a reason.
 
 `ticket → requirements → design → tasks → implement → test → review → security → ship`
 
-- **ticket** (analyst) — settle the ticket: what's asked and why. For a planned or
+- **ticket** (analyst): settle what the ticket asks and why. For a planned or
   pulled ticket with `external`, read the live item through `sync.md` (**fetch**).
-- **requirements** (analyst) — turn the ticket into an unambiguous spec.
-- **design** (architect) — the smallest solution that satisfies the requirements.
-- **tasks** (architect) — break the design into dependency-ordered tasks.
-- **implement** (coder) — execute tasks, one at a time, with tests.
-- **test** (qa) — report pass/fail per acceptance criterion.
-- **review** (reviewer) — correctness, scope and test adequacy. Read-only.
-- **security** (security) — vulnerabilities and security debt. Read-only. Skippable,
+- **requirements** (analyst): turn the ticket into an unambiguous spec.
+- **design** (architect): the smallest solution that satisfies the requirements.
+- **tasks** (architect): break the design into dependency-ordered tasks.
+- **implement** (coder): execute tasks, one at a time, with tests.
+- **test** (qa): report pass/fail per acceptance criterion.
+- **review** (reviewer): correctness, scope and test adequacy. Read-only.
+- **security** (security): vulnerabilities and security debt. Read-only. Skippable,
   with a reason.
-- **ship** — a branch named as `daiku status` suggests, micro-commits, and a pull
+- **ship**: a branch named as `daiku status` suggests, micro-commits, and a pull
   request whose body starts from the PR template (lookup order in
   `build/05_ship/context.md`) and links the ticket, its external ids, and its spec
   and ADRs.
@@ -38,20 +38,20 @@ holder.
 |---|---|---|---|---|---|
 | Settle the ticket | `build/01_design/` | analyst | `standard` | the build's ticket (`daiku status`), `sync.md` for a ticket with `external` | the repo, `build/02_implementation/*` |
 | Write requirements | `build/01_design/` | analyst | `standard` | `build/01_design/context.md`, the build's ticket | the repo, `build/03_testing/*` |
-| Design solution | `build/01_design/` | architect | `deep` | `build/01_design/context.md`, `build/<repo>/changes/<ticket-id>/requirements.md` | — |
-| Break down into tasks | `build/01_design/` | architect | `deep` | `build/<repo>/changes/<ticket-id>/design.md` | — |
+| Design solution | `build/01_design/` | architect | `deep` | `build/01_design/context.md`, `build/<repo>/changes/<ticket-id>/requirements.md` | none |
+| Break down into tasks | `build/01_design/` | architect | `deep` | `build/<repo>/changes/<ticket-id>/design.md` | none |
 | Implement code | `build/02_implementation/` | coder | `standard` | `build/02_implementation/context.md`, `build/<repo>/changes/<ticket-id>/*`, the repo (`daiku repo list`) and its `AGENTS.md` | `build/04_refactoring/*` |
 | Test | `build/03_testing/` | qa | `fast` | `build/03_testing/context.md`, the repo and its `AGENTS.md`, `build/<repo>/changes/<ticket-id>/requirements.md` | `build/tickets/*` |
 | Review | `build/04_refactoring/` | reviewer | `deep` | `build/04_refactoring/context.md`, the repo and its `AGENTS.md`, `build/<repo>/changes/<ticket-id>/*` | `build/tickets/*` |
 | Security pass | `build/04_refactoring/` | security | `deep` | `build/04_refactoring/context.md`, the repo and its `AGENTS.md` | `build/tickets/*` |
-| Ship | `build/05_ship/` | — | `fast` | `build/05_ship/context.md`, `build/<repo>/changes/<ticket-id>/tasks.json`, `test-results.md`, `code-review.md` and `security-review.md`, the build's ticket | `build/02_implementation/*` |
+| Ship | `build/05_ship/` | none | `fast` | `build/05_ship/context.md`, `build/<repo>/changes/<ticket-id>/tasks.json`, `test-results.md`, `code-review.md` and `security-review.md`, the build's ticket | `build/02_implementation/*` |
 
 ## Build naming
 
 - Build changes: `build/<repo>/changes/<ticket-id>/requirements.md|design.md|tasks.json|test-results.md|code-review.md|security-review.md`
-- The inbox: `build/tickets/<ID>.md` — `N-0001` when created here, `X-<pm-id>` when
-  pulled from a PM tool. Planned tickets stay in `plan/specs/<n>-<slug>/tickets/`
-  and are read in place.
+- The inbox: `build/tickets/<ID>.md`, named `N-0001` when created here and
+  `X-<pm-id>` when pulled from a PM tool. Planned tickets stay in
+  `plan/specs/<n>-<slug>/tickets/` and are read in place.
 - Personas: `build/<stage>/personas/<name>.md`
 - Templates: `build/01_design/templates/<artifact>.md`, `build/05_ship/templates/pull-request.md`
 

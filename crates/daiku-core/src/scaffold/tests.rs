@@ -726,3 +726,9 @@ fn assembled_agents_has_no_command_tables() {
         assert!(text.contains(kept), "lost {kept:?}");
     }
 }
+
+/// N-0029: the assembled `AGENTS.md` has no em-dash.
+#[test]
+fn no_em_dash_in_agents() {
+    assert!(!agents::assemble(&["plan", "build"]).contains('\u{2014}'));
+}

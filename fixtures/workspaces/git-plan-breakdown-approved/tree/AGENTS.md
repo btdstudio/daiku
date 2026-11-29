@@ -1,4 +1,4 @@
-# <project> — daiku workspace
+# <project> (daiku workspace)
 
 Layer 1 root map (Interpretable Context Methodology). Every agent reads this
 file first, then navigates by the routing below. `CLAUDE.md` imports this
@@ -13,14 +13,14 @@ This workspace has a room for each kind of work. A room appears the first time
 it's used, and its sections are added to this file then, so a room you haven't
 used yet has no sections here.
 
-- **Think an idea through** — `daiku idea new "Title"`, then work it with the
+- **Think an idea through**: `daiku idea new "Title"`, then work it with the
   facilitator (`ideas/personas/facilitator.md`). When it's ready,
   `daiku idea promote <id> --title "Title" --repo <name>` turns it into a plan
   change, with the idea's summary as its intake.
-- **Plan an initiative** — `daiku change new "Title"` (add `--repo <name>` for
+- **Plan an initiative**: `daiku change new "Title"` (add `--repo <name>` for
   each repo in scope) creates the `plan/` room and a plan change: research,
   spec, architecture and tickets, ending in tickets published to a PM tool.
-- **Build a ticket** — `daiku build new <ticket-id>` builds one ticket in one
+- **Build a ticket**: `daiku build new <ticket-id>` builds one ticket in one
   repo, in the `build/` room: requirements, design, tasks, code, review and a
   pull request. The ticket can be planned, created here, or pulled from a PM tool.
 
@@ -50,7 +50,7 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
   hand-editing `STATE.json` or `plan/00_intake/`.
 - Each phase in order: a phase can't be gated until the earlier ones are approved,
   skipped or complete.
-- Each phase stops at a gate for human approval — never proceed past a gate on
+- Each phase stops at a gate for human approval. Never proceed past a gate on
   your own. Record transitions with `daiku gate <phase> <status>`. `--force`
   overrides the order check and is logged; only use it when a human says so.
 - Run each task on its routing row's model tier, mapped in `## Model routing`.
@@ -79,7 +79,7 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
 
 ## Tech stack & standards
 
-- <FILL IN: the target systems' stacks, or "greenfield — to be decided in architecture">
+- <FILL IN: the target systems' stacks, or "greenfield, to be decided in architecture">
 
 ## Model routing
 
@@ -130,29 +130,29 @@ section does.
 
 `intake → [research] → [explore] → [synthesis] → spec → architecture → breakdown → publish`
 
-- **intake** — the goal, constraints, stakeholders and repos in scope: a prose
+- **intake**: the goal, constraints, stakeholders and repos in scope, as a prose
   issue/idea, or a pointer to an existing codebase.
-- **research** (researcher) — external investigation: docs, vendors, prior art,
+- **research** (researcher): external investigation of docs, vendors, prior art,
   subject-matter experts.
-- **explore** (explorer) — one findings report per repo (system map, entry points,
+- **explore** (explorer): one findings report per repo (system map, entry points,
   module responsibilities, data flow, cited `file:line`, debt/risk observations).
   Observation only; no prescription.
-- **synthesis** (architect) — what the findings add up to across repos: common
-  patterns, divergences, constraints.
-- **spec** (analyst) — unambiguous, verifiable system-level requirements with
+- **synthesis** (architect): what the findings add up to across repos, covering
+  common patterns, divergences, constraints.
+- **spec** (analyst): unambiguous, verifiable system-level requirements with
   Given/When/Then acceptance criteria.
-- **architecture** (architect) — the smallest solution: decisions with rationale and
-  rejected alternatives, component map, interfaces, data flow. Record durable
-  decisions as ADRs under `plan/04_architecture/adr/`.
-- **breakdown** (architect) — stories and tasks as ticket files, each one repo's work
+- **architecture** (architect): the smallest solution, covering decisions with
+  rationale and rejected alternatives, component map, interfaces, data flow. Record
+  durable decisions as ADRs under `plan/04_architecture/adr/`.
+- **breakdown** (architect): stories and tasks as ticket files, each one repo's work
   in one reviewable PR; features and epics only where grouping helps.
-- **publish** (publisher) — sync tickets to a PM tool, then freeze them. A run phase.
+- **publish** (publisher): sync tickets to a PM tool, then freeze them. A run phase.
 
 Each phase writes its artifact and stops at a gate for human approval.
 
 To start one:
 
-1. **Create a change** — `daiku change new "Title"` (add `--repo <name>` for
+1. **Create a change**: `daiku change new "Title"` (add `--repo <name>` for
    each registered repo, or `--repo <path>` for a single unregistered one). This
    writes the intake (`plan/00_intake/<id>.md`), makes a `plan/specs/<n>-<slug>/`
    folder, seeds `STATE.json`, and switches to it.
@@ -166,7 +166,7 @@ change.
 
 | Task / Intent | Directory | Persona | Model | Read | Skip |
 |---|---|---|---|---|---|
-| Define the base source | `plan/00_intake/` | — | `fast` | `plan/00_intake/context.md`, `references/index.md` | `plan/specs/*` |
+| Define the base source | `plan/00_intake/` | none | `fast` | `plan/00_intake/context.md`, `references/index.md` | `plan/specs/*` |
 | External research | `plan/01_research/` | researcher | `standard` | `plan/01_research/context.md`, `plan/00_intake/<id>.md`, `references/index.md` | `plan/specs/*`, the repos |
 | Explore the repos | `plan/02_explore/` | explorer | `standard` | `plan/02_explore/context.md`, the repos (`daiku repo list`), `references/index.md` | `plan/specs/*` |
 | Synthesize findings | `plan/02_explore/` | architect | `deep` | `plan/02_explore/context.md`, `plan/02_explore/<n>-<slug>/*`, `references/index.md` | `plan/specs/*` |
