@@ -12,8 +12,13 @@ pub const ROOMS: [&str; 2] = ["plan", "build"];
 /// The `##` sections a user fills in; a merge keeps their text.
 const USER_OWNED: [&str; 2] = ["Tech stack & standards", "Model routing"];
 
-/// Headings an earlier scaffold had and the current one dropped. None yet.
-const RETIRED: [&str; 0] = [];
+/// Headings an earlier scaffold had and the current one dropped. N-0027 moved the three
+/// command tables into `daiku help`.
+const RETIRED: [&str; 3] = [
+    "Commands (the `daiku` CLI)",
+    "Plan commands",
+    "Build commands",
+];
 
 /// `root.md` plus the fragments of the given rooms, in [`ROOMS`] order, each with its
 /// trailing newlines trimmed, joined by a blank line, with a final newline.
