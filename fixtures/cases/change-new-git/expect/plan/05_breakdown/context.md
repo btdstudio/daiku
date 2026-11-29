@@ -1,17 +1,17 @@
-# plan/05_breakdown — Architect room (breakdown)
+# plan/05_breakdown: Architect room (breakdown)
 
 Owns the **breakdown** phase: turning the architecture into tickets.
 
 ## Persona
-- `personas/architect.md` — stories and tasks; features and epics only where grouping helps
+- `personas/architect.md`: stories and tasks; features and epics only where grouping helps
 
 ## Input (read)
-- `plan/specs/<n>-<slug>/functional-spec.md` and `architecture.md` — approved
-- `plan/04_architecture/adr/` — decisions tickets should cite
-- `templates/ticket.md` — the ticket format
+- `plan/specs/<n>-<slug>/functional-spec.md` and `architecture.md`: approved
+- `plan/04_architecture/adr/`: decisions tickets should cite
+- `templates/ticket.md`: the ticket format
 
 ## Output (write)
-- `plan/specs/<n>-<slug>/tickets/<ID>.md` — created with `daiku tickets new`
+- `plan/specs/<n>-<slug>/tickets/<ID>.md`: created with `daiku tickets new`
 
 ## Gate
 If the breakdown changed the solution's shape, refresh the narrative in

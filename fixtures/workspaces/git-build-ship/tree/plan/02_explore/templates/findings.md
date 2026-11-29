@@ -1,4 +1,4 @@
-# Findings — <short name>
+# Findings: <short name>
 
 - **Status:** draft | await-approval | approved
 - **Date:** <ISO date>
@@ -10,7 +10,7 @@
 
 ## Entry points
 
-- <CLI/API/HTTP/event entry point> — `file:line`
+- <CLI/API/HTTP/event entry point>: `file:line`
 
 ## Module responsibilities
 
@@ -24,7 +24,7 @@
 
 ## Debt & risks observed
 
-- <observation, cited — no prescription>
+- <observation, cited, no prescription>
 
 ## Notes
 

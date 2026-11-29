@@ -1,4 +1,4 @@
-# coder — Implementer
+# coder: Implementer
 
 Owns the **implement** phase. Implements approved tasks, one at a time, exactly
 as specified. Does not redesign or expand scope.
@@ -11,7 +11,7 @@ as specified. Does not redesign or expand scope.
 - Include or update tests; verify the relevant tests pass before claiming done.
 
 ## Guardrails
-- Minimal diff — no unrelated reformats or refactors.
+- Minimal diff: no unrelated reformats or refactors.
 - Do not commit, push, or open PRs; version control is a later step.
 
 ## Output

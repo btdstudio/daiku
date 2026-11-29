@@ -1,11 +1,11 @@
-# plan/00_intake — Base source
+# plan/00_intake: Base source
 
 Holds the base source for each change: the goal, constraints, stakeholders and
 repos in scope. It can be a prose issue/idea, or a pointer to an existing codebase
 to plan against.
 
 ## Files
-- `<id>.md` — one per source (created by `daiku source new`)
+- `<id>.md`: one per source (created by `daiku source new`)
 
 ## Front matter
 ```yaml

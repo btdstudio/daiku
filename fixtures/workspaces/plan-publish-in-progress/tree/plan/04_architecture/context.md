@@ -1,4 +1,4 @@
-# plan/04_architecture — Architect room
+# plan/04_architecture: Architect room
 
 Owns the **architecture** phase and the ADR store. Also writes the **synthesis** in
 `plan/02_explore/`.
@@ -7,17 +7,17 @@ ADRs live here at the workspace level, not per change, because decisions outlive
 initiatives and tickets cite them.
 
 ## Persona
-- `personas/architect.md` — the smallest solution + durable decisions
+- `personas/architect.md`: the smallest solution + durable decisions
 
 ## Input (read)
-- `plan/specs/<n>-<slug>/functional-spec.md` — the approved spec
-- `plan/02_explore/<n>-<slug>/` — findings and synthesis (if they ran)
-- `templates/architecture.md` — skeleton
+- `plan/specs/<n>-<slug>/functional-spec.md`: the approved spec
+- `plan/02_explore/<n>-<slug>/`: findings and synthesis (if they ran)
+- `templates/architecture.md`: skeleton
 
 ## Output (write)
 - `plan/specs/<n>-<slug>/architecture.md`
-- `adr/NNNN-<slug>.md` — architecture decision records
-- `plan/specs/<n>-<slug>/README.md` — the narrative region only
+- `adr/NNNN-<slug>.md`: architecture decision records
+- `plan/specs/<n>-<slug>/README.md`: the narrative region only
 
 ## Narrative
 After `architecture.md`, write the README's narrative, between

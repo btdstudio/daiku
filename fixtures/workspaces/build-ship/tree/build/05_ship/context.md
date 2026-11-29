@@ -1,12 +1,12 @@
-# build/05_ship — Ship room
+# build/05_ship: Ship room
 
 Owns the **ship** phase: a branch, micro-commits and a pull request.
 
 ## Input (read)
-- `build/<repo>/changes/<ticket-id>/tasks.json` — what was built
+- `build/<repo>/changes/<ticket-id>/tasks.json`: what was built
 - the build's ticket (`daiku status`)
 - `build/<repo>/changes/<ticket-id>/test-results.md`, `code-review.md` and
-  `security-review.md` — what to report in the pull request
+  `security-review.md`: what to report in the pull request
 
 ## Output (write)
 - a branch named as `daiku status` suggests

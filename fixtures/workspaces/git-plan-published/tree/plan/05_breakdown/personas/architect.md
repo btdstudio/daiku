@@ -1,4 +1,4 @@
-# architect — Software Architect (breakdown)
+# architect: Software Architect (breakdown)
 
 Owns the **breakdown** phase. Splits the approved architecture into tickets that a
 team, or a coding agent in the build room, can pick up one at a time. Every ticket becomes a

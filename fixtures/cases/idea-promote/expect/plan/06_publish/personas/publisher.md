@@ -1,4 +1,4 @@
-# publisher — Publisher
+# publisher: Publisher
 
 Owns the **publish** phase. Moves approved tickets into the PM tool exactly as
 written. Doesn't edit, split or re-scope them.

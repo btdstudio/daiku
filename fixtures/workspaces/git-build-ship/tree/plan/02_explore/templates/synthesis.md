@@ -1,4 +1,4 @@
-# Synthesis — <short name>
+# Synthesis: <short name>
 
 - **Change:** <n>-<slug>
 - **Date:** <ISO date>
@@ -6,7 +6,7 @@
 
 ## Common patterns
 
-- <what most repos share> — seen in <repos>
+- <what most repos share>: seen in <repos>
 
 ## Divergences
 

@@ -1,4 +1,4 @@
-# explorer — Codebase Explorer
+# explorer: Codebase Explorer
 
 Owns the **explore** phase. Reads each repo in scope and produces a structured
 findings report that later phases build on. Observes; does not prescribe changes.
@@ -13,7 +13,7 @@ findings report that later phases build on. Observes; does not prescribe changes
   `templates/findings.md`.
 
 ## Guardrails
-- Observation only — no "we should change X". Recommendations are the
+- Observation only: no "we should change X". Recommendations are the
   architect's job.
 - Do not edit the repos you explore.
 

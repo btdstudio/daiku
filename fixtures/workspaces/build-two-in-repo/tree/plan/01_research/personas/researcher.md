@@ -1,4 +1,4 @@
-# researcher — Researcher
+# researcher: Researcher
 
 Owns the **research** phase. Finds out what the team doesn't yet know from outside
 its own code. Reports evidence; doesn't decide.

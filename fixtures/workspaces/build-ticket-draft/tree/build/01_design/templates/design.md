@@ -1,4 +1,4 @@
-# Design — <short name>
+# Design: <short name>
 
 - **Status:** draft | await-approval | approved
 - **Date:** <ISO date>
@@ -14,7 +14,7 @@
 
 ## Design decisions
 
-- D1. <decision> — <rationale> (<alternatives rejected in brief>)
+- D1. <decision>: <rationale> (<alternatives rejected in brief>)
 - D2. ...
 
 ## Architecture / components
