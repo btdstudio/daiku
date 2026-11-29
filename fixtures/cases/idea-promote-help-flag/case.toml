@@ -6,5 +6,6 @@ stdout = '''
 usage: daiku idea promote <id> --title <t> [--repo <name|path>]... [--rev <r>]
 
 start a plan change from an idea
+
 Its intake is the idea's summary. An idea can be promoted more than once.
 '''

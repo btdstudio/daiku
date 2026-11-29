@@ -6,6 +6,7 @@ stdout = '''
 usage: daiku references check
 
 warn about unindexed files and bad index entries
+
 Warns about files in references/ that index.md doesn't list, and entries that
 lack a file or a field.
 '''

@@ -6,5 +6,6 @@ stdout = '''
 usage: daiku tickets unfreeze <id> --reason <r>
 
 clear a ticket's freeze
+
 The next sync updates it.
 '''

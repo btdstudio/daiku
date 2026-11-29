@@ -152,7 +152,7 @@ pub const COMMANDS: &[Command] = &[
         path: &["tickets", "list"],
         synopsis: "daiku tickets list",
         summary: "list every ticket with its fields, from every plan and the inbox",
-        notes: "  --json   the same, as JSON (the app uses it)\n",
+        notes: "",
     },
     Command {
         path: &["tickets", "order"],
@@ -260,7 +260,7 @@ pub const COMMANDS: &[Command] = &[
         path: &["repo", "archive"],
         synopsis: "daiku repo archive <name> [--reason <r>]",
         summary: "mark a repo archived: no clones, no new builds",
-        notes: "Kept for its history, but not cloned and given no new builds.\n",
+        notes: "Kept for its history.\n",
     },
     Command {
         path: &["repo", "unarchive"],
@@ -302,7 +302,7 @@ pub const COMMANDS: &[Command] = &[
         path: &["help"],
         synopsis: "daiku help [<command> [<verb>]]",
         summary: "this help, or one command's",
-        notes: "daiku <command> --help (or -h) prints the same page.\n",
+        notes: "",
     },
 ];
 
@@ -328,12 +328,22 @@ impl Command {
     }
 }
 
+/// The paragraph that ends `daiku help`. The commands it lists are the ones
+/// `json::run` handles; keep them in step.
+const CLOSING: &str = "\n\
+daiku <command> [<verb>] --help (or -h) prints one command's page, with its\n\
+notes. Read commands accept --json and print JSON instead of text: version,\n\
+settings, artifacts, next, status, env, repo list, tickets check, status, list\n\
+and order, references check, source and adr list and show, and idea list and\n\
+show. switch takes it with --all, and pr with --template.\n";
+
 /// The full usage, as `daiku help` prints it.
 pub fn usage() -> String {
-    let mut out = String::from("daiku — folder-driven planning workspace\n\nUsage:\n");
+    let mut out = String::from("daiku (folder-driven planning workspace)\n\nUsage:\n");
     for c in COMMANDS {
         out.push_str(&c.listing());
     }
+    out.push_str(CLOSING);
     out
 }
 
@@ -370,7 +380,10 @@ pub fn help_text(path: &[&str]) -> String {
     let mut text = usage_text(path);
     let cmds = group(path);
     if cmds.len() == 1 && cmds[0].is(path) {
-        text.push_str(&format!("\n{}\n{}", cmds[0].summary, cmds[0].notes));
+        text.push_str(&format!("\n{}\n", cmds[0].summary));
+        if !cmds[0].notes.is_empty() {
+            text.push_str(&format!("\n{}", cmds[0].notes));
+        }
     }
     text
 }
@@ -508,12 +521,8 @@ mod tests {
                 &["references", "check"],
                 &["unindexed files", "entries that\nlack a file or a field"],
             ),
-            (
-                &["repo", "archive"],
-                &["Kept for its history", "not cloned", "no new builds"],
-            ),
+            (&["repo", "archive"], &["Kept for its history"]),
             (&["env"], &["--add-dir <path> for each repo"]),
-            (&["help"], &["daiku <command> --help (or -h)"]),
             (
                 &["change", "new"],
                 &["create a plan change", "Creates plan/ the first time."],
@@ -526,7 +535,6 @@ mod tests {
                     "Errors (\u{2717}) exit 1;\nwarnings (!) don't.",
                 ],
             ),
-            (&["tickets", "list"], &["--json"]),
             (&["tickets", "ready"], &["All or none"]),
             (
                 &["tickets", "mark-published"],
@@ -574,6 +582,7 @@ mod tests {
                 ],
             ),
         ];
+        assert!(usage().contains("--help (or -h)"));
         for (path, phrases) in rows {
             let page = help_text(path);
             for phrase in *phrases {
@@ -603,7 +612,7 @@ mod tests {
         assert_eq!(run(&["help"]).1, usage());
         assert_eq!(
             run(&["gate", "--help"]).1,
-            "usage: daiku gate <phase> <status> [--reason <r>] [--force]\n\nadvance the active change's gate\nEarlier phases must be approved, skipped or complete.\n\n  --reason   why; required for skipped\n  --force    override the order check (logged); only when a human says so\n"
+            "usage: daiku gate <phase> <status> [--reason <r>] [--force]\n\nadvance the active change's gate\n\nEarlier phases must be approved, skipped or complete.\n\n  --reason   why; required for skipped\n  --force    override the order check (logged); only when a human says so\n"
         );
         assert!(
             run(&["help", "tickets"])
@@ -623,12 +632,51 @@ mod tests {
         assert_eq!(run(&["bogus", "--help"]).0, None);
         let (code, out, err) = run(&["help", "bogus"]);
         assert_eq!((code, out.as_str()), (Some(1), ""));
-        assert!(err.starts_with("daiku: unknown command \"bogus\"\ndaiku — "));
+        assert!(err.starts_with(
+            "daiku: unknown command \"bogus\"\ndaiku (folder-driven planning workspace)"
+        ));
         assert_eq!(run(&["--", "--help"]).0, None);
         assert_eq!(
             run(&["tickets", "ready", "S-1", "-h"]).1,
             help_text(&["tickets", "ready"])
         );
+    }
+
+    #[test]
+    fn json_note() {
+        let page = usage();
+        assert!(page.ends_with(CLOSING));
+        for name in [
+            "version",
+            "settings",
+            "artifacts",
+            "next",
+            "status",
+            "env",
+            "repo list",
+            "tickets check",
+            "list",
+            "order",
+            "references check",
+            "source",
+            "adr",
+            "idea",
+            "switch",
+            "--all",
+            "pr",
+            "--template",
+        ] {
+            assert!(page.contains(name), "help page lacks {name}");
+        }
+        assert!(!help_text(&["tickets", "list"]).contains("--json"));
+    }
+
+    #[test]
+    fn no_em_dash_in_help() {
+        assert!(!usage().contains('\u{2014}'));
+        for c in COMMANDS {
+            assert!(!help_text(c.path).contains('\u{2014}'), "{:?}", c.path);
+        }
     }
 
     #[test]

@@ -6,6 +6,7 @@ stdout = '''
 usage: daiku pr [--template | --body-file <path>] [title]
 
 open a pull request from the active build's repo, linking its ticket
+
   --template   print the pull request template, with the links in place, and open nothing
   --body-file  use the text in <path> as the body; the links block is refreshed or added
 
