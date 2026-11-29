@@ -4,6 +4,43 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.9.0
+
+A shorter AGENTS.md, and three new read commands.
+
+- **AGENTS.md no longer carries the command tables.** The `## Commands`,
+  `## Plan commands` and `## Build commands` sections are gone, so a workspace with
+  every room loads about 6 KB (some 1,500 tokens) less each session. A new first
+  bullet in `## Workflow rules` points to `daiku help` and keeps the rules the
+  tables' prose held. `daiku update` removes the old sections from an existing
+  workspace and keeps your own sections.
+- **`--help` carries what the tables said.** Each command's page has notes: `gate`'s
+  order rule and `--force`, `reopen`'s repo lock, what `pr` links and warns about,
+  `tickets mark-published`'s checks, and more. A blank line separates a page's
+  summary from its notes. `daiku help` ends with a paragraph naming the read
+  commands that accept `--json`. `repo` has a page per verb
+  (`daiku help repo archive`), and every summary in the listing lines up.
+- **No em-dashes in the help text or AGENTS.md.** `daiku update` brings the new text
+  into an existing workspace; your title line and `## Tech stack & standards` stay as
+  you wrote them.
+- **`daiku artifacts <change>`** lists a change's files by phase, for a plan or a
+  build.
+- **`daiku tickets list`** lists every ticket, from every plan and the inbox, with its
+  status, repo and title.
+- **`daiku next`** lists what is waiting on you: gates to approve, phases to start
+  and tickets ready to build.
+- **`daiku status --json` gains `planPhases`** (the plan loop's phases, in order) and
+  **`closedBuilds`** (closed build changes). The text output doesn't change. The three
+  new commands take `--json` too.
+- **Repo names Windows can't use as folders are refused:** reserved device names such
+  as `con`, `nul` and `com1`, and a trailing `.`. `repo add` refuses them, and a
+  `STATE.json` that names one can't make a build folder.
+- **`daiku pr` reads at most 64 KB of a repo's PR template**, from the path it
+  checked.
+
+The desktop app's phase one is in `app/` (macOS, built from source). It isn't part of
+this release.
+
 ## 0.8.0
 
 A pull request template for `daiku pr`.
