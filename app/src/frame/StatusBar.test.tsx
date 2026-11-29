@@ -7,6 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
 import { build, status, ticket } from "@/board/fixtures";
+import { FailureError } from "@/data/envelope";
 import { makeQueryClient } from "@/data/queryClient";
 import type { NextItem } from "@/generated/NextItem";
 import { StatusBar } from "./StatusBar";
@@ -103,14 +104,14 @@ describe("StatusBar", () => {
         name="ws"
         tab="build"
         warnings={["a long warning that should truncate before it hides the failure"]}
-        error={new Error("Io: disk went away")}
+        error={new FailureError({ schema: 1, error: { kind: "Io", message: "disk went away" } })}
         nudge="Next: N-1 is a draft."
         onNudge={onNudge}
       />,
     );
     const feedback = container.querySelector('[data-slot="feedback"]') as HTMLElement;
     expect(feedback.textContent).toBe(
-      "Error: Io: disk went away · a long warning that should truncate before it hides the failure",
+      "Io: disk went away · a long warning that should truncate before it hides the failure",
     );
     expect(feedback.className).toContain("truncate");
     expect((container.querySelector("footer") as HTMLElement).className).toContain("h-[30px]");
@@ -288,5 +289,55 @@ describe("useNudge warnings and errors", () => {
     await client.invalidateQueries({ queryKey: ["/w", "next"] });
     await waitFor(() => expect(result.current.error).toBeNull());
     expect(result.current.text).toBe("Next: N-0020 is a draft. Start its build when you're ready.");
+  });
+
+  describe("through the status bar", () => {
+    const FAILED = "Io: disk went away";
+
+    function Harness() {
+      const nudge = useNudge("/w", "wide");
+      return (
+        <StatusBar
+          fold="wide"
+          name="ws"
+          tab="build"
+          error={nudge.error}
+          warnings={nudge.warnings}
+          nudge={nudge.text}
+          onNudge={() => {}}
+        />
+      );
+    }
+
+    function renderBar() {
+      const client = makeQueryClient();
+      const view = render(
+        <QueryClientProvider client={client}>
+          <Harness />
+        </QueryClientProvider>,
+      );
+      return { client, ...view };
+    }
+
+    const feedback = (c: HTMLElement) => c.querySelector('[data-slot="feedback"]') as HTMLElement | null;
+
+    it("keeps the nudge and shows the failure text when a later next read fails", async () => {
+      serve({ ok: true, data: { items: [item] } });
+      const { client, container } = renderBar();
+      const nudgeName = "Next: N-0020 is a draft. Start its build when you're ready.";
+      await screen.findByRole("button", { name: nudgeName });
+
+      serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
+      await client.invalidateQueries({ queryKey: ["/w", "next"] });
+      await waitFor(() => expect(feedback(container)?.textContent).toBe(FAILED));
+      expect(screen.getByRole("button", { name: nudgeName })).toBeTruthy();
+    });
+
+    it("shows the failure text and no nudge when next never loaded", async () => {
+      serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
+      const { container } = renderBar();
+      await waitFor(() => expect(feedback(container)?.textContent).toBe(FAILED));
+      expect(screen.queryByRole("button")).toBeNull();
+    });
   });
 });
