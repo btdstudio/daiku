@@ -4,6 +4,23 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.9.1
+
+No em-dashes in the scaffold or in daiku's messages.
+
+- **Messages read "problem; remedy".** For example, `daiku: no active change; run
+  `daiku switch <change>` first`. Each message keeps its prefix and its remedy;
+  only the em-dash before the remedy became a semicolon. **A script that matches
+  the old message text needs updating.** `daiku idea list` shows a parked or
+  dropped idea's reason in parentheses: `3 [parked] Title (reason: why)`.
+- **The scaffold's prose has no em-dashes.** Room and persona titles and the
+  "term: description" lists take a colon; other sentences are rewritten.
+  `daiku update` brings the new text into an existing workspace's files that you
+  haven't edited, and skips the ones you have.
+- **Formats daiku reads are unchanged.** The em-dash before a spec requirement's
+  priority (`**must**`), in a spec's and an ADR's title, and in a references index
+  entry stays, so existing files parse as before.
+
 ## 0.9.0
 
 A shorter AGENTS.md, and three new read commands.
