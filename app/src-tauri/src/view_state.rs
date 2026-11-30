@@ -109,6 +109,9 @@ pub fn probe(root: &str) -> WorkspaceRef {
 
 /// The most a load waits for the probes, in all. A root that misses it stays held.
 const PROBE_DEADLINE: Duration = Duration::from_millis(500);
+/// The most probes in flight at once. A launch can probe every saved root, with room to spare.
+const PROBE_LIMIT: usize = OPEN_CAP + RECENTS_CAP + 22;
+const _: () = assert!(PROBE_LIMIT > OPEN_CAP + RECENTS_CAP);
 
 /// The outcome of probing one root within the deadline.
 #[derive(Debug)]
@@ -148,9 +151,10 @@ pub struct ViewStateStore {
     /// Saved roots whose probe hasn't settled. They stay in the stored state, but
     /// the page never sees them and no command reads them (N-0026).
     held: Mutex<Vec<String>>,
-    /// Roots with a probe in flight: at most one probe per root.
+    /// Roots with a probe in flight: at most one probe per root, at most `limit` in all.
     probing: Arc<Mutex<Vec<String>>>,
     deadline: Duration,
+    limit: usize,
 }
 
 fn dedupe(roots: Vec<String>) -> Vec<String> {
@@ -179,6 +183,7 @@ impl ViewStateStore {
             held: Mutex::new(Vec::new()),
             probing: Arc::new(Mutex::new(Vec::new())),
             deadline: PROBE_DEADLINE,
+            limit: PROBE_LIMIT,
         }
     }
 
@@ -208,12 +213,19 @@ impl ViewStateStore {
             held: Mutex::new(held),
             probing: Arc::new(Mutex::new(Vec::new())),
             deadline: PROBE_DEADLINE,
+            limit: PROBE_LIMIT,
         }
     }
 
     #[cfg(test)]
     fn with_deadline(mut self, deadline: Duration) -> ViewStateStore {
         self.deadline = deadline;
+        self
+    }
+
+    #[cfg(test)]
+    fn with_limit(mut self, limit: usize) -> ViewStateStore {
+        self.limit = limit;
         self
     }
 
@@ -250,15 +262,17 @@ impl ViewStateStore {
     }
 
     /// Probes each root on its own thread and waits for all of them until one
-    /// shared deadline. A root already being probed isn't probed again. A late
-    /// result is thrown away, so a probe can't add trust after the deadline.
+    /// shared deadline. A root already being probed isn't probed again, and a root
+    /// past the `limit` in flight isn't probed at all: it's `Pending`, in list
+    /// order. A late result is thrown away, so a probe can't add trust after the
+    /// deadline.
     fn probe_bounded(&self, roots: &[String], probe: Probe) -> Vec<Settled> {
         let (tx, rx) = mpsc::channel::<WorkspaceRef>();
         let mut started = 0;
         for root in roots {
             {
                 let mut set = locked(&self.probing);
-                if set.contains(root) {
+                if set.contains(root) || set.len() >= self.limit {
                     continue;
                 }
                 set.push(root.clone());
@@ -283,7 +297,7 @@ impl ViewStateStore {
         drop(tx);
         let end = Instant::now() + self.deadline;
         let mut found: Vec<WorkspaceRef> = Vec::new();
-        // A root skipped as already probing, or whose spawn failed, gets no result.
+        // A root skipped (already probing, or past the limit) or whose spawn failed gets no result.
         for _ in 0..started {
             match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
                 Ok(r) => found.push(r),
@@ -300,7 +314,8 @@ impl ViewStateStore {
     }
 
     /// Probes one root through the same guard and deadline.
-    /// `Err("still checking ...")` if it's already being probed or misses the deadline.
+    /// `Err("still checking ...")` if it's already being probed, the limit is reached
+    /// or it misses the deadline.
     pub fn probe_one(&self, root: &str) -> Result<WorkspaceRef, String> {
         self.probe_one_with(root, Arc::new(probe))
     }
@@ -893,6 +908,31 @@ mod tests {
         (f, gate, calls)
     }
 
+    type Gate = Arc<(Mutex<bool>, std::sync::Condvar)>;
+
+    /// A probe that blocks every call on a gate until `release`, safe for many
+    /// waiting threads. Records the roots it was called for, in call order.
+    fn gated() -> (Probe, Gate, Arc<Mutex<Vec<String>>>) {
+        let gate: Gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+        let called = Arc::new(Mutex::new(Vec::new()));
+        let (g, c) = (Arc::clone(&gate), Arc::clone(&called));
+        let f: Probe = Arc::new(move |r: &str| {
+            locked(&c).push(r.to_string());
+            let mut open = locked(&g.0);
+            while !*open {
+                open = g.1.wait(open).unwrap_or_else(|e| e.into_inner());
+            }
+            drop(open);
+            probe(r)
+        });
+        (f, gate, called)
+    }
+
+    fn release(gate: &Gate) {
+        *locked(&gate.0) = true;
+        gate.1.notify_all();
+    }
+
     /// Waits until `probing` is empty, so no probe thread outlives the test.
     fn drained(store: &ViewStateStore) {
         let end = Instant::now() + Duration::from_secs(5);
@@ -1019,6 +1059,72 @@ mod tests {
         let store = ViewStateStore::load(cfg.path()).with_deadline(Duration::from_millis(100));
         let f: Probe = Arc::new(|_| panic!("probe failed"));
         assert!(store.probe_one_with("/x", f).is_err());
+        drained(&store);
+    }
+
+    #[test]
+    fn a_probe_past_the_limit_isnt_started() {
+        let cfg = TempDir::new().unwrap();
+        let store = ViewStateStore::load(cfg.path())
+            .with_deadline(Duration::from_millis(50))
+            .with_limit(2);
+        let (f, gate, called) = gated();
+        assert!(store.probe_one_with("/x/1", Arc::clone(&f)).is_err());
+        assert!(store.probe_one_with("/x/2", Arc::clone(&f)).is_err());
+        let err = store.probe_one_with("/x/3", Arc::clone(&f)).unwrap_err();
+        assert!(err.starts_with("still checking "));
+        assert_eq!(locked(&called).len(), 2);
+        assert_eq!(locked(&store.probing).len(), 2);
+        release(&gate);
+        drained(&store);
+    }
+
+    #[test]
+    fn roots_past_the_limit_stay_held_and_arent_retried() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let roots: Vec<String> = ["a", "b", "c"]
+            .iter()
+            .map(|n| workspace(ws.path(), n))
+            .collect();
+        let store = stored(cfg.path(), &[&roots[0], &roots[1], &roots[2]], &[]).with_limit(2);
+        let (f, gate, called) = gated();
+        let (state, refs) = store.load_reply_with(Arc::clone(&f));
+        // AC1a: the first two in list order got the slots.
+        let mut got = locked(&called).clone();
+        got.sort();
+        assert_eq!(got, roots[..2].to_vec());
+        assert!(refs.is_empty() && state.open.is_empty());
+        for r in &roots {
+            assert!(locked(&store.held).contains(r));
+            assert!(!store.allows(r));
+        }
+        release(&gate);
+        drained(&store);
+        // AC1b: the refused root isn't retried, and none of them gained trust.
+        assert_eq!(locked(&called).len(), 2);
+        assert!(locked(&store.held).contains(&roots[2]));
+        assert!(!store.allows(&roots[2]));
+    }
+
+    #[test]
+    fn a_full_launch_probes_every_saved_root_at_the_real_limit() {
+        let cfg = TempDir::new().unwrap();
+        let open: Vec<String> = (0..OPEN_CAP).map(|i| format!("/o/{i}")).collect();
+        let recents: Vec<String> = (0..RECENTS_CAP).map(|i| format!("/r/{i}")).collect();
+        let store = stored(
+            cfg.path(),
+            &open.iter().collect::<Vec<_>>(),
+            &recents.iter().collect::<Vec<_>>(),
+        );
+        let (f, gate, called) = gated();
+        let t = Instant::now();
+        store.load_reply_with(f);
+        let took = t.elapsed();
+        assert!(took < Duration::from_millis(300 + 250), "took {took:?}");
+        assert_eq!(locked(&called).len(), OPEN_CAP + RECENTS_CAP);
+        assert_eq!(locked(&store.held).len(), OPEN_CAP + RECENTS_CAP);
+        release(&gate);
         drained(&store);
     }
 }
