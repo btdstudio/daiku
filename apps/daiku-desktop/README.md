@@ -71,7 +71,7 @@ workspace and changes only a copy of it.
 
 - Each cold-start run is capped at 10 s.
 - A run fails with a message if no frame paints (display asleep or locked): `ready <ms> timer`, or no `ready`.
-- `scripts/cold-start.test.sh` checks the script's failure paths.
+- `scripts/cold-start.test.sh` checks the script's failure paths. The App workflow runs it.
 
 The production watcher's figure (S-0019 AC1: `daiku gate` to the visible update,
 target 1 s) is **unverified** as of 2026-11-24: it needs a release `.app` with a
