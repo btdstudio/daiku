@@ -34,37 +34,32 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo build --workspace
       - run: cargo test --workspace
-
-  # Checks the Rust daiku against every golden fixture case and every --json case,
-  # on all three OSes, and that every command and verb in fixtures/usage.txt has a
-  # case.
-  rust-fixtures:
-    name: rust-fixtures (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
-    defaults:
-      run:
+      # Checks the Rust daiku against every golden fixture case and every --json case,
+      # and that every command and verb in fixtures/usage.txt has a case. These share
+      # the OS job to save macOS runners, and still run after an earlier step fails.
+      - name: build the CLI and fixtures binaries
+        id: bins
+        if: ${{ !cancelled() }}
         shell: bash
-    steps:
-      - uses: actions/checkout@v6
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build -p daiku-cli -p daiku-fixtures
+        run: cargo build -p daiku-cli -p daiku-fixtures
       - name: check the cases against the Rust daiku
+        if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
+        shell: bash
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           target/debug/daiku-fixtures$exe check --bin "target/debug/daiku$exe"
       # The --json cases: fixtures/json-cases/README.md
       - name: check the --json cases against the Rust daiku
+        if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
+        shell: bash
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           target/debug/daiku-fixtures$exe check --bin "target/debug/daiku$exe" --cases fixtures/json-cases
       - name: every command and verb has a case
+        if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
+        shell: bash
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
