@@ -5,6 +5,7 @@
 #
 # Reads the workspace; every `daiku gate` runs on a temporary copy of it.
 # Needs `daiku` on PATH (or DAIKU_BIN). Takes a few minutes: it builds the app twice.
+# Each cold-start run is capped at 10 s and fails with a message (cold-start.sh).
 set -euo pipefail
 
 if [ $# -ne 1 ] || [ ! -d "$1/.daiku" ]; then
@@ -35,8 +36,7 @@ echo "== cold start ($cold_runs runs) =="
 cold=()
 for i in $(seq "$cold_runs"); do
   t0=$(now_ms)
-  line=$(DAIKU_APP_MEASURE_ROOT="$workspace" perl -e 'alarm 60; exec @ARGV' "$binary" | grep -m1 '^ready ')
-  t1=${line#ready }
+  t1=$("$app_dir/scripts/cold-start.sh" "$binary" "$workspace" "$i") || exit 1
   cold+=("$((t1 - t0))")
   echo "run $i: $((t1 - t0)) ms"
   sleep 1

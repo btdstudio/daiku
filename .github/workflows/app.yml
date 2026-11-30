@@ -54,5 +54,7 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --features measure -- -D warnings
           cargo test
+          cargo test --features measure
           cargo build

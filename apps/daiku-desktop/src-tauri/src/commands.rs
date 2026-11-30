@@ -271,20 +271,111 @@ pub fn measure_root() -> Option<String> {
     }
 }
 
-/// Called once the first `status` data is on screen: prints `ready <epoch-ms>` and
-/// exits. Only in a `measure` build.
+/// How long after the first `status` data the app waits for a painted frame before
+/// it reports `ready ... timer`. `scripts/cold-start.sh` caps a run at 10 s: keep
+/// that cap well above this plus start-up (N-0032).
 #[cfg(feature = "measure")]
-#[tauri::command]
-pub fn measure_ready() {
+const MEASURE_FALLBACK: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Set by whichever of ready or failed finishes the run first.
+#[cfg(feature = "measure")]
+static FINISHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `ready <epoch-ms> <source>`, where `source` is `raf` or `timer`.
+#[cfg(feature = "measure")]
+fn ready_line(ms: u128, source: &str) -> String {
+    format!("ready {ms} {source}")
+}
+
+/// True for the first caller on `flag` only.
+#[cfg(feature = "measure")]
+fn claim(flag: &std::sync::atomic::AtomicBool) -> bool {
+    !flag.swap(true, std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The stderr line for a failed ready. `reason` comes from the page, so it is escaped.
+#[cfg(feature = "measure")]
+fn failed_line(reason: &str) -> String {
+    format!("measure: {}", envelope::shown(reason))
+}
+
+/// Prints the ready line and exits, unless the run already finished.
+#[cfg(feature = "measure")]
+fn finish(source: &str) {
     use std::io::Write;
+    if !claim(&FINISHED) {
+        return;
+    }
     let ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let mut out = std::io::stdout();
-    let _ = writeln!(out, "ready {ms}");
+    let _ = writeln!(out, "{}", ready_line(ms, source));
     let _ = out.flush();
     std::process::exit(0);
+}
+
+/// Called once a painted frame shows the workspace: prints `ready <epoch-ms> raf` and
+/// exits. Only in a `measure` build.
+#[cfg(feature = "measure")]
+#[tauri::command]
+pub fn measure_ready() {
+    finish("raf");
+}
+
+/// Called when the first `status` data is on screen: starts the fallback. If no frame
+/// paints within `MEASURE_FALLBACK`, prints `ready <epoch-ms> timer` and exits. It runs
+/// in Rust because the webview may throttle page timers when the window can't paint.
+/// Only in a `measure` build.
+#[cfg(feature = "measure")]
+#[tauri::command]
+pub fn measure_shown() {
+    std::thread::spawn(|| {
+        std::thread::sleep(MEASURE_FALLBACK);
+        finish("timer");
+    });
+}
+
+/// Called when the page can't signal ready: writes the reason to stderr and exits 1.
+/// Only in a `measure` build.
+#[cfg(feature = "measure")]
+#[tauri::command]
+pub fn measure_failed(reason: String) {
+    use std::io::Write;
+    if !claim(&FINISHED) {
+        return;
+    }
+    let mut err = std::io::stderr();
+    let _ = writeln!(err, "{}", failed_line(&reason));
+    let _ = err.flush();
+    std::process::exit(1);
+}
+
+#[cfg(all(test, feature = "measure"))]
+mod measure_tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn ready_line_names_the_source() {
+        assert_eq!(ready_line(42, "raf"), "ready 42 raf");
+        assert_eq!(ready_line(42, "timer"), "ready 42 timer");
+    }
+
+    #[test]
+    fn claim_succeeds_once() {
+        let flag = AtomicBool::new(false);
+        assert!(claim(&flag));
+        assert!(!claim(&flag));
+    }
+
+    #[test]
+    fn failed_line_escapes_control_characters() {
+        let line = failed_line("bad\u{1b}[31m");
+        assert!(line.starts_with("measure: "));
+        assert!(!line.contains('\u{1b}'));
+    }
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ import { queryClient } from "@/data/queryClient";
 import { Frame } from "@/frame/Frame";
 import { openRoot } from "@/frame/openWorkspace";
 import { useViewState } from "@/frame/viewState";
+import { signalReady } from "@/measure";
 
 export default function App() {
   // A measure build names its workspace; any other build returns null (design D7).
@@ -33,9 +34,7 @@ function Window({ measureRoot }: { measureRoot: string | null }) {
   // In measure mode, report once the frame has rendered with the workspace.
   useEffect(() => {
     if (!measureRoot || !shown) return;
-    requestAnimationFrame(() => {
-      invoke("measure_ready").catch(() => {});
-    });
+    return signalReady(invoke, requestAnimationFrame, cancelAnimationFrame);
   }, [measureRoot, shown]);
 
   if (!ready) return null;

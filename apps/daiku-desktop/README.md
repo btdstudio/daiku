@@ -58,7 +58,7 @@ A median worse than twice its target is called out here.
 
 | What | Method | Machine | Date | Result | Target |
 |---|---|---|---|---|---|
-| Cold start (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready` once the first `status` data is rendered, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 551, 344, 333, 334, 349 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 344 ms | 2 s |
+| Cold start (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready <ms> raf` once the first `status` data is rendered in a painted frame, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 551, 344, 333, 334, 349 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 344 ms | 2 s |
 | Watcher delay (median of 10) | `src-tauri/examples/watch_probe.rs` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from just before the command runs to the probe's `event` line. Runs: 25, 19, 17, 18, 20, 20, 20, 20, 17, 17 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 19 ms | 1 s |
 | `.app` size | `du -sk` of `daiku.app`: default build 15828 KB, measure build 15824 KB | macOS 27.2.1, Apple M4 | 2026-11-28 | 15.5 MB | none |
 
@@ -68,6 +68,10 @@ debounce on top. The bundle includes every subset of the Inter and JetBrains Mon
 
 To measure again: `npm run measure -- <path to a daiku workspace>`. It reads that
 workspace and changes only a copy of it.
+
+- Each cold-start run is capped at 10 s.
+- A run fails with a message if no frame paints (display asleep or locked): `ready <ms> timer`, or no `ready`.
+- `scripts/cold-start.test.sh` checks the script's failure paths.
 
 The production watcher's figure (S-0019 AC1: `daiku gate` to the visible update,
 target 1 s) is **unverified** as of 2026-11-24: it needs a release `.app` with a
