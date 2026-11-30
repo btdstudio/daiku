@@ -84,6 +84,8 @@ pub fn run() {
         commands::read_ticket,
         commands::measure_root,
         commands::measure_ready,
+        commands::measure_shown,
+        commands::measure_failed,
         commands::view_state_load,
         commands::view_state_save,
         commands::probe_workspace,
