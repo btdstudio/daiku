@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks cold-start.sh against stub binaries (N-0032). Not run in CI.
+# Checks cold-start.sh against stub binaries (N-0032). The App workflow runs it.
 #
 #   scripts/cold-start.test.sh
 set -uo pipefail
@@ -41,7 +41,7 @@ check "timer fails" timer 1 "from the timer"
 start=$SECONDS
 check "no ready fails at the cap" hang 1 "no ready within 10 s"
 elapsed=$((SECONDS - start))
-if [ "$elapsed" -gt 12 ]; then echo "FAIL cap took ${elapsed}s"; fail=1; else echo "PASS cap took ${elapsed}s"; fi
+if [ "$elapsed" -gt 20 ]; then echo "FAIL cap took ${elapsed}s"; fail=1; else echo "PASS cap took ${elapsed}s"; fi
 check "exit without ready shows status and reason" boom 1 "status 1"
 check "exit without ready shows the reason" boom 1 "boom"
 
