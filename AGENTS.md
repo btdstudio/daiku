@@ -7,7 +7,7 @@ against Go, and its behaviour may differ from Go's. Read this before changing co
 ## Layout
 
 - `crates/daiku-core` — library. All daiku behaviour lives here.
-- `crates/daiku-cli` — the `daiku` binary: parses arguments, calls core, prints.
+- `apps/daiku-cli` — the `daiku` binary: parses arguments, calls core, prints.
 - `crates/daiku-fixtures` — the golden fixture runner (`publish = false`).
 - `fixtures/cases/` — fixture cases, first captured from the Go CLI at `5aa7a78`
   (`v0.2.0`), now daiku's expected behaviour.

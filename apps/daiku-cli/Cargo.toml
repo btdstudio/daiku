@@ -12,4 +12,4 @@ name = "daiku"
 path = "src/main.rs"
 
 [dependencies]
-daiku-core = { path = "../daiku-core" }
+daiku-core = { path = "../../crates/daiku-core" }
