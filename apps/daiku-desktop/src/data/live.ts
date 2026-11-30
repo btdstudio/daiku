@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
 import type { Changed } from "@/generated/Changed";
 
-/** The event one root's watcher emits (`app/src-tauri/src/watch.rs`). */
+/** The event one root's watcher emits (`apps/daiku-desktop/src-tauri/src/watch.rs`). */
 const EVENT = "workspace-changed";
 
 /** What a changed path means for the views, as the watcher sends it: the root that

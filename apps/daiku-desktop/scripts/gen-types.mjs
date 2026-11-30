@@ -1,4 +1,4 @@
-// Generates app/src/generated/<Name>.ts from every docs/json-schema/<Name>.json.
+// Generates apps/daiku-desktop/src/generated/<Name>.ts from every docs/json-schema/<Name>.json.
 // Deterministic: sorted, fixed banner, no timestamp. Run: npm run gen:types
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { compileFromFile } from "json-schema-to-typescript";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const schemaDir = path.resolve(here, "../../docs/json-schema");
+const schemaDir = path.resolve(here, "../../../docs/json-schema");
 const outDir = path.resolve(here, "../src/generated");
 
 const schemas = (await readdir(schemaDir)).filter((f) => f.endsWith(".json")).sort();
