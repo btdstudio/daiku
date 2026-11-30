@@ -64,12 +64,12 @@ jobs:
             v[0-9]*) echo "Checking release $TAG for ${{ matrix.target }}" ;;
             *) echo "::error::'$TAG' isn't a release tag"; exit 1 ;;
           esac
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           # The job runs the downloaded binary, so nothing here should leave a credential
           # on disk for it to find.
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
       - name: Download the archive and its checksum
