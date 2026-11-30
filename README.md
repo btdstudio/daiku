@@ -1,13 +1,13 @@
-# daiku (大工) 🪚 — plan and build in one workspace
+# daiku (大工) 🪚: plan and build in one workspace
 
 daiku scaffolds and maintains an Interpretable Context Methodology (ICM)
 workspace where software work moves through gated phases, each owned by a
 persona, with a human approving every gate. A workspace has a room for each
 kind of work, created the first time it's used:
 
-- **plan** — initiatives that take weeks, often span many repos, and need
+- **plan**: initiatives that take weeks, often span many repos, and need
   research and architecture before anyone writes code. They end in tickets.
-- **build** — one ticket in one repo, from requirements to a pull request.
+- **build**: one ticket in one repo, from requirements to a pull request.
 
 The filesystem is the architecture; no framework or runtime is required after
 scaffold.
@@ -17,7 +17,7 @@ scaffold.
 The Interpretable Context Methodology (ICM) that daiku implements is inspired
 by:
 
-- **Jake Van Clief**, **David McDermott** — ["Interpretable Context Methodology:
+- **Jake Van Clief**, **David McDermott**: ["Interpretable Context Methodology:
   Folder Structure as Agentic Architecture"](https://arxiv.org/abs/2603.16021)
 
 ## Install

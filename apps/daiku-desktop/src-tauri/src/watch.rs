@@ -33,8 +33,8 @@ const DEBOUNCE: Duration = Duration::from_millis(150);
 const IDLE: Duration = Duration::from_millis(200);
 
 /// The `workspace-changed` invalidation payload (design D4). It names the root
-/// that changed and the deduplicated classified changes, or — when
-/// `reload_all` is set — asks the frontend to refresh every query for the root.
+/// that changed and the deduplicated classified changes. When `reload_all` is
+/// set, it asks the frontend to refresh every query for the root instead.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceChanged {
@@ -151,7 +151,7 @@ fn touches_adrs(dir: &Path, rel: &Path, kind: &EventKind) -> bool {
 /// Convert one debounced batch into a payload, or `None` when there is nothing
 /// to emit (design D4).
 ///
-/// * `error` — the debouncer reported a watcher error → reload all.
+/// * `error`: the debouncer reported a watcher error → reload all.
 /// * Any event with `Flag::Rescan` → reload all (events were lost).
 /// * Any event path equal to `root` → reload all (the root itself changed).
 /// * Any event path that can't be made relative to `root` → reload all.
@@ -316,8 +316,8 @@ impl Gate {
     }
 }
 
-/// A running per-root watcher (design D2-D3). Dropping it — or calling
-/// [`Worker::stop`] — shuts its gate, so no further event for this root is
+/// A running per-root watcher (design D2-D3). Dropping it, or calling
+/// [`Worker::stop`], shuts its gate, so no further event for this root is
 /// emitted afterwards, and its thread then ends by itself. Neither waits for the
 /// thread, which may still be walking a large tree to register it.
 pub struct Worker {
@@ -484,8 +484,8 @@ impl WatchRegistry {
     }
 
     /// Reconcile the workers with `roots`, the complete desired open set. A root
-    /// starts only when `allowed` accepts it — the same open/probed-root rule the
-    /// read commands use — so no arbitrary folder is ever watched.
+    /// starts only when `allowed` accepts it (the same open/probed-root rule the
+    /// read commands use), so no arbitrary folder is ever watched.
     pub fn sync(&self, roots: &[String], allowed: impl Fn(&str) -> bool) {
         let mut want: Vec<&String> = Vec::new();
         for root in roots {
@@ -968,8 +968,8 @@ mod tests {
 
     /// Write `rel` under `root` and return the classified payload it produced,
     /// passing over reload-all ones (a starting worker sends one). The write
-    /// repeats — a change landing before the worker has registered its paths is
-    /// missed by the OS — until a payload arrives or `deadline` passes.
+    /// repeats until a payload arrives or `deadline` passes, because the OS misses
+    /// a change that lands before the worker has registered its paths.
     fn put_until(
         rx: &mpsc::Receiver<WorkspaceChanged>,
         root: &str,

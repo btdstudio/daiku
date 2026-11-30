@@ -79,7 +79,7 @@ The schema files are generated from the code, and a test keeps them current.
 | `references check` | what the check found | [`Success_ReferenceCheck.json`](json-schema/Success_ReferenceCheck.json) |
 | `env` | `{"flags": <the harness flags>}` | [`Success_EnvFlags.json`](json-schema/Success_EnvFlags.json) |
 | `version` (or `--version`, `-v`) | `{"version": "v<version>"}` for a release, or `"dev"` for a build from source | [`Success_Version.json`](json-schema/Success_Version.json) |
-| any failure | — | [`Failure.json`](json-schema/Failure.json) |
+| any failure | none | [`Failure.json`](json-schema/Failure.json) |
 
 `--json` can go anywhere among the arguments. Text that isn't valid UTF-8 in your
 files comes through as U+FFFD, since JSON strings can't hold raw bytes.
