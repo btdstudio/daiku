@@ -450,7 +450,7 @@ impl ViewStateStore {
             return;
         };
         if let Err(e) = self.try_write(path, state) {
-            eprintln!("daiku-app: couldn't write {}: {e}", path.display());
+            eprintln!("daiku-desktop: couldn't write {}: {e}", path.display());
         }
     }
 

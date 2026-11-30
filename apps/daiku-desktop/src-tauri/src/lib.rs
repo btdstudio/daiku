@@ -92,7 +92,7 @@ pub fn run() {
 
     builder
         .run(tauri::generate_context!())
-        .expect("error while running daiku-app");
+        .expect("error while running daiku-desktop");
 }
 
 #[cfg(test)]

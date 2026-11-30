@@ -71,7 +71,7 @@ pub fn not_a_ticket(path: &str) -> Value {
         "schema": 1,
         "error": {
             "kind": "NotATicket",
-            "message": format!("daiku-app: {path} isn't a ticket of this workspace"),
+            "message": format!("daiku-desktop: {path} isn't a ticket of this workspace"),
         },
     }))
 }
@@ -95,7 +95,7 @@ pub fn not_open(root: &str) -> Value {
         "schema": 1,
         "error": {
             "kind": "NotOpen",
-            "message": format!("daiku-app: won't read {root}: it isn't an open workspace"),
+            "message": format!("daiku-desktop: won't read {root}: it isn't an open workspace"),
         },
     }))
 }

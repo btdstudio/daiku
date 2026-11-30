@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    daiku_app_lib::run()
+    daiku_desktop_lib::run()
 }

@@ -672,7 +672,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "daiku-app"
+name = "daiku-core"
+version = "0.9.1"
+dependencies = [
+ "include_dir",
+ "jiff 0.2.46",
+ "regex",
+ "schemars 0.8.22",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "daiku-desktop"
 version = "0.1.0"
 dependencies = [
  "daiku-core",
@@ -685,20 +699,6 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "tempfile",
-]
-
-[[package]]
-name = "daiku-core"
-version = "0.9.1"
-dependencies = [
- "include_dir",
- "jiff 0.2.46",
- "regex",
- "schemars 0.8.22",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
 ]
 
 [[package]]
