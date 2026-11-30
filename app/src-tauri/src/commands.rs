@@ -239,18 +239,22 @@ pub fn view_state_save(store: State<ViewStateStore>, state: ViewState) {
 
 /// Is the folder at `root` a daiku workspace? Only checks for
 /// `.daiku/settings.json`; runs no process and writes nothing. A workspace is
-/// allowed for the other commands from then on (the person picked it).
+/// allowed for the other commands from then on (the person picked it). The check
+/// is bounded: a root that's still being probed, or that is slow to answer, gives
+/// `Err("still checking ...")`.
 #[tauri::command]
 pub async fn probe_workspace(app: AppHandle, root: String) -> Result<WorkspaceRef, String> {
-    let r = tauri::async_runtime::spawn_blocking(move || view_state::probe(&root))
-        .await
-        .map_err(|e| e.to_string())?;
-    if r.is_workspace
-        && let Some(store) = app.try_state::<ViewStateStore>()
-    {
-        store.allow(&r.root);
-    }
-    Ok(r)
+    tauri::async_runtime::spawn_blocking(move || match app.try_state::<ViewStateStore>() {
+        Some(store) => store.probe_one(&root).inspect(|r| {
+            if r.is_workspace {
+                store.allow(&r.root);
+            }
+        }),
+        // A store always exists in the shipped app, so this unbounded fallback isn't reached.
+        None => Ok(view_state::probe(&root)),
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// The workspace to open at start. Only a `measure` build reads one; otherwise

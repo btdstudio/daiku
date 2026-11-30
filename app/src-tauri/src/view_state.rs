@@ -4,8 +4,9 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -106,16 +107,50 @@ pub fn probe(root: &str) -> WorkspaceRef {
     }
 }
 
+/// The most a load waits for the probes, in all. A root that misses it stays held.
+const PROBE_DEADLINE: Duration = Duration::from_millis(500);
+
+/// The outcome of probing one root within the deadline.
+#[derive(Debug)]
+enum Settled {
+    Done(WorkspaceRef),
+    /// Still being probed, or the probe couldn't start.
+    Pending,
+}
+
+type Probe = Arc<dyn Fn(&str) -> WorkspaceRef + Send + Sync>;
+
+/// Frees a root's slot in `probing` when its probe thread ends, even by a panic.
+struct Slot {
+    probing: Arc<Mutex<Vec<String>>>,
+    root: String,
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut set = self.probing.lock().unwrap_or_else(|e| e.into_inner());
+        set.retain(|r| r != &self.root);
+    }
+}
+
+/// Three sets say which roots commands may read:
+/// - held: saved at load and not yet checked. Never allowed.
+/// - trusted: open roots that `load_reply` found to be workspaces.
+/// - allowed: roots the person picked this session.
 pub struct ViewStateStore {
     path: Option<PathBuf>,
     state: Mutex<ViewState>,
-    /// Roots the person opened this session, beyond the saved open set: a root
-    /// that `probe_workspace` found to be a workspace. Commands that read a
-    /// workspace accept only these and the open set (S-0020 security finding 1).
+    /// Roots the person opened this session: a root that `probe_workspace` found
+    /// to be a workspace. Always allowed (S-0020 security finding 1).
     allowed: Mutex<Vec<String>>,
-    /// Set once `load_reply` has probed the saved roots. Until then the saved open
-    /// set isn't trusted: it may name folders that are gone or aren't workspaces.
-    checked: AtomicBool,
+    /// Saved roots that a probe found to be workspaces. Allowed while still open.
+    trusted: Mutex<Vec<String>>,
+    /// Saved roots whose probe hasn't settled. They stay in the stored state, but
+    /// the page never sees them and no command reads them (N-0026).
+    held: Mutex<Vec<String>>,
+    /// Roots with a probe in flight: at most one probe per root.
+    probing: Arc<Mutex<Vec<String>>>,
+    deadline: Duration,
 }
 
 fn dedupe(roots: Vec<String>) -> Vec<String> {
@@ -128,6 +163,10 @@ fn dedupe(roots: Vec<String>) -> Vec<String> {
     seen
 }
 
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 impl ViewStateStore {
     /// An in-memory store that never reads or writes to disk (used for measure builds).
     #[allow(dead_code)]
@@ -136,13 +175,16 @@ impl ViewStateStore {
             path: None,
             state: Mutex::new(ViewState::default()),
             allowed: Mutex::new(Vec::new()),
-            checked: AtomicBool::new(true),
+            trusted: Mutex::new(Vec::new()),
+            held: Mutex::new(Vec::new()),
+            probing: Arc::new(Mutex::new(Vec::new())),
+            deadline: PROBE_DEADLINE,
         }
     }
 
     /// Reads `<dir>/view-state.json`. A missing, unreadable or unparseable file gives
     /// the defaults and is left as it is (design D4). Never writes. Does not probe
-    /// workspaces so startup is non-blocking (D4).
+    /// workspaces so startup is non-blocking (D4). Every saved root starts held.
     #[allow(dead_code)]
     pub fn load(dir: &Path) -> ViewStateStore {
         let path = dir.join(FILE);
@@ -157,105 +199,220 @@ impl ViewStateStore {
             .collect();
         let keep = state.selected.take().filter(|s| state.open.contains(s));
         state.selected = keep.or_else(|| state.open.first().cloned());
+        let held = dedupe(state.open.iter().chain(&state.recents).cloned().collect());
         ViewStateStore {
             path: Some(path),
             state: Mutex::new(state),
             allowed: Mutex::new(Vec::new()),
-            checked: AtomicBool::new(false),
+            trusted: Mutex::new(Vec::new()),
+            held: Mutex::new(held),
+            probing: Arc::new(Mutex::new(Vec::new())),
+            deadline: PROBE_DEADLINE,
         }
     }
 
-    /// The state with the roots that aren't workspaces dropped, and a ref for each
-    /// root kept (open, then recents, without repeats). Each root is probed once,
-    /// with no lock held, so call this off the main thread. Marks the saved roots as
-    /// checked.
-    pub fn load_reply(&self) -> (ViewState, Vec<WorkspaceRef>) {
-        self.load_reply_with(probe)
+    #[cfg(test)]
+    fn with_deadline(mut self, deadline: Duration) -> ViewStateStore {
+        self.deadline = deadline;
+        self
     }
 
-    fn load_reply_with(
-        &self,
-        probe: impl Fn(&str) -> WorkspaceRef,
-    ) -> (ViewState, Vec<WorkspaceRef>) {
-        let (open, recents) = {
+    /// The state the page may see, and a ref for each workspace root among the
+    /// saved roots (open, then recents, without repeats). The state leaves out the
+    /// roots that are dropped, and the ones whose probe didn't settle within the
+    /// deadline (those stay held). Probes run on their own threads, with no lock
+    /// held, so call this off the main thread.
+    pub fn load_reply(&self) -> (ViewState, Vec<WorkspaceRef>) {
+        self.load_reply_with(Arc::new(probe))
+    }
+
+    fn load_reply_with(&self, probe: Probe) -> (ViewState, Vec<WorkspaceRef>) {
+        let roots = {
             let state = self.lock();
-            (
+            dedupe(
                 dedupe(state.open.clone())
                     .into_iter()
                     .take(OPEN_CAP)
-                    .collect::<Vec<_>>(),
-                dedupe(state.recents.clone())
-                    .into_iter()
-                    .take(RECENTS_CAP)
-                    .collect::<Vec<_>>(),
+                    .chain(dedupe(state.recents.clone()).into_iter().take(RECENTS_CAP))
+                    .collect(),
             )
         };
-        let roots = dedupe(open.into_iter().chain(recents).collect());
-        let refs: Vec<WorkspaceRef> = roots.iter().map(|r| probe(r)).collect();
-        let state = self.apply(&refs);
-        (state, refs.into_iter().filter(|r| r.is_workspace).collect())
+        let settled = self.probe_bounded(&roots, probe);
+        let state = self.apply(&settled);
+        let refs = settled
+            .into_iter()
+            .filter_map(|s| match s {
+                Settled::Done(r) if r.is_workspace => Some(r),
+                _ => None,
+            })
+            .collect();
+        (self.visible(&state), refs)
     }
 
-    /// Drops the open and recent roots that `refs` says aren't workspaces, fixes the
-    /// selection and marks the store checked. It filters the state as it is now, so a
-    /// root saved since the probe (no ref) is kept.
-    fn apply(&self, refs: &[WorkspaceRef]) -> ViewState {
-        let is_workspace = |r: &String| {
-            refs.iter()
-                .find(|w| &w.root == r)
-                .is_none_or(|w| w.is_workspace)
-        };
+    /// Probes each root on its own thread and waits for all of them until one
+    /// shared deadline. A root already being probed isn't probed again. A late
+    /// result is thrown away, so a probe can't add trust after the deadline.
+    fn probe_bounded(&self, roots: &[String], probe: Probe) -> Vec<Settled> {
+        let (tx, rx) = mpsc::channel::<WorkspaceRef>();
+        let mut started = 0;
+        for root in roots {
+            {
+                let mut set = locked(&self.probing);
+                if set.contains(root) {
+                    continue;
+                }
+                set.push(root.clone());
+            }
+            let slot = Slot {
+                probing: Arc::clone(&self.probing),
+                root: root.clone(),
+            };
+            let (tx, probe) = (tx.clone(), Arc::clone(&probe));
+            let spawned = thread::Builder::new()
+                .name("daiku-probe".into())
+                .spawn(move || {
+                    let found = probe(&slot.root);
+                    drop(slot);
+                    let _ = tx.send(found);
+                });
+            // A failed spawn drops the closure, and its slot with it.
+            if spawned.is_ok() {
+                started += 1;
+            }
+        }
+        drop(tx);
+        let end = Instant::now() + self.deadline;
+        let mut found: Vec<WorkspaceRef> = Vec::new();
+        // A root skipped as already probing, or whose spawn failed, gets no result.
+        for _ in 0..started {
+            match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                Ok(r) => found.push(r),
+                Err(_) => break,
+            }
+        }
+        roots
+            .iter()
+            .map(|root| match found.iter().position(|r| &r.root == root) {
+                Some(i) => Settled::Done(found.swap_remove(i)),
+                None => Settled::Pending,
+            })
+            .collect()
+    }
+
+    /// Probes one root through the same guard and deadline.
+    /// `Err("still checking ...")` if it's already being probed or misses the deadline.
+    pub fn probe_one(&self, root: &str) -> Result<WorkspaceRef, String> {
+        self.probe_one_with(root, Arc::new(probe))
+    }
+
+    fn probe_one_with(&self, root: &str, probe: Probe) -> Result<WorkspaceRef, String> {
+        match self.probe_bounded(&[root.to_string()], probe).pop() {
+            Some(Settled::Done(r)) => Ok(r),
+            _ => Err(format!("still checking {}", shown(root))),
+        }
+    }
+
+    /// Applies the probe results to the stored state. A workspace root is trusted
+    /// if it's open, and no longer held. A root that isn't a workspace is dropped
+    /// from open, recents and held. A pending root stays held. It filters the state
+    /// as it is now, so a root saved since the probe (no result, not held) is kept.
+    /// Returns the full state, held roots included.
+    fn apply(&self, settled: &[Settled]) -> ViewState {
         let mut state = self.lock();
+        let mut held = locked(&self.held);
+        let mut trusted = locked(&self.trusted);
+        let mut dropped: Vec<&str> = Vec::new();
+        for s in settled {
+            let Settled::Done(r) = s else { continue };
+            held.retain(|h| h != &r.root);
+            if !r.is_workspace {
+                dropped.push(&r.root);
+            } else if state.open.contains(&r.root) && !trusted.contains(&r.root) {
+                trusted.push(r.root.clone());
+            }
+        }
+        let keep = |r: &String| !dropped.contains(&r.as_str());
         state.open = dedupe(std::mem::take(&mut state.open))
             .into_iter()
             .take(OPEN_CAP)
-            .filter(is_workspace)
+            .filter(keep)
             .collect();
         state.recents = dedupe(std::mem::take(&mut state.recents))
             .into_iter()
             .take(RECENTS_CAP)
-            .filter(is_workspace)
+            .filter(keep)
             .collect();
-        let keep = state.selected.take().filter(|s| state.open.contains(s));
-        state.selected = keep.or_else(|| state.open.first().cloned());
-        self.checked.store(true, Ordering::SeqCst);
+        let sel = state.selected.take().filter(|s| state.open.contains(s));
+        state.selected = sel.or_else(|| state.open.first().cloned());
         state.clone()
     }
 
+    /// `state` without the held roots, with the selection moved off a held root.
+    fn visible(&self, state: &ViewState) -> ViewState {
+        let held = locked(&self.held).clone();
+        let mut view = state.clone();
+        view.open.retain(|r| !held.contains(r));
+        view.recents.retain(|r| !held.contains(r));
+        let sel = view.selected.take().filter(|s| view.open.contains(s));
+        view.selected = sel.or_else(|| view.open.first().cloned());
+        view
+    }
+
     fn lock(&self) -> MutexGuard<'_, ViewState> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+        locked(&self.state)
     }
 
     /// Records a root the person opened this session (a probe that found a
-    /// workspace), so commands accept it before the next save lands.
+    /// workspace), so commands accept it before the next save lands. It's no
+    /// longer held.
     pub fn allow(&self, root: &str) {
-        let mut allowed = self.allowed.lock().unwrap_or_else(|e| e.into_inner());
+        locked(&self.held).retain(|r| r != root);
+        let mut allowed = locked(&self.allowed);
         if !allowed.iter().any(|r| r == root) {
             allowed.push(root.to_string());
         }
     }
 
-    /// Whether a command may read the workspace at `root`: it was opened this session,
-    /// or (once `load_reply` has checked the saved roots) it's in the open set.
+    /// Whether a command may read the workspace at `root`: it was opened this
+    /// session, or it was checked by `load_reply` and is still in the open set. A
+    /// held root is never allowed.
     pub fn allows(&self, root: &str) -> bool {
-        self.allowed
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .iter()
-            .any(|r| r == root)
-            || (self.checked.load(Ordering::SeqCst) && self.lock().open.iter().any(|r| r == root))
+        if locked(&self.allowed).iter().any(|r| r == root) {
+            return true;
+        }
+        let trusted = locked(&self.trusted).iter().any(|r| r == root);
+        trusted && self.lock().open.iter().any(|r| r == root)
     }
 
-    /// A copy of the current state.
+    /// A copy of the current state, held roots included.
     pub fn current(&self) -> ViewState {
         self.lock().clone()
     }
 
-    /// Replaces everything but the stored window size, then writes.
-    pub fn save(&self, mut view: ViewState) {
+    /// Replaces everything but the stored window size, then writes. The page can't
+    /// add trust: its open roots are kept only if allowed or trusted. Held roots
+    /// are put back, so an unchecked root isn't lost.
+    pub fn save(&self, view: ViewState) {
         let mut state = self.lock();
-        view.window = state.window;
-        *state = view;
+        let held = locked(&self.held).clone();
+        let ok =
+            |r: &String| locked(&self.allowed).contains(r) || locked(&self.trusted).contains(r);
+        let open = merge_held(
+            &state.open,
+            &held,
+            dedupe(view.open).into_iter().filter(ok).collect(),
+            OPEN_CAP,
+        );
+        let recents = merge_held(&state.recents, &held, dedupe(view.recents), RECENTS_CAP);
+        let sel = view.selected.filter(|s| open.contains(s) && ok(s));
+        let selected = sel.or_else(|| open.iter().find(|r| ok(r)).cloned());
+        *state = ViewState {
+            open,
+            recents,
+            selected,
+            window: state.window,
+            ..view
+        };
         self.write(&state);
     }
 
@@ -290,6 +447,35 @@ impl ViewStateStore {
         fs::write(&tmp, json)?;
         fs::rename(&tmp, path)
     }
+}
+
+/// Merges the page's `kept` roots with the stored list. Held roots keep their
+/// stored slots; the page's roots fill the other slots in the page's order, then
+/// the rest follow. Over `cap`, page roots are cut from the end first, so a held
+/// root is never dropped for a page root.
+fn merge_held(stored: &[String], held: &[String], kept: Vec<String>, cap: usize) -> Vec<String> {
+    let mut page = kept.into_iter().filter(|r| !held.contains(r));
+    let mut out: Vec<(String, bool)> = Vec::new();
+    for r in stored {
+        if held.contains(r) {
+            if !out.iter().any(|(o, _)| o == r) {
+                out.push((r.clone(), true));
+            }
+        } else if let Some(p) = page.next() {
+            out.push((p, false));
+        }
+    }
+    out.extend(page.map(|p| (p, false)));
+    while out.len() > cap {
+        match out.iter().rposition(|(_, h)| !h) {
+            Some(i) => out.remove(i),
+            None => {
+                out.truncate(cap);
+                break;
+            }
+        };
+    }
+    out.into_iter().map(|(r, _)| r).collect()
 }
 
 #[cfg(test)]
@@ -338,6 +524,9 @@ mod tests {
         let a = workspace(ws.path(), "a");
         let b = workspace(ws.path(), "b");
         let store = ViewStateStore::load(cfg.path());
+        // Save keeps only allowed or trusted roots (N-0026), so allow them first.
+        store.allow(&a);
+        store.allow(&b);
         store.set_window(Size {
             width: 1100.0,
             height: 700.0,
@@ -459,6 +648,7 @@ mod tests {
         let before = names(Path::new(&a));
         let before_daiku = names(&Path::new(&a).join(".daiku"));
         let store = ViewStateStore::load(cfg.path());
+        store.allow(&a); // save filters to allowed or trusted roots (N-0026)
         store.save(ViewState {
             open: vec![a.clone()],
             recents: vec![a.clone()],
@@ -486,7 +676,9 @@ mod tests {
         let mut view = store.current();
         view.open = vec![other.clone()];
         store.save(view);
-        assert!(store.allows(&other));
+        // The page can't add trust by saving (AC1).
+        assert!(!store.allows(&other));
+        assert!(!store.current().open.contains(&other));
     }
 
     #[test]
@@ -530,6 +722,7 @@ mod tests {
             width: 1000.0,
             height: 600.0,
         });
+        store.allow("/some/root"); // save filters to allowed or trusted roots (N-0026)
         store.save(ViewState {
             open: vec!["/some/root".to_string()],
             ..ViewState::default()
@@ -540,7 +733,7 @@ mod tests {
 
     #[test]
     fn load_reply_probes_each_root_once() {
-        use std::cell::Cell;
+        use std::sync::atomic::{AtomicUsize, Ordering};
         let cfg = TempDir::new().unwrap();
         let ws = TempDir::new().unwrap();
         let a = workspace(ws.path(), "a");
@@ -552,12 +745,13 @@ mod tests {
         };
         fs::write(cfg.path().join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
         let store = ViewStateStore::load(cfg.path());
-        let calls = Cell::new(0);
-        let (state, refs) = store.load_reply_with(|r| {
-            calls.set(calls.get() + 1);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let n = Arc::clone(&calls);
+        let (state, refs) = store.load_reply_with(Arc::new(move |r| {
+            n.fetch_add(1, Ordering::SeqCst);
             probe(r)
-        });
-        assert_eq!(calls.get(), 2);
+        }));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
         assert_eq!(
             refs.iter().map(|r| r.root.clone()).collect::<Vec<_>>(),
             vec![a.clone(), b.clone()]
@@ -580,7 +774,6 @@ mod tests {
         assert!(!store.allows(&ws));
         store.load_reply();
         assert!(store.allows(&ws));
-        assert!(ViewStateStore::isolated().checked.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -590,15 +783,242 @@ mod tests {
         let a = workspace(ws.path(), "a");
         let late = "/saved/after/the/probe".to_string();
         let store = ViewStateStore::load(cfg.path());
-        let refs = vec![probe(&a)];
+        let settled = vec![Settled::Done(probe(&a))];
+        // The picker allowed the late root, so save keeps it (N-0026).
+        store.allow(&a);
+        store.allow(&late);
         store.save(ViewState {
             open: vec![a.clone(), late.clone()],
             selected: Some(late.clone()),
             ..ViewState::default()
         });
-        let got = store.apply(&refs);
+        let got = store.apply(&settled);
         assert_eq!(got.open, vec![a, late.clone()]);
         assert_eq!(got.selected, Some(late));
         assert_eq!(store.current(), got);
+    }
+
+    /// A store whose saved state has `open` and `recents`,
+    /// with a 300 ms probe deadline.
+    fn stored(cfg: &Path, open: &[&String], recents: &[&String]) -> ViewStateStore {
+        let view = ViewState {
+            open: open.iter().map(|r| r.to_string()).collect(),
+            recents: recents.iter().map(|r| r.to_string()).collect(),
+            ..ViewState::default()
+        };
+        fs::write(cfg.join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
+        ViewStateStore::load(cfg).with_deadline(Duration::from_millis(300))
+    }
+
+    #[test]
+    fn a_saved_root_is_held_until_load_reply_finds_a_workspace() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let store = stored(cfg.path(), &[&a], &[]);
+        assert_eq!(*locked(&store.held), vec![a.clone()]);
+        assert!(!store.allows(&a));
+        store.load_reply();
+        assert!(locked(&store.held).is_empty());
+        assert!(store.allows(&a));
+        assert!(!locked(&store.allowed).contains(&a));
+    }
+
+    /// Adds a workspace the page names but nobody probed or allowed.
+    fn save_with_extra(store: &ViewStateStore, extra: &str) {
+        let mut view = store.current();
+        view.open.push(extra.to_string());
+        view.tab = Tab::Plan;
+        view.focus = Focus::Board;
+        view.pane = Pane::List;
+        store.save(view);
+    }
+
+    #[test]
+    fn save_drops_an_untrusted_root_and_keeps_the_rest() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let b = workspace(ws.path(), "b");
+        let evil = workspace(ws.path(), "evil");
+        let store = stored(cfg.path(), &[&a, &b], &[]);
+        store.load_reply();
+        save_with_extra(&store, &evil);
+        let got = store.current();
+        assert_eq!(got.open, vec![a.clone(), b.clone()]);
+        assert!(!store.allows(&evil));
+        // AC1a: the other changes in the same save are kept.
+        assert_eq!(
+            (got.tab, got.focus, got.pane),
+            (Tab::Plan, Focus::Board, Pane::List)
+        );
+        assert!(store.allows(&a) && store.allows(&b));
+    }
+
+    #[test]
+    fn picked_and_checked_roots_both_survive_a_save() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let picked = workspace(ws.path(), "picked");
+        let store = stored(cfg.path(), &[&a], &[]);
+        store.load_reply();
+        store.allow(&picked);
+        let mut view = store.current();
+        view.open.push(picked.clone());
+        view.selected = Some(picked.clone());
+        store.save(view);
+        assert_eq!(store.current().open, vec![a.clone(), picked.clone()]);
+        assert_eq!(store.current().selected, Some(picked.clone()));
+        assert!(store.allows(&a) && store.allows(&picked));
+        let again = ViewStateStore::load(cfg.path());
+        assert_eq!(again.current().open, vec![a, picked]);
+    }
+
+    /// A probe that blocks on `gate` for `hung` and answers normally otherwise.
+    /// Dropping the sender releases every blocked thread.
+    fn hanging(hung: &str) -> (Probe, mpsc::Sender<()>, Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (gate, wait) = mpsc::channel::<()>();
+        let wait = Mutex::new(wait);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let (hung, n) = (hung.to_string(), Arc::clone(&calls));
+        let f: Probe = Arc::new(move |r: &str| {
+            if r == hung {
+                n.fetch_add(1, Ordering::SeqCst);
+                let _ = wait.lock().unwrap().recv(); // returns on release
+            }
+            probe(r)
+        });
+        (f, gate, calls)
+    }
+
+    /// Waits until `probing` is empty, so no probe thread outlives the test.
+    fn drained(store: &ViewStateStore) {
+        let end = Instant::now() + Duration::from_secs(5);
+        while !locked(&store.probing).is_empty() {
+            assert!(Instant::now() < end, "probe threads didn't finish");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_held_recent_survives_a_full_page_of_recents() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let hung = workspace(ws.path(), "hung");
+        let store = stored(cfg.path(), &[], &[&hung]);
+        let (f, gate, _) = hanging(&hung);
+        store.load_reply_with(f);
+        let mut view = store.current();
+        view.recents = (0..10).map(|i| format!("/r/{i}")).collect();
+        store.save(view);
+        let got = store.current().recents;
+        assert!(got.contains(&hung));
+        assert!(got.len() <= 10);
+        assert_eq!(got[0], hung);
+        assert_eq!(
+            got[1..],
+            (0..9).map(|i| format!("/r/{i}")).collect::<Vec<_>>()[..]
+        );
+        let on_disk: ViewState =
+            serde_json::from_slice(&fs::read(cfg.path().join(FILE)).unwrap()).unwrap();
+        assert!(on_disk.recents.contains(&hung));
+        drop(gate);
+        drained(&store);
+    }
+
+    #[test]
+    fn a_held_open_root_keeps_its_first_slot() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let hung = workspace(ws.path(), "hung");
+        let a = workspace(ws.path(), "a");
+        let b = workspace(ws.path(), "b");
+        let store = stored(cfg.path(), &[&hung, &a], &[]);
+        let (f, gate, _) = hanging(&hung);
+        store.load_reply_with(f);
+        store.allow(&b);
+        let mut view = store.current();
+        view.open = vec![b.clone(), a.clone()];
+        store.save(view);
+        assert_eq!(store.current().open, vec![hung.clone(), b, a]);
+        drop(gate);
+        drained(&store);
+    }
+
+    #[test]
+    fn a_hung_root_doesnt_hold_up_the_load_and_stays_held() {
+        use std::sync::atomic::Ordering;
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let good = workspace(ws.path(), "good");
+        let hung = workspace(ws.path(), "hung");
+        let store = stored(cfg.path(), &[&hung, &good], &[]);
+        let (f, gate, calls) = hanging(&hung);
+        // (a) AC3, AC3a: replies within the 300 ms deadline plus 250 ms.
+        let t = Instant::now();
+        let (state, refs) = store.load_reply_with(Arc::clone(&f));
+        let took = t.elapsed();
+        eprintln!("hung-probe load_reply took {took:?}");
+        assert!(took < Duration::from_millis(300 + 250), "took {took:?}");
+        assert_eq!(
+            refs.iter().map(|r| &r.root).collect::<Vec<_>>(),
+            vec![&good]
+        );
+        assert_eq!(state.open, vec![good.clone()]);
+        assert_eq!(state.selected, Some(good.clone()));
+        // (b) AC4, AC4a: not allowed, still stored, and it survives a save.
+        assert!(!store.allows(&hung));
+        assert!(store.allows(&good));
+        assert_eq!(store.current().open, vec![hung.clone(), good.clone()]);
+        let mut view = store.current();
+        view.open.retain(|r| r != &hung);
+        store.save(view);
+        assert_eq!(store.current().open, vec![hung.clone(), good.clone()]);
+        let on_disk: ViewState =
+            serde_json::from_slice(&fs::read(cfg.path().join(FILE)).unwrap()).unwrap();
+        assert!(on_disk.open.contains(&hung));
+        assert!(!store.allows(&hung));
+        // (c) AC6: a second load and probe_one start no second probe.
+        let (_, refs2) = store.load_reply_with(Arc::clone(&f));
+        assert_eq!(refs2.len(), 1); // only good: the hung root is still held
+        assert!(store.probe_one_with(&hung, Arc::clone(&f)).is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        // (d) AC4b: release, and the late result adds no trust.
+        drop(gate);
+        drained(&store);
+        assert!(locked(&store.probing).is_empty());
+        assert!(!store.allows(&hung));
+        assert!(locked(&store.held).contains(&hung));
+        // (e) AC4c: probing again finds the workspace; allow() releases the root.
+        let r = store.probe_one_with(&hung, Arc::new(probe)).unwrap();
+        assert!(r.is_workspace);
+        store.allow(&r.root);
+        assert!(store.allows(&hung));
+        assert!(!locked(&store.held).contains(&hung));
+    }
+
+    #[test]
+    fn probe_one_error_for_a_hung_root_is_escaped() {
+        let cfg = TempDir::new().unwrap();
+        let store = ViewStateStore::load(cfg.path()).with_deadline(Duration::from_millis(50));
+        let root = "/odd/we\u{1b}ird".to_string();
+        let (f, gate, _) = hanging(&root);
+        let err = store.probe_one_with(&root, f).unwrap_err();
+        assert!(err.starts_with("still checking "));
+        assert!(err.contains("\\x1b"));
+        assert!(!err.chars().any(char::is_control));
+        drop(gate);
+        drained(&store);
+    }
+
+    #[test]
+    fn a_panicking_probe_frees_its_slot() {
+        let cfg = TempDir::new().unwrap();
+        let store = ViewStateStore::load(cfg.path()).with_deadline(Duration::from_millis(100));
+        let f: Probe = Arc::new(|_| panic!("probe failed"));
+        assert!(store.probe_one_with("/x", f).is_err());
+        drained(&store);
     }
 }
