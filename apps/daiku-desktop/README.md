@@ -65,6 +65,9 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 
 - Commit `app-icon.png` and `src-tauri/icons/`. The `rm` drops the Android and iOS
   icons, which the app doesn't use.
+- `npm run tauri dev` bakes the icon into the binary when it compiles, but Cargo
+  doesn't rebuild when only the icons change. Run
+  `cargo clean -p daiku-desktop` in `src-tauri/` first, or dev keeps the old icon.
 
 ## Measurements
 
