@@ -23,7 +23,7 @@ impl Clock for SystemClock {
 pub struct NoProcess;
 
 fn refused() -> Error {
-    Error::new(ErrorKind::Unsupported, "daiku-app runs no processes")
+    Error::new(ErrorKind::Unsupported, "daiku-desktop runs no processes")
 }
 
 impl Process for NoProcess {
@@ -94,7 +94,7 @@ mod tests {
             })
             .unwrap_err();
         assert!(
-            err.to_string().contains("daiku-app runs no processes"),
+            err.to_string().contains("daiku-desktop runs no processes"),
             "{err}"
         );
         assert!(!dir.path().join(".git").exists());

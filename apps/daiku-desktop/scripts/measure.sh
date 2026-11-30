@@ -15,7 +15,7 @@ workspace=$(cd "$1" && pwd)
 daiku_bin=${DAIKU_BIN:-daiku}
 app_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 bundle=$app_dir/src-tauri/target/release/bundle/macos/daiku.app
-binary=$bundle/Contents/MacOS/daiku-app
+binary=$bundle/Contents/MacOS/daiku-desktop
 cold_runs=5
 gate_runs=10
 

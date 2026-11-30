@@ -1,6 +1,6 @@
-# daiku-app design
+# daiku-desktop design
 
-`daiku-app` is a desktop app over a daiku workspace. This page is its technical
+`daiku-desktop` is a desktop app over a daiku workspace. This page is its technical
 design for the first phase, a read-only viewer: the UI stack, how the app is put
 together, what it shows, and what it needs from `daiku-core`. Phase one's code is in
 [`apps/daiku-desktop/`](../../apps/daiku-desktop/).
@@ -70,7 +70,7 @@ apps/daiku-desktop/      the React + TypeScript frontend (Vite)
   src/components/ui/     the shadcn/ui components
   src/lib/               the command call, the envelope types and small helpers
   src/generated/         types generated from the JSON schemas
-  src-tauri/             the daiku-app crate: its own Cargo workspace and lockfile
+  src-tauri/             the daiku-desktop crate: its own Cargo workspace and lockfile
     src/lib.rs           Tauri setup and the command list (main.rs calls it)
     src/commands.rs      the Tauri commands
     src/envelope.rs      the escaped --json envelope
@@ -475,7 +475,7 @@ to watch, and `classify` says what an event means.
 sequenceDiagram
     participant Agent
     participant FS as Workspace files
-    participant W as daiku-app watcher
+    participant W as daiku-desktop watcher
     participant Core as daiku-core
     participant UI
     Agent->>FS: write STATE.json and a ticket
@@ -648,7 +648,7 @@ impl Workspace {
 [Herdr](https://herdr.dev/app)'s desktop app runs JavaScript mods that can run
 commands and watch folders. A daiku mod could read `daiku … --json` and use
 `watchFolder` for live updates, sharing the TypeScript types generated from
-`docs/json-schema/`. It would be a separate client from `daiku-app`, and it isn't
+`docs/json-schema/`. It would be a separate client from `daiku-desktop`, and it isn't
 designed here.
 
 ## Later phases
