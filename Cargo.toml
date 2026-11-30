@@ -1,7 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["apps/daiku-cli", "crates/*"]
-exclude = ["app"]
+# The desktop app has its own workspace (ADR-0010, ADR-0012).
+exclude = ["apps/daiku-desktop"]
 
 [workspace.package]
 version = "0.9.1"

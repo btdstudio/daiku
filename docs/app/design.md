@@ -3,7 +3,7 @@
 `daiku-app` is a desktop app over a daiku workspace. This page is its technical
 design for the first phase, a read-only viewer: the UI stack, how the app is put
 together, what it shows, and what it needs from `daiku-core`. Phase one's code is in
-[`app/`](../../app/).
+[`apps/daiku-desktop/`](../../apps/daiku-desktop/).
 
 The filesystem stays the source of truth. The app is a view over files that agents
 and the CLI are already changing, it keeps no workspace state of its own, and daiku
@@ -37,7 +37,7 @@ The app is built with **Tauri 2** and a **React + TypeScript** frontend
   and segmented control are paid. Ant Design is out because of its strong dashboard
   look and styles generated at runtime.
 - **Packaging.** Phase one ships as a local, unsigned macOS build: `npm run tauri build
-  -- --bundles app` in `app/` makes `daiku.app`. The minimum is macOS 13.3, which
+  -- --bundles app` in `apps/daiku-desktop/` makes `daiku.app`. The minimum is macOS 13.3, which
   Tailwind v4 needs. There is no signing, notarization, `.dmg`, updater or release.
   Other platforms are for later.
 
@@ -59,7 +59,7 @@ components, or if WebKitGTK proves unusable on Linux for phases 2–4.
 ### Where the code lives
 
 ```
-app/                     the React + TypeScript frontend (Vite)
+apps/daiku-desktop/      the React + TypeScript frontend (Vite)
   src/frame/             title bar, workspaces rail, status bar, folding, view state
   src/build/             the Build list
   src/plan/              the Plan list, the phase strip, ideas and ADRs
@@ -85,10 +85,10 @@ release don't build the app or its Tauri dependencies, and core's dependency all
 (ADR-0005) covers core and the CLI, not the app.
 
 The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml), on
-macOS. It runs on pull requests and pushes to `main` that touch `app/`,
+macOS. It runs on pull requests and pushes to `main` that touch `apps/daiku-desktop/`,
 `crates/daiku-core/`, `docs/json-schema/` or the workflow. It installs the frontend,
 regenerates the types and fails if they differ, typechecks, lints, tests and builds
-it, then runs `cargo fmt --check`, clippy, tests and a build in `app/src-tauri`.
+it, then runs `cargo fmt --check`, clippy, tests and a build in `apps/daiku-desktop/src-tauri`.
 
 ### How the UI gets data
 
@@ -117,7 +117,7 @@ TanStack Query, keyed by workspace root, command and arguments.
 
 The frontend's TypeScript types are generated from the published schemas in
 [`docs/json-schema/`](../json-schema/): `npm run gen:types` writes
-`app/src/generated/`, which is committed, and CI checks that it's current. Core gains
+`apps/daiku-desktop/src/generated/`, which is committed, and CI checks that it's current. Core gains
 no dependency for this, and a script or a mod that reads `--json` can use the same
 types.
 
@@ -132,7 +132,7 @@ blocks the UI thread. `Env` holds boxed traits with no `Send` bound, so a
 The app's `daiku_core::Env` uses the real clock and `$HOME`, an `Events` that ignores
 events, and a `NoProcess` that refuses to run anything. A core path that would run git
 or another program fails with its usual error, so the app starts no processes through
-core. These implementations are the app's own, in `app/src-tauri/src/env.rs`.
+core. These implementations are the app's own, in `apps/daiku-desktop/src-tauri/src/env.rs`.
 
 ### Errors
 
@@ -204,7 +204,7 @@ badges on the card, not columns. The rule is a view rule, computed in the app fr
 The window is quiet, dark and dense, a calm frame around the work. This section
 gives the frame, the two tabs, the nudge, how the window folds, how a workspace
 opens, and the look. The values are the starting design system. Its CSS variables are
-in `app/src/theme/tokens.css`.
+in `apps/daiku-desktop/src/theme/tokens.css`.
 The layout comes from the owner's wireframes and mockups, and the component kit from
 a comparison of shadcn/ui, HeroUI and Ant Design. Those working files live outside
 this repo.

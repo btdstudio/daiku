@@ -5,7 +5,7 @@
 
 The daiku app is a desktop window onto a daiku workspace. It reads the same folders
 the CLI does, through `daiku-core`, and shows what the CLI's `--json` shows. See
-[docs/app/design.md](../docs/app/design.md) for what the app is meant to become.
+[docs/app/design.md](../../docs/app/design.md) for what the app is meant to become.
 
 The app is a Tauri 2 shell around a Vite, React and TypeScript frontend. Its Rust
 crate, `src-tauri/`, is its own Cargo workspace, so the root `cargo` commands, CI and

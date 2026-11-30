@@ -1,7 +1,7 @@
 /target
 __pycache__/
-/app/node_modules/
-/app/dist/
-/app/src-tauri/target/
-/app/src-tauri/gen/
+/apps/daiku-desktop/node_modules/
+/apps/daiku-desktop/dist/
+/apps/daiku-desktop/src-tauri/target/
+/apps/daiku-desktop/src-tauri/gen/
 .DS_Store
