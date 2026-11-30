@@ -1,4 +1,5 @@
 /target
+/node_modules/
 __pycache__/
 /apps/daiku-desktop/node_modules/
 /apps/daiku-desktop/dist/
