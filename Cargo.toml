@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["apps/daiku-cli", "crates/*"]
 exclude = ["app"]
 
 [workspace.package]
