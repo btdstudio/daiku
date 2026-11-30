@@ -51,6 +51,21 @@ v4 needs Safari 16.4 or later ([Tailwind's compatibility notes](https://tailwind
 macOS 13.3 with WebKit 615.1.26.11.22, which is Safari 16.4. So 13.3 meets the floor
 and stays. Checked on 2026-11-23.
 
+## App icon
+
+- `app-icon.svg` is the source of truth: the btdstudio simple mark on the macOS icon
+  grid, made from the btdstudio logo kit. The kit isn't needed to regenerate.
+- Edit the SVG, then run these from this folder (macOS only, ADR-0010):
+
+```sh
+sips -s format png app-icon.svg --out app-icon.png
+npm run tauri icon
+rm -rf src-tauri/icons/android src-tauri/icons/ios
+```
+
+- Commit `app-icon.png` and `src-tauri/icons/`. The `rm` drops the Android and iOS
+  icons, which the app doesn't use.
+
 ## Measurements
 
 Targets come from the architecture: a cold start of 2 s and a watcher delay of 1 s.
