@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useStatus } from "@/data/hooks";
 import { useLiveUpdates } from "@/data/live";
 import { useBuildBoard } from "@/build/useBuildBoard";
+import { TerminalHost } from "@/terminal/TerminalHost";
 import { PlanList } from "@/plan/PlanList";
 import { usePlanTab } from "@/plan/usePlanTab";
 import type { Selected } from "@/viewer/selected";
@@ -173,6 +174,12 @@ export function Frame({ state, dispatch }: Props) {
     }
   }
 
+  // SPIKE: the terminal column sits between the rail and the viewer in Split focus at the
+  // wide and folded folds. It stays mounted (hidden) in every other layout, so no
+  // session or screen is lost; the narrow layout has no terminal yet.
+  const showTerminal = open.length > 0 && view.focus === "split" && fold !== "narrow";
+  if (showTerminal) columns = columns.replace(/^52px /, "52px minmax(380px, 40%) ");
+
   return (
     <TooltipProvider>
       <div className="grid h-screen grid-rows-[44px_1fr_30px] bg-surface-window">
@@ -189,6 +196,7 @@ export function Frame({ state, dispatch }: Props) {
           style={{ gridTemplateColumns: columns }}
         >
           <WorkspacesRail open={open} selected={view.selected} dispatch={dispatch} />
+          <TerminalHost open={open} selected={view.selected} visible={showTerminal} />
           {body}
         </div>
         <StatusBar
