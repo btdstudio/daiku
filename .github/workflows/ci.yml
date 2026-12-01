@@ -73,8 +73,11 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v6
+      # shell: bash turns on pipefail, so a failed download fails here instead of
+      # surfacing as "dist: command not found" in the next step.
       - name: Install dist
-        run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh
+        shell: bash
+        run: curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-all-errors https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh
       - name: the release workflow is generated from dist-workspace.toml
         run: dist generate --check
       - name: dist can plan a release
