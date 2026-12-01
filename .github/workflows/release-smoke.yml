@@ -98,7 +98,7 @@ jobs:
         run: |
           home="$RUNNER_TEMP/installer-home"
           rm -rf "$home"
-          curl --proto '=https' --tlsv1.2 -LsSf "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/daiku-cli-installer.sh" \
+          curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/daiku-cli-installer.sh" \
             | env -u GITHUB_PATH CARGO_HOME="$home" DAIKU_CLI_NO_MODIFY_PATH=1 sh
           got=$("$home/bin/daiku" version)
           if [ "$got" != "daiku $TAG" ]; then
