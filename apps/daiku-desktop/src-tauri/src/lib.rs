@@ -1,13 +1,15 @@
 mod commands;
 mod env;
 mod envelope;
+mod terminal;
 mod view_state;
 mod watch;
 
 use std::sync::Arc;
 
-use tauri::{LogicalSize, Manager, WindowEvent};
+use tauri::{LogicalSize, Manager, RunEvent, WindowEvent};
 
+use terminal::SessionRegistry;
 use view_state::{Size, ViewStateStore};
 use watch::{AppEventSink, WatchRegistry};
 
@@ -15,6 +17,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
             #[cfg(not(feature = "measure"))]
             let store = {
@@ -26,6 +29,7 @@ pub fn run() {
 
             let saved = store.current().window;
             app.manage(store);
+            app.manage(SessionRegistry::default());
             app.manage(WatchRegistry::new(Arc::new(AppEventSink::new(
                 app.handle().clone(),
             ))));
@@ -49,7 +53,19 @@ pub fn run() {
                         height: logical.height,
                     });
                 }
-                WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => store.flush(),
+                WindowEvent::CloseRequested { api, .. } => {
+                    store.flush();
+                    // The shells outlive the window: closing hides it, and
+                    // Cmd+Q (or a dock Quit) is what ends the app and them.
+                    #[cfg(not(feature = "measure"))]
+                    if window.label() == "main" {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    #[cfg(feature = "measure")]
+                    let _ = api;
+                }
+                WindowEvent::Destroyed => store.flush(),
                 _ => {}
             }
         });
@@ -69,7 +85,14 @@ pub fn run() {
         commands::view_state_load,
         commands::view_state_save,
         commands::probe_workspace,
-        watch::sync_watchers
+        watch::sync_watchers,
+        terminal::term_start,
+        terminal::term_write,
+        terminal::term_write_bytes,
+        terminal::term_resize,
+        terminal::term_ack,
+        terminal::term_end,
+        terminal::sync_sessions
     ]);
     #[cfg(feature = "measure")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -89,12 +112,38 @@ pub fn run() {
         commands::view_state_load,
         commands::view_state_save,
         commands::probe_workspace,
-        watch::sync_watchers
+        watch::sync_watchers,
+        terminal::term_start,
+        terminal::term_write,
+        terminal::term_write_bytes,
+        terminal::term_resize,
+        terminal::term_ack,
+        terminal::term_end,
+        terminal::sync_sessions
     ]);
 
     builder
-        .run(tauri::generate_context!())
-        .expect("error while running daiku-desktop");
+        .build(tauri::generate_context!())
+        .expect("error while building daiku-desktop")
+        .run(|app, event| match event {
+            // A dock click on a hidden window brings it back.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            }
+            RunEvent::Exit => {
+                if let Some(sessions) = app.try_state::<SessionRegistry>() {
+                    sessions.end_all();
+                }
+            }
+            _ => {
+                let _ = app;
+            }
+        });
 }
 
 #[cfg(test)]
