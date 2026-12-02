@@ -58,6 +58,12 @@ export function Frame({ state, dispatch }: Props) {
   if (opened.root !== root) setOpened({ root, sel: null });
   const sel = opened.root === root ? opened.sel : null;
   const select = (next: Selected) => setOpened({ root, sel: next });
+  const closeViewer = () => {
+    setOpened({ root, sel: null });
+    // Set in every fold, so a later shrink to narrow opens on the list, not an empty viewer.
+    if (view.pane !== "list") dispatch({ type: "pane", pane: "list" });
+    if (view.focus === "viewer") setFocus("split");
+  };
   // Only the current tab's queries run for the rail's counts.
   const buildCounts = useBuildBoard(view.tab === "build" ? root : null).counts;
   const planCounts = usePlanTab(view.tab === "plan" ? root : null).counts;
@@ -101,7 +107,7 @@ export function Frame({ state, dispatch }: Props) {
     <Viewer
       root={root}
       selected={sel}
-      onClose={() => setOpened({ root, sel: null })}
+      onClose={closeViewer}
       focused={view.focus === "viewer"}
       onFill={() => setFocus(view.focus === "viewer" ? "split" : "viewer")}
     />
