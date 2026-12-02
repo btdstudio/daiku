@@ -91,6 +91,7 @@ pub fn run() {
         terminal::term_write_bytes,
         terminal::term_resize,
         terminal::term_ack,
+        terminal::term_set_hidden,
         terminal::term_end,
         terminal::sync_sessions
     ]);
@@ -118,6 +119,7 @@ pub fn run() {
         terminal::term_write_bytes,
         terminal::term_resize,
         terminal::term_ack,
+        terminal::term_set_hidden,
         terminal::term_end,
         terminal::sync_sessions
     ]);

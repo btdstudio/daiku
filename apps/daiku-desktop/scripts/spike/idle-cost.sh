@@ -113,9 +113,12 @@ for app in ("daiku", "ghostty"):
     args = ["footprint"]
     for p in pids:
         args += ["-p", str(p)]
-    out = subprocess.run(args, capture_output=True, text=True).stdout.strip().splitlines()
-    if out:
+    out = subprocess.run(args, capture_output=True, text=True).stdout.splitlines()
+    # The per-process "Footprint:" headers and the "Summary Footprint:" total. (The
+    # TOTAL table row is Dirty/Clean/Reclaimable, not the footprint.)
+    keep = [l.strip() for l in out if "Footprint:" in l and not l.startswith(" ")]
+    if keep:
         print(f"\nfootprint [{app}] (end of run):")
-        for line in out[-3:]:
+        for line in keep:
             print("   ", line)
 PY

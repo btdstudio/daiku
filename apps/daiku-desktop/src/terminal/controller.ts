@@ -180,7 +180,11 @@ export function createController(root: string, host: HTMLElement): Controller {
 
   return {
     setActive(next) {
+      const changed = next !== active;
       active = next;
+      // A hidden terminal is not sent output (the backend queues it), so a flood
+      // in another workspace does not cost this page its main thread.
+      if (started && changed) void invoke("term_set_hidden", { root, hidden: !next });
       if (next && term) activate();
     },
     focus: () => term?.focus(),
