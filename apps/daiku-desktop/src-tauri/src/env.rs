@@ -2,6 +2,9 @@
 //!
 //! The app never runs git or gh. A core path that would is given `Unsupported` and
 //! returns its usual `Error`, which reaches the UI as a `Failure`.
+//!
+//! The terminal's shell is the one exception. `terminal.rs` spawns it directly,
+//! outside core's `Env`.
 
 use std::io::{Error, ErrorKind, Result};
 use std::time::SystemTime;
