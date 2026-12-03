@@ -1,13 +1,15 @@
 mod commands;
 mod env;
 mod envelope;
+mod terminal;
 mod view_state;
 mod watch;
 
 use std::sync::Arc;
 
-use tauri::{LogicalSize, Manager, WindowEvent};
+use tauri::{LogicalSize, Manager, RunEvent, WindowEvent};
 
+use terminal::SessionRegistry;
 use view_state::{Size, ViewStateStore};
 use watch::{AppEventSink, WatchRegistry};
 
@@ -26,6 +28,7 @@ pub fn run() {
 
             let saved = store.current().window;
             app.manage(store);
+            app.manage(SessionRegistry::default());
             app.manage(WatchRegistry::new(Arc::new(AppEventSink::new(
                 app.handle().clone(),
             ))));
@@ -49,7 +52,25 @@ pub fn run() {
                         height: logical.height,
                     });
                 }
-                WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => store.flush(),
+                WindowEvent::CloseRequested { api, .. } => {
+                    // The shells outlive the window: closing hides it, and
+                    // Cmd+Q (or a Dock Quit) ends the app and them. The measure
+                    // runs exit by closing, so there it stays a real close.
+                    #[cfg(not(feature = "measure"))]
+                    if window.label() == "main" {
+                        api.prevent_close();
+                        let _ = window.hide();
+                        store.flush();
+                        if let Some(sessions) = window.try_state::<SessionRegistry>() {
+                            sessions.hide_all();
+                        }
+                        return;
+                    }
+                    #[cfg(feature = "measure")]
+                    let _ = api;
+                    store.flush();
+                }
+                WindowEvent::Destroyed => store.flush(),
                 _ => {}
             }
         });
@@ -69,7 +90,14 @@ pub fn run() {
         commands::view_state_load,
         commands::view_state_save,
         commands::probe_workspace,
-        watch::sync_watchers
+        watch::sync_watchers,
+        terminal::term_start,
+        terminal::term_write,
+        terminal::term_write_bytes,
+        terminal::term_resize,
+        terminal::term_ack,
+        terminal::term_set_hidden,
+        terminal::sync_sessions
     ]);
     #[cfg(feature = "measure")]
     let builder = builder.invoke_handler(tauri::generate_handler![
@@ -89,12 +117,39 @@ pub fn run() {
         commands::view_state_load,
         commands::view_state_save,
         commands::probe_workspace,
-        watch::sync_watchers
+        watch::sync_watchers,
+        terminal::term_start,
+        terminal::term_write,
+        terminal::term_write_bytes,
+        terminal::term_resize,
+        terminal::term_ack,
+        terminal::term_set_hidden,
+        terminal::sync_sessions
     ]);
 
     builder
-        .run(tauri::generate_context!())
-        .expect("error while running daiku-desktop");
+        .build(tauri::generate_context!())
+        .expect("error while building daiku-desktop")
+        .run(|app, event| match event {
+            // A Dock click on a hidden window brings it back. The sessions stay
+            // hidden until the page shows its terminal again.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            }
+            RunEvent::Exit => {
+                if let Some(sessions) = app.try_state::<SessionRegistry>() {
+                    sessions.end_all();
+                }
+            }
+            _ => {
+                let _ = app;
+            }
+        });
 }
 
 #[cfg(test)]
@@ -120,5 +175,18 @@ mod tests {
                 "allow": [{ "url": "https://*" }]
             })]
         );
+    }
+
+    /// No window sets `backgroundThrottling`. The setting was dropped because it
+    /// does nothing on macOS 13, and hidden sessions are paused anyway (R11,
+    /// architecture D8).
+    #[test]
+    fn tauri_conf_sets_no_background_throttling() {
+        let text = include_str!("../tauri.conf.json");
+        assert!(!text.contains("backgroundThrottling"));
+        let conf: serde_json::Value = serde_json::from_str(text).unwrap();
+        for w in conf["app"]["windows"].as_array().into_iter().flatten() {
+            assert!(w.get("backgroundThrottling").is_none(), "{w}");
+        }
     }
 }
