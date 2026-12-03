@@ -40,4 +40,23 @@ describe("design tokens", () => {
     expect(indexCss).not.toContain("--radius-window");
     expect(tokensCss).not.toContain("--radius-window");
   });
+
+  it("builds terminal colour utilities (AC3)", async () => {
+    const out = await buildCss(["text-ink-terminal", "bg-ansi-8", "bg-terminal-selection", "text-terminal-cursor"]);
+    for (const [cls, name] of [
+      ["text-ink-terminal", "ink-terminal"],
+      ["bg-ansi-8", "ansi-8"],
+      ["bg-terminal-selection", "terminal-selection"],
+      ["text-terminal-cursor", "terminal-cursor"],
+    ]) {
+      expect(out).toMatch(new RegExp(`\\.${cls}\\s*\\{[^}]*var\\(--${name}\\)`));
+    }
+  });
+
+  it("maps every terminal token in index.css (AC2)", () => {
+    const indexCss = fs.readFileSync(path.join(process.cwd(), "src/index.css"), "utf8");
+    const names = ["ink-terminal", "terminal-cursor", "terminal-selection"];
+    for (let i = 0; i < 16; i++) names.push(`ansi-${i}`);
+    for (const n of names) expect(indexCss).toContain(`--color-${n}: var(--${n});`);
+  });
 });

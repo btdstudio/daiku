@@ -27,6 +27,27 @@
   /* Prompt and links */
   --prompt: #7aa7ff;
 
+  /* Terminal */
+  --ink-terminal: #ececef;
+  --terminal-cursor: var(--prompt);
+  --terminal-selection: #7aa7ff55;
+  --ansi-0: #2e2e33; /* black */
+  --ansi-1: #ef6b73; /* red */
+  --ansi-2: #8fcf8a; /* green */
+  --ansi-3: #f0b45a; /* yellow */
+  --ansi-4: #7aa7ff; /* blue */
+  --ansi-5: #c792ea; /* magenta */
+  --ansi-6: #5fd0d6; /* cyan */
+  --ansi-7: #c9c9cf; /* white */
+  --ansi-8: #7e7e88; /* bright black */
+  --ansi-9: #f58a91; /* bright red */
+  --ansi-10: #a8e0a3; /* bright green */
+  --ansi-11: #f0c27a; /* bright yellow */
+  --ansi-12: #9bbcff; /* bright blue */
+  --ansi-13: #d7aaf2; /* bright magenta */
+  --ansi-14: #84e0e5; /* bright cyan */
+  --ansi-15: #ececef; /* bright white */
+
   /* Type */
   --font-sans-family: "Inter", system-ui, sans-serif;
   --font-mono-family: "JetBrains Mono", "Symbols Nerd Font Mono", ui-monospace, monospace;
