@@ -391,15 +391,38 @@ Colours:
 | Attention ink | `attention-ink` | #f0c27a | Attention as text, such as the nudge |
 | On attention | `on-attention` | #1a1a1c | Text on an amber fill |
 | Prompt | `prompt` | #7aa7ff | Links, focus rings and, from phase 2, the terminal prompt |
+| Terminal ink | `ink-terminal` | #ececef | Terminal text |
+| Terminal cursor | `terminal-cursor` | #7aa7ff | The cursor, same as `prompt` |
+| Terminal selection | `terminal-selection` | #7aa7ff55 | Selected text, 33% `prompt` |
+| Black | `ansi-0` | #2e2e33 | ANSI black; a fill, equal to `line` |
+| Red | `ansi-1` | #ef6b73 | ANSI red |
+| Green | `ansi-2` | #8fcf8a | ANSI green |
+| Yellow | `ansi-3` | #f0b45a | ANSI yellow |
+| Blue | `ansi-4` | #7aa7ff | ANSI blue |
+| Magenta | `ansi-5` | #c792ea | ANSI magenta |
+| Cyan | `ansi-6` | #5fd0d6 | ANSI cyan |
+| White | `ansi-7` | #c9c9cf | ANSI white |
+| Bright black | `ansi-8` | #7e7e88 | ANSI bright black |
+| Bright red | `ansi-9` | #f58a91 | ANSI bright red |
+| Bright green | `ansi-10` | #a8e0a3 | ANSI bright green |
+| Bright yellow | `ansi-11` | #f0c27a | ANSI bright yellow |
+| Bright blue | `ansi-12` | #9bbcff | ANSI bright blue |
+| Bright magenta | `ansi-13` | #d7aaf2 | ANSI bright magenta |
+| Bright cyan | `ansi-14` | #84e0e5 | ANSI bright cyan |
+| Bright white | `ansi-15` | #ececef | ANSI bright white |
+
+Every terminal colour is at least 4.5:1 on `surface-terminal`, except `ansi-0`
+(1.36:1, a fill equal to `line`). `src/theme/contrast.test.ts` enforces it.
 
 The design system also has tokens for group bands (`surface-band`), the active
 workspace chip (`surface-workspace`), more line weights (`line-band`, `line-control`,
-`line-hover`), terminal text (`ink-terminal`), the outline and fill for a card or chip
-marked Next or draft (`attention-line`, `attention-surface`) and link hover
-(`prompt-hover`). The app doesn't define these yet.
+`line-hover`), the outline and fill for a card or chip marked Next or draft
+(`attention-line`, `attention-surface`) and link hover (`prompt-hover`). The app
+doesn't define these yet.
 
 Type uses two families: Inter (sans) and JetBrains Mono (mono). Ids, paths and
-commands are always mono.
+commands are always mono. Symbols Nerd Font Mono is the mono fallback for Nerd Font
+icons (private-use code points only).
 
 | Style | Family | Size | Weight |
 |---|---|---|---|
@@ -408,7 +431,14 @@ commands are always mono.
 | Lists and secondary | sans | 12px | 400 |
 | Label | sans | 11px | 500, uppercase, 0.06em |
 | Id | mono | 12px | 500 |
-| Terminal (phase 2) | mono | 12px | 400 |
+| Terminal (phase 2) | mono | 12px | 400, 700 for bold |
+
+Fonts and licences:
+
+- Inter (OFL 1.1) and JetBrains Mono (OFL 1.1), through fontsource.
+- Symbols Nerd Font Mono (MIT, with icon sets under their own licences: CC BY 4.0,
+  Apache 2.0, OFL 1.1), vendored in `apps/daiku-desktop/src/assets/fonts/`. Its README
+  lists each set.
 
 The spacing scale is 4, 8, 12, 16 and 24px. Radii are 4, 6 and 8px, and a pill. The
 window keeps macOS's native corners. The app's own surfaces have no shadows. Icons
