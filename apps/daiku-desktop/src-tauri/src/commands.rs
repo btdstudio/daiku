@@ -37,7 +37,7 @@ pub const READ_CAP: usize = 1_048_576;
 /// `None` when `root` is a workspace the person opened (in the open set, or probed
 /// this session); otherwise the `NotOpen` Failure to return instead. Every command
 /// that reads a workspace checks this first, so the page can't name any folder.
-fn refuse(app: &AppHandle, root: &str) -> Option<Value> {
+pub(crate) fn refuse(app: &AppHandle, root: &str) -> Option<Value> {
     let allowed = app
         .try_state::<ViewStateStore>()
         .is_some_and(|store| store.allows(root));
