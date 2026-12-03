@@ -6,6 +6,11 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  build: {
+    // The CSP blocks data: fonts, and some fontsource subsets are under Vite's
+    // 4096-byte inline limit. Always emit fonts as files.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
   clearScreen: false,
   server: {
     port: 1420,
