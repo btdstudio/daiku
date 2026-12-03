@@ -29,7 +29,7 @@
 
   /* Type */
   --font-sans-family: "Inter", system-ui, sans-serif;
-  --font-mono-family: "JetBrains Mono", ui-monospace, monospace;
+  --font-mono-family: "JetBrains Mono", "Symbols Nerd Font Mono", ui-monospace, monospace;
   --text-title: 20px;
   --text-body: 13px;
   --text-list: 12px;
