@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::envelope::shown;
 
@@ -33,6 +34,7 @@ pub enum Focus {
     Split,
     Viewer,
     Board,
+    Terminal,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
@@ -41,6 +43,18 @@ pub enum Pane {
     #[default]
     Viewer,
     List,
+    Terminal,
+}
+
+/// Reads a field, falling back to `T::default()` when its value doesn't parse, so an
+/// unknown value costs that field and not the whole file.
+fn or_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).unwrap_or_default())
 }
 
 /// Logical pixels.
@@ -59,8 +73,11 @@ pub struct ViewState {
     /// Raw roots, most recent first, at most 10.
     pub recents: Vec<String>,
     pub selected: Option<String>,
+    #[serde(default, deserialize_with = "or_default")]
     pub tab: Tab,
+    #[serde(default, deserialize_with = "or_default")]
     pub focus: Focus,
+    #[serde(default, deserialize_with = "or_default")]
     pub pane: Pane,
     pub window: Option<Size>,
 }
@@ -567,6 +584,60 @@ mod tests {
         let again = ViewStateStore::load(cfg.path());
         assert_eq!(again.current(), want);
         assert_eq!(names(cfg.path()), vec![FILE.to_string()]);
+    }
+
+    #[test]
+    fn terminal_values_round_trip_with_schema_one() {
+        let cfg = TempDir::new().unwrap();
+        let store = ViewStateStore::load(cfg.path());
+        store.save(ViewState {
+            focus: Focus::Terminal,
+            pane: Pane::Terminal,
+            ..ViewState::default()
+        });
+        let want = store.current();
+        assert_eq!(
+            (want.focus, want.pane, want.schema),
+            (Focus::Terminal, Pane::Terminal, 1)
+        );
+        let text = fs::read_to_string(cfg.path().join(FILE)).unwrap();
+        assert!(
+            text.contains("\"focus\": \"terminal\"") || text.contains("\"focus\":\"terminal\"")
+        );
+        assert_eq!(ViewStateStore::load(cfg.path()).current(), want);
+    }
+
+    #[test]
+    fn unknown_values_cost_only_their_field() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let json = serde_json::json!({
+            "schema": 1,
+            "open": [a],
+            "recents": [a],
+            "selected": a,
+            "tab": "plan",
+            "focus": "sideways",
+            "pane": 7,
+        });
+        fs::write(cfg.path().join(FILE), json.to_string()).unwrap();
+        let got = ViewStateStore::load(cfg.path()).current();
+        assert_eq!(got.focus, Focus::Split);
+        assert_eq!(got.pane, Pane::Viewer);
+        assert_eq!(got.tab, Tab::Plan);
+        assert_eq!(got.open, vec![a.clone()]);
+        assert_eq!(got.recents, vec![a.clone()]);
+        assert_eq!(got.selected, Some(a));
+    }
+
+    #[test]
+    fn a_file_without_the_terminal_values_loads_as_before() {
+        let cfg = TempDir::new().unwrap();
+        let json = r#"{"schema":1,"open":[],"recents":[],"selected":null,"tab":"build","focus":"board","pane":"list","window":null}"#;
+        fs::write(cfg.path().join(FILE), json).unwrap();
+        let got = ViewStateStore::load(cfg.path()).current();
+        assert_eq!((got.focus, got.pane), (Focus::Board, Pane::List));
     }
 
     #[test]

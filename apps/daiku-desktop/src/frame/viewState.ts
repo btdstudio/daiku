@@ -3,7 +3,16 @@ import { useCallback, useEffect, useReducer } from "react";
 import type { Focus } from "./fold";
 
 export type Tab = "plan" | "build";
-export type Pane = "viewer" | "list";
+export type Pane = "viewer" | "list" | "terminal";
+
+const TABS: readonly Tab[] = ["plan", "build"];
+const FOCUSES: readonly Focus[] = ["split", "viewer", "board", "terminal"];
+const PANES: readonly Pane[] = ["viewer", "list", "terminal"];
+
+/** `value` when it is one of `allowed`, else `fallback`. */
+function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
 
 /** What `view-state.json` holds (src-tauri/src/view_state.rs). Roots are raw. */
 export interface ViewState {
@@ -72,7 +81,14 @@ export function reducer(s: FrameState, a: Action): FrameState {
     case "loaded": {
       const refs: Record<string, WorkspaceRef> = {};
       for (const r of a.refs) refs[r.root] = r;
-      return { ...s, view: { ...defaultView, ...a.state }, refs, notWorkspace: null };
+      const view: ViewState = {
+        ...defaultView,
+        ...a.state,
+        tab: oneOf(TABS, a.state.tab, defaultView.tab),
+        focus: oneOf(FOCUSES, a.state.focus, defaultView.focus),
+        pane: oneOf(PANES, a.state.pane, defaultView.pane),
+      };
+      return { ...s, view, refs, notWorkspace: null };
     }
     case "opened": {
       const { root } = a.ref;
