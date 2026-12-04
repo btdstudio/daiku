@@ -10,10 +10,11 @@ interface Props {
   onClose?: () => void;
 }
 
-/** 36px: the pane's title and its fill or restore button (D10). */
+/** 36px: the pane's title and its fill or restore button (D10). Inside a focused
+ *  `group/pane` wrapper (Frame), the bottom border turns `prompt` to show focus. */
 export function PaneHeader({ title, focused, onFill, onClose }: Props) {
   return (
-    <div className="flex h-[36px] shrink-0 items-center justify-between border-b border-line px-3">
+    <div className="flex h-[36px] shrink-0 items-center justify-between border-b border-line px-3 group-focus/pane:border-b-prompt">
       <h2 className="text-label font-medium uppercase tracking-[var(--tracking-label)] text-ink-muted">
         {title}
       </h2>

@@ -8,6 +8,8 @@ import { useLiveUpdates } from "@/data/live";
 import { useBuildBoard } from "@/build/useBuildBoard";
 import { PlanList } from "@/plan/PlanList";
 import { usePlanTab } from "@/plan/usePlanTab";
+import { TerminalHost } from "@/terminal/TerminalHost";
+import { TerminalPane } from "@/terminal/TerminalPane";
 import type { Selected } from "@/viewer/selected";
 import { Viewer } from "@/viewer/Viewer";
 import { gridColumns, useFold } from "./fold";
@@ -28,8 +30,8 @@ interface Props {
 /** Shared, so a status bar without warnings doesn't allocate one each render. */
 const NO_WARNINGS: string[] = [];
 
-/** The window: title bar, workspaces rail, the panes for the fold and focus, and the
- *  status bar. No terminal column (R10). */
+/** The window: title bar, workspaces rail, the panes for the fold and focus (the
+ *  terminal pane first in a split), and the status bar. */
 export function Frame({ state, dispatch }: Props) {
   const fold = useFold();
   const { view, refs, notWorkspace } = state;
@@ -92,7 +94,7 @@ export function Frame({ state, dispatch }: Props) {
     if (view.focus === "board") setFocus("split");
   };
 
-  const list =
+  const listPane =
     view.tab === "build" ? (
       <BuildList
         root={root}
@@ -103,13 +105,31 @@ export function Frame({ state, dispatch }: Props) {
     ) : (
       <PlanList root={root} onFill={toBoard} onSelect={select} nextPlan={nudge.nextPlan} />
     );
-  const viewer = (
+  const viewerPane = (
     <Viewer
       root={root}
       selected={sel}
       onClose={closeViewer}
       focused={view.focus === "viewer"}
       onFill={() => setFocus(view.focus === "viewer" ? "split" : "viewer")}
+    />
+  );
+  // Focusable wrappers, so Cmd+` can move focus out of the terminal. While a
+  // wrapper holds focus, its PaneHeader's bottom border shows it.
+  const viewer = (
+    <div data-pane="viewer" tabIndex={-1} className="group/pane h-full min-h-0 min-w-0 outline-none">
+      {viewerPane}
+    </div>
+  );
+  const list = (
+    <div data-pane="list" tabIndex={-1} className="group/pane h-full min-h-0 min-w-0 outline-none">
+      {listPane}
+    </div>
+  );
+  const terminal = (
+    <TerminalPane
+      focused={view.focus === "terminal"}
+      onFill={() => setFocus(view.focus === "terminal" ? "split" : "terminal")}
     />
   );
 
@@ -138,9 +158,12 @@ export function Frame({ state, dispatch }: Props) {
       );
     } else if (view.focus === "viewer") {
       body = message ?? viewer;
+    } else if (view.focus === "terminal") {
+      body = message ?? terminal;
     } else if (fold === "wide") {
       body = (
         <>
+          {terminal}
           {message ?? viewer}
           {list}
         </>
@@ -148,6 +171,7 @@ export function Frame({ state, dispatch }: Props) {
     } else if (fold === "folded") {
       body = (
         <>
+          {terminal}
           {message ?? viewer}
           <ListRail tab={view.tab} counts={counts} nextGroup={nextGroup}>
             {list}
@@ -164,9 +188,13 @@ export function Frame({ state, dispatch }: Props) {
             className="min-h-0 flex-1 gap-0"
           >
             <TabsList className="m-2 self-center">
+              <TabsTrigger value="terminal">Terminal</TabsTrigger>
               <TabsTrigger value="viewer">Viewer</TabsTrigger>
               <TabsTrigger value="list">List</TabsTrigger>
             </TabsList>
+            <TabsContent value="terminal" className="min-h-0">
+              {terminal}
+            </TabsContent>
             <TabsContent value="viewer" className="min-h-0">
               {viewer}
             </TabsContent>
@@ -181,33 +209,35 @@ export function Frame({ state, dispatch }: Props) {
 
   return (
     <TooltipProvider>
-      <div className="grid h-screen grid-rows-[44px_1fr_30px] bg-surface-window">
-        <TitleBar
-          tab={view.tab}
-          onTab={(tab) => dispatch({ type: "tab", tab })}
-          focus={view.focus}
-          onFocus={setFocus}
-        />
-        {/* The explicit row keeps long content inside its pane: an implicit row grows to
-            the content's height, and the window scrolls the status bar away. */}
-        <div
-          className="grid min-h-0 grid-rows-[minmax(0,1fr)]"
-          style={{ gridTemplateColumns: columns }}
-        >
-          <WorkspacesRail open={open} selected={view.selected} dispatch={dispatch} />
-          {body}
+      <TerminalHost open={open} selected={root}>
+        <div className="grid h-screen grid-rows-[44px_1fr_30px] bg-surface-window">
+          <TitleBar
+            tab={view.tab}
+            onTab={(tab) => dispatch({ type: "tab", tab })}
+            focus={view.focus}
+            onFocus={setFocus}
+          />
+          {/* The explicit row keeps long content inside its pane: an implicit row grows to
+              the content's height, and the window scrolls the status bar away. */}
+          <div
+            className="grid min-h-0 grid-rows-[minmax(0,1fr)]"
+            style={{ gridTemplateColumns: columns }}
+          >
+            <WorkspacesRail open={open} selected={view.selected} dispatch={dispatch} />
+            {body}
+          </div>
+          <StatusBar
+            fold={fold}
+            name={selected?.name ?? null}
+            tab={view.tab}
+            active={active ? { name: active.name, phase: active.phase } : null}
+            warnings={warnings}
+            error={nudge.error}
+            nudge={nudge.text}
+            onNudge={nudge.target(nudge.item) ? onNudge : undefined}
+          />
         </div>
-        <StatusBar
-          fold={fold}
-          name={selected?.name ?? null}
-          tab={view.tab}
-          active={active ? { name: active.name, phase: active.phase } : null}
-          warnings={warnings}
-          error={nudge.error}
-          nudge={nudge.text}
-          onNudge={nudge.target(nudge.item) ? onNudge : undefined}
-        />
-      </div>
+      </TerminalHost>
     </TooltipProvider>
   );
 }
