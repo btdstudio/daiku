@@ -15,6 +15,7 @@ use watch::{AppEventSink, WatchRegistry};
 
 pub fn run() {
     let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -174,6 +175,27 @@ mod tests {
                 "identifier": "opener:allow-open-url",
                 "allow": [{ "url": "https://*" }]
             })]
+        );
+    }
+
+    /// The clipboard manager may read and write text and nothing else (R14, AC20).
+    #[test]
+    fn capability_limits_the_clipboard_to_text() {
+        let text = include_str!("../capabilities/default.json");
+        let cap: serde_json::Value = serde_json::from_str(text).unwrap();
+        let clipboard: Vec<&str> = cap["permissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|p| p.as_str())
+            .filter(|p| p.starts_with("clipboard-manager:"))
+            .collect();
+        assert_eq!(
+            clipboard,
+            vec![
+                "clipboard-manager:allow-read-text",
+                "clipboard-manager:allow-write-text"
+            ]
         );
     }
 

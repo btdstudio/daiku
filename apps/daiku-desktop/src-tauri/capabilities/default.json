@@ -1,11 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core defaults, the folder picker, dragging the window by its title bar, and opening https: links in the browser",
+  "description": "Core defaults, the folder picker, dragging the window by its title bar, opening https: links in the browser, and reading and writing clipboard text",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "dialog:allow-open",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
     "core:window:allow-start-dragging",
     { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://*" }] }
   ]
