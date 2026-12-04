@@ -17,9 +17,19 @@ describe("foldFor", () => {
 
 describe("gridColumns", () => {
   const table: Record<Fold, Record<Focus, string>> = {
-    wide: { split: "52px 1fr 340px", viewer: "52px 1fr", board: "52px 1fr" },
-    folded: { split: "52px 1fr 52px", viewer: "52px 1fr", board: "52px 1fr" },
-    narrow: { split: "52px 1fr", viewer: "52px 1fr", board: "52px 1fr" },
+    wide: {
+      split: "52px 560px minmax(0,1fr) 340px",
+      viewer: "52px 1fr",
+      board: "52px 1fr",
+      terminal: "52px 1fr",
+    },
+    folded: {
+      split: "52px minmax(0,45fr) minmax(0,55fr) 52px",
+      viewer: "52px 1fr",
+      board: "52px 1fr",
+      terminal: "52px 1fr",
+    },
+    narrow: { split: "52px 1fr", viewer: "52px 1fr", board: "52px 1fr", terminal: "52px 1fr" },
   };
   for (const fold of Object.keys(table) as Fold[]) {
     for (const focus of Object.keys(table[fold]) as Focus[]) {

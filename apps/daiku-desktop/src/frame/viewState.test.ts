@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Action, type FrameState, initialState, reducer, type WorkspaceRef } from "./viewState";
+import { type Action, type FrameState, initialState, reducer, type ViewState, type WorkspaceRef } from "./viewState";
 
 const ref = (name: string): WorkspaceRef => ({
   root: `/w/${name}`,
@@ -86,5 +86,21 @@ describe("reducer", () => {
     expect(s.view.selected).toBe("/w/a");
     expect(s.refs["/w/a"].name).toBe("a");
     expect(s.changes).toBe(0);
+  });
+
+  it("loaded keeps terminal focus and pane", () => {
+    const s = reducer(initialState, {
+      type: "loaded",
+      state: { ...initialState.view, focus: "terminal", pane: "terminal" },
+      refs: [],
+    });
+    expect(s.view.focus).toBe("terminal");
+    expect(s.view.pane).toBe("terminal");
+  });
+
+  it("loaded drops unknown tab, focus and pane values to their defaults", () => {
+    const bad = { ...initialState.view, tab: "x", focus: "y", pane: "z" } as unknown as ViewState;
+    const s = reducer(initialState, { type: "loaded", state: bad, refs: [] });
+    expect([s.view.tab, s.view.focus, s.view.pane]).toEqual(["build", "split", "viewer"]);
   });
 });
