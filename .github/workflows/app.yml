@@ -56,7 +56,10 @@ jobs:
           npm run build
       - name: Measure script checks
         working-directory: apps/daiku-desktop
-        run: scripts/cold-start.test.sh
+        run: |
+          scripts/cold-start.test.sh
+          scripts/terminal/idle-cost.test.sh
+          scripts/check-no-probe.sh
       # The frontend is built first: tauri::generate_context! needs ../dist.
       - name: Rust
         working-directory: apps/daiku-desktop/src-tauri
