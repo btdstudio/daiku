@@ -327,6 +327,21 @@ describe("createController", () => {
     expect(r.frames).toHaveLength(0);
   });
 
+  it("never fits a host under 100px wide, a pane mid-collapse", async () => {
+    const r = rig();
+    const host = sized(16, 600);
+    const c = createController("/w", host, r.deps);
+    await settle();
+    c.setActive(true);
+    r.observers[0].cb();
+    r.frames.splice(0).forEach((f) => f());
+    expect(r.fit.count).toBe(0);
+    Object.assign(host, { clientWidth: 100 });
+    r.observers[0].cb();
+    r.frames.splice(0).forEach((f) => f());
+    expect(r.fit.count).toBe(1);
+  });
+
   it("hide sends only term_set_hidden(true), and does not repeat it", async () => {
     const r = rig();
     const c = createController("/w", sized(), r.deps);
