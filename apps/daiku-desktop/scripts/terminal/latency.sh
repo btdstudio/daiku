@@ -3,8 +3,9 @@
 # window that is not the target. It needs Accessibility and Screen Recording for
 # that terminal.
 #
-# 1. In the target (a second Ghostty window, or the daiku app's terminal pane), at an empty
-#    screen line, run:  printf '\e[2 q'; cat >/dev/null
+# 1. In the target, at an empty screen line, run (steady cursor):
+#      Ghostty:  printf '\e[2 q'; cat >/dev/null
+#      daiku:    printf '\e[2 q\e[?12l'; cat >/dev/null   (also no xterm.js blink)
 # 2. Here:              latency.sh --label ghostty-idle
 # 3. Click the target during the countdown, then leave keyboard and mouse alone.
 #    Ctrl-C in the target ends cat afterwards.
