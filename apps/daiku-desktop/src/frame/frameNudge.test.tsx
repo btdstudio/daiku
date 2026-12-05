@@ -116,7 +116,11 @@ function Host({ tab, pane, focus = "split" }: { tab: Tab; pane: Pane; focus?: Fo
 
 const view = () => screen.getByTestId("view").textContent;
 const nextCalls = () => vi.mocked(invoke).mock.calls.filter(([c]) => c === "next").length;
-const marked = () => [...document.querySelectorAll(".border-l-attention")];
+/** The rows and cards carrying the Next badge (the nudge's own "Next: ..." text isn't one). */
+const marked = () =>
+  [...document.querySelectorAll("span")]
+    .filter((e) => e.textContent === "Next")
+    .map((e) => e.closest("button") as HTMLElement);
 const railCount = (label: string) =>
   document.querySelector(`[title="${label}"] .font-mono`) as HTMLElement;
 
@@ -193,7 +197,7 @@ describe("AC8: clicks", () => {
 });
 
 describe("AC1/AC2 through Frame: marks", () => {
-  it("a build item marks its Build list row, and the folded rail's Draft count is amber", async () => {
+  it("a build item badges its Build list row, and the folded rail's Draft count is amber", async () => {
     serve([buildItem("N-0020")]);
     const { unmount } = render(<Host tab="build" pane="viewer" />);
     await screen.findByRole("button", { name: /Next: N-0020/ });
@@ -210,7 +214,7 @@ describe("AC1/AC2 through Frame: marks", () => {
     expect(amber[0].textContent).toBe("1");
   });
 
-  it("a build item marks its board card", async () => {
+  it("a build item badges its board card", async () => {
     serve([buildItem("N-0021")]);
     render(<Host tab="build" pane="viewer" focus="board" />);
     await screen.findByRole("button", { name: /Next: N-0021/ });
@@ -218,7 +222,7 @@ describe("AC1/AC2 through Frame: marks", () => {
     expect(marked()[0].textContent).toContain("N-0021");
   });
 
-  it("a plan approve item marks its Plan list row, and the folded rail's Plans count is amber", async () => {
+  it("a plan approve item badges its Plan list row, and the folded rail's Plans count is amber", async () => {
     serve([planItem("approve")]);
     const { unmount } = render(<Host tab="plan" pane="viewer" />);
     await screen.findByRole("button", { name: /Next: 4-plan/ });
@@ -233,7 +237,7 @@ describe("AC1/AC2 through Frame: marks", () => {
     expect(railCount("Ideas").className).not.toContain("text-attention-ink");
   });
 
-  it("a plan item marks its Plan board card", async () => {
+  it("a plan item badges its Plan board card", async () => {
     serve([planItem("start", "research", "5-other")]);
     render(<Host tab="plan" pane="viewer" focus="board" />);
     await screen.findByRole("button", { name: /Next: start research for 5-other/ });
@@ -262,6 +266,7 @@ describe("AC3 through Frame: nothing waiting", () => {
       ).toBe(true),
     );
     await new Promise((r) => setTimeout(r, 30));
+    expect(marked().length).toBe(0);
     expect(document.querySelectorAll(".border-l-attention").length).toBe(0);
     expect(document.querySelectorAll("[title] > .font-mono.text-attention-ink").length).toBe(0);
   });

@@ -33,7 +33,6 @@
   --color-ansi-15: var(--ansi-15);
   --color-surface-raised: var(--surface-raised);
   --color-surface-selected: var(--surface-selected);
-  --color-surface-next: var(--surface-next);
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-ink-secondary: var(--ink-secondary);
@@ -42,6 +41,10 @@
   --color-attention: var(--attention);
   --color-attention-ink: var(--attention-ink);
   --color-on-attention: var(--on-attention);
+  --color-status-in-build: var(--status-in-build);
+  --color-status-ready: var(--status-ready);
+  --color-status-draft: var(--status-draft);
+  --color-status-done: var(--status-done);
   --color-prompt: var(--prompt);
 
   --color-background: var(--background);

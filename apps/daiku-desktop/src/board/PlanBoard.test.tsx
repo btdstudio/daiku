@@ -9,14 +9,14 @@ import { PLAN_PHASES, fail, ok, plan, planStatus } from "./fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { PlanBoard } from "./PlanBoard";
 
-function show(onSelect = vi.fn()) {
+function show(onSelect = vi.fn(), nextPlan?: string) {
   const client = makeQueryClient();
-  render(
+  const view = render(
     <QueryClientProvider client={client}>
-      <PlanBoard root="/w" onSelect={onSelect} />
+      <PlanBoard root="/w" onSelect={onSelect} nextPlan={nextPlan} />
     </QueryClientProvider>,
   );
-  return { client, onSelect };
+  return { client, onSelect, container: view.container };
 }
 const col = (name: string) => screen.getByRole("group", { name });
 /** A success envelope carrying core's warnings. */
@@ -80,5 +80,47 @@ describe("PlanBoard", () => {
     await client.refetchQueries();
     expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
     expect(screen.getByText("1-a")).toBeTruthy();
+  });
+});
+
+const GATES: [string | undefined, string][] = [
+  ["draft", "text-status-in-build"],
+  ["in-progress", "text-status-in-build"],
+  ["await-approval", "text-status-ready"],
+  ["approved", "text-status-done"],
+  ["complete", "text-status-done"],
+  ["skipped", "text-status-done"],
+  [undefined, "text-status-draft"],
+];
+
+describe("PlanBoard status colours", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset());
+  afterEach(cleanup);
+
+  it("colours each card's gate icon, and keeps the gate text", async () => {
+    const plans = GATES.map(([g], i) =>
+      plan(`${i + 1}-p`, { phase: "intake", gates: g === undefined ? {} : { intake: g } }),
+    );
+    vi.mocked(invoke).mockResolvedValue(ok(planStatus(plans)));
+    show();
+    await screen.findByText("1-p");
+    const cards = within(col("intake")).getAllByRole("button");
+    expect(cards).toHaveLength(GATES.length);
+    GATES.forEach(([g, cls], i) => {
+      expect(cards[i].querySelector("svg")?.getAttribute("class")).toContain(cls);
+      expect(cards[i].textContent).toContain(g ?? "not started");
+    });
+    expect(cards[5].querySelector("svg")?.getAttribute("class")).toContain("circle-slash");
+  });
+
+  it("badges the next card by name, with no amber edge", async () => {
+    vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a"), plan("2-b")])));
+    const { container } = show(vi.fn(), "2-b");
+    await screen.findByText("2-b");
+    const card = screen.getByRole("button", { name: /2-b.*next/i });
+    expect(within(card).getByText("Next")).toBeTruthy();
+    expect(card.className).toContain("bg-surface-raised");
+    expect(screen.getAllByText("Next")).toHaveLength(1);
+    expect(container.innerHTML).not.toMatch(/border-l-attention/);
   });
 });

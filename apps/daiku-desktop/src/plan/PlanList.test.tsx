@@ -24,11 +24,11 @@ function serve(s: unknown, ideas: Idea[] | unknown, adrs: Adr[] | unknown) {
 /** A success envelope carrying core's warnings. */
 const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warnings });
 
-function show(onSelect = vi.fn(), root = "/w") {
+function show(onSelect = vi.fn(), root = "/w", nextPlan?: string) {
   const client = makeQueryClient();
   const ui = (r: string) => (
     <QueryClientProvider client={client}>
-      <PlanList root={r} onFill={() => {}} onSelect={onSelect} />
+      <PlanList root={r} onFill={() => {}} onSelect={onSelect} nextPlan={nextPlan} />
     </QueryClientProvider>
   );
   const view = render(ui(root));
@@ -57,8 +57,8 @@ describe("PlanList", () => {
     ]);
     // Plans sorted by name; ideas by id; ADRs newest first.
     expect(within(group("Plans")).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "1-aintake",
-      "2-bintake",
+      "1-aintake · not started",
+      "2-bintake · not started",
     ]);
     expect(within(group("Ideas")).getByText("Idea 1")).toBeTruthy();
     expect(
@@ -161,5 +161,47 @@ describe("usePlanTab counts", () => {
     );
     await waitFor(() => expect(seen.Ideas).toBe(10));
     expect(seen).toEqual({ Plans: 2, Ideas: 10, ADRs: 1, References: 0 });
+  });
+});
+
+const GATES: [string | undefined, string][] = [
+  ["draft", "text-status-in-build"],
+  ["in-progress", "text-status-in-build"],
+  ["await-approval", "text-status-ready"],
+  ["approved", "text-status-done"],
+  ["complete", "text-status-done"],
+  ["skipped", "text-status-done"],
+  [undefined, "text-status-draft"],
+];
+
+describe("PlanList status colours", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset());
+  afterEach(cleanup);
+
+  it("colours each plan row's icon by its current phase's gate, and keeps the gate text", async () => {
+    const plans = GATES.map(([g], i) =>
+      plan(`${i + 1}-p`, { phase: "intake", gates: g === undefined ? {} : { intake: g } }),
+    );
+    serve(ok(planStatus(plans)), [], []);
+    show();
+    await screen.findByText("1-p");
+    const rows = within(group("Plans")).getAllByRole("button");
+    expect(rows).toHaveLength(GATES.length);
+    GATES.forEach(([g, cls], i) => {
+      const svg = rows[i].querySelector("svg");
+      expect(svg?.getAttribute("class")).toContain(cls);
+      expect(rows[i].textContent).toContain(`intake · ${g ?? "not started"}`);
+    });
+    expect(rows[5].querySelector("svg")?.getAttribute("class")).toContain("circle-slash");
+  });
+
+  it("badges the next plan by name, with no amber edge", async () => {
+    serve(ok(st(["1-a", "2-b"])), [], []);
+    const { container } = show(vi.fn(), "/w", "2-b");
+    await screen.findByText("2-b");
+    const row = screen.getByRole("button", { name: /2-b.*next/i });
+    expect(within(row).getByText("Next")).toBeTruthy();
+    expect(screen.getAllByText("Next")).toHaveLength(1);
+    expect(container.innerHTML).not.toMatch(/border-l-attention/);
   });
 });

@@ -1,11 +1,10 @@
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { QueryFeedback } from "@/data/QueryFeedback";
-import { DRAFT_INK, NEXT_MARK } from "@/frame/marks";
 import { PaneHeader } from "@/frame/PaneHeader";
+import { NextBadge, STATUS_INK, StatusIcon } from "@/status/status";
 import { Badges } from "./Badges";
 import { COLUMN_LABEL, type ListColumn, visibleRows } from "./groups";
-import { MARKS } from "./marks";
 import { useBuildBoard } from "./useBuildBoard";
 
 interface Props {
@@ -13,7 +12,7 @@ interface Props {
   onFill: () => void;
   /** A ticket was chosen: its `TicketView.path`, used only as a key. */
   onSelect: (path: string) => void;
-  /** The ticket id to carry the next mark (S-0023). */
+  /** The ticket id to carry the Next badge (S-0023). */
   nextId?: string | null;
 }
 
@@ -53,16 +52,13 @@ export function BuildList({ root, onFill, onSelect, nextId }: Props) {
         )}
         {!empty &&
           board.groups.map((g) => {
-            const Mark = MARKS[g.column];
             const rows = visibleRows(g.tickets, open(g.column));
             return (
               <div key={g.column} role="group" aria-label={COLUMN_LABEL[g.column]}>
                 <h3
-                  className={`flex items-center gap-2 px-3 pb-1 pt-3 text-label font-medium uppercase tracking-[var(--tracking-label)] ${
-                    g.column === "draft" ? DRAFT_INK : "text-ink-muted"
-                  }`}
+                  className={`flex items-center gap-2 px-3 pb-1 pt-3 text-label font-medium uppercase tracking-[var(--tracking-label)] ${STATUS_INK[g.column]}`}
                 >
-                  <Mark className="size-3.5" />
+                  <StatusIcon kind={g.column} />
                   {COLUMN_LABEL[g.column]}
                   <span className="font-mono text-ink-faint">{g.tickets.length}</span>
                 </h3>
@@ -88,13 +84,13 @@ export function BuildList({ root, onFill, onSelect, nextId }: Props) {
                       key={t.path}
                       type="button"
                       onClick={() => onSelect(t.path)}
-                      className={`flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring ${
-                        t.id === nextId ? NEXT_MARK : ""
-                      }`}
+                      className="flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="flex items-baseline gap-2 text-list text-ink">
+                      <span className="flex items-center gap-2 text-list text-ink">
+                        <StatusIcon kind={g.column} />
                         <span className="font-mono text-id text-ink-secondary">{t.id}</span>
                         <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                        {t.id === nextId && <NextBadge />}
                       </span>
                       <span className="flex flex-wrap items-center gap-2 text-label text-ink-faint">
                         {t.repo !== "" && <span>{t.repo}</span>}

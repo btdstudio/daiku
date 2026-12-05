@@ -1,11 +1,13 @@
 import { PaneHeader } from "@/frame/PaneHeader";
 import { Badges } from "@/build/Badges";
-import { StatusText } from "@/build/StatusText";
+import { COLUMN_LABEL } from "@/build/groups";
 import { useBuildBoard } from "@/build/useBuildBoard";
+import { type BuildInfo, type Column, columnFor } from "@/board/columns";
 import { useReadTicket } from "@/data/hooks";
 import { QueryFeedback } from "@/data/QueryFeedback";
 import type { ReactNode } from "react";
 import type { TicketView } from "@/generated/TicketView";
+import { STATUS_INK, StatusIcon, columnStatus } from "@/status/status";
 import { Markdown } from "./Markdown";
 import { splitFrontMatter } from "./splitFrontMatter";
 
@@ -21,11 +23,38 @@ interface Props {
   onClose?: () => void;
 }
 
-function fields(t: TicketView): [string, ReactNode][] {
+/** The frontmatter statuses a column already implies (R18). */
+const IMPLIED: Partial<Record<Column, string[]>> = {
+  draft: ["draft"],
+  ready: ["ready", "published"],
+};
+
+/** The `status` row: the state the list shows (`columnFor`), in its colour and icon, with
+ *  the file's own status as a quiet note when it adds something. With no state, the raw
+ *  status, uncoloured. */
+function statusNode(t: TicketView, builds: Map<string, BuildInfo>, closed: Set<string>): ReactNode {
+  const col = columnFor(t, builds, closed);
+  if (col === null) return t.status;
+  const kind = columnStatus(col);
+  const note = t.status !== "" && !(IMPLIED[col] ?? []).includes(t.status);
+  return (
+    <>
+      {/* Inline, not inline-flex: an icon has no baseline, so a flex box starting with
+          one sits below the field's label. */}
+      <span className={STATUS_INK[kind]}>
+        <StatusIcon kind={kind} className="mr-1.5 inline align-[-0.2em]" />
+        {COLUMN_LABEL[col]}
+      </span>
+      {note && <span className="text-ink-faint"> · ticket file: {t.status}</span>}
+    </>
+  );
+}
+
+function fields(t: TicketView, status: ReactNode): [string, ReactNode][] {
   const rows: [string, ReactNode][] = [
     ["id", t.id],
     ["type", t.type],
-    ["status", t.status === "" ? "" : <StatusText status={t.status} />],
+    ["status", status],
     ["repo", t.repo],
     ["change", t.inbox || t.change === "" ? "Inbox" : t.changeClosed ? `${t.change} (closed)` : t.change],
     ["parent", t.parent],
@@ -60,7 +89,7 @@ export function TicketPanel({ root, ticketKey, focused, onFill, onClose }: Props
     body = (
       <article className="p-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-list">
-          {fields(t).map(([k, v]) => (
+          {fields(t, statusNode(t, board.builds, board.closed)).map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-ink-faint">{k}</dt>
               <dd className="min-w-0 break-words text-ink-secondary">{v}</dd>

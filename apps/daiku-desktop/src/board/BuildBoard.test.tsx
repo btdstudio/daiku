@@ -32,7 +32,7 @@ const s = status(
   ["S-6"],
 );
 
-function show(root = "/w", onSelect = vi.fn(), replies: { status?: unknown } = {}) {
+function show(root = "/w", onSelect = vi.fn(), replies: { status?: unknown; nextId?: string } = {}) {
   const statusReply = replies.status ?? ok(s);
   vi.mocked(invoke).mockImplementation(async (cmd: string) =>
     cmd === "status" ? statusReply : ok({ tickets: all, unreadable: [] }),
@@ -40,11 +40,11 @@ function show(root = "/w", onSelect = vi.fn(), replies: { status?: unknown } = {
   const client = makeQueryClient();
   const ui = (r: string) => (
     <QueryClientProvider client={client}>
-      <BuildBoard root={r} onSelect={onSelect} />
+      <BuildBoard root={r} onSelect={onSelect} nextId={replies.nextId} />
     </QueryClientProvider>
   );
   const view = render(ui(root));
-  return { client, rerootTo: (r: string) => view.rerender(ui(r)) };
+  return { client, container: view.container, rerootTo: (r: string) => view.rerender(ui(r)) };
 }
 
 const col = (name: string) => screen.getByRole("group", { name });
@@ -130,5 +130,59 @@ describe("BuildBoard", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
     expect(screen.getByText("Title S-1")).toBeTruthy();
     expect(screen.getByText("status warning")).toBeTruthy();
+  });
+
+  describe("status colours", () => {
+    const cols: [string, string][] = [
+      ["Draft", "text-status-draft"],
+      ["Ready", "text-status-ready"],
+      ["In build", "text-status-in-build"],
+      ["Done", "text-status-done"],
+      ["Closed", "text-status-done"],
+    ];
+
+    it("colours each column header and every card icon by its column", async () => {
+      show();
+      await screen.findByText("Title S-1");
+      for (const [name, cls] of cols) {
+        const head = within(col(name)).getByRole("heading");
+        expect(head.className).toContain(cls);
+        expect(head.querySelector("svg")?.getAttribute("class")).toContain(cls);
+        for (const card of within(col(name)).getAllByRole("button")) {
+          expect(card.querySelector("svg")?.getAttribute("class")).toContain(cls);
+        }
+      }
+    });
+
+    it("draws Closed with the check icon of Done", async () => {
+      show();
+      await screen.findByText("Title S-1");
+      const icon = (n: string) => within(col(n)).getByRole("heading").querySelector("svg");
+      expect(icon("Closed")?.getAttribute("class")).toBe(icon("Done")?.getAttribute("class"));
+      expect(icon("Closed")?.innerHTML).toBe(icon("Done")?.innerHTML);
+    });
+
+    it("still names each status in text with the colour classes stripped", async () => {
+      const { container } = show();
+      await screen.findByText("Title S-1");
+      for (const el of container.querySelectorAll("[class*='text-status-']")) {
+        el.className = el.className.replace(/text-status-[\w-]+/g, "");
+      }
+      expect(container.innerHTML).not.toContain("text-status-");
+      for (const [name] of cols) {
+        expect(within(col(name)).getByRole("heading").textContent).toContain(name);
+      }
+    });
+
+    it("badges the next card and keeps its status icon", async () => {
+      const { container } = show("/w", vi.fn(), { nextId: "S-4" });
+      await screen.findByText("Title S-4");
+      const card = screen.getByRole("button", { name: /S-4.*next/i });
+      expect(within(card).getByText("Next")).toBeTruthy();
+      expect(card.querySelector("svg")?.getAttribute("class")).toContain("text-status-in-build");
+      expect(card.className).toContain("bg-surface-raised");
+      expect(screen.getAllByText("Next")).toHaveLength(1);
+      expect(container.innerHTML).not.toMatch(/border-l-attention/);
+    });
   });
 });
