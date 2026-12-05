@@ -220,12 +220,13 @@ this repo.
 
 ### The frame
 
-One frame serves both tabs. Left to right: the workspaces rail, the terminal, the
-viewer and the list. The panes share the width and run full height.
+One frame serves both tabs. In List, left to right: the workspaces rail, the terminal,
+the viewer and the list. In Board, the terminal sits left as its collapsed strip (or
+open) and the board takes the rest. The panes share the width and run full height.
 
 | Part | Size | What it holds |
 |---|---|---|
-| Title bar | 44px | The app name, the Plan/Build switch (centred), and the focus switch: Split, Viewer, Board |
+| Title bar | 44px | The app name and the Plan/Build switch (centred). No focus switch |
 | Workspaces rail | 52px | One chip per open workspace, and a "+" to open another |
 | Terminal | 560px default, resizable | One terminal per open workspace (see The terminal) |
 | Viewer | the remaining width | The open ticket, plan, idea or ADR |
@@ -233,11 +234,17 @@ viewer and the list. The panes share the width and run full height.
 | Pane header | 36px | The pane's name or what's open in it, and its fill-the-window button |
 | Status bar | 30px | Where you are, warnings, and the nudge |
 
-- **Focus.** The focus switch picks Split (all panes), Viewer or Board. A pane's fill
-  button fills the window with that pane: the viewer's with the viewer, the list's with
-  the board, and the terminal's with the terminal (`focus: terminal`, which has no
-  segment in the switch). The fill button becomes Restore, which returns to Split.
-  They don't open a new window.
+- **Focus.** There is no focus switch. List (all panes, the internal `split` focus) is
+  the default, and Board is reached by icon buttons: "Open board" (Kanban) in the
+  list's header, "Open board" at the bottom of the list rail (wide with the list
+  collapsed, and folded), and "Show list" (List icon) in Board's header, which returns
+  to List. The viewer's and the terminal's fill buttons fill the window with that pane
+  (`focus: viewer`, `focus: terminal`). Their Restore returns to List. Nothing opens
+  a new window.
+- **Board.** Wide and folded, the terminal stays on the left as its 16px strip, or open
+  beside the board. Its state is `panes.board`, apart from List's terminal, and starts
+  collapsed. Below 1000px the board fills the window with no strip. Clicking a card
+  returns to List with the item open in the viewer (the Viewer tab when narrow).
 - **No create actions.** Phase one has no "+" to create tickets, plans or ideas,
   because creating is a write (phase 3). The rail's "+" opens a workspace and is the
   exception.
@@ -259,8 +266,9 @@ badges, and in In build its build's phase and the repo lock if it holds it. Grou
 sorted by id, except Done, which puts the newest build first. A group longer than eight
 rows folds to "N more". The next ticket carries a neutral "Next" badge, an outlined
 chip in secondary ink, beside its mark; the badge uses no status colour. The list
-leaves out Closed, which isn't work. Board focus opens the full board, with all
-five columns of Board columns. Tickets that couldn't be read are listed above both.
+leaves out Closed, which isn't work. Board focus opens the board, with all five
+columns of Board columns, each at least 200px wide, scrolling sideways when they
+don't fit. Tickets that couldn't be read are listed above both.
 
 ### Plan
 
@@ -275,8 +283,9 @@ The list holds three groups, then a heading, in this order. Each has an icon.
 
 The viewer shows a phase strip over the selected plan's files. Each phase has the
 status mark and colour of its gate, with the gate's text beside it. A skipped phase is
-marked with its reason. Board focus lays plans out by phase, in the order of
-`Status.planPhases`: one card per open plan, in its current phase.
+marked with its reason. Board focus lays plans out by phase (columns of at least
+200px), in the order of `Status.planPhases`: one card per open plan, in its current
+phase.
 
 Listing references needs a core call that doesn't exist yet. That is a follow-up.
 
@@ -359,6 +368,9 @@ The window folds at two widths. The window's minimum is 720px.
 | Folded | 1000px to 1439px | The terminal and the viewer are resizable panes. The list is a 52px rail with counts, and clicking it opens the list over the viewer |
 | Narrow | below 1000px | One pane, with Terminal, Viewer and List tabs. No seams, so nothing resizes |
 
+In Board focus, wide and folded share one layout: the terminal pane and the board, with
+one seam and no list rail. Narrow shows the full-window board.
+
 The workspaces rail, the Plan/Build switch (centred at every width) and a shortened
 status bar always stay.
 
@@ -369,6 +381,12 @@ The sizes come from `src/frame/panes.ts`, in logical pixels:
 | Terminal | 360px | 16px | 560px when wide; 45% of the group when folded | width and collapsed flag |
 | Viewer | 360px | 16px | the remainder | collapsed flag only |
 | List | 260px | 52px | 340px | width and collapsed flag |
+| Board | 360px | none | the remainder | none |
+| Board's terminal | 360px | 16px | 560px when wide; 45% of the group when folded | width and collapsed flag, in `panes.board`; starts collapsed |
+
+Board is the board pane beside Board's terminal, in the wide and folded folds. Its
+terminal has the terminal's rules and writes only `panes.board`, so opening, collapsing
+or resizing it in Board never changes List's terminal. Narrow Board has no strip.
 
 - **The group** is the window minus the workspaces rail, and minus the list's 52px
   rail when folded. In the folded fold the list is not a pane and has no seam.
@@ -386,8 +404,9 @@ The sizes come from `src/frame/panes.ts`, in logical pixels:
   takes the rest. The seams are labelled "Resize terminal and viewer" and "Resize
   viewer and list".
 - **Saved widths.** The terminal's and the list's widths and the three collapsed flags
-  live in view state. They are saved when a drag is released or a key is pressed,
-  never on every frame. `view_state.rs` checks each field on load: a width is rounded
+  live in view state, with Board's terminal in `panes.board`. A file without
+  `panes.board` loads it collapsed. They are saved when a drag is released or a key is
+  pressed, never on every frame. `view_state.rs` checks each field on load: a width is rounded
   to whole pixels and kept only from its minimum (360 terminal, 260 list) to 4000,
   else it goes back to the fold's default. `normalizePanes` in `panes.ts` applies the
   same rules.
@@ -593,8 +612,10 @@ webview.
 
 - It is the first pane of the split (see Panes and folds), with a pane header.
 - The header's fill button fills the window with the terminal, and Restore returns to
-  Split. The view state's focus is `terminal`. The title-bar switch stays Split,
-  Viewer, Board.
+  List. The view state's focus is `terminal`.
+- In Board it is the strip on the left: a collapsed 16px handle, or open beside the
+  board, with its own state in `panes.board`. Cmd+` opens the strip and focuses the
+  terminal. Below 1000px Board has no strip.
 - Below 1000px it is the Terminal tab.
 - Switching workspace shows that workspace's terminal. The others keep running.
 - Colours and fonts are in The look.
@@ -667,7 +688,7 @@ The terminal takes every key except these:
 | Cmd+W | app: close window |
 | Cmd+H | app: hide |
 | Cmd+M | app: minimize |
-| `` Cmd+` `` | app: moves focus out of the terminal, or back |
+| `` Cmd+` `` | app: moves focus out of the terminal, or back (opens Board's terminal strip) |
 | Shift+Enter | sends ESC CR |
 
 - **Every other key** goes to the terminal, other Cmd chords included.
