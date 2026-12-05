@@ -87,7 +87,7 @@ apps/daiku-desktop/      the React + TypeScript frontend (Vite)
     src/terminal/modes.rs  tracks the terminal modes a program sets, for repaints
 ```
 
-The app is outside the root Cargo workspace, which has `exclude = ["app"]`
+The app is outside the root Cargo workspace, which has `exclude = ["apps/daiku-desktop"]`
 (ADR-0010). It depends on `daiku-core` by path. So the CLI's `cargo` commands, CI and
 release don't build the app or its Tauri dependencies, and core's dependency allowlist
 (ADR-0005) covers core and the CLI, not the app.
