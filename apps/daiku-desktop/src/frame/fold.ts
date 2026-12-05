@@ -13,14 +13,6 @@ export function foldFor(width: number): Fold {
   return "narrow";
 }
 
-/** The grid's column template for a fold and a focus (design D9's table). */
-export function gridColumns(fold: Fold, focus: Focus): string {
-  if (focus !== "split") return "52px 1fr";
-  if (fold === "wide") return "52px 560px minmax(0,1fr) 340px";
-  if (fold === "folded") return "52px minmax(0,45fr) minmax(0,55fr) 52px";
-  return "52px 1fr";
-}
-
 /** The window's fold, kept current on resize. */
 export function useFold(): Fold {
   const [fold, setFold] = useState<Fold>(() => foldFor(window.innerWidth));

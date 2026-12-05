@@ -11,6 +11,7 @@ import { PLAN_PHASES, ok, status } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { Frame } from "./Frame";
 import type { Focus } from "./fold";
+import type { Panes } from "./panes";
 import { defaultView, type FrameState, type Pane, reducer } from "./viewState";
 
 const ROOT = "/w";
@@ -34,9 +35,17 @@ function setWidth(w: number) {
   Object.defineProperty(window, "innerWidth", { value: w, configurable: true, writable: true });
 }
 
-function Host({ pane = "viewer", focus = "split" }: { pane?: Pane; focus?: Focus }) {
+function Host({
+  pane = "viewer",
+  focus = "split",
+  panes = defaultView.panes,
+}: {
+  pane?: Pane;
+  focus?: Focus;
+  panes?: Panes;
+}) {
   const init: FrameState = {
-    view: { ...defaultView, open: [ROOT], selected: ROOT, tab: "build", pane, focus },
+    view: { ...defaultView, open: [ROOT], selected: ROOT, tab: "build", pane, focus, panes },
     refs: { [ROOT]: { root: ROOT, name: "ws", shown: "/w", isWorkspace: true } },
     notWorkspace: null,
     changes: 0,
@@ -53,7 +62,16 @@ function Host({ pane = "viewer", focus = "split" }: { pane?: Pane; focus?: Focus
 
 const view = () => screen.getByTestId("view").textContent;
 const terminal = () => screen.getByRole("region", { name: "Terminal" });
-const columns = () => (terminal().parentElement as HTMLElement).style.gridTemplateColumns;
+const panel = () => terminal().closest("[data-panel]") as HTMLElement;
+const panelIds = () =>
+  Array.from(document.querySelectorAll("[data-panel]")).map((p) => p.id);
+const seams = () => document.querySelectorAll('[role="separator"]').length;
+/** The label of the element before the split body: the workspaces rail. */
+const railBefore = () => {
+  let el: HTMLElement | null = terminal().closest("[data-group]");
+  while (el && !el.previousElementSibling) el = el.parentElement;
+  return el?.previousElementSibling?.getAttribute("aria-label") ?? null;
+};
 const stableNode = () => document.querySelector("[data-root-terminal]")?.parentElement;
 const rootTerminals = () => document.querySelectorAll("[data-root-terminal]").length;
 
@@ -64,32 +82,57 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the terminal pane in the frame", () => {
-  it("wide: sits between the rail and the viewer, 560px, on Build and Plan", () => {
+  it("wide: the terminal panel comes first, after the rail, with two seams, on Build and Plan", () => {
     setWidth(1500);
     render(<Host />);
-    expect(columns()).toBe("52px 560px minmax(0,1fr) 340px");
-    expect(terminal().previousElementSibling?.getAttribute("aria-label")).toBe("Workspaces");
-    expect(terminal().nextElementSibling?.getAttribute("data-pane")).toBe("viewer");
+    expect(panelIds()).toEqual(["terminal", "viewer", "list"]);
+    expect(seams()).toBe(2);
+    expect(railBefore()).toBe("Workspaces");
+    expect(panel().nextElementSibling?.getAttribute("role")).toBe("separator");
+    expect(
+      panel().nextElementSibling?.nextElementSibling?.querySelector("[data-pane]")?.getAttribute("data-pane"),
+    ).toBe("viewer");
     const node = stableNode();
     expect(rootTerminals()).toBe(1);
     fireEvent.click(screen.getByRole("radio", { name: "Plan" }));
-    expect(columns()).toBe("52px 560px minmax(0,1fr) 340px");
-    expect(terminal().nextElementSibling?.getAttribute("data-pane")).toBe("viewer");
+    expect(panelIds()).toEqual(["terminal", "viewer", "list"]);
     expect(stableNode()).toBe(node);
     expect(rootTerminals()).toBe(1);
     expect(node?.parentElement).toBe(screen.getByTestId("terminal-slot"));
   });
 
-  it("folded: terminal 45fr, viewer 55fr, list rail, same node across tabs", () => {
+  it("folded: terminal and viewer panels, one seam, the list rail, same node across tabs", () => {
     setWidth(1200);
     render(<Host />);
-    expect(columns()).toBe("52px minmax(0,45fr) minmax(0,55fr) 52px");
-    expect(terminal().nextElementSibling?.getAttribute("data-pane")).toBe("viewer");
+    expect(panelIds()).toEqual(["terminal", "viewer"]);
+    expect(seams()).toBe(1);
+    expect(railBefore()).toBe("Workspaces");
     expect(screen.getByRole("button", { name: "Open list" })).toBeTruthy();
     const node = stableNode();
     fireEvent.click(screen.getByRole("radio", { name: "Plan" }));
     expect(stableNode()).toBe(node);
     expect(rootTerminals()).toBe(1);
+  });
+
+  it("keeps the same terminal node when the fold changes between wide and folded", () => {
+    setWidth(1500);
+    render(<Host />);
+    const node = stableNode();
+    act(() => {
+      setWidth(1200);
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(panelIds()).toEqual(["terminal", "viewer"]);
+    expect(stableNode()).toBe(node);
+    expect(rootTerminals()).toBe(1);
+  });
+
+  it("a collapsed terminal has no slot, so no session is shown", () => {
+    setWidth(1500);
+    render(<Host panes={{ ...defaultView.panes, terminal: { width: 560, collapsed: true } }} />);
+    expect(screen.queryByTestId("terminal-slot")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show terminal" })).toBeTruthy();
+    expect(stableNode()?.parentElement?.hasAttribute("hidden")).toBe(true);
   });
 
   it("narrow: a Terminal tab shows the pane and sets pane terminal", () => {
@@ -111,7 +154,8 @@ describe("the terminal pane in the frame", () => {
     render(<Host />);
     fireEvent.click(screen.getByRole("button", { name: "Fill window with Terminal" }));
     expect(view()).toBe("viewer/terminal");
-    expect((terminal().parentElement as HTMLElement).style.gridTemplateColumns).toBe("52px 1fr");
+    expect(document.querySelector("[data-panel]")).toBeNull();
+    expect(seams()).toBe(0);
     expect(screen.getByTestId("terminal-slot")).toBeTruthy();
     expect(screen.queryByText("Open a file from the list")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
@@ -124,6 +168,21 @@ describe("the terminal pane in the frame", () => {
     render(<Host focus="terminal" />);
     expect(terminal()).toBeTruthy();
     expect(screen.queryByText("Open a file from the list")).toBeNull();
+    expect(seams()).toBe(0);
+  });
+
+  it("has no seams in viewer or board focus, or in the narrow fold", () => {
+    for (const [w, focus] of [
+      [1500, "viewer"],
+      [1500, "board"],
+      [800, "split"],
+    ] as [number, Focus][]) {
+      setWidth(w);
+      render(<Host focus={focus} />);
+      expect(seams()).toBe(0);
+      expect(document.querySelector("[data-panel]")).toBeNull();
+      cleanup();
+    }
   });
 
   it("is hidden in Board focus: no slot, the node rests in the holder", () => {
