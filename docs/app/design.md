@@ -831,8 +831,10 @@ impl Workspace {
   the person's own shell, so script running in the page can run commands.
 - **The CSP and the markdown rule are load-bearing.** The CSP allows no inline or eval
   script. Markdown is rendered without raw HTML (`skipHtml` in `Markdown.tsx`, and
-  `rehype-raw` stays off). Neither may be loosened.
-- **Three tests guard the CSP,** in `src/csp.test.ts`:
+  `rehype-raw` stays off). Neither may be loosened. It also sets `base-uri` and
+  `form-action` to `'none'`, since neither falls back to `default-src`, and narrows
+  `object-src` from `default-src`'s `'self'` to `'none'`.
+- **Four tests guard the CSP,** in `src/csp.test.ts`:
   - "is unchanged (no font-src, no data: for fonts)" pins the exact string.
   - "allows no inline, eval or outside script" fails if a script policy (`script-src`,
     its `-elem` and `-attr` forms, or `worker-src`, each through its fallbacks) gains
@@ -841,6 +843,8 @@ impl Workspace {
     Style sources are not judged.
   - "sets no other security option" fails if `app.security` gains a key besides `csp`
     (such as `devCsp`) or `withGlobalTauri` is set.
+  - "sets base-uri, form-action and object-src to 'none'" fails if any of the three is
+    dropped or given another source.
 - **Roots are allow-listed.** Terminal commands and workspace commands act only on a
   root the person opened (`refuse()`). The shell is their login shell, never a
   program from the workspace.
