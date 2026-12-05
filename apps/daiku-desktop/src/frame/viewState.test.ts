@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultPanes } from "./panes";
 import { type Action, type FrameState, initialState, reducer, type ViewState, type WorkspaceRef } from "./viewState";
 
 const ref = (name: string): WorkspaceRef => ({
@@ -102,5 +103,55 @@ describe("reducer", () => {
     const bad = { ...initialState.view, tab: "x", focus: "y", pane: "z" } as unknown as ViewState;
     const s = reducer(initialState, { type: "loaded", state: bad, refs: [] });
     expect([s.view.tab, s.view.focus, s.view.pane]).toEqual(["build", "split", "viewer"]);
+  });
+
+  it("loaded with missing or bad panes uses the defaults per field", () => {
+    const missing = { ...initialState.view } as Partial<ViewState>;
+    delete missing.panes;
+    const a = reducer(initialState, { type: "loaded", state: missing as ViewState, refs: [] });
+    expect(a.view.panes).toEqual(defaultPanes);
+    const bad = {
+      ...initialState.view,
+      panes: { terminal: { width: 5, collapsed: true }, list: { width: 300, collapsed: "x" } },
+    } as unknown as ViewState;
+    const b = reducer(initialState, { type: "loaded", state: bad, refs: [] });
+    expect(b.view.panes.terminal).toEqual({ width: null, collapsed: true });
+    expect(b.view.panes.list).toEqual({ width: 300, collapsed: false });
+  });
+
+  it("paneWidth sets one width and counts a change", () => {
+    const s = reducer(initialState, { type: "paneWidth", pane: "terminal", width: 620 });
+    expect(s.view.panes.terminal).toEqual({ width: 620, collapsed: false });
+    expect(s.view.panes.list).toEqual(defaultPanes.list);
+    expect(s.changes).toBe(1);
+  });
+
+  it("paneWidth with the same width is a no-op", () => {
+    const a = reducer(initialState, { type: "paneWidth", pane: "list", width: 300 });
+    const b = reducer(a, { type: "paneWidth", pane: "list", width: 300 });
+    expect(b).toBe(a);
+  });
+
+  it("paneCollapsed sets a flag and keeps the width", () => {
+    const a = reducer(initialState, { type: "paneWidth", pane: "terminal", width: 620 });
+    const b = reducer(a, { type: "paneCollapsed", pane: "terminal", collapsed: true });
+    expect(b.view.panes.terminal).toEqual({ width: 620, collapsed: true });
+    const c = reducer(b, { type: "paneCollapsed", pane: "viewer", collapsed: true });
+    expect(c.view.panes.viewer.collapsed).toBe(true);
+    expect(c.changes).toBe(3);
+  });
+
+  it("paneCollapsed with the same flag is a no-op", () => {
+    const s = reducer(initialState, { type: "paneCollapsed", pane: "list", collapsed: false });
+    expect(s).toBe(initialState);
+  });
+
+  it("focus terminal expands a collapsed terminal, focus viewer a collapsed viewer", () => {
+    const t = reducer(initialState, { type: "paneCollapsed", pane: "terminal", collapsed: true });
+    const t2 = reducer(t, { type: "focus", focus: "terminal" });
+    expect(t2.view.panes.terminal.collapsed).toBe(false);
+    const v = reducer(initialState, { type: "paneCollapsed", pane: "viewer", collapsed: true });
+    expect(reducer(v, { type: "focus", focus: "board" }).view.panes.viewer.collapsed).toBe(true);
+    expect(reducer(v, { type: "focus", focus: "viewer" }).view.panes.viewer.collapsed).toBe(false);
   });
 });

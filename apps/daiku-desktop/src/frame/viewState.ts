@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useReducer } from "react";
 import type { Focus } from "./fold";
+import { defaultPanes, normalizePanes, type PaneId, type Panes } from "./panes";
 
 export type Tab = "plan" | "build";
 export type Pane = "viewer" | "list" | "terminal";
@@ -24,6 +25,7 @@ export interface ViewState {
   focus: Focus;
   pane: Pane;
   window: { width: number; height: number } | null;
+  panes: Panes;
 }
 
 /** A root and what is safe to show for it. Never show `root` itself (design D6). */
@@ -52,7 +54,9 @@ export type Action =
   | { type: "closed"; root: string }
   | { type: "tab"; tab: Tab }
   | { type: "focus"; focus: Focus }
-  | { type: "pane"; pane: Pane };
+  | { type: "pane"; pane: Pane }
+  | { type: "paneWidth"; pane: "terminal" | "list"; width: number }
+  | { type: "paneCollapsed"; pane: PaneId; collapsed: boolean };
 
 export const defaultView: ViewState = {
   schema: 1,
@@ -63,6 +67,7 @@ export const defaultView: ViewState = {
   focus: "split",
   pane: "viewer",
   window: null,
+  panes: defaultPanes,
 };
 
 export const initialState: FrameState = {
@@ -87,6 +92,7 @@ export function reducer(s: FrameState, a: Action): FrameState {
         tab: oneOf(TABS, a.state.tab, defaultView.tab),
         focus: oneOf(FOCUSES, a.state.focus, defaultView.focus),
         pane: oneOf(PANES, a.state.pane, defaultView.pane),
+        panes: normalizePanes(a.state.panes),
       };
       return { ...s, view, refs, notWorkspace: null };
     }
@@ -115,10 +121,31 @@ export function reducer(s: FrameState, a: Action): FrameState {
     }
     case "tab":
       return changed(s, { ...s.view, tab: a.tab });
-    case "focus":
-      return changed(s, { ...s.view, focus: a.focus });
+    case "focus": {
+      // Filling a collapsed pane expands it first (R7).
+      const { panes } = s.view;
+      const next: Panes =
+        a.focus === "terminal" && panes.terminal.collapsed
+          ? { ...panes, terminal: { ...panes.terminal, collapsed: false } }
+          : a.focus === "viewer" && panes.viewer.collapsed
+            ? { ...panes, viewer: { collapsed: false } }
+            : panes;
+      return changed(s, { ...s.view, focus: a.focus, panes: next });
+    }
     case "pane":
       return changed(s, { ...s.view, pane: a.pane });
+    case "paneWidth": {
+      const cur = s.view.panes[a.pane];
+      if (cur.width === a.width) return s;
+      const panes = { ...s.view.panes, [a.pane]: { ...cur, width: a.width } };
+      return changed(s, { ...s.view, panes });
+    }
+    case "paneCollapsed": {
+      const cur = s.view.panes[a.pane];
+      if (cur.collapsed === a.collapsed) return s;
+      const panes = { ...s.view.panes, [a.pane]: { ...cur, collapsed: a.collapsed } };
+      return changed(s, { ...s.view, panes });
+    }
   }
 }
 
