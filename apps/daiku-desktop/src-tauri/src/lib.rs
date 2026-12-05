@@ -39,6 +39,21 @@ pub fn run() {
                 }
                 window.show()?;
             }
+            #[cfg(feature = "measure")]
+            if commands::stay_mode() {
+                // A line on stdin toggles the page's frame-time probe.
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    use std::io::BufRead;
+                    use tauri::Emitter;
+                    for line in std::io::stdin().lock().lines() {
+                        if line.is_err() {
+                            break;
+                        }
+                        let _ = handle.emit_to("main", "measure-probe", ());
+                    }
+                });
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -115,6 +130,7 @@ pub fn run() {
         commands::measure_ready,
         commands::measure_shown,
         commands::measure_failed,
+        commands::measure_report,
         commands::view_state_load,
         commands::view_state_save,
         commands::probe_workspace,

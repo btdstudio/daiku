@@ -299,7 +299,20 @@ fn failed_line(reason: &str) -> String {
     format!("measure: {}", envelope::shown(reason))
 }
 
-/// Prints the ready line and exits, unless the run already finished.
+/// Stay mode: `DAIKU_APP_MEASURE_STAY=1` (and only that value).
+#[cfg(feature = "measure")]
+fn stays(v: Option<&str>) -> bool {
+    v == Some("1")
+}
+
+/// Whether this run stays up after `ready`, read once. Used by the probe runs.
+#[cfg(feature = "measure")]
+pub fn stay_mode() -> bool {
+    static STAY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *STAY.get_or_init(|| stays(std::env::var("DAIKU_APP_MEASURE_STAY").ok().as_deref()))
+}
+
+/// Prints the ready line and exits, unless the run already finished or stays up.
 #[cfg(feature = "measure")]
 fn finish(source: &str) {
     use std::io::Write;
@@ -313,7 +326,27 @@ fn finish(source: &str) {
     let mut out = std::io::stdout();
     let _ = writeln!(out, "{}", ready_line(ms, source));
     let _ = out.flush();
-    std::process::exit(0);
+    if !stay_mode() {
+        std::process::exit(0);
+    }
+}
+
+/// `text` as stdout lines, each escaped (the page supplies it).
+#[cfg(feature = "measure")]
+fn report_lines(text: &str) -> Vec<String> {
+    text.lines().map(envelope::shown).collect()
+}
+
+/// Prints a probe report to stdout. Only in a `measure` build.
+#[cfg(feature = "measure")]
+#[tauri::command]
+pub fn measure_report(text: String) {
+    use std::io::Write;
+    let mut out = std::io::stdout();
+    for line in report_lines(&text) {
+        let _ = writeln!(out, "{line}");
+    }
+    let _ = out.flush();
 }
 
 /// Called once a painted frame shows the workspace: prints `ready <epoch-ms> raf` and
@@ -371,6 +404,21 @@ mod measure_tests {
     }
 
     #[test]
+    fn stays_only_for_one() {
+        assert!(!stays(None));
+        assert!(stays(Some("1")));
+        assert!(!stays(Some("0")));
+        assert!(!stays(Some("yes")));
+    }
+
+    #[test]
+    fn report_lines_escape_control_characters() {
+        let lines = report_lines("probe a\nbad\u{1b}[31m");
+        assert_eq!(lines.len(), 2);
+        assert!(lines.iter().all(|l| !l.contains('\u{1b}')));
+    }
+
+    #[test]
     fn failed_line_escapes_control_characters() {
         let line = failed_line("bad\u{1b}[31m");
         assert!(line.starts_with("measure: "));
@@ -384,6 +432,18 @@ mod tests {
     use daiku_core::changes::ChangeNewOptions;
     use daiku_core::scaffold::InitOptions;
     use tempfile::TempDir;
+
+    /// `measure_report` exists only under the `measure` feature (N1, AC4).
+    #[test]
+    fn measure_report_is_cfg_gated() {
+        let src = include_str!("commands.rs");
+        let at = src.find("pub fn measure_report").unwrap();
+        let before: Vec<&str> = src[..at].lines().rev().take(3).collect();
+        assert!(
+            before.contains(&"#[cfg(feature = \"measure\")]"),
+            "{before:?}"
+        );
+    }
 
     fn workspace() -> (TempDir, Workspace) {
         let dir = TempDir::new().unwrap();
