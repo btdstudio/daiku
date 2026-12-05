@@ -92,11 +92,13 @@ export function TerminalHost({ open, selected, deps, create, children }: Props) 
       if (!isFocusToggle(e)) return;
       const current = selected ? controllers.get(selected) : undefined;
       if (current?.hasFocus()) {
-        current.blur();
         const target =
           document.querySelector<HTMLElement>('[data-pane="viewer"]') ??
           document.querySelector<HTMLElement>('[data-pane="list"]');
-        target?.focus();
+        // Both panes collapsed: stay in the terminal.
+        if (!target) return;
+        current.blur();
+        target.focus();
       } else if (current && slotRef.current) {
         current.focus();
       } else {

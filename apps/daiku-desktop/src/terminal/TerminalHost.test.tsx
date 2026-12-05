@@ -203,7 +203,7 @@ describe("Cmd+`", () => {
     expect(document.activeElement).toBe(r.container.querySelector('[data-pane="list"]'));
   });
 
-  it("only blurs when neither pane is on screen", () => {
+  it("stays in the terminal when neither pane is on screen", () => {
     const f = fakes();
     render(
       <TerminalHost open={[ref("a")]} selected="/w/a" deps={f.deps} create={f.create}>
@@ -211,8 +211,9 @@ describe("Cmd+`", () => {
       </TerminalHost>,
     );
     f.made[0].focused = true;
-    press(document.body);
-    expect(f.made[0].focused).toBe(false);
+    const e = press(document.body);
+    expect(f.made[0].focused).toBe(true);
+    expect(e.defaultPrevented).toBe(false);
   });
 
   it("from elsewhere focuses the selected terminal when shown", () => {

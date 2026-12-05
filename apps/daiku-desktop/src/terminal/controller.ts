@@ -20,6 +20,8 @@ const MAX_DROP_MS = 500;
 /** Data this soon after a key, paste or composition event is the person's input,
  *  and is never dropped. IME commits arrive a timer tick after compositionend. */
 const USER_MS = 50;
+/** A host narrower than this is a pane mid-collapse: no fit, so the pty keeps its size. */
+const MIN_FIT_WIDTH = 100;
 /** WebGL reloads after a context loss, per controller. */
 const MAX_GL_RELOADS = 3;
 
@@ -188,8 +190,9 @@ export function createController(
   };
   const send = (data: string) => call("term_write", { root, data });
 
+  // Under MIN_FIT_WIDTH a collapsing pane would shrink the pty to a few columns (S-0028).
   const refit = () => {
-    if (!term || !fit || host.clientWidth === 0 || host.clientHeight === 0) return;
+    if (!term || !fit || host.clientWidth < MIN_FIT_WIDTH || host.clientHeight === 0) return;
     try {
       fit.fit();
     } catch {
