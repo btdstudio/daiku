@@ -116,6 +116,14 @@ describe("BuildBoard", () => {
     expect(onSelect).toHaveBeenCalledWith("plan/specs/4-plan/tickets/S-4.md");
   });
 
+  it("keeps each column at least 200px wide, scrolling sideways", async () => {
+    show();
+    await screen.findByText("Title S-1");
+    const grid = col("Draft").parentElement as HTMLElement;
+    expect(grid.className).toContain("grid-cols-[repeat(5,minmax(200px,1fr))]");
+    expect(grid.className).toContain("overflow-auto");
+  });
+
   it("shows warnings with the cards, then keeps them and the cards after a failed refetch", async () => {
     const { client } = show("/w", vi.fn(), {
       status: { schema: 1, data: s, warnings: ["status warning"] },
