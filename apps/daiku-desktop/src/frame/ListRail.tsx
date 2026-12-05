@@ -22,12 +22,14 @@ interface Props {
   nextGroup?: string;
   /** The tab's list, shown in the overlay. */
   children: ReactNode;
+  /** Wide layout only: restores the collapsed list instead of opening the overlay. */
+  onExpand?: () => void;
 }
 
 /** The folded list (D9, D15): 52px, each group's icon with a count (Build's and
  *  Plan's from their lists). Clicking opens the list as a 340px overlay over the viewer's
  *  right edge; Escape or a click outside closes it. Local state, not view state. */
-export function ListRail({ tab, counts, nextGroup, children }: Props) {
+export function ListRail({ tab, counts, nextGroup, children, onExpand }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -51,9 +53,9 @@ export function ListRail({ tab, counts, nextGroup, children }: Props) {
     <div ref={root} className="relative h-full">
       <button
         type="button"
-        aria-label={open ? "Close list" : "Open list"}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-label={onExpand ? "Show list" : open ? "Close list" : "Open list"}
+        aria-expanded={onExpand ? undefined : open}
+        onClick={onExpand ?? (() => setOpen((o) => !o))}
         className="flex h-full w-[52px] flex-col items-center gap-3 border-l border-line bg-surface-chrome py-3 outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
       >
         {GROUPS[tab].map(({ key, label, icon: Icon }) => (
@@ -71,7 +73,7 @@ export function ListRail({ tab, counts, nextGroup, children }: Props) {
           </span>
         ))}
       </button>
-      {open && (
+      {open && !onExpand && (
         <div className="absolute inset-y-0 right-[52px] z-10 w-[340px] border-l border-line bg-surface-chrome">
           {children}
         </div>

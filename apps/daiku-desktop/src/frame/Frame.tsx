@@ -12,10 +12,10 @@ import { TerminalHost } from "@/terminal/TerminalHost";
 import { TerminalPane } from "@/terminal/TerminalPane";
 import type { Selected } from "@/viewer/selected";
 import { Viewer } from "@/viewer/Viewer";
-import { gridColumns, useFold } from "./fold";
+import { useFold } from "./fold";
 import { LaunchScreen } from "./LaunchScreen";
-import { ListRail } from "./ListRail";
 import { NotWorkspace } from "./NotWorkspace";
+import { SplitPanes } from "./SplitPanes";
 import { useNudge } from "./useNudge";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
@@ -133,10 +133,8 @@ export function Frame({ state, dispatch }: Props) {
     />
   );
 
-  let columns: string;
   let body: ReactNode;
   if (open.length === 0) {
-    columns = gridColumns(fold, "viewer");
     body = (
       <div className="min-h-0 overflow-auto bg-surface-window">
         {message}
@@ -144,7 +142,6 @@ export function Frame({ state, dispatch }: Props) {
       </div>
     );
   } else {
-    columns = gridColumns(fold, view.focus);
     if (view.focus === "board") {
       body = message ?? (
         <Board
@@ -160,23 +157,20 @@ export function Frame({ state, dispatch }: Props) {
       body = message ?? viewer;
     } else if (view.focus === "terminal") {
       body = message ?? terminal;
-    } else if (fold === "wide") {
+    } else if (fold === "wide" || fold === "folded") {
       body = (
-        <>
-          {terminal}
-          {message ?? viewer}
-          {list}
-        </>
-      );
-    } else if (fold === "folded") {
-      body = (
-        <>
-          {terminal}
-          {message ?? viewer}
-          <ListRail tab={view.tab} counts={counts} nextGroup={nextGroup}>
-            {list}
-          </ListRail>
-        </>
+        <SplitPanes
+          key={fold}
+          fold={fold}
+          panes={view.panes}
+          dispatch={dispatch}
+          terminal={terminal}
+          viewer={message ?? viewer}
+          list={list}
+          tab={view.tab}
+          counts={counts}
+          nextGroup={nextGroup}
+        />
       );
     } else {
       body = (
@@ -220,8 +214,7 @@ export function Frame({ state, dispatch }: Props) {
           {/* The explicit row keeps long content inside its pane: an implicit row grows to
               the content's height, and the window scrolls the status bar away. */}
           <div
-            className="grid min-h-0 grid-rows-[minmax(0,1fr)]"
-            style={{ gridTemplateColumns: columns }}
+            className="grid min-h-0 grid-cols-[52px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
           >
             <WorkspacesRail open={open} selected={view.selected} dispatch={dispatch} />
             {body}
