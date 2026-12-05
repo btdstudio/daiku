@@ -37,6 +37,9 @@ interface Props {
   deps?: TerminalDeps | null;
   /** For tests: stands in for `createController`. */
   create?: typeof realCreateController;
+  /** Cmd+` with no terminal on screen: the app opens one (Board's strip). Omitted means
+   *  the key does nothing then. */
+  onReveal?: () => void;
   children: ReactNode;
 }
 
@@ -45,7 +48,7 @@ interface Props {
  * `TerminalSlot` adopts it; with no slot it rests in a hidden holder. A root is
  * active when a slot is set and it is the selected root (design D2).
  */
-export function TerminalHost({ open, selected, deps, create, children }: Props) {
+export function TerminalHost({ open, selected, deps, create, onReveal, children }: Props) {
   const resolved = useMemo(() => (deps === undefined ? defaultDeps() : deps), [deps]);
   const make = create ?? realCreateController;
   const [node] = useState(() => {
@@ -57,6 +60,20 @@ export function TerminalHost({ open, selected, deps, create, children }: Props) 
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const slotRef = useRef<HTMLElement | null>(null);
   const [controllers] = useState(() => new Map<string, Controller>());
+  const revealRef = useRef(onReveal);
+  useLayoutEffect(() => {
+    revealRef.current = onReveal;
+  }, [onReveal]);
+  // The root Cmd+` asked to reveal: its slot takes focus when it mounts. Any later click or
+  // key, or another root, drops it, so a slot that never came can't take focus later.
+  const pendingFocus = useRef<string | null>(null);
+  const dropPending = useRef<(() => void) | null>(null);
+  const clearPending = useCallback(() => {
+    pendingFocus.current = null;
+    dropPending.current?.();
+    dropPending.current = null;
+  }, []);
+  useEffect(() => clearPending, [clearPending]);
 
   const register = useCallback<Register>((el) => {
     slotRef.current = el;
@@ -67,6 +84,18 @@ export function TerminalHost({ open, selected, deps, create, children }: Props) 
     const parent = slot ?? holder.current;
     if (parent && node.parentElement !== parent) parent.appendChild(node);
   }, [slot, node]);
+
+  useLayoutEffect(() => {
+    const root = pendingFocus.current;
+    if (root === null) return;
+    if (root !== selected) {
+      clearPending();
+      return;
+    }
+    if (!slot) return;
+    clearPending();
+    controllers.get(root)?.focus();
+  }, [slot, selected, controllers, clearPending]);
 
   const rootsKey = JSON.stringify(open.map((w) => w.root));
   useEffect(() => {
@@ -86,7 +115,8 @@ export function TerminalHost({ open, selected, deps, create, children }: Props) 
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [selected, controllers]);
 
-  // Cmd+` (D7): out of the terminal to the viewer, else the list; or back in.
+  // Cmd+` (D7): out of the terminal to the viewer, the list or the board; or back in. With
+  // no terminal on screen, ask the app to reveal one and focus it once it shows.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isFocusToggle(e)) return;
@@ -94,13 +124,29 @@ export function TerminalHost({ open, selected, deps, create, children }: Props) 
       if (current?.hasFocus()) {
         const target =
           document.querySelector<HTMLElement>('[data-pane="viewer"]') ??
-          document.querySelector<HTMLElement>('[data-pane="list"]');
+          document.querySelector<HTMLElement>('[data-pane="list"]') ??
+          document.querySelector<HTMLElement>('[data-pane="board"]');
         // Both panes collapsed: stay in the terminal.
         if (!target) return;
         current.blur();
         target.focus();
       } else if (current && slotRef.current) {
         current.focus();
+      } else if (current && selected && revealRef.current) {
+        clearPending();
+        pendingFocus.current = selected;
+        // Added after this event's dispatch, so only a later input drops it.
+        const drop = () => clearPending();
+        setTimeout(() => {
+          if (pendingFocus.current !== selected) return;
+          document.addEventListener("pointerdown", drop, true);
+          document.addEventListener("keydown", drop, true);
+          dropPending.current = () => {
+            document.removeEventListener("pointerdown", drop, true);
+            document.removeEventListener("keydown", drop, true);
+          };
+        }, 0);
+        revealRef.current();
       } else {
         return;
       }
@@ -109,7 +155,7 @@ export function TerminalHost({ open, selected, deps, create, children }: Props) 
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [selected, controllers]);
+  }, [selected, controllers, clearPending]);
 
   return (
     <SlotContext.Provider value={register}>
