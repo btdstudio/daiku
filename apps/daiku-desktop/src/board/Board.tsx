@@ -1,3 +1,4 @@
+import { List } from "lucide-react";
 import { PaneHeader } from "@/frame/PaneHeader";
 import type { Tab } from "@/frame/viewState";
 import type { Selected } from "@/viewer/selected";
@@ -7,38 +8,38 @@ import { PlanBoard } from "./PlanBoard";
 interface Props {
   tab: Tab;
   root: string | null;
-  /** A card was chosen: a ticket (by its `TicketView.path`) or a plan (by name). */
-  onSelect: (sel: Selected) => void;
-  onRestore: () => void;
+  /** A card was chosen: a ticket (by its `TicketView.path`) or a plan (by name). The
+   *  caller selects it and leaves Board for List. */
+  onCardSelect: (sel: Selected) => void;
+  /** The header's "Show list" button: back to the list view. */
+  onShowList: () => void;
   /** The marked ticket id (Build) and plan name (Plan), for the next marks. */
   nextTicket?: string | null;
   nextPlan?: string | null;
 }
 
-/** The board, shown only as a focus, so its button always restores the split. The
- *  tab picks the board. Choosing a card selects it and leaves Board focus for the
- *  split, where the viewer is. */
-export function Board({ tab, root, onSelect, onRestore, nextTicket, nextPlan }: Props) {
+/** The board, shown only as a focus; its header's "Show list" icon returns to the list. The tab picks
+ *  the board. Choosing a card goes through `onCardSelect`, which opens it in List. */
+export function Board({ tab, root, onCardSelect, onShowList, nextTicket, nextPlan }: Props) {
   return (
     <section aria-label="Board" className="flex h-full min-w-0 flex-col bg-surface-window">
-      <PaneHeader title="Board" focused onFill={onRestore} />
+      <PaneHeader
+        title="Board"
+        focused={false}
+        onFill={onShowList}
+        fill={{ label: "Show list", icon: List }}
+      />
       {tab === "build" ? (
         <BuildBoard
           root={root}
           nextId={nextTicket}
-          onSelect={(key) => {
-            onSelect({ kind: "ticket", key });
-            onRestore();
-          }}
+          onSelect={(key) => onCardSelect({ kind: "ticket", key })}
         />
       ) : (
         <PlanBoard
           root={root}
           nextPlan={nextPlan}
-          onSelect={(name) => {
-            onSelect({ kind: "plan", name });
-            onRestore();
-          }}
+          onSelect={(name) => onCardSelect({ kind: "plan", name })}
         />
       )}
     </section>

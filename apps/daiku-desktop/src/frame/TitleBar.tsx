@@ -1,25 +1,16 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { Focus } from "./fold";
 import type { Tab } from "./viewState";
 
 interface Props {
   tab: Tab;
   onTab: (tab: Tab) => void;
-  focus: Focus;
-  onFocus: (focus: Focus) => void;
 }
-
-const FOCUSES: { value: Focus; label: string }[] = [
-  { value: "split", label: "Split" },
-  { value: "viewer", label: "Viewer" },
-  { value: "board", label: "Board" },
-];
 
 /** 44px, and it is the window's title bar: the native one is hidden (`titleBarStyle:
  *  Overlay`) and the traffic lights sit in the left padding. The Plan/Build switch
  *  sits in the middle of a 1fr auto 1fr grid, so it is centred in the window at
- *  every width (R8, R14). */
-export function TitleBar({ tab, onTab, focus, onFocus }: Props) {
+ *  every width (R8, R14). The empty third cell keeps it centred. */
+export function TitleBar({ tab, onTab }: Props) {
   return (
     <header
       data-tauri-drag-region
@@ -43,21 +34,7 @@ export function TitleBar({ tab, onTab, focus, onFocus }: Props) {
           Build
         </ToggleGroupItem>
       </ToggleGroup>
-      <ToggleGroup
-        type="single"
-        size="sm"
-        spacing={0}
-        value={focus}
-        onValueChange={(v) => v && onFocus(v as Focus)}
-        aria-label="Focus"
-        className="justify-self-end"
-      >
-        {FOCUSES.map((f) => (
-          <ToggleGroupItem key={f.value} value={f.value} className="text-list">
-            {f.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <span data-tauri-drag-region aria-hidden />
     </header>
   );
 }

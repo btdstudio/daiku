@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 /** How much of the frame fits: three columns, a folded list rail, or one pane (D9). */
 export type Fold = "wide" | "folded" | "narrow";
+/** `split` is the list view; `viewer` and `terminal` are fill states. There is no focus switch. */
 export type Focus = "split" | "viewer" | "board" | "terminal";
 
 export const WIDE_AT = 1440;

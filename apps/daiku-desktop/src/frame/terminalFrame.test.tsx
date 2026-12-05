@@ -135,6 +135,20 @@ describe("the terminal pane in the frame", () => {
     expect(stableNode()?.parentElement?.hasAttribute("hidden")).toBe(true);
   });
 
+  it("List to Board (strip opened) to List keeps the same node and one root terminal", () => {
+    setWidth(1500);
+    render(<Host panes={{ ...defaultView.panes, board: { width: null, collapsed: false } }} />);
+    const node = stableNode();
+    fireEvent.click(screen.getByRole("button", { name: "Open board" }));
+    expect(panelIds()).toEqual(["terminal", "board"]);
+    expect(stableNode()).toBe(node);
+    expect(node?.parentElement).toBe(screen.getByTestId("terminal-slot"));
+    fireEvent.click(screen.getByRole("button", { name: "Show list" }));
+    expect(panelIds()).toEqual(["terminal", "viewer", "list"]);
+    expect(stableNode()).toBe(node);
+    expect(rootTerminals()).toBe(1);
+  });
+
   it("narrow: a Terminal tab shows the pane and sets pane terminal", () => {
     setWidth(800);
     render(<Host pane="list" />);
@@ -171,10 +185,10 @@ describe("the terminal pane in the frame", () => {
     expect(seams()).toBe(0);
   });
 
-  it("has no seams in viewer or board focus, or in the narrow fold", () => {
+  it("has no seams in viewer focus, or in the narrow fold", () => {
     for (const [w, focus] of [
       [1500, "viewer"],
-      [1500, "board"],
+      [800, "board"],
       [800, "split"],
     ] as [number, Focus][]) {
       setWidth(w);
@@ -185,7 +199,7 @@ describe("the terminal pane in the frame", () => {
     }
   });
 
-  it("is hidden in Board focus: no slot, the node rests in the holder", () => {
+  it("Board with its strip collapsed: no slot, the node rests in the holder", () => {
     setWidth(1500);
     render(<Host focus="board" />);
     expect(screen.queryByTestId("terminal-slot")).toBeNull();
