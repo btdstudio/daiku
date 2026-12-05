@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COLLAPSED,
+  boardLayout,
   type Panes,
   canCollapse,
   defaultPanes,
@@ -99,6 +100,7 @@ describe("layoutFor collapse", () => {
         for (const lc of [false, true]) {
           if (tc && vc) continue;
           const p: Panes = {
+            ...defaultPanes,
             terminal: { width: 700, collapsed: tc },
             list: { width: 300, collapsed: lc },
             viewer: { collapsed: vc },
@@ -183,11 +185,13 @@ describe("normalizePanes", () => {
       terminal: { width: 620.4, collapsed: true },
       list: { width: 300, collapsed: false },
       viewer: { collapsed: false },
+      board: { width: 700.2, collapsed: false },
     });
     expect(p).toEqual({
       terminal: { width: 620, collapsed: true },
       list: { width: 300, collapsed: false },
       viewer: { collapsed: false },
+      board: { width: 700, collapsed: false },
     });
   });
   it("drops bad widths per field", () => {
@@ -235,5 +239,54 @@ describe("movedWidths", () => {
       terminal: 500,
       list: 300,
     });
+  });
+});
+
+describe("normalizePanes board", () => {
+  it("absent board reads collapsed with no width", () => {
+    expect(normalizePanes({ terminal: { collapsed: false } }).board).toEqual({
+      width: null,
+      collapsed: true,
+    });
+  });
+  it("keeps collapsed false and a good width", () => {
+    expect(normalizePanes({ board: { collapsed: false, width: 700 } }).board).toEqual({
+      width: 700,
+      collapsed: false,
+    });
+  });
+  it("a non-bool collapsed reads collapsed", () => {
+    expect(normalizePanes({ board: { collapsed: "x", width: 10 } }).board).toEqual({
+      width: null,
+      collapsed: true,
+    });
+  });
+  it("a width below the terminal minimum is dropped", () => {
+    expect(normalizePanes({ board: { collapsed: false, width: 359 } }).board.width).toBeNull();
+  });
+});
+
+describe("boardLayout", () => {
+  const open = { width: null, collapsed: false };
+  it("collapsed gives the strip and the rest to the board", () => {
+    expect(boardLayout("wide", { width: 700, collapsed: true }, 1200)).toEqual({
+      terminal: COLLAPSED.terminal,
+      board: 1200 - COLLAPSED.terminal,
+    });
+  });
+  it("wide default is the terminal default", () => {
+    expect(boardLayout("wide", open, 1400)).toEqual({ terminal: 560, board: 840 });
+  });
+  it("folded default is 45% of the group", () => {
+    expect(boardLayout("folded", open, 1000)).toEqual({ terminal: 450, board: 550 });
+  });
+  it("a saved width too big for the group leaves the board its minimum", () => {
+    expect(boardLayout("wide", { width: 1500, collapsed: false }, 1000)).toEqual({
+      terminal: 640,
+      board: 360,
+    });
+  });
+  it("never goes under the terminal minimum", () => {
+    expect(boardLayout("wide", { width: 400, collapsed: false }, 500).terminal).toBe(360);
   });
 });

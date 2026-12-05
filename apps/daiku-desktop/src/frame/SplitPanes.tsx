@@ -179,6 +179,7 @@ export function SplitPanes({
       const w = measured();
       const p = panesRef.current;
       const open: Panes = {
+        ...p,
         terminal: { ...p.terminal, collapsed: id === "terminal" ? false : p.terminal.collapsed },
         list: { ...p.list, collapsed: id === "list" ? false : p.list.collapsed },
         viewer: { collapsed: id === "viewer" ? false : p.viewer.collapsed },

@@ -8,9 +8,12 @@ export interface Panes {
   terminal: { width: number | null; collapsed: boolean };
   list: { width: number | null; collapsed: boolean };
   viewer: { collapsed: boolean };
+  /** Board's own terminal (N-0049). Starts collapsed; never touches `terminal`. */
+  board: { width: number | null; collapsed: boolean };
 }
 
-export const MIN: Record<PaneId, number> = { terminal: 360, viewer: 360, list: 260 };
+/** `board` is the board panel's minimum beside Board's terminal. */
+export const MIN: Record<PaneId | "board", number> = { terminal: 360, viewer: 360, list: 260, board: 360 };
 export const COLLAPSED: Record<PaneId, number> = { terminal: 16, viewer: 16, list: 52 };
 export const DEFAULT = { terminal: 560, list: 340 };
 export const FOLDED_TERMINAL = 0.45;
@@ -22,6 +25,7 @@ export const defaultPanes: Panes = {
   terminal: { width: null, collapsed: false },
   list: { width: null, collapsed: false },
   viewer: { collapsed: false },
+  board: { width: null, collapsed: true },
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -40,11 +44,13 @@ export function normalizePanes(v: unknown): Panes {
   const t = isObj(p.terminal) ? p.terminal : {};
   const l = isObj(p.list) ? p.list : {};
   const vw = isObj(p.viewer) ? p.viewer : {};
+  const b = isObj(p.board) ? p.board : {};
   const terminalCollapsed = t.collapsed === true;
   return {
     terminal: { width: width(t.width, MIN.terminal), collapsed: terminalCollapsed },
     list: { width: width(l.width, MIN.list), collapsed: l.collapsed === true },
     viewer: { collapsed: vw.collapsed === true && !terminalCollapsed },
+    board: { width: width(b.width, MIN.terminal), collapsed: b.collapsed !== false },
   };
 }
 
@@ -96,8 +102,28 @@ export function expandedWidth(id: PaneId, fold: SplitFold, p: Panes, groupWidth:
     terminal: { ...p.terminal, collapsed: id === "terminal" ? false : p.terminal.collapsed },
     list: { ...p.list, collapsed: id === "list" ? false : p.list.collapsed },
     viewer: { collapsed: id === "viewer" ? false : p.viewer.collapsed },
+    board: p.board,
   };
   return layoutFor(fold, open, groupWidth)[id] ?? COLLAPSED[id];
+}
+
+/**
+ * Board's two panels in a group `groupWidth` wide: the terminal (its strip when collapsed,
+ * else the saved or default width, clamped to leave the board its minimum) and the board.
+ */
+export function boardLayout(
+  fold: SplitFold,
+  b: Panes["board"],
+  groupWidth: number,
+): { terminal: number; board: number } {
+  let terminal = COLLAPSED.terminal;
+  if (!b.collapsed) {
+    const preferred =
+      b.width ?? (fold === "wide" ? DEFAULT.terminal : Math.round(groupWidth * FOLDED_TERMINAL));
+    const max = Math.max(MIN.terminal, groupWidth - MIN.board);
+    terminal = Math.max(MIN.terminal, Math.min(preferred, max));
+  }
+  return { terminal, board: groupWidth - terminal };
 }
 
 /** Pixels to the library's percent unit (0..100). */
