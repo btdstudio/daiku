@@ -31,7 +31,7 @@ export const SHORTCUTS: readonly { key: string; does: string }[] = [
   { key: "Cmd+W", does: "app: close window" },
   { key: "Cmd+H", does: "app: hide" },
   { key: "Cmd+M", does: "app: minimize" },
-  { key: "Cmd+`", does: "app: move focus out of the terminal, or back" },
+  { key: "Cmd+`", does: "app: move focus out of the terminal, or back (opens Board's terminal strip)" },
   { key: "Shift+Enter", does: "send ESC CR" },
 ];
 

@@ -231,6 +231,85 @@ describe("Cmd+`", () => {
     expect(e.defaultPrevented).toBe(false);
   });
 
+  it("with no slot, reveals through onReveal and focuses once a slot shows", () => {
+    const f = fakes();
+    const onReveal = vi.fn();
+    const ui = (slot: boolean) => (
+      <TerminalHost open={[ref("a")]} selected="/w/a" deps={f.deps} create={f.create} onReveal={onReveal}>
+        {slot && <TerminalPane focused={false} onFill={() => {}} />}
+        <div data-pane="board" tabIndex={-1} />
+      </TerminalHost>
+    );
+    const r = render(ui(false));
+    const e = press(document.body);
+    expect(onReveal).toHaveBeenCalledTimes(1);
+    expect(e.defaultPrevented).toBe(true);
+    expect(f.made[0].focused).toBe(false);
+    r.rerender(ui(true));
+    expect(f.made[0].focused).toBe(true);
+    // A later slot does not steal focus again.
+    f.made[0].focused = false;
+    r.rerender(ui(false));
+    r.rerender(ui(true));
+    expect(f.made[0].focused).toBe(false);
+  });
+
+  it("drops a reveal that never showed once the person clicks, or another root is selected", () => {
+    vi.useFakeTimers();
+    try {
+      const f = fakes();
+      const ui = (slot: boolean, selected = "/w/a") => (
+        <TerminalHost
+          open={[ref("a"), ref("b")]}
+          selected={selected}
+          deps={f.deps}
+          create={f.create}
+          onReveal={() => {}}
+        >
+          {slot && <TerminalPane focused={false} onFill={() => {}} />}
+        </TerminalHost>
+      );
+      const r = render(ui(false));
+      press(document.body);
+      act(() => void vi.runAllTimers());
+      act(() => void document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+      r.rerender(ui(true));
+      expect(f.made.some((c) => c.focused)).toBe(false);
+
+      r.rerender(ui(false));
+      press(document.body);
+      r.rerender(ui(false, "/w/b"));
+      r.rerender(ui(true, "/w/b"));
+      expect(f.made.some((c) => c.focused)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("with no slot and no onReveal it stays a no-op", () => {
+    const s = setup({ showSlot: false });
+    const e = press(document.body);
+    expect(s.made[0].focused).toBe(false);
+    expect(e.defaultPrevented).toBe(false);
+  });
+
+  it("out of the terminal goes to the board when it is the only pane, leaving the strip open", () => {
+    const f = fakes();
+    const onReveal = vi.fn();
+    const r = render(
+      <TerminalHost open={[ref("a")]} selected="/w/a" deps={f.deps} create={f.create} onReveal={onReveal}>
+        <TerminalPane focused={false} onFill={() => {}} />
+        <div data-pane="board" tabIndex={-1} />
+      </TerminalHost>,
+    );
+    f.made[0].focused = true;
+    press(document.body);
+    expect(f.made[0].focused).toBe(false);
+    expect(document.activeElement).toBe(r.container.querySelector('[data-pane="board"]'));
+    expect(onReveal).not.toHaveBeenCalled();
+    expect(r.getByTestId("terminal-slot")).toBeTruthy();
+  });
+
   it("ignores other keys", () => {
     const s = setup();
     press(document.body, { metaKey: false });
