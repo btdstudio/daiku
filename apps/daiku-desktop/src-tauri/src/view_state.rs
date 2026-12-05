@@ -57,6 +57,71 @@ where
     Ok(serde_json::from_value(v).unwrap_or_default())
 }
 
+/// The narrowest a saved terminal width can be (S-0028).
+const TERMINAL_MIN: u32 = 360;
+/// The narrowest a saved list width can be.
+const LIST_MIN: u32 = 260;
+/// The widest a saved pane width can be.
+const WIDTH_MAX: u32 = 4000;
+
+/// A number rounded to whole pixels when it is in `min..=WIDTH_MAX`, else `None`.
+fn width_in<'de, D: Deserializer<'de>>(d: D, min: u32) -> Result<Option<u32>, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    let w = v.as_f64().filter(|n| n.is_finite()).map(f64::round);
+    Ok(
+        w.filter(|n| *n >= f64::from(min) && *n <= f64::from(WIDTH_MAX))
+            .map(|n| n as u32),
+    )
+}
+
+fn terminal_width<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    width_in(d, TERMINAL_MIN)
+}
+
+fn list_width<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    width_in(d, LIST_MIN)
+}
+
+/// The terminal pane: a saved width (`None` is the fold's default) and a collapsed flag.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(default)]
+pub struct TerminalSize {
+    #[serde(deserialize_with = "terminal_width")]
+    pub width: Option<u32>,
+    #[serde(deserialize_with = "or_default")]
+    pub collapsed: bool,
+}
+
+/// The list pane: as the terminal, with its own minimum.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(default)]
+pub struct ListSize {
+    #[serde(deserialize_with = "list_width")]
+    pub width: Option<u32>,
+    #[serde(deserialize_with = "or_default")]
+    pub collapsed: bool,
+}
+
+/// The viewer has no width: it is the remainder.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(default)]
+pub struct Collapsed {
+    #[serde(deserialize_with = "or_default")]
+    pub collapsed: bool,
+}
+
+/// Pane widths and collapsed flags in logical pixels (S-0028). Validated per field.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[serde(default)]
+pub struct Panes {
+    #[serde(deserialize_with = "or_default")]
+    pub terminal: TerminalSize,
+    #[serde(deserialize_with = "or_default")]
+    pub list: ListSize,
+    #[serde(deserialize_with = "or_default")]
+    pub viewer: Collapsed,
+}
+
 /// Logical pixels.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub struct Size {
@@ -80,6 +145,8 @@ pub struct ViewState {
     #[serde(default, deserialize_with = "or_default")]
     pub pane: Pane,
     pub window: Option<Size>,
+    #[serde(deserialize_with = "or_default")]
+    pub panes: Panes,
 }
 
 impl Default for ViewState {
@@ -93,6 +160,7 @@ impl Default for ViewState {
             focus: Focus::default(),
             pane: Pane::default(),
             window: None,
+            panes: Panes::default(),
         }
     }
 }
@@ -1197,5 +1265,133 @@ mod tests {
         assert_eq!(locked(&store.held).len(), OPEN_CAP + RECENTS_CAP);
         release(&gate);
         drained(&store);
+    }
+
+    fn panes_of(json: serde_json::Value) -> Panes {
+        serde_json::from_value::<ViewState>(serde_json::json!({ "panes": json }))
+            .unwrap()
+            .panes
+    }
+
+    #[test]
+    fn panes_round_trip_through_save_and_load() {
+        let cfg = TempDir::new().unwrap();
+        let store = ViewStateStore::load(cfg.path());
+        let panes = Panes {
+            terminal: TerminalSize {
+                width: Some(620),
+                collapsed: false,
+            },
+            list: ListSize {
+                width: Some(300),
+                collapsed: true,
+            },
+            viewer: Collapsed { collapsed: false },
+        };
+        store.save(ViewState {
+            panes,
+            ..ViewState::default()
+        });
+        assert_eq!(store.current().panes, panes);
+        let again = ViewStateStore::load(cfg.path());
+        assert_eq!(again.current().panes, panes);
+        assert_eq!(again.current().schema, 1);
+        let text = fs::read_to_string(cfg.path().join(FILE)).unwrap();
+        assert!(text.contains("\"panes\""));
+    }
+
+    #[test]
+    fn missing_panes_load_as_defaults() {
+        let cfg = TempDir::new().unwrap();
+        let json = serde_json::json!({ "schema": 1, "tab": "plan" });
+        fs::write(cfg.path().join(FILE), json.to_string()).unwrap();
+        let got = ViewStateStore::load(cfg.path()).current();
+        assert_eq!(got.panes, Panes::default());
+        assert_eq!(got.tab, Tab::Plan);
+        assert_eq!(got.schema, 1);
+    }
+
+    #[test]
+    fn out_of_range_widths_drop_per_field() {
+        let p = panes_of(serde_json::json!({
+            "terminal": { "width": 359, "collapsed": true },
+            "list": { "width": 4001 },
+            "viewer": { "collapsed": true },
+        }));
+        assert_eq!(p.terminal.width, None);
+        assert!(p.terminal.collapsed);
+        assert_eq!(p.list.width, None);
+        assert!(p.viewer.collapsed);
+        let p = panes_of(serde_json::json!({
+            "terminal": { "width": 360 },
+            "list": { "width": 259 },
+        }));
+        assert_eq!(p.terminal.width, Some(360));
+        assert_eq!(p.list.width, None);
+        let p = panes_of(serde_json::json!({ "list": { "width": 260 } }));
+        assert_eq!(p.list.width, Some(260));
+        let p = panes_of(serde_json::json!({ "list": { "width": 4000 } }));
+        assert_eq!(p.list.width, Some(4000));
+    }
+
+    #[test]
+    fn negative_string_and_float_widths() {
+        let p = panes_of(serde_json::json!({
+            "terminal": { "width": -500 },
+            "list": { "width": "340" },
+        }));
+        assert_eq!(p.terminal.width, None);
+        assert_eq!(p.list.width, None);
+        let p = panes_of(serde_json::json!({
+            "terminal": { "width": 620.6 },
+            "list": { "width": 300.2 },
+        }));
+        assert_eq!(p.terminal.width, Some(621));
+        assert_eq!(p.list.width, Some(300));
+        let p = panes_of(serde_json::json!({ "terminal": { "width": null } }));
+        assert_eq!(p.terminal.width, None);
+    }
+
+    #[test]
+    fn non_bool_collapsed_drops_to_false() {
+        let p = panes_of(serde_json::json!({
+            "terminal": { "width": 500, "collapsed": "yes" },
+            "list": { "collapsed": 1 },
+            "viewer": { "collapsed": null },
+        }));
+        assert!(!p.terminal.collapsed);
+        assert_eq!(p.terminal.width, Some(500));
+        assert!(!p.list.collapsed);
+        assert!(!p.viewer.collapsed);
+    }
+
+    #[test]
+    fn wrong_shape_panes_cost_only_panes() {
+        for bad in [
+            serde_json::json!("x"),
+            serde_json::json!(7),
+            serde_json::json!([1]),
+            serde_json::json!({ "terminal": 5, "list": "x", "viewer": [] }),
+        ] {
+            let v: ViewState =
+                serde_json::from_value(serde_json::json!({ "tab": "plan", "panes": bad })).unwrap();
+            assert_eq!(v.panes, Panes::default());
+            assert_eq!(v.tab, Tab::Plan);
+        }
+    }
+
+    #[test]
+    fn save_validates_panes_like_load() {
+        let cfg = TempDir::new().unwrap();
+        let store = ViewStateStore::load(cfg.path());
+        let view: ViewState = serde_json::from_value(serde_json::json!({
+            "panes": { "terminal": { "width": 10 }, "list": { "width": 280, "collapsed": true } },
+        }))
+        .unwrap();
+        store.save(view);
+        let p = store.current().panes;
+        assert_eq!(p.terminal.width, None);
+        assert_eq!(p.list.width, Some(280));
+        assert!(p.list.collapsed);
     }
 }
