@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { queryClient } from "@/data/queryClient";
@@ -36,6 +37,26 @@ function Window({ measureRoot }: { measureRoot: string | null }) {
     if (!measureRoot || !shown) return;
     return signalReady(invoke, requestAnimationFrame, cancelAnimationFrame);
   }, [measureRoot, shown]);
+
+  // Frame-time probe: a measure build made with VITE_DAIKU_MEASURE=1 only. Vite
+  // inlines the constant, so a default build drops the import and its chunk.
+  useEffect(() => {
+    if (!measureRoot) return;
+    if (import.meta.env.VITE_DAIKU_MEASURE === "1") {
+      let off: (() => void) | undefined;
+      let gone = false;
+      void import("./measureProbe").then((m) =>
+        m.installProbe(listen, invoke).then((u) => {
+          if (gone) u();
+          else off = u;
+        }),
+      );
+      return () => {
+        gone = true;
+        off?.();
+      };
+    }
+  }, [measureRoot]);
 
   if (!ready) return null;
   return (
