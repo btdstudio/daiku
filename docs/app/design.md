@@ -1,8 +1,9 @@
 # daiku-desktop design
 
 `daiku-desktop` is a desktop app over a daiku workspace. This page is its technical
-design for the first phase, a read-only viewer: the UI stack, how the app is put
-together, what it shows, and what it needs from `daiku-core`. Phase one's code is in
+design for the first two phases, a read-only viewer and embedded terminals: the UI
+stack, how the app is put together, what it shows, how the terminal works, and what it
+needs from `daiku-core`. The code is in
 [`apps/daiku-desktop/`](../../apps/daiku-desktop/).
 
 The filesystem stays the source of truth. The app is a view over files that agents
@@ -13,9 +14,9 @@ Screens, below, gives the layout and the look of every view.
 
 ## Phases
 
-1. **A read-only viewer** with a ticket board and live updates. This page covers
-   this phase.
-2. Embedded terminals running the agent CLIs people already use.
+1. **A read-only viewer** with a ticket board and live updates. Built.
+2. **Embedded terminals** running the agent CLIs people already use. Built. This
+   page covers phases one and two.
 3. Editing: markdown, moving tickets and switching changes, written back through
    core.
 4. Whiteboards.
@@ -28,9 +29,11 @@ The app is built with **Tauri 2** and a **React + TypeScript** frontend
 
 - **Core in-process.** Tauri's backend is Rust, so it links `daiku-core` directly,
   with no sidecar and no subprocess.
-- **Later phases.** The webview reaches the components phases 2–4 need: xterm.js
-  for terminals, CodeMirror for markdown, and tldraw or Excalidraw for whiteboards.
-  tldraw and Excalidraw are React components, which is why the frontend is React.
+- **Terminals.** xterm.js runs in the webview (ADR-0013). The shell runs in
+  a PTY the app owns, through `portable-pty` in the app crate (see The terminal).
+- **Later phases.** The webview also reaches the components phases 3 and 4 need:
+  CodeMirror for markdown, and tldraw or Excalidraw for whiteboards. tldraw and
+  Excalidraw are React components, which is why the frontend is React.
 - **Components.** shadcn/ui on Tailwind v4: its source is copied into the app, with
   the design system's tokens as its CSS variables (ADR-0009). The source is ours to
   style, and there is no runtime CSS-in-JS. HeroUI is out because its resizable panes
@@ -52,7 +55,7 @@ Rejected:
 | Dioxus desktop | The same system webview as Tauri, but the UI is written in Rust, so React components can't be used directly. |
 
 The decision is worth reopening if GPUI gains reusable terminal and editor
-components, or if WebKitGTK proves unusable on Linux for phases 2–4.
+components, or if WebKitGTK proves unusable on Linux for phases 2 to 4.
 
 ## Architecture
 
@@ -60,13 +63,16 @@ components, or if WebKitGTK proves unusable on Linux for phases 2–4.
 
 ```
 apps/daiku-desktop/      the React + TypeScript frontend (Vite)
-  src/frame/             title bar, workspaces rail, status bar, folding, view state
+  src/frame/             title bar, workspaces rail, status bar, folding, view state,
+                         and the panes: panes.ts (size rules), SplitPanes.tsx (seams)
+  src/terminal/          the terminal pane, its controller and its keys
   src/build/             the Build list
   src/plan/              the Plan list, the phase strip, ideas and ADRs
   src/viewer/            markdown and tickets
   src/board/             the two boards
   src/data/              queries and live invalidation
   src/theme/             design tokens
+  src/assets/fonts/      the vendored Symbols Nerd Font Mono and its licences
   src/components/ui/     the shadcn/ui components
   src/lib/               the command call, the envelope types and small helpers
   src/generated/         types generated from the JSON schemas
@@ -77,6 +83,8 @@ apps/daiku-desktop/      the React + TypeScript frontend (Vite)
     src/env.rs           the app's daiku_core::Env
     src/view_state.rs    view-state.json
     src/watch.rs         the file watcher (see Live updates)
+    src/terminal.rs      the PTY sessions and the term_* commands (see The terminal)
+    src/terminal/modes.rs  tracks the terminal modes a program sets, for repaints
 ```
 
 The app is outside the root Cargo workspace, which has `exclude = ["app"]`
@@ -164,7 +172,8 @@ envelope; newlines and tabs stay.
 
 The app keeps only view state, in `view-state.json` in Tauri's app config folder: the
 open workspaces, up to 10 recent ones, the selected one, the tab, the focus, the
-narrow window's pane and the window size. The app writes nothing under a workspace and
+narrow window's pane, the window size, and the panes' saved widths and collapsed flags
+(see Panes and folds). The app writes nothing under a workspace and
 never caches workspace data on disk.
 
 ## What phase one shows
@@ -211,22 +220,24 @@ this repo.
 
 ### The frame
 
-One frame serves both tabs. Left to right: the workspaces rail, the viewer and the
-list. The terminal arrives in phase 2, between the rail and the viewer. The two share
-the width and run full height. Until then the viewer takes the terminal's width.
+One frame serves both tabs. Left to right: the workspaces rail, the terminal, the
+viewer and the list. The panes share the width and run full height.
 
 | Part | Size | What it holds |
 |---|---|---|
 | Title bar | 44px | The app name, the Plan/Build switch (centred), and the focus switch: Split, Viewer, Board |
 | Workspaces rail | 52px | One chip per open workspace, and a "+" to open another |
+| Terminal | 560px default, resizable | One terminal per open workspace (see The terminal) |
 | Viewer | the remaining width | The open ticket, plan, idea or ADR |
-| List | 340px, on the right | Tickets on Build; plans, ideas and ADRs on Plan |
+| List | 340px default, resizable, on the right | Tickets on Build; plans, ideas and ADRs on Plan |
 | Pane header | 36px | The pane's name or what's open in it, and its fill-the-window button |
 | Status bar | 30px | Where you are, warnings, and the nudge |
 
-- **Focus.** The focus switch picks Split (all panes), Viewer or Board. The viewer's
-  and the list's fill buttons fill this window with the viewer or the board. They don't
-  open a new one.
+- **Focus.** The focus switch picks Split (all panes), Viewer or Board. A pane's fill
+  button fills the window with that pane: the viewer's with the viewer, the list's with
+  the board, and the terminal's with the terminal (`focus: terminal`, which has no
+  segment in the switch). The fill button becomes Restore, which returns to Split.
+  They don't open a new window.
 - **No create actions.** Phase one has no "+" to create tickets, plans or ideas,
   because creating is a write (phase 3). The rail's "+" opens a workspace and is the
   exception.
@@ -335,16 +346,51 @@ A ticket is ready to build when all of these hold:
 - its repo is registered and not archived;
 - every dependency is done: its build has `ship = complete`, or its ticket is `closed`.
 
-### Narrow windows
+### Panes and folds
 
-- From 1440px: three columns, the workspaces rail, the viewer and the list. Phase 2's
-  terminal makes four.
-- Below 1440px: the list folds into a rail (52px) with counts. Clicking the rail opens
-  the list over the viewer.
-- Below 1000px: one pane, with Viewer and List tabs. A Terminal tab arrives in phase 2.
+The window folds at two widths. The window's minimum is 720px.
+
+| Fold | Width | Layout |
+|---|---|---|
+| Wide | 1440px and up | The 52px workspaces rail, then the terminal, the viewer and the list, three resizable panes |
+| Folded | 1000px to 1439px | The terminal and the viewer are resizable panes. The list is a 52px rail with counts, and clicking it opens the list over the viewer |
+| Narrow | below 1000px | One pane, with Terminal, Viewer and List tabs. No seams, so nothing resizes |
 
 The workspaces rail, the Plan/Build switch (centred at every width) and a shortened
 status bar always stay.
+
+The sizes come from `src/frame/panes.ts`, in logical pixels:
+
+| Pane | Minimum | Collapsed | Default | Saved |
+|---|---|---|---|---|
+| Terminal | 360px | 16px | 560px when wide; 45% of the group when folded | width and collapsed flag |
+| Viewer | 360px | 16px | the remainder | collapsed flag only |
+| List | 260px | 52px | 340px | width and collapsed flag |
+
+- **The group** is the window minus the workspaces rail, and minus the list's 52px
+  rail when folded. In the folded fold the list is not a pane and has no seam.
+- **Resize.** Dragging a seam resizes the panes beside it. Dragging a pane below its
+  minimum collapses it. A collapsed pane shows a handle, and clicking the handle
+  restores the pane.
+- **Never both.** The terminal and the viewer are never both collapsed.
+- **Collapse keeps the width.** A collapsed pane keeps its saved width, so restoring
+  it returns it to that width.
+- **Give way.** When the saved widths don't fit, the list gives way first, then the
+  terminal, each down to its minimum. The viewer is what is left.
+- **Fill.** Filling a collapsed pane expands it first.
+- **Keyboard.** With a seam focused, Left and Right move it 16px, or 64px with Shift.
+  Each seam moves its fixed pane: the terminal, or the list (wide only). The viewer
+  takes the rest. The seams are labelled "Resize terminal and viewer" and "Resize
+  viewer and list".
+- **Saved widths.** The terminal's and the list's widths and the three collapsed flags
+  live in view state. They are saved when a drag is released or a key is pressed,
+  never on every frame. `view_state.rs` checks each field on load: a width is rounded
+  to whole pixels and kept only from its minimum (360 terminal, 260 list) to 4000,
+  else it goes back to the fold's default. `normalizePanes` in `panes.ts` applies the
+  same rules.
+- **Shared widths.** Both resizable folds use the same saved widths. A change of fold
+  mounts the split again (it is keyed by fold) and lays it out from the saved widths,
+  and so does a resize of the window.
 
 ### Opening a workspace
 
@@ -367,10 +413,11 @@ Principles:
 - Dark only for now.
 - Quiet and native, not a web dashboard.
 - One accent, amber, meaning "needs you".
-- Blue is only for links, focus rings and, from phase 2, the terminal prompt.
+- Blue is only for links, focus rings and the terminal prompt.
 - Dense, and laptop first: every screen works at 1440x900.
 - Nothing the folders don't say. Every label comes from the CLI's `--json`.
-- From phase 2, the terminal gets out of the way. With focus, every keystroke goes to it.
+- The terminal gets out of the way. With focus, every keystroke goes to it, except the
+  few app shortcuts in The terminal.
 
 Colours:
 
@@ -378,7 +425,7 @@ Colours:
 |---|---|---|---|
 | Window | `surface-window` | #1a1a1c | The viewer, the board, empty space |
 | Chrome | `surface-chrome` | #1d1d20 | Title bar, rails, list and status bar |
-| Terminal | `surface-terminal` | #141416 | The terminal pane only (phase 2) |
+| Terminal | `surface-terminal` | #141416 | The terminal pane only |
 | Raised | `surface-raised` | #26262a | Cards, the switch track, row hover |
 | Selected | `surface-selected` | #3a3a40 | The active segment of a switch |
 | Next | `surface-next` | #2b2a26 | Behind the Next row or card |
@@ -390,7 +437,7 @@ Colours:
 | Attention | `attention` | #f0b45a | The one accent: something needs the person |
 | Attention ink | `attention-ink` | #f0c27a | Attention as text, such as the nudge |
 | On attention | `on-attention` | #1a1a1c | Text on an amber fill |
-| Prompt | `prompt` | #7aa7ff | Links, focus rings and, from phase 2, the terminal prompt |
+| Prompt | `prompt` | #7aa7ff | Links, focus rings and the terminal prompt |
 | Terminal ink | `ink-terminal` | #ececef | Terminal text |
 | Terminal cursor | `terminal-cursor` | #7aa7ff | The cursor, same as `prompt` |
 | Terminal selection | `terminal-selection` | #7aa7ff55 | Selected text, 33% `prompt` |
@@ -431,7 +478,7 @@ icons (private-use code points only).
 | Lists and secondary | sans | 12px | 400 |
 | Label | sans | 11px | 500, uppercase, 0.06em |
 | Id | mono | 12px | 500 |
-| Terminal (phase 2) | mono | 12px | 400, 700 for bold |
+| Terminal | mono | 12px | 400, 700 for bold |
 
 Fonts and licences:
 
@@ -517,6 +564,111 @@ sequenceDiagram
     W->>Core: status(), next(), tickets_list() on the blocking pool
     Core-->>UI: Success envelope (or Failure)
 ```
+
+## The terminal
+
+The terminal sits left of the viewer. Each open workspace has one, in that
+workspace's root. The shell is a real PTY the app owns, shown by xterm.js in the
+webview.
+
+### The pane
+
+- It is the first pane of the split (see Panes and folds), with a pane header.
+- The header's fill button fills the window with the terminal, and Restore returns to
+  Split. The view state's focus is `terminal`. The title-bar switch stays Split,
+  Viewer, Board.
+- Below 1000px it is the Terminal tab.
+- Switching workspace shows that workspace's terminal. The others keep running.
+- Colours and fonts are in The look.
+
+### Sessions
+
+- **One session per open workspace root**, owned by the app. The PTY comes from
+  `portable-pty` (`src-tauri/src/terminal.rs`). The app doesn't use `herdr-core`.
+- **Started** on the first show, by `term_start`. **Kept** while the workspace is
+  open. **Ended** by `sync_sessions` when the workspace leaves the open set, and by
+  quitting the app.
+- **When the shell exits**, the pane says "Session ended (exit N). Press Enter to
+  start a new one."
+- **Nothing is logged.** Input and output are never logged or written to disk.
+- **The shell** is the person's login shell, started in the workspace root. The
+  program never comes from the workspace: it is `$SHELL` if `/etc/shells` lists it,
+  else the account's shell.
+- **Environment:** `TERM=xterm-256color`, `COLORTERM=truecolor` and
+  `TERM_PROGRAM=daiku`.
+
+### Commands
+
+Each command refuses a root that isn't an open workspace (the same `refuse()` the
+workspace commands use). The first two serve input; the rest manage the session.
+
+| Command | What it does |
+|---|---|
+| `term_start` | starts the root's session, or re-attaches to it, and streams its output down a `Channel` |
+| `term_write` | sends typed or pasted text to the shell |
+| `term_write_bytes` | sends raw bytes (xterm's binary input, such as legacy mouse reports) |
+| `term_resize` | sets the PTY's columns and rows |
+| `term_ack` | tells the backend how many output bytes the page has parsed |
+| `term_set_hidden` | tells the backend the terminal was shown or hidden |
+| `sync_sessions` | ends the sessions whose root is no longer open |
+
+### Output and hidden sessions
+
+- **Flow control.** The reader thread sends output in chunks, at most 4 ms apart, so a
+  flood coalesces and the first chunk after idle goes out at once. The page acks what
+  it has parsed. The reader blocks when 1,000,000 bytes are sent and not acked, and
+  resumes once that falls under 250,000.
+- **Hidden sessions** keep running, and the reader never blocks on them. A hidden
+  session queues at most 8 MiB for the page. Past that, the queue is dropped.
+- **Replay.** Each session keeps about 1.5 MB of recent output.
+- **Repaint.** Showing a session whose queue was dropped repaints it: reset, replay,
+  then the terminal modes the program had set (tracked in `terminal/modes.rs`). Then
+  the program is told to redraw.
+- **While it repaints,** the page drops what xterm itself answers to the repainted
+  output, so those answers don't reach the shell. The person's own input is never
+  dropped.
+
+### Closing the window
+
+- Closing the window hides it and hides every session. The shells keep running.
+- Clicking the Dock icon shows the window again. The page then sends "shown" to the
+  selected workspace's session, which was hidden on close.
+- Cmd+Q ends the app and the shells.
+- No window sets `backgroundThrottling`, and a test pins that.
+
+### Keys
+
+The terminal takes every key except these:
+
+| Key | What it does |
+|---|---|
+| Cmd+C | copies the selection (nothing without one) |
+| Cmd+V | pastes |
+| Cmd+A | selects all |
+| Cmd+Q | app: quit |
+| Cmd+W | app: close window |
+| Cmd+H | app: hide |
+| Cmd+M | app: minimize |
+| `` Cmd+` `` | app: moves focus out of the terminal, or back |
+| Shift+Enter | sends ESC CR |
+
+- **Every other key** goes to the terminal, other Cmd chords included.
+- **`` Cmd+` ``** was chosen because WebKit on macOS never delivers Cmd+Escape to the page.
+- **Paste** strips the bracketed-paste markers (`ESC[200~` and `ESC[201~`) from the
+  text, so pasted text can't end the paste early and run the rest as typed input.
+
+The table is `SHORTCUTS` in `src/terminal/keys.ts`.
+
+### The engine
+
+- xterm.js in the webview, with the WebGL renderer, and a PTY the app owns behind the
+  `term_*` commands (ADR-0013).
+- The engine was spiked and measured against Ghostty before it was chosen. A native
+  pane was not spiked: it needs Zig and full Xcode, and libghostty isn't meant for
+  outside apps.
+- ADR-0013 holds the measurements, and the owner's acceptance of the throughput miss.
+  The scripts that took them (`latency.sh`, `flood.sh`, `idle-cost.sh`, `probe.sh`) are
+  in [`apps/daiku-desktop/scripts/terminal/`](../../apps/daiku-desktop/scripts/terminal/).
 
 ## Interfaces
 
@@ -673,6 +825,26 @@ impl Workspace {
 `daiku artifacts <change>` prints the list, with `--json` or as `phase  path` lines.
 `read_text` has no CLI form: its equivalent is the file.
 
+## Security notes
+
+- **Page compromise is shell access.** `term_write` and `term_write_bytes` type into
+  the person's own shell, so script running in the page can run commands.
+- **The CSP and the markdown rule are load-bearing.** The CSP allows no inline or eval
+  script. Markdown is rendered without raw HTML (`skipHtml` in `Markdown.tsx`, and
+  `rehype-raw` stays off). Neither may be loosened.
+- **Three tests guard the CSP,** in `src/csp.test.ts`:
+  - "is unchanged (no font-src, no data: for fonts)" pins the exact string.
+  - "allows no inline, eval or outside script" fails if a script policy (`script-src`,
+    its `-elem` and `-attr` forms, or `worker-src`, each through its fallbacks) gains
+    an `unsafe-` keyword or any host or scheme source (such as `https:`, `data:`,
+    `blob:`, `cdn.example.com` or `*`). Only quoted keywords such as `'self'` pass.
+    Style sources are not judged.
+  - "sets no other security option" fails if `app.security` gains a key besides `csp`
+    (such as `devCsp`) or `withGlobalTauri` is set.
+- **Roots are allow-listed.** Terminal commands and workspace commands act only on a
+  root the person opened (`refuse()`). The shell is their login shell, never a
+  program from the workspace.
+
 ## A Herdr mod
 
 [Herdr](https://herdr.dev/app)'s desktop app runs JavaScript mods that can run
@@ -686,12 +858,12 @@ designed here.
 Choices here that later phases rely on:
 
 - Writes (phase 3) go through core, never straight to files from the frontend.
-- Terminals (phase 2) use xterm.js with a PTY, or herdr-core.
+- Terminals are built with xterm.js and a PTY the app owns (`portable-pty`), with no
+  `herdr-core`.
 - Whiteboard files (phase 4) live in the workspace, so agents can read them.
 
 Open questions, left for those phases:
 
-- herdr-core or a PTY the app owns, behind an adapter.
 - The whiteboard file format (Excalidraw or tldraw JSON) and its folder.
 - Whether starting an agent from a ticket creates a git worktree per ticket, and
   how that works across repos in `REPOS.json`.
