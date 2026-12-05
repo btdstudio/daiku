@@ -3,33 +3,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseTokens, ratio, resolve } from "./contrast";
 
 function readTokens(): Record<string, string> {
   const css = fs.readFileSync(path.join(process.cwd(), "src/theme/tokens.css"), "utf8");
-  const tokens: Record<string, string> = {};
-  for (const m of css.matchAll(/--([\w-]+):\s*([^;]+);/g)) tokens[m[1]] = m[2].trim();
-  return tokens;
-}
-
-// Resolve var(--x) one level deep.
-function resolve(tokens: Record<string, string>, name: string): string {
-  const v = tokens[name];
-  const ref = v.match(/^var\(--([\w-]+)\)$/);
-  return ref ? tokens[ref[1]] : v;
-}
-
-function luminance(hex: string): number {
-  const h = hex.replace("#", "");
-  const lin = [0, 2, 4].map((i) => {
-    const c = parseInt(h.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-}
-
-function ratio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  return parseTokens(css);
 }
 
 describe("terminal contrast", () => {
@@ -46,5 +24,27 @@ describe("terminal contrast", () => {
     for (let i = 0; i < 16; i++) names.push(`ansi-${i}`);
     const low = names.filter((n) => ratio(resolve(tokens, n), bg) < 4.5);
     expect(low).toEqual(["ansi-0"]);
+  });
+});
+
+describe("status contrast (N-0048 N1)", () => {
+  const names = ["status-in-build", "status-ready", "status-draft", "status-done"];
+
+  it("is at least 4.5:1 on window and chrome, where status colours header text", () => {
+    const tokens = readTokens();
+    for (const n of names) {
+      for (const bg of ["surface-window", "surface-chrome"]) {
+        expect(ratio(resolve(tokens, n), resolve(tokens, bg)), `${n} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("is at least 3:1 on raised and selected, where it only colours icons", () => {
+    const tokens = readTokens();
+    for (const n of names) {
+      for (const bg of ["surface-raised", "surface-selected"]) {
+        expect(ratio(resolve(tokens, n), resolve(tokens, bg)), `${n} on ${bg}`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });

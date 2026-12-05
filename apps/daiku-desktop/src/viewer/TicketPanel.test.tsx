@@ -196,4 +196,65 @@ describe("TicketPanel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Close file" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  describe("status row", () => {
+    const row = (container: HTMLElement) =>
+      [...container.querySelectorAll("dt")].find((d) => d.textContent === "status")
+        ?.nextElementSibling as HTMLElement;
+
+    it("shows a shipped ticket as Done, with its stale file status as a note", async () => {
+      const t = ticket("S-1", { status: "draft", body: "x" });
+      const done = status(
+        [{ repo: "daiku", builds: [build("S-1", { gates: { ship: "complete" } })] }],
+        [],
+      );
+      serve([t], { status: ok(done) });
+      const { container } = show(t.path);
+      await screen.findByText("x");
+      const r = row(container);
+      expect(r.textContent).toBe("Done · ticket file: draft");
+      expect(r.querySelector(".text-status-done svg")).not.toBeNull();
+      expect(r.querySelector(".text-ink-faint")?.textContent).toContain("ticket file: draft");
+      expect(r.innerHTML).not.toContain("attention");
+    });
+
+    it("shows In build and a closed ticket in their colours", async () => {
+      const a = ticket("S-1", { status: "ready", body: "x" });
+      const b = ticket("S-2", { status: "published", body: "y" });
+      serve([a, b], { status: ok(status([{ repo: "daiku", builds: [build("S-1")] }], ["S-2"])) });
+      const { container } = show(a.path);
+      await screen.findByText("x");
+      expect(row(container).textContent).toBe("In build · ticket file: ready");
+      expect(row(container).querySelector(".text-status-in-build")).not.toBeNull();
+      cleanup();
+      const second = show(b.path);
+      await screen.findByText("y");
+      expect(row(second.container).textContent).toBe("Closed · ticket file: published");
+      expect(row(second.container).querySelector(".text-status-done")).not.toBeNull();
+    });
+
+    it("shows no note when the file's status is what the state implies", async () => {
+      const r = ticket("S-4", { status: "published", body: "r" });
+      const d = ticket("S-5", { status: "draft", body: "d" });
+      serve([r, d]);
+      const first = show(r.path);
+      await screen.findByText("r");
+      expect(row(first.container).textContent).toBe("Ready");
+      expect(row(first.container).querySelector(".text-status-ready")).not.toBeNull();
+      cleanup();
+      const second = show(d.path);
+      await screen.findByText("d");
+      expect(row(second.container).textContent).toBe("Draft");
+      expect(row(second.container).querySelector(".text-status-draft")).not.toBeNull();
+    });
+
+    it("shows the raw status uncoloured when there is no state", async () => {
+      const t = ticket("S-6", { status: "wip", body: "w" });
+      serve([t]);
+      const { container } = show(t.path);
+      await screen.findByText("w");
+      expect(row(container).textContent).toBe("wip");
+      expect(row(container).innerHTML).not.toMatch(/status-|<svg/);
+    });
+  });
 });

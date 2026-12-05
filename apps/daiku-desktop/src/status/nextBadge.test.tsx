@@ -12,7 +12,7 @@ import { adr, idea, ok, plan, status, ticket } from "@/board/fixtures";
 import { BuildList } from "@/build/BuildList";
 import { makeQueryClient } from "@/data/queryClient";
 import { PlanList } from "@/plan/PlanList";
-import { ListRail } from "./ListRail";
+import { ListRail } from "@/frame/ListRail";
 
 const tickets = [ticket("S-1", { status: "draft" }), ticket("S-2", { status: "ready" })];
 const plans = [plan("1-a", { phase: "spec" }), plan("2-b", { phase: "intake" })];
@@ -28,16 +28,21 @@ function serve() {
 const wrap = (ui: ReactNode) => (
   <QueryClientProvider client={makeQueryClient()}>{ui}</QueryClientProvider>
 );
-const marked = (c: HTMLElement) => c.querySelectorAll(".border-l-attention");
+/** Rows and cards carrying the Next badge. */
+const marked = (c: HTMLElement) =>
+  [...c.querySelectorAll("span")]
+    .filter((e) => e.textContent === "Next")
+    .map((e) => e.closest("button") as HTMLElement);
+const stale = (c: HTMLElement) => c.querySelectorAll(".border-l-attention");
 
-describe("next marks", () => {
+describe("Next badge", () => {
   beforeEach(() => {
     vi.mocked(invoke).mockReset();
     serve();
   });
   afterEach(cleanup);
 
-  it("Build list: one row for nextId, none without", async () => {
+  it("Build list: one row badged for nextId, none without", async () => {
     const { container, rerender } = render(
       wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} nextId="S-2" />),
     );
@@ -46,9 +51,10 @@ describe("next marks", () => {
     expect(marked(container)[0].textContent).toContain("S-2");
     rerender(wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} />));
     expect(marked(container).length).toBe(0);
+    expect(stale(container).length).toBe(0);
   });
 
-  it("Build board: one card for nextId, none without", async () => {
+  it("Build board: one card badged for nextId, none without", async () => {
     const { container, rerender } = render(
       wrap(<BuildBoard root="/w" onSelect={() => {}} nextId="S-1" />),
     );
@@ -57,9 +63,10 @@ describe("next marks", () => {
     expect(marked(container)[0].textContent).toContain("S-1");
     rerender(wrap(<BuildBoard root="/w" onSelect={() => {}} />));
     expect(marked(container).length).toBe(0);
+    expect(stale(container).length).toBe(0);
   });
 
-  it("Plan list: one row for nextPlan, none without", async () => {
+  it("Plan list: one row badged for nextPlan, none without", async () => {
     const { container, rerender } = render(
       wrap(<PlanList root="/w" onFill={() => {}} onSelect={() => {}} nextPlan="2-b" />),
     );
@@ -68,9 +75,10 @@ describe("next marks", () => {
     expect(marked(container)[0].textContent).toContain("2-b");
     rerender(wrap(<PlanList root="/w" onFill={() => {}} onSelect={() => {}} />));
     expect(marked(container).length).toBe(0);
+    expect(stale(container).length).toBe(0);
   });
 
-  it("Plan board: one card for nextPlan, none without", async () => {
+  it("Plan board: one card badged for nextPlan, none without", async () => {
     const { container, rerender } = render(
       wrap(<PlanBoard root="/w" onSelect={() => {}} nextPlan="1-a" />),
     );
@@ -79,6 +87,7 @@ describe("next marks", () => {
     expect(marked(container)[0].textContent).toContain("1-a");
     rerender(wrap(<PlanBoard root="/w" onSelect={() => {}} />));
     expect(marked(container).length).toBe(0);
+    expect(stale(container).length).toBe(0);
   });
 });
 

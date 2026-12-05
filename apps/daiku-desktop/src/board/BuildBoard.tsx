@@ -13,7 +13,7 @@ import {
 } from "@/build/groups";
 import { useBuildBoard } from "@/build/useBuildBoard";
 import { QueryFeedback } from "@/data/QueryFeedback";
-import { DRAFT_INK, NEXT_MARK } from "@/frame/marks";
+import { NextBadge, STATUS_INK, StatusIcon, type StatusKind, columnStatus } from "@/status/status";
 import type { BuildInfo } from "./columns";
 import type { TicketView } from "@/generated/TicketView";
 
@@ -21,7 +21,7 @@ interface Props {
   root: string | null;
   /** A card was chosen: its `TicketView.path`, used only as a key. */
   onSelect: (path: string) => void;
-  /** The ticket id to carry the next mark (S-0023). */
+  /** The ticket id to carry the Next badge (S-0023). */
   nextId?: string | null;
 }
 
@@ -120,16 +120,16 @@ export function BuildBoard({ root, onSelect, nextId }: Props) {
             className="flex min-w-0 flex-col gap-2"
           >
             <h3
-              className={`text-label font-medium uppercase tracking-[var(--tracking-label)] ${
-                c === "draft" ? DRAFT_INK : "text-ink-muted"
-              }`}
+              className={`flex items-center gap-1.5 text-label font-medium uppercase tracking-[var(--tracking-label)] ${STATUS_INK[columnStatus(c)]}`}
             >
+              <StatusIcon kind={columnStatus(c)} />
               {COLUMN_LABEL[c]} <span className="font-mono text-ink-faint">{columns[c].length}</span>
             </h3>
             {columns[c].map((t) => (
               <Card
                 key={t.path}
                 ticket={t}
+                kind={columnStatus(c)}
                 info={board.builds.get(t.id)}
                 next={t.id === nextId}
                 onSelect={() => onSelect(t.path)}
@@ -144,11 +144,13 @@ export function BuildBoard({ root, onSelect, nextId }: Props) {
 
 function Card({
   ticket: t,
+  kind,
   info,
   next,
   onSelect,
 }: {
   ticket: TicketView;
+  kind: StatusKind;
   info: BuildInfo | undefined;
   next: boolean;
   onSelect: () => void;
@@ -157,13 +159,13 @@ function Card({
     <button
       type="button"
       onClick={onSelect}
-      className={`flex flex-col gap-1 rounded-md border border-line p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring ${
-        next ? NEXT_MARK : "bg-surface-raised"
-      }`}
+      className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="flex items-baseline gap-2 text-list text-ink">
+      <span className="flex items-center gap-2 text-list text-ink">
+        <StatusIcon kind={kind} />
         <span className="font-mono text-id text-ink-secondary">{t.id}</span>
         <span className="min-w-0 flex-1">{t.title}</span>
+        {next && <NextBadge />}
       </span>
       <span className="flex flex-wrap items-center gap-2 text-label text-ink-faint">
         <span>{t.type}</span>

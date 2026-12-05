@@ -1,15 +1,15 @@
 import { QueryFeedback } from "@/data/QueryFeedback";
-import { NEXT_MARK } from "@/frame/marks";
 import { useStatus } from "@/data/hooks";
 import type { Change } from "@/generated/Change";
 import { NOT_STARTED } from "@/plan/phaseStrip";
 import { planColumn } from "@/plan/board";
+import { gateStatus, NextBadge, StatusIcon } from "@/status/status";
 
 interface Props {
   root: string | null;
   /** A card was chosen: the plan's name. */
   onSelect: (name: string) => void;
-  /** The plan's name to carry the next mark (S-0023). */
+  /** The plan's name to carry the Next badge (S-0023). */
   nextPlan?: string | null;
 }
 
@@ -48,23 +48,31 @@ export function PlanBoard({ root, onSelect, nextPlan }: Props) {
               <h3 className="text-label font-medium uppercase tracking-[var(--tracking-label)] text-ink-muted">
                 {phase} <span className="font-mono text-ink-faint">{cards.length}</span>
               </h3>
-              {cards.map((p) => (
+              {cards.map((p) => {
+                const gate = p.gates[phase] ?? NOT_STARTED;
+                const { kind, icon } = gateStatus(gate);
+                return (
                 <button
                   key={p.name}
                   type="button"
                   onClick={() => onSelect(p.name)}
-                  className={`flex flex-col gap-1 rounded-md border border-line p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring ${
-                    p.name === nextPlan ? NEXT_MARK : "bg-surface-raised"
-                  }`}
+                  className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="min-w-0 break-words text-list text-ink">{p.name}</span>
+                  <span className="flex items-start gap-2 text-list text-ink">
+                    <span className="min-w-0 flex-1 break-words">{p.name}</span>
+                    {p.name === nextPlan && <NextBadge />}
+                  </span>
                   {p.repos.length > 0 && (
                     <span className="text-label text-ink-faint">{p.repos.join(", ")}</span>
                   )}
-                  <span className="text-label text-ink-muted">{p.gates[phase] ?? NOT_STARTED}</span>
+                  <span className="flex items-center gap-1.5 text-label text-ink-muted">
+                    <StatusIcon kind={kind} icon={icon} />
+                    {gate}
+                  </span>
                   <span className="font-mono text-label text-ink-faint">{p.updatedAt}</span>
                 </button>
-              ))}
+                );
+              })}
             </section>
           );
         })}

@@ -6,7 +6,8 @@ import { PaneHeader } from "@/frame/PaneHeader";
 import { FrontMatter } from "@/viewer/FrontMatter";
 import { Markdown } from "@/viewer/Markdown";
 import { splitFrontMatter } from "@/viewer/splitFrontMatter";
-import { NOT_STARTED, phaseStrip, type StripPhase } from "./phaseStrip";
+import { gateStatus, StatusIcon } from "@/status/status";
+import { phaseStrip, type StripPhase } from "./phaseStrip";
 
 interface Props {
   root: string | null;
@@ -23,19 +24,8 @@ interface Props {
 
 const EMPTY_WARNINGS: string[] = [];
 
-function Dot({ status }: { status: string }) {
-  const style =
-    status === "approved" || status === "complete"
-      ? "bg-ink-secondary border-ink-secondary"
-      : status === "skipped"
-        ? "border-ink-faint border-dashed"
-        : status === NOT_STARTED
-          ? "border-line"
-          : "border-ink-secondary";
-  return <span aria-hidden className={`inline-block size-2 rounded-pill border ${style}`} />;
-}
-
 function Chip({ p, chosen, onChoose }: { p: StripPhase; chosen: boolean; onChoose: () => void }) {
+  const gate = gateStatus(p.status);
   return (
     <button
       type="button"
@@ -47,7 +37,7 @@ function Chip({ p, chosen, onChoose }: { p: StripPhase; chosen: boolean; onChoos
         chosen ? "border-ink-faint bg-surface-selected" : "border-line bg-surface-raised hover:bg-surface-selected"
       } ${p.skipped ? "text-ink-faint line-through" : "text-ink"}`}
     >
-      <Dot status={p.status} />
+      <StatusIcon kind={gate.kind} icon={gate.icon} />
       <span>{p.name}</span>
       <span className={`text-label no-underline ${p.current ? "text-ink-secondary" : "text-ink-faint"}`}>
         {p.current ? `${p.status} · current` : p.status}

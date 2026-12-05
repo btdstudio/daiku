@@ -8,7 +8,6 @@
   --surface-terminal: #141416;
   --surface-raised: #26262a;
   --surface-selected: #3a3a40;
-  --surface-next: #2b2a26;
 
   /* Lines */
   --line: #2e2e33;
@@ -23,6 +22,12 @@
   --attention: #f0b45a;
   --attention-ink: #f0c27a;
   --on-attention: #1a1a1c;
+
+  /* Status (ADR-0014): literal values, so a theme can set each alone */
+  --status-in-build: #8fcf8a;
+  --status-ready: #f0b45a;
+  --status-draft: #a4a4ab;
+  --status-done: #8a8a92;
 
   /* Prompt and links */
   --prompt: #7aa7ff;

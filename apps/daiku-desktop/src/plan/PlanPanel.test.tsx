@@ -186,3 +186,45 @@ describe("PlanPanel", () => {
     expect(screen.getByText("First spec")).toBeTruthy();
   });
 });
+
+describe("PlanPanel phase strip colours", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset());
+  afterEach(cleanup);
+
+  it("colours each phase's icon by its gate, and keeps the gate text", async () => {
+    serve(
+      list({
+        phase: "spec",
+        gates: {
+          intake: "draft",
+          research: "in-progress",
+          explore: "await-approval",
+          synthesis: "approved",
+          spec: "complete",
+          architecture: "skipped",
+        },
+      }),
+    );
+    show();
+    await screen.findByText("First spec");
+    const want: [string, string, string][] = [
+      ["intake", "text-status-in-build", "draft"],
+      ["research", "text-status-in-build", "in-progress"],
+      ["explore", "text-status-ready", "await-approval"],
+      ["synthesis", "text-status-done", "approved"],
+      ["spec", "text-status-done", "complete"],
+      ["architecture", "text-status-done", "skipped"],
+      ["breakdown", "text-status-draft", "not started"],
+      ["publish", "text-status-draft", "not started"],
+    ];
+    for (const [name, cls, text] of want) {
+      const svg = chip(name).querySelector("svg");
+      expect(svg?.getAttribute("class")).toContain(cls);
+      expect(svg?.getAttribute("aria-hidden")).toBe("true");
+      expect(chip(name).textContent).toContain(text);
+    }
+    expect(chip("architecture").querySelector("svg")?.getAttribute("class")).toContain(
+      "circle-slash",
+    );
+  });
+});

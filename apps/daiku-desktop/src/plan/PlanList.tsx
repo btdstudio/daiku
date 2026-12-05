@@ -2,16 +2,17 @@ import { BookOpen, Lightbulb, List, Scale, type LucideIcon } from "lucide-react"
 import { type ReactNode, useState } from "react";
 import { visibleRows } from "@/build/groups";
 import { QueryFeedback } from "@/data/QueryFeedback";
-import { NEXT_MARK } from "@/frame/marks";
 import { PaneHeader } from "@/frame/PaneHeader";
+import { gateStatus, NextBadge, StatusIcon } from "@/status/status";
 import type { Selected } from "@/viewer/selected";
+import { NOT_STARTED } from "./phaseStrip";
 import { usePlanTab } from "./usePlanTab";
 
 interface Props {
   root: string | null;
   onFill: () => void;
   onSelect: (sel: Selected) => void;
-  /** The plan's name to carry the next mark (S-0023). */
+  /** The plan's name to carry the Next badge (S-0023). */
   nextPlan?: string | null;
 }
 
@@ -82,16 +83,27 @@ export function PlanList({ root, onFill, onSelect, nextPlan }: Props) {
           List,
           tab.plans,
           (p) => p.name,
-          (p) => (
-            <button
-              type="button"
-              onClick={() => onSelect({ kind: "plan", name: p.name })}
-              className={`${rowClass} ${p.name === nextPlan ? NEXT_MARK : ""}`}
-            >
-              <span className="min-w-0 truncate text-list text-ink">{p.name}</span>
-              <span className="text-label text-ink-faint">{p.phase || "intake"}</span>
-            </button>
-          ),
+          (p) => {
+            const phase = p.phase || "intake";
+            const gate = p.gates[phase] ?? NOT_STARTED;
+            const { kind, icon } = gateStatus(gate);
+            return (
+              <button
+                type="button"
+                onClick={() => onSelect({ kind: "plan", name: p.name })}
+                className={rowClass}
+              >
+                <span className="flex items-center gap-2 text-list text-ink">
+                  <StatusIcon kind={kind} icon={icon} />
+                  <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                  {p.name === nextPlan && <NextBadge />}
+                </span>
+                <span className="text-label text-ink-faint">
+                  {phase} · {gate}
+                </span>
+              </button>
+            );
+          },
         )}
         {group(
           "Ideas",

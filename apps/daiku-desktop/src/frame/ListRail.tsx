@@ -1,11 +1,11 @@
 import { BookOpen, Lightbulb, List, Scale, type LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { COLUMN_LABEL, LIST_ORDER } from "@/build/groups";
-import { MARKS } from "@/build/marks";
+import { STATUS_ICON } from "@/status/status";
 import type { Tab } from "./viewState";
 
 const GROUPS: Record<Tab, { key: string; label: string; icon: LucideIcon }[]> = {
-  build: LIST_ORDER.map((c) => ({ key: c, label: COLUMN_LABEL[c], icon: MARKS[c] })),
+  build: LIST_ORDER.map((c) => ({ key: c, label: COLUMN_LABEL[c], icon: STATUS_ICON[c] })),
   plan: [
     { key: "Plans", label: "Plans", icon: List },
     { key: "Ideas", label: "Ideas", icon: Lightbulb },

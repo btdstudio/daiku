@@ -20,11 +20,11 @@ const tickets = (list: TicketView[], unreadable: unknown[] = []) =>
 /** A success envelope carrying core's warnings. */
 const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warnings });
 
-function show(onSelect = vi.fn(), root = "/w") {
+function show(onSelect = vi.fn(), root = "/w", nextId: string | null = null) {
   const client = makeQueryClient();
   const ui = (r: string) => (
     <QueryClientProvider client={client}>
-      <BuildList root={r} onFill={() => {}} onSelect={onSelect} />
+      <BuildList root={r} onFill={() => {}} onSelect={onSelect} nextId={nextId} />
     </QueryClientProvider>
   );
   const view = render(ui(root));
@@ -157,5 +157,75 @@ describe("BuildList", () => {
     serve(ok(status([])), tickets([]));
     show();
     expect(await screen.findByText("No tickets yet")).toBeTruthy();
+  });
+
+  describe("status colours", () => {
+    const kinds: [string, string][] = [
+      ["In build", "text-status-in-build"],
+      ["Ready", "text-status-ready"],
+      ["Draft", "text-status-draft"],
+      ["Done", "text-status-done"],
+    ];
+    function fill() {
+      const s: Status = status([
+        { repo: "daiku", builds: [build("S-1"), build("S-2", { gates: { ship: "complete" } })] },
+      ]);
+      serve(
+        ok(s),
+        tickets([
+          ticket("S-1"),
+          ticket("S-2"),
+          ticket("S-4", { status: "ready" }),
+          ticket("S-5", { status: "draft" }),
+        ]),
+      );
+    }
+
+    it("starts every row with its group's coloured icon, and colours each header", async () => {
+      fill();
+      show();
+      await screen.findByText("Title S-1");
+      for (const [name, cls] of kinds) {
+        const g = group(name);
+        const head = within(g).getByRole("heading");
+        expect(head.className).toContain(cls);
+        expect(head.querySelector("svg")?.getAttribute("class")).toContain(cls);
+        for (const row of within(g).getAllByRole("button")) {
+          expect(row.querySelector("svg")?.getAttribute("class")).toContain(cls);
+        }
+      }
+    });
+
+    it("still names each status in text with the colour classes stripped", async () => {
+      fill();
+      const { container } = show();
+      await screen.findByText("Title S-1");
+      for (const el of container.querySelectorAll("[class*='text-status-']")) {
+        el.className = el.className.replace(/text-status-[\w-]+/g, "");
+      }
+      expect(container.innerHTML).not.toContain("text-status-");
+      expect(
+        kinds.map(([name]) => within(group(name)).getByRole("heading").textContent?.replace(/\d+$/, "")),
+      ).toEqual(["In build", "Ready", "Draft", "Done"]);
+    });
+
+    it("badges the next row by name, with no amber edge or next surface", async () => {
+      fill();
+      const { container } = show(vi.fn(), "/w", "S-1");
+      await screen.findByText("Title S-1");
+      const row = screen.getByRole("button", { name: /S-1.*next/i });
+      expect(row.className).not.toMatch(/border-l-attention|(^|\s)bg-/);
+      expect(within(row).getByText("Next")).toBeTruthy();
+      expect(row.querySelector("svg")?.getAttribute("class")).toContain("text-status-in-build");
+      expect(screen.getAllByText("Next")).toHaveLength(1);
+      expect(container.innerHTML).not.toMatch(/border-l-attention/);
+    });
+
+    it("shows no badge without a nextId", async () => {
+      fill();
+      show();
+      await screen.findByText("Title S-1");
+      expect(screen.queryByText("Next")).toBeNull();
+    });
   });
 });
