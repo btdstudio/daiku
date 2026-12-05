@@ -1,4 +1,4 @@
-import { BookOpen, Lightbulb, List, Scale, type LucideIcon } from "lucide-react";
+import { BookOpen, Kanban, Lightbulb, List, Scale, type LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { COLUMN_LABEL, LIST_ORDER } from "@/build/groups";
 import { STATUS_ICON } from "@/status/status";
@@ -24,12 +24,14 @@ interface Props {
   children: ReactNode;
   /** Wide layout only: restores the collapsed list instead of opening the overlay. */
   onExpand?: () => void;
+  /** Shows an "Open board" icon button at the bottom of the rail. */
+  onBoard?: () => void;
 }
 
 /** The folded list (D9, D15): 52px, each group's icon with a count (Build's and
  *  Plan's from their lists). Clicking opens the list as a 340px overlay over the viewer's
  *  right edge; Escape or a click outside closes it. Local state, not view state. */
-export function ListRail({ tab, counts, nextGroup, children, onExpand }: Props) {
+export function ListRail({ tab, counts, nextGroup, children, onExpand, onBoard }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -50,13 +52,13 @@ export function ListRail({ tab, counts, nextGroup, children, onExpand }: Props) 
   }, [open]);
 
   return (
-    <div ref={root} className="relative h-full">
+    <div ref={root} className="relative flex h-full w-[52px] flex-col border-l border-line bg-surface-chrome">
       <button
         type="button"
         aria-label={onExpand ? "Show list" : open ? "Close list" : "Open list"}
         aria-expanded={onExpand ? undefined : open}
         onClick={onExpand ?? (() => setOpen((o) => !o))}
-        className="flex h-full w-[52px] flex-col items-center gap-3 border-l border-line bg-surface-chrome py-3 outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full flex-1 flex-col items-center gap-3 py-3 outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
       >
         {GROUPS[tab].map(({ key, label, icon: Icon }) => (
           <span
@@ -73,6 +75,17 @@ export function ListRail({ tab, counts, nextGroup, children, onExpand }: Props) 
           </span>
         ))}
       </button>
+      {onBoard && (
+        <button
+          type="button"
+          aria-label="Open board"
+          title="Open board"
+          onClick={onBoard}
+          className="flex h-10 w-full shrink-0 items-center justify-center text-ink-faint outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Kanban className="size-4" />
+        </button>
+      )}
       {open && !onExpand && (
         <div className="absolute inset-y-0 right-[52px] z-10 w-[340px] border-l border-line bg-surface-chrome">
           {children}

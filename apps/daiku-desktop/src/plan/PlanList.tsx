@@ -1,4 +1,4 @@
-import { BookOpen, Lightbulb, List, Scale, type LucideIcon } from "lucide-react";
+import { BookOpen, Kanban, Lightbulb, List, Scale, type LucideIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { visibleRows } from "@/build/groups";
 import { QueryFeedback } from "@/data/QueryFeedback";
@@ -74,7 +74,7 @@ export function PlanList({ root, onFill, onSelect, nextPlan }: Props) {
 
   return (
     <section aria-label="Plan list" className="flex h-full min-w-0 flex-col bg-surface-chrome">
-      <PaneHeader title="Plan" focused={false} onFill={onFill} />
+      <PaneHeader title="Plan" focused={false} onFill={onFill} fill={{ label: "Open board", icon: Kanban }} />
       <div className="min-h-0 flex-1 overflow-auto">
         <QueryFeedback warnings={tab.warnings} error={tab.error} />
         {tab.loading && <p className="p-4 text-list text-ink-faint">Loading…</p>}
