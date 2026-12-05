@@ -39,7 +39,7 @@ export function PlanBoard({ root, onSelect, nextPlan }: Props) {
       )}
       <div
         className="grid min-h-0 flex-1 gap-3 overflow-auto p-3"
-        style={{ gridTemplateColumns: `repeat(${phases.length || 1}, minmax(160px, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${phases.length || 1}, minmax(200px, 1fr))` }}
       >
         {phases.map((phase) => {
           const cards = byColumn.get(phase) ?? [];

@@ -49,6 +49,15 @@ describe("PlanBoard", () => {
     expect(within(col("research")).queryAllByRole("button")).toHaveLength(0);
   });
 
+  it("keeps each column at least 200px wide, scrolling sideways", async () => {
+    vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a", { phase: "spec" })])));
+    show();
+    await screen.findByText("1-a");
+    const grid = col("spec").parentElement as HTMLElement;
+    expect(grid.style.gridTemplateColumns).toContain("minmax(200px, 1fr)");
+    expect(grid.className).toContain("overflow-auto");
+  });
+
   it("selects the plan by name on a click", async () => {
     vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a", { phase: "explore" })])));
     const { onSelect } = show();

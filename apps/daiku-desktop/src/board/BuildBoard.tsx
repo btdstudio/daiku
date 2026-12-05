@@ -111,7 +111,7 @@ export function BuildBoard({ root, onSelect, nextId }: Props) {
       {!board.loading && noTickets && board.error === null && (
         <p className="p-4 text-list text-ink-faint">No tickets yet</p>
       )}
-      <div className="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-auto p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-[repeat(5,minmax(200px,1fr))] gap-3 overflow-auto p-3">
         {BOARD_ORDER.map((c) => (
           <section
             key={c}
