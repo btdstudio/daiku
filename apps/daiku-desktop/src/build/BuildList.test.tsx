@@ -228,4 +228,19 @@ describe("BuildList", () => {
       expect(screen.queryByText("Next")).toBeNull();
     });
   });
+
+  it("the fill button is Open board, with a tooltip, and calls onFill", () => {
+    vi.mocked(invoke).mockResolvedValue(ok({}));
+    const onFill = vi.fn();
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <BuildList root="/w" onFill={onFill} onSelect={vi.fn()} nextId={null}/>
+      </QueryClientProvider>,
+    );
+    const b = screen.getByRole("button", { name: "Open board" });
+    expect(b.getAttribute("title")).toBe("Open board");
+    fireEvent.click(b);
+    expect(onFill).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Fill window with/ })).toBeNull();
+  });
 });

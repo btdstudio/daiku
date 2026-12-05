@@ -204,4 +204,19 @@ describe("PlanList status colours", () => {
     expect(screen.getAllByText("Next")).toHaveLength(1);
     expect(container.innerHTML).not.toMatch(/border-l-attention/);
   });
+
+  it("the fill button is Open board, with a tooltip, and calls onFill", () => {
+    vi.mocked(invoke).mockResolvedValue(ok({}));
+    const onFill = vi.fn();
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <PlanList root="/w" onFill={onFill} onSelect={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const b = screen.getByRole("button", { name: "Open board" });
+    expect(b.getAttribute("title")).toBe("Open board");
+    fireEvent.click(b);
+    expect(onFill).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Fill window with/ })).toBeNull();
+  });
 });

@@ -1,4 +1,4 @@
-import { Lock } from "lucide-react";
+import { Kanban, Lock } from "lucide-react";
 import { useState } from "react";
 import { QueryFeedback } from "@/data/QueryFeedback";
 import { PaneHeader } from "@/frame/PaneHeader";
@@ -31,7 +31,7 @@ export function BuildList({ root, onFill, onSelect, nextId }: Props) {
   const empty = board.tickets.length === 0;
   return (
     <section aria-label="Build list" className="flex h-full min-w-0 flex-col bg-surface-chrome">
-      <PaneHeader title="Build" focused={false} onFill={onFill} />
+      <PaneHeader title="Build" focused={false} onFill={onFill} fill={{ label: "Open board", icon: Kanban }} />
       <div className="min-h-0 flex-1 overflow-auto">
         <QueryFeedback warnings={board.warnings} error={board.error} />
         {board.unreadable.length > 0 && (
