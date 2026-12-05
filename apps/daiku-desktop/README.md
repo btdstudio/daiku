@@ -100,3 +100,65 @@ approval, run `daiku gate <phase> await-approval`, and time from the command's e
 to the status bar and the views showing the new gate state; 10 runs, median. Until
 then the raw-watcher row above stays the recorded baseline, and it bounds the event
 side: the 150 ms debounce, the IPC round trip and the refetch are what remain.
+
+### Terminal measurements
+
+These check the built terminal pane against Ghostty (N1 to N4 of the terminal spec).
+A person runs them: they need a display, Accessibility and Screen Recording
+permissions, and Ghostty open beside the app. A miss is recorded below as a finding
+and does not fail a PR. The spike's numbers are in ADR-0013 (`plan/04_architecture/adr/0013-daiku-app-s-terminal-engine-is-xterm-js.md` in the workspace).
+
+Run conditions:
+
+- The app is frontmost for every run (WebKit may slow frame callbacks in the background).
+- Pane: 1448x480, JetBrains Mono 12px, as in the spike. Record the machine model, macOS and display refresh rate.
+- The N1 bar is one display frame: 8.3 ms at 120 Hz, 16.7 ms at 60 Hz. State which applies.
+- Use a default release build (`npm run tauri build -- --bundles app`) for latency, flood and idle cost. Only the probe needs a measure build.
+- Compare footprint, not RSS (ADR-0013).
+
+`scripts/terminal/latency.sh [--samples N] [--label NAME] [--csv FILE] [--delay SECONDS]` (N1, keystroke latency):
+
+- Run it from a Ghostty window that is not the target. That terminal needs Accessibility and Screen Recording.
+- In the target, run `printf '\e[2 q'; cat >/dev/null` in Ghostty, or `printf '\e[2 q\e[?12l'; cat >/dev/null` in the daiku pane (steady cursor, no blink).
+- Click the target during the countdown, then leave keyboard and mouse alone. Defaults: 300 samples, 5 s delay.
+- Output: p50 and p95 per label. Bar: each within one frame of Ghostty's.
+- Run it idle, and again with `yes` running in a hidden workspace (two workspaces open in the default build).
+
+`scripts/terminal/flood.sh [dir]` (N2, throughput):
+
+- Writes a 100 MB plain file and a 100 MB colour file, and prints the `time cat` commands.
+- Run each 3 to 5 times in the pane and in Ghostty. Record the median, Ghostty's time and the ratio.
+- Bar: no slower than 1.4 s plain and 1.3 s coloured. Ghostty's time and the ratio are recorded, not gated.
+- Ctrl+C during `yes`: output must stop within 200 ms.
+
+`scripts/terminal/probe.sh <workspace> [--no-build]` (N2, frame times):
+
+- Builds a measure build with the probe (`VITE_DAIKU_MEASURE=1`, `--features measure`) and runs it on the workspace with `DAIKU_APP_MEASURE_STAY=1`. It stays up after `ready`. Needs a terminal for stdin.
+- Press Enter in that terminal to start recording, click daiku, run a `cat` flood while scrolling the ticket list, press Ctrl+C in the pane, then press Enter again to stop.
+- Output on stdout, saved to a log it names: `probe frame n= p50= p95= p99= max= over50ms=`, a `probe timer` line and `probe bar frame p99 < 50 ms: PASS|FAIL`. Bar: frame p99 under 50 ms.
+- The bundle in `target/release/bundle` is then a measure build. Rebuild the default with `npm run tauri build -- --bundles app`.
+- A default build holds no probe: `scripts/check-no-probe.sh [binary]` checks the frontend bundle, and the binary if given.
+
+`scripts/terminal/idle-cost.sh <seconds> [daiku-path-substring] [ghostty-comm]` (N4, idle cost):
+
+- Start `claude` idle in the pane. Run for 300 s. The default match is `daiku.app/Contents/MacOS/`, checked by `scripts/terminal/idle-cost.test.sh`.
+- Output: CPU and RSS averages per app, then a closing footprint reading. Footprint is the figure to use.
+- Compare with the app with no session on the same build. Bar: added CPU under 1% and added footprint under 150 MB.
+
+Results:
+
+| What | Method | Machine | Pane and font | Date | Result | Target |
+|---|---|---|---|---|---|---|
+| N1 keystroke latency, idle | `latency.sh`, 300 samples, app and Ghostty | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | daiku p50 28.4, p95 41.4 ms; Ghostty p50 27.8, p95 39.0 ms; +0.6 and +2.4 ms. Pass | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
+| N1 keystroke latency, `yes` in a hidden workspace | `latency.sh`, 300 samples, default build, two workspaces open | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | p50 27.5, p95 39.3 ms; -0.3 and +0.3 ms against Ghostty idle. Pass | as above |
+| N2 throughput, plain 100 MB | `time cat`, median of 5; Ghostty's time and ratio recorded | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | 1.219 s (runs 1.187 to 1.251). Ghostty 0.382 s, ratio 3.2x. Pass | 1.4 s |
+| N2 throughput, coloured 100 MB | as above | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | 1.269 s (runs 1.250 to 1.301). Ghostty 0.568 s, ratio 2.2x. Pass | 1.3 s |
+| N2 frames and Ctrl+C | `probe.sh` over 100.8 s while both floods ran and the ticket list scrolled; Ctrl+C on `yes` | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | frame n=6043, p50 17.0, p95 18.0, p99 23.0, max 59.0 ms, 1 frame over 50 ms; timer drift p99 7.0 ms. Ctrl+C on `yes`: output stopped at once, by eye. Pass | frame p99 under 50 ms; output stops within 200 ms |
+| N4 idle cost | `claude` idle 5 min, `idle-cost.sh 300`, against the app with no session | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | CPU 0.0% both; footprint 180 MB against 171 MB, +9 MB (RSS +41 MiB). Pass | CPU under 1%, footprint under 150 MB added |
+| N3 an hour of Claude Code | fullscreen mode on and off; notes on flicker, redraws, key, paste and mouse | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | One hour: no slowness, stutter, flicker or mouse problems noted. Pass | no problems noted |
+
+Notes on the 2026-12-05 runs:
+
+- Every bar is met. Throughput is about 3x Ghostty's plain and 2x coloured, which N2 records but doesn't gate.
+- The probe's frame p50 is 17 ms on a 120 Hz display: WebKit runs `requestAnimationFrame` at 60 Hz here. The bar is frame p99, which is 23 ms.
+- Pane size is approximate: about 102 columns by 70 rows, read afterwards from a pane resized to match the runs. It is larger than the spike's 1448x480 pane.
