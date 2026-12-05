@@ -37,6 +37,8 @@ interface Props {
   tab: Tab;
   counts?: Record<string, number>;
   nextGroup?: string;
+  /** Opens Board; shown as a button on the list rail. */
+  onBoard?: () => void;
 }
 
 type Layout = Record<string, number>;
@@ -60,6 +62,7 @@ export function SplitPanes({
   tab,
   counts,
   nextGroup,
+  onBoard,
 }: Props) {
   const wide = fold === "wide";
   const groupRef = useGroupRef();
@@ -254,7 +257,13 @@ export function SplitPanes({
             onResize={() => syncCollapsed("list")}
           >
             {panes.list.collapsed ? (
-              <ListRail tab={tab} counts={counts} nextGroup={nextGroup} onExpand={() => restore("list")}>
+              <ListRail
+                tab={tab}
+                counts={counts}
+                nextGroup={nextGroup}
+                onExpand={() => restore("list")}
+                onBoard={onBoard}
+              >
                 {null}
               </ListRail>
             ) : (
@@ -271,7 +280,7 @@ export function SplitPanes({
     <div className="flex h-full min-h-0 min-w-0">
       <div className="h-full min-h-0 min-w-0 flex-1">{group}</div>
       <div className="h-full shrink-0">
-        <ListRail tab={tab} counts={counts} nextGroup={nextGroup}>
+        <ListRail tab={tab} counts={counts} nextGroup={nextGroup} onBoard={onBoard}>
           {list}
         </ListRail>
       </div>
@@ -281,7 +290,7 @@ export function SplitPanes({
 
 /** A ref callback that adds a capture-phase keydown listener to a separator, so our arrow
  *  steps run before the library's 5% ones (it returns early on `defaultPrevented`). */
-function useSeamKeys(handler: (e: KeyboardEvent) => void) {
+export function useSeamKeys(handler: (e: KeyboardEvent) => void) {
   const latest = useRef(handler);
   useLayoutEffect(() => {
     latest.current = handler;

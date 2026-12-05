@@ -15,6 +15,7 @@ import { Viewer } from "@/viewer/Viewer";
 import { useFold } from "./fold";
 import { LaunchScreen } from "./LaunchScreen";
 import { NotWorkspace } from "./NotWorkspace";
+import { BoardPanes } from "./BoardPanes";
 import { SplitPanes } from "./SplitPanes";
 import { useNudge } from "./useNudge";
 import { StatusBar } from "./StatusBar";
@@ -60,6 +61,11 @@ export function Frame({ state, dispatch }: Props) {
   if (opened.root !== root) setOpened({ root, sel: null });
   const sel = opened.root === root ? opened.sel : null;
   const select = (next: Selected) => setOpened({ root, sel: next });
+  const onCardSelect = (next: Selected) => {
+    select(next);
+    if (fold === "narrow") dispatch({ type: "pane", pane: "viewer" });
+    setFocus("split");
+  };
   const closeViewer = () => {
     setOpened({ root, sel: null });
     // Set in every fold, so a later shrink to narrow opens on the list, not an empty viewer.
@@ -126,12 +132,30 @@ export function Frame({ state, dispatch }: Props) {
       {listPane}
     </div>
   );
+  const boardEl = (
+    <div data-pane="board" tabIndex={-1} className="group/pane h-full min-h-0 min-w-0 outline-none">
+      <Board
+        tab={view.tab}
+        root={root}
+        onCardSelect={onCardSelect}
+        onShowList={toSplit}
+        nextTicket={nudge.nextTicket}
+        nextPlan={nudge.nextPlan}
+      />
+    </div>
+  );
   const terminal = (
     <TerminalPane
       focused={view.focus === "terminal"}
       onFill={() => setFocus(view.focus === "terminal" ? "split" : "terminal")}
     />
   );
+
+  // Cmd+` in Board (wide or folded) with the strip collapsed: open it.
+  const onReveal =
+    view.focus === "board" && fold !== "narrow" && view.panes.board.collapsed
+      ? () => dispatch({ type: "paneCollapsed", pane: "board", collapsed: false })
+      : undefined;
 
   let body: ReactNode;
   if (open.length === 0) {
@@ -143,16 +167,20 @@ export function Frame({ state, dispatch }: Props) {
     );
   } else {
     if (view.focus === "board") {
-      body = message ?? (
-        <Board
-          tab={view.tab}
-          root={root}
-          onSelect={select}
-          onRestore={toSplit}
-          nextTicket={nudge.nextTicket}
-          nextPlan={nudge.nextPlan}
-        />
-      );
+      body =
+        message ??
+        (fold === "narrow" ? (
+          boardEl
+        ) : (
+          <BoardPanes
+            key={fold}
+            fold={fold}
+            board={view.panes.board}
+            dispatch={dispatch}
+            terminal={terminal}
+            content={boardEl}
+          />
+        ));
     } else if (view.focus === "viewer") {
       body = message ?? viewer;
     } else if (view.focus === "terminal") {
@@ -170,6 +198,7 @@ export function Frame({ state, dispatch }: Props) {
           tab={view.tab}
           counts={counts}
           nextGroup={nextGroup}
+          onBoard={toBoard}
         />
       );
     } else {
@@ -203,13 +232,11 @@ export function Frame({ state, dispatch }: Props) {
 
   return (
     <TooltipProvider>
-      <TerminalHost open={open} selected={root}>
+      <TerminalHost open={open} selected={root} onReveal={onReveal}>
         <div className="grid h-screen grid-rows-[44px_1fr_30px] bg-surface-window">
           <TitleBar
             tab={view.tab}
             onTab={(tab) => dispatch({ type: "tab", tab })}
-            focus={view.focus}
-            onFocus={setFocus}
           />
           {/* The explicit row keeps long content inside its pane: an implicit row grows to
               the content's height, and the window scrolls the status bar away. */}
