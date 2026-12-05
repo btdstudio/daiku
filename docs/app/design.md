@@ -244,20 +244,22 @@ viewer and the list. The panes share the width and run full height.
 
 ### Build
 
-The list holds tickets in four groups, in this order. Each header has a status mark.
+The list holds tickets in four groups, in this order. Each header has a status mark,
+drawn with its group's status colour (see The look, ADR-0014).
 
-| Group | Mark |
-|---|---|
-| In build | half-filled circle |
-| Ready | circle |
-| Draft | dashed circle |
-| Done | circle with a check |
+| Group | Mark | Colour |
+|---|---|---|
+| In build | half-filled circle | green |
+| Ready | circle | amber |
+| Draft | dashed circle | muted |
+| Done | circle with a check | faint |
 
-A row shows the ticket's id, title, repo and badges, and in In build its build's phase
-and the repo lock if it holds it. Groups are sorted by id, except Done, which puts the
-newest build first. A group longer than eight rows folds to "N more". The next ticket
-is marked: its row sits on a distinct surface with a 3px amber edge on the left. The
-list leaves out Closed, which isn't work. Board focus opens the full board, with all
+A row starts with its group's mark, then shows the ticket's id, title, repo and
+badges, and in In build its build's phase and the repo lock if it holds it. Groups are
+sorted by id, except Done, which puts the newest build first. A group longer than eight
+rows folds to "N more". The next ticket carries a neutral "Next" badge, an outlined
+chip in secondary ink, beside its mark; the badge uses no status colour. The list
+leaves out Closed, which isn't work. Board focus opens the full board, with all
 five columns of Board columns. Tickets that couldn't be read are listed above both.
 
 ### Plan
@@ -271,7 +273,8 @@ The list holds three groups, then a heading, in this order. Each has an icon.
 | ADRs | scale | every ADR, newest first |
 | References | book | nothing yet: a heading marked "later" |
 
-The viewer shows a phase strip over the selected plan's files. A skipped phase is
+The viewer shows a phase strip over the selected plan's files. Each phase has the
+status mark and colour of its gate, with the gate's text beside it. A skipped phase is
 marked with its reason. Board focus lays plans out by phase, in the order of
 `Status.planPhases`: one card per open plan, in its current phase.
 
@@ -317,10 +320,10 @@ With nothing in the list it reads "Nothing is waiting on you". An item that has 
 more than 24 hours shows its age, such as "· 25h" or "· 3d". Clicking the nudge opens
 the item: a plan on that phase, or a ticket (a build's item opens its ticket).
 
-Amber marks only what needs the person: the nudge; the next mark on one ticket (that
-of the first ticket-to-build item) and on one plan (that of the first plan item); the
-folded list rail's count for the group holding it; and draft status labels. Nothing
-decorative is amber.
+Amber means "ready for you": the nudge, the folded list rail's count for the group
+holding the next item, and the Ready status (ADR-0014). The next item itself carries
+the neutral "Next" badge on one ticket (the first ticket-to-build item) and on one plan
+(the first plan item). Nothing decorative is amber.
 
 **What's next** is a `daiku-core` rule, `Workspace::next()` (ADR-0011). `daiku next`
 prints the same list, so the app and the CLI give the same answer. Its order:
@@ -412,7 +415,8 @@ Principles:
 
 - Dark only for now.
 - Quiet and native, not a web dashboard.
-- One accent, amber, meaning "needs you".
+- One accent, amber, meaning "ready for you". Work state has its own four colours:
+  green, amber, muted and faint (ADR-0014).
 - Blue is only for links, focus rings and the terminal prompt.
 - Dense, and laptop first: every screen works at 1440x900.
 - Nothing the folders don't say. Every label comes from the CLI's `--json`.
@@ -428,7 +432,6 @@ Colours:
 | Terminal | `surface-terminal` | #141416 | The terminal pane only |
 | Raised | `surface-raised` | #26262a | Cards, the switch track, row hover |
 | Selected | `surface-selected` | #3a3a40 | The active segment of a switch |
-| Next | `surface-next` | #2b2a26 | Behind the Next row or card |
 | Line | `line` | #2e2e33 | Pane borders and header hairlines |
 | Ink | `ink` | #ececef | Primary text |
 | Ink secondary | `ink-secondary` | #c9c9cf | Body text, list titles |
@@ -437,6 +440,10 @@ Colours:
 | Attention | `attention` | #f0b45a | The one accent: something needs the person |
 | Attention ink | `attention-ink` | #f0c27a | Attention as text, such as the nudge |
 | On attention | `on-attention` | #1a1a1c | Text on an amber fill |
+| In build | `status-in-build` | #8fcf8a | Status icon and label: work in progress (a gate in draft or in progress) |
+| Ready | `status-ready` | #f0b45a | Status icon and label: ready for you (a gate awaiting approval) |
+| Draft | `status-draft` | #a4a4ab | Status icon and label: not started |
+| Done | `status-done` | #8a8a92 | Status icon and label: done, closed, approved, complete or skipped |
 | Prompt | `prompt` | #7aa7ff | Links, focus rings and the terminal prompt |
 | Terminal ink | `ink-terminal` | #ececef | Terminal text |
 | Terminal cursor | `terminal-cursor` | #7aa7ff | The cursor, same as `prompt` |
@@ -458,12 +465,23 @@ Colours:
 | Bright cyan | `ansi-14` | #84e0e5 | ANSI bright cyan |
 | Bright white | `ansi-15` | #ececef | ANSI bright white |
 
+Status colours sit on icons and header labels, never on row or card body text, and a
+status is always also an icon and text. Plan gates map to them: `draft` and
+`in-progress` to In build, `await-approval` to Ready, `approved` and `complete` to
+Done, `skipped` to Done with a slashed circle, and no gate yet to Draft. They are
+separate tokens from `attention` and the terminal's `ansi-*`, so a theme can set each
+alone. Each is at least 4.5:1 on `surface-window` and `surface-chrome`, and 3:1 on
+`surface-raised` and `surface-selected`; `src/theme/contrast.test.ts` enforces it, and
+`src/colourAudit.test.ts` keeps amber and the status colours out of every file but the
+status module, the status bar and the list rail. It also keeps `ansi-3` and `ansi-11`
+literal, with no status or attention token in any `ansi-*`.
+
 Every terminal colour is at least 4.5:1 on `surface-terminal`, except `ansi-0`
 (1.36:1, a fill equal to `line`). `src/theme/contrast.test.ts` enforces it.
 
 The design system also has tokens for group bands (`surface-band`), the active
 workspace chip (`surface-workspace`), more line weights (`line-band`, `line-control`,
-`line-hover`), the outline and fill for a card or chip marked Next or draft
+`line-hover`), the outline and fill for a card or chip marked with attention
 (`attention-line`, `attention-surface`) and link hover (`prompt-hover`). The app
 doesn't define these yet.
 
