@@ -55,8 +55,8 @@ export type Action =
   | { type: "tab"; tab: Tab }
   | { type: "focus"; focus: Focus }
   | { type: "pane"; pane: Pane }
-  | { type: "paneWidth"; pane: "terminal" | "list"; width: number }
-  | { type: "paneCollapsed"; pane: PaneId; collapsed: boolean };
+  | { type: "paneWidth"; pane: "terminal" | "list" | "board"; width: number }
+  | { type: "paneCollapsed"; pane: PaneId | "board"; collapsed: boolean };
 
 export const defaultView: ViewState = {
   schema: 1,
@@ -122,10 +122,11 @@ export function reducer(s: FrameState, a: Action): FrameState {
     case "tab":
       return changed(s, { ...s.view, tab: a.tab });
     case "focus": {
-      // Filling a collapsed pane expands it first (R7).
+      // Filling a collapsed pane expands it first (R7). Only from the list view: Board's
+      // terminal fills too, and must never change `panes.terminal` (N-0049 R12).
       const { panes } = s.view;
       const next: Panes =
-        a.focus === "terminal" && panes.terminal.collapsed
+        a.focus === "terminal" && s.view.focus === "split" && panes.terminal.collapsed
           ? { ...panes, terminal: { ...panes.terminal, collapsed: false } }
           : a.focus === "viewer" && panes.viewer.collapsed
             ? { ...panes, viewer: { collapsed: false } }

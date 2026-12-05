@@ -102,6 +102,31 @@ pub struct ListSize {
     pub collapsed: bool,
 }
 
+/// A bool when the value is one, else `true`: a missing or bad flag reads collapsed.
+fn or_true<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_bool().unwrap_or(true))
+}
+
+/// Board's own terminal (N-0049): as the terminal pane, but it starts collapsed.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(default)]
+pub struct BoardSize {
+    #[serde(deserialize_with = "terminal_width")]
+    pub width: Option<u32>,
+    #[serde(deserialize_with = "or_true")]
+    pub collapsed: bool,
+}
+
+impl Default for BoardSize {
+    fn default() -> Self {
+        Self {
+            width: None,
+            collapsed: true,
+        }
+    }
+}
+
 /// The viewer has no width: it is the remainder.
 #[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq, Debug)]
 #[serde(default)]
@@ -120,6 +145,8 @@ pub struct Panes {
     pub list: ListSize,
     #[serde(deserialize_with = "or_default")]
     pub viewer: Collapsed,
+    #[serde(deserialize_with = "or_default")]
+    pub board: BoardSize,
 }
 
 /// Logical pixels.
@@ -709,6 +736,20 @@ mod tests {
     }
 
     #[test]
+    fn saved_split_and_viewer_focus_still_load() {
+        let cfg = TempDir::new().unwrap();
+        for (saved, want) in [("split", Focus::Split), ("viewer", Focus::Viewer)] {
+            let json = format!(
+                r#"{{"schema":1,"open":[],"recents":[],"selected":null,"tab":"build","focus":"{saved}","pane":"viewer","window":null}}"#
+            );
+            fs::write(cfg.path().join(FILE), json).unwrap();
+            let got = ViewStateStore::load(cfg.path()).current();
+            assert_eq!(got.focus, want);
+            assert!(got.panes.board.collapsed);
+        }
+    }
+
+    #[test]
     fn load_reply_drops_gone_and_non_workspaces_and_moves_selected() {
         let cfg = TempDir::new().unwrap();
         let ws = TempDir::new().unwrap();
@@ -1287,6 +1328,10 @@ mod tests {
                 collapsed: true,
             },
             viewer: Collapsed { collapsed: false },
+            board: BoardSize {
+                width: Some(700),
+                collapsed: false,
+            },
         };
         store.save(ViewState {
             panes,
@@ -1298,6 +1343,49 @@ mod tests {
         assert_eq!(again.current().schema, 1);
         let text = fs::read_to_string(cfg.path().join(FILE)).unwrap();
         assert!(text.contains("\"panes\""));
+    }
+
+    #[test]
+    fn missing_board_loads_collapsed() {
+        let p = panes_of(serde_json::json!({ "terminal": { "collapsed": false } }));
+        assert_eq!(
+            p.board,
+            BoardSize {
+                width: None,
+                collapsed: true
+            }
+        );
+        assert!(!p.terminal.collapsed);
+    }
+
+    #[test]
+    fn board_round_trips_open() {
+        let p = panes_of(serde_json::json!({ "board": { "collapsed": false, "width": 700 } }));
+        assert_eq!(p.board.width, Some(700));
+        assert!(!p.board.collapsed);
+    }
+
+    #[test]
+    fn bad_board_costs_only_board() {
+        let p = panes_of(serde_json::json!({
+            "terminal": { "width": 500, "collapsed": true },
+            "list": { "width": 300 },
+            "board": { "collapsed": "x", "width": 10 },
+        }));
+        assert_eq!(
+            p.board,
+            BoardSize {
+                width: None,
+                collapsed: true
+            }
+        );
+        assert_eq!(p.terminal.width, Some(500));
+        assert!(p.terminal.collapsed);
+        assert_eq!(p.list.width, Some(300));
+        let p = panes_of(serde_json::json!({ "board": "x" }));
+        assert_eq!(p.board, BoardSize::default());
+        let p = panes_of(serde_json::json!({ "board": {} }));
+        assert!(p.board.collapsed);
     }
 
     #[test]

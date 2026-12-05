@@ -154,4 +154,31 @@ describe("reducer", () => {
     expect(reducer(v, { type: "focus", focus: "board" }).view.panes.viewer.collapsed).toBe(true);
     expect(reducer(v, { type: "focus", focus: "viewer" }).view.panes.viewer.collapsed).toBe(false);
   });
+
+  it("filling the terminal from Board leaves a collapsed panes.terminal collapsed", () => {
+    const t = reducer(initialState, { type: "paneCollapsed", pane: "terminal", collapsed: true });
+    const board = reducer(t, { type: "focus", focus: "board" });
+    const filled = reducer(board, { type: "focus", focus: "terminal" });
+    expect(filled.view.focus).toBe("terminal");
+    expect(filled.view.panes.terminal).toEqual(t.view.panes.terminal);
+    const back = reducer(filled, { type: "focus", focus: "split" });
+    expect(back.view.panes.terminal.collapsed).toBe(true);
+  });
+
+  it("board pane actions change only panes.board", () => {
+    const a = reducer(initialState, { type: "paneCollapsed", pane: "board", collapsed: false });
+    const b = reducer(a, { type: "paneWidth", pane: "board", width: 700 });
+    expect(b.view.panes.board).toEqual({ width: 700, collapsed: false });
+    expect(b.view.panes.terminal).toEqual(initialState.view.panes.terminal);
+    expect(b.view.panes.list).toEqual(initialState.view.panes.list);
+    expect(b.view.panes.viewer).toEqual(initialState.view.panes.viewer);
+    expect(b.changes).toBe(2);
+  });
+
+  it("loaded keeps focus viewer and fills a missing panes.board as collapsed", () => {
+    const state = { ...initialState.view, focus: "viewer", panes: { terminal: { collapsed: false } } };
+    const s = reducer(initialState, { type: "loaded", state: state as unknown as ViewState, refs: [] });
+    expect(s.view.focus).toBe("viewer");
+    expect(s.view.panes.board).toEqual({ width: null, collapsed: true });
+  });
 });
