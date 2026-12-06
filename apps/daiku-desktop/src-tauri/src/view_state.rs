@@ -1285,6 +1285,127 @@ mod tests {
         drained(&store);
     }
 
+    /// A store with one saved open workspace, selected, on the Plan tab.
+    fn saved_plan_tab(cfg: &Path, root: &str) -> ViewStateStore {
+        let view = ViewState {
+            open: vec![root.to_string()],
+            selected: Some(root.to_string()),
+            tab: Tab::Plan,
+            ..ViewState::default()
+        };
+        fs::write(cfg.join(FILE), serde_json::to_vec(&view).unwrap()).unwrap();
+        ViewStateStore::load(cfg).with_deadline(Duration::from_millis(300))
+    }
+
+    /// Runs two loads on one store, the second once the first's probe is running.
+    /// `between` runs after both have started. Returns each reply and how long it took.
+    fn two_loads(
+        store: &ViewStateStore,
+        f: &Probe,
+        called: &Arc<Mutex<Vec<String>>>,
+        between: impl FnOnce(),
+    ) -> [((ViewState, Vec<WorkspaceRef>), Duration); 2] {
+        let timed = || {
+            let t = Instant::now();
+            let reply = store.load_reply_with(Arc::clone(f));
+            (reply, t.elapsed())
+        };
+        thread::scope(|sc| {
+            let first = sc.spawn(timed);
+            let end = Instant::now() + Duration::from_secs(5);
+            while locked(called).is_empty() {
+                assert!(Instant::now() < end, "the probe never started");
+                thread::sleep(Duration::from_millis(2));
+            }
+            let second = sc.spawn(timed);
+            between();
+            [first.join().unwrap(), second.join().unwrap()]
+        })
+    }
+
+    #[test]
+    fn two_loads_share_a_probe_that_answers_in_time() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let store = saved_plan_tab(cfg.path(), &a);
+        let (f, gate, called) = gated();
+        let replies = two_loads(&store, &f, &called, || {
+            thread::sleep(Duration::from_millis(60));
+            release(&gate);
+        });
+        for ((state, refs), _) in &replies {
+            assert_eq!(state.open, vec![a.clone()]);
+            assert_eq!(state.selected, Some(a.clone()));
+            assert_eq!(state.tab, Tab::Plan);
+            assert_eq!(refs.iter().map(|r| &r.root).collect::<Vec<_>>(), vec![&a]);
+        }
+        assert_eq!(*locked(&called), vec![a.clone()]);
+        assert!(store.allows(&a));
+        assert!(locked(&store.held).is_empty());
+        drained(&store);
+    }
+
+    #[test]
+    fn two_loads_share_a_probe_that_misses_the_deadline() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let store = saved_plan_tab(cfg.path(), &a);
+        let (f, gate, called) = gated();
+        let replies = two_loads(&store, &f, &called, || {});
+        for ((state, refs), took) in &replies {
+            assert!(state.open.is_empty() && state.selected.is_none());
+            assert!(refs.is_empty());
+            assert!(*took < Duration::from_millis(300 + 250), "took {took:?}");
+        }
+        assert_eq!(store.current().open, vec![a.clone()]);
+        assert_eq!(store.current().selected, Some(a.clone()));
+        assert!(locked(&store.held).contains(&a));
+        // The late result adds no trust.
+        release(&gate);
+        drained(&store);
+        assert!(!store.allows(&a));
+        assert!(locked(&store.held).contains(&a));
+        assert_eq!(*locked(&called), vec![a.clone()]);
+    }
+
+    #[test]
+    fn a_late_joiner_waits_only_until_the_first_probes_deadline() {
+        let cfg = TempDir::new().unwrap();
+        let ws = TempDir::new().unwrap();
+        let a = workspace(ws.path(), "a");
+        let store = saved_plan_tab(cfg.path(), &a);
+        let (f, gate, called) = gated();
+        let timed = || {
+            let t = Instant::now();
+            let reply = store.load_reply_with(Arc::clone(&f));
+            (reply, t.elapsed())
+        };
+        let (first, second) = thread::scope(|sc| {
+            let first = sc.spawn(timed);
+            let end = Instant::now() + Duration::from_secs(5);
+            while locked(&called).is_empty() {
+                assert!(Instant::now() < end, "the probe never started");
+                thread::sleep(Duration::from_millis(2));
+            }
+            thread::sleep(Duration::from_millis(250));
+            let second = sc.spawn(timed);
+            (first.join().unwrap(), second.join().unwrap())
+        });
+        // B starts ~250 ms in, so it should wait ~50 ms more. A fresh 300 ms
+        // budget would take ~300 ms. 200 ms leaves ~150 ms of slack for a slow wake.
+        let (reply, took) = second;
+        assert!(took < Duration::from_millis(200), "joiner took {took:?}");
+        for (state, refs) in [first.0, reply] {
+            assert!(state.open.is_empty() && state.selected.is_none());
+            assert!(refs.is_empty());
+        }
+        assert_eq!(*locked(&called), vec![a.clone()]);
+        release(&gate);
+        drained(&store);
+    }
+
     #[test]
     fn a_panicking_probe_frees_its_slot() {
         let cfg = TempDir::new().unwrap();
