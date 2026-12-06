@@ -115,6 +115,9 @@ interface Rig {
   /** Resolves every loadFont call made so far. */
   fonts: { family: string; done: () => void }[];
   font: { fontFamily: string; fontSize: number };
+  /** Letter spacing by font size, for the fake cellPad; default 0. */
+  pads: Map<number, number>;
+  scale: { cbs: Set<() => void>; unsubscribed: number };
 }
 
 function rig(): Rig {
@@ -133,6 +136,8 @@ function rig(): Rig {
     fontFamily: '"JetBrains Mono", "Symbols Nerd Font Mono", ui-monospace, monospace',
     fontSize: 12,
   };
+  const pads = new Map<number, number>();
+  const scale = { cbs: new Set<() => void>(), unsubscribed: 0 };
   const channels: FakeChannel[] = [];
   const deps: TerminalDeps = {
     createTerminal: (o) => {
@@ -171,6 +176,14 @@ function rig(): Rig {
     loadFont: (family) => new Promise<void>((done) => fonts.push({ family, done })),
     theme: () => ({}),
     font: () => ({ ...font }),
+    cellPad: (f) => pads.get(f.fontSize) ?? 0,
+    onScaleChange: (cb) => {
+      scale.cbs.add(cb);
+      return () => {
+        scale.cbs.delete(cb);
+        scale.unsubscribed += 1;
+      };
+    },
     Channel: class extends FakeChannel {
       constructor() {
         super();
@@ -205,6 +218,8 @@ function rig(): Rig {
     names: () => calls.map((c) => c[0]),
     fonts,
     font,
+    pads,
+    scale,
   };
 }
 
@@ -497,6 +512,73 @@ describe("theme and font settings (N-0047)", () => {
     expect(r.term().options.theme).toEqual(theme("#111111"));
   });
 
+  it("creates the terminal with lineHeight 1 and the letter spacing from cellPad", async () => {
+    const r = rig();
+    r.font.fontSize = 13;
+    r.pads.set(13, 1);
+    createController("/w", sized(), r.deps);
+    await settle();
+    expect(r.term().options.lineHeight).toBe(1);
+    expect(r.term().options.letterSpacing).toBe(1);
+  });
+
+  it("setOptions sets letterSpacing from the new font after the load", async () => {
+    const r = rig();
+    r.pads.set(15, 1);
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    expect(r.term().options.letterSpacing).toBe(0);
+    c.setOptions({ fontFamily: '"Meslo", monospace', fontSize: 15 });
+    expect(r.term().options.letterSpacing).toBe(0);
+    r.fonts[0].done();
+    await settle();
+    expect(r.term().options.letterSpacing).toBe(1);
+  });
+
+  it("a scale change recomputes letterSpacing and refits when active", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    c.setActive(true);
+    await settle();
+    const fits = r.fit.count;
+    r.pads.set(12, 1);
+    for (const cb of r.scale.cbs) cb();
+    expect(r.term().options.letterSpacing).toBe(1);
+    expect(r.fit.count).toBe(fits + 1);
+  });
+
+  it("a scale change while hidden sets letterSpacing without a fit", async () => {
+    const r = rig();
+    createController("/w", sized(), r.deps);
+    await settle();
+    r.pads.set(12, 1);
+    for (const cb of r.scale.cbs) cb();
+    expect(r.term().options.letterSpacing).toBe(1);
+    expect(r.fit.count).toBe(0);
+  });
+
+  it("a scale change uses the pending font", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    c.setOptions({ fontFamily: "a", fontSize: 20 });
+    r.pads.set(20, 1);
+    for (const cb of r.scale.cbs) cb();
+    expect(r.term().options.letterSpacing).toBe(1);
+  });
+
+  it("dispose unsubscribes from scale changes", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    const cbs = [...r.scale.cbs];
+    c.dispose();
+    expect(r.scale.unsubscribed).toBe(1);
+    r.pads.set(12, 1);
+    for (const cb of cbs) cb();
+    expect(r.term().options.letterSpacing).toBe(0);
+  });
+
   it("setTheme sets the theme on a hidden controller", async () => {
     const r = rig();
     const c = createController("/w", sized(), r.deps);
@@ -564,12 +646,15 @@ describe("theme and font settings (N-0047)", () => {
     await settle();
     c.setOptions({ fontFamily: "a", fontSize: 10 });
     c.setOptions({ fontFamily: "b", fontSize: 11 });
+    r.pads.set(10, 0);
+    r.pads.set(11, 1);
     r.fonts[1].done();
     await settle();
     r.fonts[0].done();
     await settle();
     expect(r.term().options.fontFamily).toBe("b");
     expect(r.term().options.fontSize).toBe(11);
+    expect(r.term().options.letterSpacing).toBe(1);
   });
 
   it("setOptions after dispose does nothing", async () => {
