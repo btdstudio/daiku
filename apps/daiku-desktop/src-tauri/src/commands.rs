@@ -240,8 +240,8 @@ pub fn view_state_save(store: State<ViewStateStore>, state: ViewState) {
 /// Is the folder at `root` a daiku workspace? Only checks for
 /// `.daiku/settings.json`; runs no process and writes nothing. A workspace is
 /// allowed for the other commands from then on (the person picked it). The check
-/// is bounded: a root that's still being probed, or that is slow to answer, gives
-/// `Err("still checking ...")`.
+/// is bounded: a root already being probed gets that probe's result, and a root
+/// whose probe misses the deadline gives `Err("still checking ...")`.
 #[tauri::command]
 pub async fn probe_workspace(app: AppHandle, root: String) -> Result<WorkspaceRef, String> {
     tauri::async_runtime::spawn_blocking(move || match app.try_state::<ViewStateStore>() {

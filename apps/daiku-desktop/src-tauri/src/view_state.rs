@@ -4,7 +4,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -235,16 +235,56 @@ enum Settled {
 
 type Probe = Arc<dyn Fn(&str) -> WorkspaceRef + Send + Sync>;
 
-/// Frees a root's slot in `probing` when its probe thread ends, even by a panic.
-struct Slot {
-    probing: Arc<Mutex<Vec<String>>>,
+/// Where a shared probe stands.
+enum Outcome {
+    Running,
+    /// Answered before its deadline.
+    Found(WorkspaceRef),
+    /// Missed its deadline, panicked or never started. Nobody may read a result.
+    Gone,
+}
+
+/// One probe in flight, shared by every load that reaches its root before it ends.
+struct InFlight {
     root: String,
+    /// The deadline of the load that started the probe. Joiners wait no longer.
+    end: Instant,
+    outcome: Mutex<Outcome>,
+    done: Condvar,
+}
+
+/// Owns a probe's cell for its thread. On drop, even by a panic, it frees any
+/// waiters and removes the cell from `probing`.
+struct Slot {
+    probing: Arc<Mutex<Vec<Arc<InFlight>>>>,
+    cell: Arc<InFlight>,
+}
+
+impl Slot {
+    /// Records the result, but only if it beat the deadline (R5).
+    fn finish(&self, found: WorkspaceRef) {
+        let mut outcome = locked(&self.cell.outcome);
+        if matches!(*outcome, Outcome::Running) {
+            *outcome = if Instant::now() <= self.cell.end {
+                Outcome::Found(found)
+            } else {
+                Outcome::Gone
+            };
+        }
+        self.cell.done.notify_all();
+    }
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut set = self.probing.lock().unwrap_or_else(|e| e.into_inner());
-        set.retain(|r| r != &self.root);
+        {
+            let mut outcome = locked(&self.cell.outcome);
+            if matches!(*outcome, Outcome::Running) {
+                *outcome = Outcome::Gone;
+            }
+            self.cell.done.notify_all();
+        }
+        locked(&self.probing).retain(|c| !Arc::ptr_eq(c, &self.cell));
     }
 }
 
@@ -263,8 +303,9 @@ pub struct ViewStateStore {
     /// Saved roots whose probe hasn't settled. They stay in the stored state, but
     /// the page never sees them and no command reads them (N-0026).
     held: Mutex<Vec<String>>,
-    /// Roots with a probe in flight: at most one probe per root, at most `limit` in all.
-    probing: Arc<Mutex<Vec<String>>>,
+    /// Probes in flight: at most one per root, at most `limit` in all. A load that
+    /// reaches a root already here joins the probe instead of skipping the root.
+    probing: Arc<Mutex<Vec<Arc<InFlight>>>>,
     deadline: Duration,
     limit: usize,
 }
@@ -373,61 +414,71 @@ impl ViewStateStore {
         (self.visible(&state), refs)
     }
 
-    /// Probes each root on its own thread and waits for all of them until one
-    /// shared deadline. A root already being probed isn't probed again, and a root
-    /// past the `limit` in flight isn't probed at all: it's `Pending`, in list
-    /// order. A late result is thrown away, so a probe can't add trust after the
-    /// deadline.
+    /// Probes each root on its own thread and waits for them until a deadline. A
+    /// root already being probed joins that probe and waits only until its
+    /// deadline, which can be a few ms past this load's. A root past the `limit`
+    /// in flight isn't probed at all: it's `Pending`, in list order. A late
+    /// result is thrown away, so a probe can't add trust after its deadline.
     fn probe_bounded(&self, roots: &[String], probe: Probe) -> Vec<Settled> {
-        let (tx, rx) = mpsc::channel::<WorkspaceRef>();
-        let mut started = 0;
-        for root in roots {
-            {
-                let mut set = locked(&self.probing);
-                if set.contains(root) || set.len() >= self.limit {
-                    continue;
-                }
-                set.push(root.clone());
-            }
-            let slot = Slot {
-                probing: Arc::clone(&self.probing),
-                root: root.clone(),
-            };
-            let (tx, probe) = (tx.clone(), Arc::clone(&probe));
-            let spawned = thread::Builder::new()
-                .name("daiku-probe".into())
-                .spawn(move || {
-                    let found = probe(&slot.root);
-                    drop(slot);
-                    let _ = tx.send(found);
-                });
-            // A failed spawn drops the closure, and its slot with it.
-            if spawned.is_ok() {
-                started += 1;
-            }
-        }
-        drop(tx);
         let end = Instant::now() + self.deadline;
-        let mut found: Vec<WorkspaceRef> = Vec::new();
-        // A root skipped (already probing, or past the limit) or whose spawn failed gets no result.
-        for _ in 0..started {
-            match rx.recv_timeout(end.saturating_duration_since(Instant::now())) {
-                Ok(r) => found.push(r),
-                Err(_) => break,
-            }
-        }
-        roots
+        let cells: Vec<Option<Arc<InFlight>>> = roots
             .iter()
-            .map(|root| match found.iter().position(|r| &r.root == root) {
-                Some(i) => Settled::Done(found.swap_remove(i)),
-                None => Settled::Pending,
+            .map(|root| {
+                let mut set = locked(&self.probing);
+                if let Some(cell) = set.iter().find(|c| &c.root == root) {
+                    return Some(Arc::clone(cell));
+                }
+                if set.len() >= self.limit {
+                    return None;
+                }
+                let cell = Arc::new(InFlight {
+                    root: root.clone(),
+                    end,
+                    outcome: Mutex::new(Outcome::Running),
+                    done: Condvar::new(),
+                });
+                set.push(Arc::clone(&cell));
+                let slot = Slot {
+                    probing: Arc::clone(&self.probing),
+                    cell: Arc::clone(&cell),
+                };
+                let probe = Arc::clone(&probe);
+                // A failed spawn drops the closure and its slot, which takes
+                // `probing`, so release the lock first.
+                drop(set);
+                let _ = thread::Builder::new()
+                    .name("daiku-probe".into())
+                    .spawn(move || {
+                        let found = probe(&slot.cell.root);
+                        slot.finish(found);
+                    });
+                Some(cell)
+            })
+            .collect();
+        cells
+            .into_iter()
+            .map(|cell| {
+                let Some(cell) = cell else {
+                    return Settled::Pending;
+                };
+                let wait = cell.end.saturating_duration_since(Instant::now());
+                let guard = locked(&cell.outcome);
+                let guard = cell
+                    .done
+                    .wait_timeout_while(guard, wait, |o| matches!(o, Outcome::Running))
+                    .unwrap_or_else(|e| e.into_inner())
+                    .0;
+                match &*guard {
+                    Outcome::Found(r) => Settled::Done(r.clone()),
+                    _ => Settled::Pending,
+                }
             })
             .collect()
     }
 
     /// Probes one root through the same guard and deadline.
-    /// `Err("still checking ...")` if it's already being probed, the limit is reached
-    /// or it misses the deadline.
+    /// A root already being probed gets that probe's result. `Err("still checking
+    /// ...")` if the probe misses its deadline or the limit is reached.
     pub fn probe_one(&self, root: &str) -> Result<WorkspaceRef, String> {
         self.probe_one_with(root, Arc::new(probe))
     }
@@ -608,6 +659,7 @@ fn merge_held(stored: &[String], held: &[String], kept: Vec<String>, cap: usize)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc;
     use tempfile::TempDir;
 
     fn workspace(parent: &Path, name: &str) -> String {
