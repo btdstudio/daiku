@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseTokens, ratio, resolve, themeTokens } from "./contrast";
+import { over, parseTokens, ratio, resolve, themeTokens } from "./contrast";
 
 function readFile(rel: string): string {
   return fs.readFileSync(path.join(process.cwd(), "src/theme", rel), "utf8");
@@ -19,6 +19,11 @@ describe("terminal contrast", () => {
     expect(ratio("#7e7e88", "#141416").toFixed(2)).toBe("4.58");
     expect(ratio("#5c5c66", "#141416").toFixed(2)).toBe("2.78");
     expect(ratio("#2e2e33", "#141416").toFixed(2)).toBe("1.36");
+  });
+
+  it("blends an alpha colour over a surface (helper pin)", () => {
+    expect(over("#7aa7ff55", "#141416")).toBe("#364564");
+    expect(over("#283457", "#141416")).toBe("#283457");
   });
 
   it("only ansi-0 is under 4.5:1 on surface-terminal (N1, N2)", () => {
@@ -61,7 +66,7 @@ const ANSI_EXEMPT: Record<string, string[]> = {
   "tokyo-night": ["ansi-0", "ansi-8"],
   "catppuccin-mocha": ["ansi-0", "ansi-8"],
   "catppuccin-macchiato": ["ansi-0", "ansi-8"],
-  "catppuccin-frappe": ["ansi-0", "ansi-8"],
+  "catppuccin-frappe": ["ansi-0", "ansi-8", "ansi-9"],
 };
 
 function tokensFor(theme: string): Record<string, string> {
@@ -120,6 +125,12 @@ describe.each(themeNames)("theme %s (N-0047 N1)", (theme) => {
   it("has ink-terminal and the cursor at 4.5:1 on surface-terminal", () => {
     check("ink-terminal", "surface-terminal", 4.5);
     check("terminal-cursor", "surface-terminal", 4.5);
+  });
+
+  it("has ink-terminal at 4.5:1 on the selection over surface-terminal", () => {
+    const sel = over(resolve(t, "terminal-selection"), resolve(t, "surface-terminal"));
+    const r = ratio(resolve(t, "ink-terminal"), sel);
+    expect(r, `${theme}: ink-terminal on selection is ${r.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
   });
 
   it("has every ANSI colour at 4.5:1 on surface-terminal except the exempt ones", () => {

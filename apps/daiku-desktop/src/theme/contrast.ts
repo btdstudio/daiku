@@ -32,3 +32,16 @@ export function ratio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** `fg` over `bg` as 6-digit hex: an 8-digit `fg` is alpha-blended per channel, a 6-digit one passes through. */
+export function over(fg: string, bg: string): string {
+  const f = fg.replace("#", "").toLowerCase();
+  if (f.length !== 8) return `#${f}`;
+  const b = bg.replace("#", "");
+  const a = parseInt(f.slice(6, 8), 16) / 255;
+  const out = [0, 2, 4].map((i) => {
+    const c = Math.round(parseInt(f.slice(i, i + 2), 16) * a + parseInt(b.slice(i, i + 2), 16) * (1 - a));
+    return c.toString(16).padStart(2, "0");
+  });
+  return `#${out.join("")}`;
+}
