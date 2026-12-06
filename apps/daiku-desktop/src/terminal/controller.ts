@@ -6,6 +6,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { type ITerminalOptions, type ITheme, Terminal } from "@xterm/xterm";
 import { currentSettings, fontReady, fontStack } from "@/settings/settings";
+import { cellPad, measureCharWidth } from "./cellPad";
 import { keyAction } from "./keys";
 import { terminalTheme } from "./theme";
 
@@ -54,7 +55,7 @@ export interface TerminalLike {
   cols: number;
   rows: number;
   unicode: { activeVersion: string };
-  options: { theme?: ITheme; fontFamily?: string; fontSize?: number };
+  options: { theme?: ITheme; fontFamily?: string; fontSize?: number; letterSpacing?: number };
   open(parent: HTMLElement): void;
   loadAddon(addon: unknown): void;
   write(data: string | Uint8Array, callback?: () => void): void;
@@ -99,6 +100,10 @@ export interface TerminalDeps {
   loadFont(fontFamily: string): Promise<void>;
   theme(): ITheme;
   font(): FontOptions;
+  /** Device px of letter spacing that gives the font a native-width cell (N-0060). */
+  cellPad(font: FontOptions): number;
+  /** Calls `cb` when the display scale changes; returns the unsubscribe. */
+  onScaleChange(cb: () => void): () => void;
   Channel: new () => ChannelLike;
   ResizeObserver: new (cb: () => void) => { observe(el: Element): void; disconnect(): void };
   raf(cb: () => void): number;
@@ -152,6 +157,22 @@ export function defaultDeps(): TerminalDeps | null {
       const { fontFamily, fontSize } = currentSettings().terminal;
       return { fontFamily: fontStack(fontFamily), fontSize };
     },
+    cellPad: ({ fontFamily, fontSize }) =>
+      cellPad(measureCharWidth(`${fontSize}px ${fontFamily}`), window.devicePixelRatio),
+    onScaleChange: (cb) => {
+      let mq: MediaQueryList | null = null;
+      const onChange = () => {
+        watch();
+        cb();
+      };
+      const watch = () => {
+        mq?.removeEventListener("change", onChange);
+        mq = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        mq.addEventListener("change", onChange);
+      };
+      watch();
+      return () => mq?.removeEventListener("change", onChange);
+    },
     Channel: Channel as unknown as new () => ChannelLike,
     ResizeObserver,
     raf: (cb) => requestAnimationFrame(cb),
@@ -197,6 +218,7 @@ export function createController(
   let pendingTheme: ITheme | null = null;
   let pendingFont: FontOptions | null = null;
   let fontSeq = 0;
+  let unsubScale: (() => void) | null = null;
   // Repaint drop (D5): onData and onBinary send nothing while it is set.
   let dropping = false;
   let dropStart = 0;
@@ -315,7 +337,8 @@ export function createController(
       fontFamily: font.fontFamily,
       fontSize: font.fontSize,
       fontWeightBold: 700,
-      lineHeight: 1.15,
+      lineHeight: 1, // xterm's default; the old 1.15 made rows taller than native (N-0060)
+      letterSpacing: d.cellPad(font),
       scrollback: 10000,
       macOptionIsMeta: true,
       cursorBlink: true,
@@ -398,6 +421,13 @@ export function createController(
     ro.observe(host);
     observer = ro;
 
+    // A new display scale changes the device-px width, so the pad is recomputed.
+    unsubScale = d.onScaleChange(() => {
+      if (disposed || !term) return;
+      term.options.letterSpacing = d.cellPad(pendingFont ?? d.font());
+      if (active) refit();
+    });
+
     try {
       const un = await d.listen("terminal-exit", (payload) => {
         const p = payload as ExitPayload;
@@ -448,6 +478,7 @@ export function createController(
           if (disposed || !term || mine !== fontSeq) return;
           term.options.fontFamily = o.fontFamily;
           term.options.fontSize = o.fontSize;
+          term.options.letterSpacing = d.cellPad(o);
           // Active: fit, which sends the new size to the pty. Hidden: the next show refits.
           if (active) refit();
         });
@@ -461,6 +492,7 @@ export function createController(
       for (const ev of USER_EVENTS) host.removeEventListener?.(ev, markUser, true);
       host.removeEventListener?.("paste", onPaste as EventListener, true);
       observer?.disconnect();
+      unsubScale?.();
       unlistenExit?.();
       if (channel) channel.onmessage = () => {};
       term?.dispose();
