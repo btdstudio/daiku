@@ -1,0 +1,65 @@
+/* Tokyo Night (Night variant), https://github.com/folke/tokyonight.nvim
+ * Commit d8e9ca64c0b8e574051f14bf1486ecd12b81de89
+ * Licence: Apache-2.0 (see LICENSE-tokyonight.txt).
+ * Values taken from lua/tokyonight/colors/night.lua (with storm.lua, which it extends) and
+ * extras/ghostty/tokyonight_night, and remapped to daiku's tokens. Changes from upstream:
+ * the listed nudges only. Surfaces and ANSI are upstream's. */
+:root[data-theme="tokyo-night"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --surface-window: #1a1b26; /* bg */
+  --surface-chrome: #16161e; /* bg_dark */
+  --surface-terminal: #0c0e14; /* bg_dark1 */
+  --surface-raised: #292e42; /* bg_highlight */
+  --surface-selected: #283457; /* selection (ghostty selection-background) */
+
+  /* Lines */
+  --line: #3b4261; /* fg_gutter */
+
+  /* Ink */
+  --ink: #c0caf5; /* fg */
+  --ink-secondary: #a9b1d6; /* fg_dark */
+  --ink-muted: #8f94b4; /* dark5 */
+  --ink-faint: #8f94b4; /* dark5 */
+
+  /* Attention: the one accent */
+  --attention: #ff9e64; /* orange */
+  --attention-ink: #ff9e64; /* orange */
+  --on-attention: #1a1b26; /* bg */
+
+  /* Status (ADR-0014) */
+  --status-in-build: #9ece6a; /* green */
+  --status-ready: #ff9e64; /* orange */
+  --status-draft: #a9b1d6; /* fg_dark */
+  --status-done: #7b81a7; /* dark5 */
+
+  /* Prompt and links */
+  --prompt: #7aa2f7; /* blue */
+
+  /* Terminal */
+  --ink-terminal: #c0caf5;
+  --terminal-cursor: var(--prompt);
+  --terminal-selection: #283457; /* ghostty selection-background */
+  --ansi-0: #15161e; /* black */
+  --ansi-1: #f7768e; /* red */
+  --ansi-2: #9ece6a; /* green */
+  --ansi-3: #e0af68; /* yellow */
+  --ansi-4: #7aa2f7; /* blue */
+  --ansi-5: #bb9af7; /* magenta */
+  --ansi-6: #7dcfff; /* cyan */
+  --ansi-7: #a9b1d6; /* white */
+  --ansi-8: #414868; /* bright black */
+  --ansi-9: #ff899d; /* bright red */
+  --ansi-10: #9fe044; /* bright green */
+  --ansi-11: #faba4a; /* bright yellow */
+  --ansi-12: #8db0ff; /* bright blue */
+  --ansi-13: #c7a9ff; /* bright magenta */
+  --ansi-14: #a4daff; /* bright cyan */
+  --ansi-15: #c0caf5; /* bright white */
+
+  /* Contrast nudges (N-0047 N1) */
+  /* Nudge: --ink-muted upstream dark5 #737aa2, now #8f94b4 (4.52 on raised, 4.11 on selected). */
+  /* Nudge: --ink-faint upstream dark5 #737aa2, now #8f94b4 (4.52 on raised, 4.11 on selected). */
+  /* Nudge: --status-done upstream dark5 #737aa2, now #7b81a7 (4.51 on window, 3.22 on selected). */
+}

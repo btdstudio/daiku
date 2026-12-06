@@ -7,6 +7,11 @@ export function parseTokens(css: string): Record<string, string> {
   return tokens;
 }
 
+/** `base` tokens with a theme file's values laid over them, as `:root[data-theme]` does. */
+export function themeTokens(base: Record<string, string>, themeCss: string): Record<string, string> {
+  return { ...base, ...parseTokens(themeCss) };
+}
+
 /** Resolve var(--x) one level deep. */
 export function resolve(tokens: Record<string, string>, name: string): string {
   const v = tokens[name];
