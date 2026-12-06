@@ -2,6 +2,7 @@ mod commands;
 mod env;
 mod envelope;
 mod fonts;
+mod nav_guard;
 mod settings;
 mod terminal;
 mod view_state;
@@ -20,6 +21,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(nav_guard::init())
         .setup(|app| {
             #[cfg(not(feature = "measure"))]
             let store = {
