@@ -3,11 +3,13 @@
 //! The phase-to-file mapping is daiku's own knowledge of the rooms' naming, so it
 //! lives here and not in a client. [`Workspace::artifacts`] lists the files a
 //! change has, one phase at a time; [`Workspace::read_text`] reads one workspace
-//! file and refuses anything outside the root or through a symlink. Neither
-//! writes, and the mapping never reads a file's contents. Files in a change's own
+//! file and refuses anything outside the root or through a symlink, and
+//! [`Workspace::read_text_capped`] does the same but never reads past a cap.
+//! Neither writes, and the mapping never reads a file's contents. Files in a change's own
 //! folders that no phase lists come back as its other files (N-0039).
 
 use std::collections::HashSet;
+use std::io::Read;
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -25,6 +27,35 @@ pub struct Artifact {
     pub phase: String,
     /// Workspace-relative, `/`-separated.
     pub path: String,
+}
+
+/// The result of a capped read: the text, or the size of a file over the cap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub enum Capped {
+    Text(Text),
+    /// Over the cap. `bytes` is the file's length when opened, or `cap + 1` if it
+    /// grew past the cap while being read.
+    TooLarge {
+        bytes: u64,
+    },
+}
+
+/// Read `r` (a file of `len` bytes) unless it is over `cap`. A `len` over the
+/// cap reads nothing. Otherwise at most `cap + 1` bytes are read, so a file that
+/// grew past the cap is still bounded.
+fn read_bounded(r: impl Read, len: u64, cap: usize) -> std::io::Result<Capped> {
+    let cap64 = cap as u64;
+    if len > cap64 {
+        return Ok(Capped::TooLarge { bytes: len });
+    }
+    let mut buf = Vec::with_capacity(len as usize);
+    r.take(cap64.saturating_add(1)).read_to_end(&mut buf)?;
+    if buf.len() > cap {
+        return Ok(Capped::TooLarge {
+            bytes: len.max(cap64.saturating_add(1)),
+        });
+    }
+    Ok(Capped::Text(buf.into()))
 }
 
 /// A change's files in phase order, with the phases of its machine.
@@ -297,6 +328,19 @@ impl Workspace {
     /// `ReadThroughSymlink`; a missing or unreadable file is `CannotRead`. A root
     /// that is itself reached through a symlink is fine.
     pub fn read_text(&self, rel: &str) -> Result<Text, Error> {
+        match self.read_text_capped(rel, usize::MAX)? {
+            Capped::Text(t) => Ok(t),
+            Capped::TooLarge { bytes } => Err(Error::CannotRead {
+                path: rel.replace('\\', "/"),
+                detail: format!("{bytes} bytes is too large"),
+            }),
+        }
+    }
+
+    /// [`Workspace::read_text`] with a cap: a file over `cap` bytes is
+    /// `Capped::TooLarge`. The file is opened once and a regular file's length comes
+    /// from that handle; at most `cap + 1` bytes are read, even if it grows meanwhile.
+    pub fn read_text_capped(&self, rel: &str, cap: usize) -> Result<Capped, Error> {
         let rel = rel.replace('\\', "/");
         if !gofmt::is_local(&rel) || gofmt::clean(&rel) != rel || rel == "." {
             return Err(Error::ReadOutside { path: rel });
@@ -304,13 +348,18 @@ impl Workspace {
         if let Some(link) = write::through_symlink(self.root(), &rel) {
             return Err(Error::ReadThroughSymlink { rel, link });
         }
-        match std::fs::read(at(self.root(), &rel)) {
-            Ok(bytes) => Ok(Text::from(bytes)),
-            Err(e) => Err(Error::CannotRead {
-                path: rel,
-                detail: e.to_string(),
-            }),
-        }
+        let read = || -> std::io::Result<Capped> {
+            let file = std::fs::File::open(at(self.root(), &rel))?;
+            let meta = file.metadata()?;
+            // Folders and special files report sizes that aren't their content;
+            // the `cap + 1` take still bounds the read.
+            let len = if meta.is_file() { meta.len() } else { 0 };
+            read_bounded(file, len, cap)
+        };
+        read().map_err(|e| Error::CannotRead {
+            path: rel.clone(),
+            detail: e.to_string(),
+        })
     }
 }
 
@@ -708,5 +757,99 @@ mod tests {
         std::os::unix::fs::symlink(real.path(), &link).unwrap();
         let w = Workspace::open(&link, testutil::env(&t, Box::new(RealProcess)));
         assert_eq!(w.read_text("docs/x.md").unwrap().as_bytes(), b"hi");
+    }
+
+    struct Counting<R>(R, std::rc::Rc<std::cell::Cell<usize>>);
+    impl<R: Read> Read for Counting<R> {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.0.read(b)?;
+            self.1.set(self.1.get() + n);
+            Ok(n)
+        }
+    }
+
+    struct Panics;
+    impl Read for Panics {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            panic!("read past the cap");
+        }
+    }
+
+    #[test]
+    fn read_bounded_reads_nothing_when_len_is_over() {
+        let got = read_bounded(Panics, 9, 8).unwrap();
+        assert_eq!(got, Capped::TooLarge { bytes: 9 });
+    }
+
+    #[test]
+    fn read_bounded_stops_one_past_the_cap() {
+        let n = std::rc::Rc::new(std::cell::Cell::new(0));
+        let got = read_bounded(Counting(std::io::repeat(b'x'), n.clone()), 0, 8).unwrap();
+        assert_eq!(got, Capped::TooLarge { bytes: 9 });
+        assert_eq!(n.get(), 9);
+    }
+
+    #[test]
+    fn read_bounded_edges() {
+        let at_cap = read_bounded(&[b'a'; 8][..], 8, 8).unwrap();
+        assert_eq!(at_cap, Capped::Text(vec![b'a'; 8].into()));
+        let over = read_bounded(&[b'a'; 9][..], 8, 8).unwrap();
+        assert_eq!(over, Capped::TooLarge { bytes: 9 });
+    }
+
+    #[test]
+    fn read_text_capped_bounds_a_sparse_file() {
+        let t = Temp::new();
+        let w = ws(&t);
+        std::fs::create_dir_all(t.p("docs")).unwrap();
+        let f = std::fs::File::create(t.p("docs/big.bin")).unwrap();
+        f.set_len(64 * 1024 * 1024).unwrap();
+        let got = w.read_text_capped("docs/big.bin", 1024 * 1024).unwrap();
+        assert_eq!(got, Capped::TooLarge { bytes: 67_108_864 });
+    }
+
+    #[test]
+    fn read_text_capped_matches_read_text() {
+        let t = Temp::new();
+        let w = ws(&t);
+        let bytes = b"ok \xff\xfe bad".to_vec();
+        std::fs::create_dir_all(t.p("docs")).unwrap();
+        std::fs::write(t.p("docs/x.md"), &bytes).unwrap();
+        let got = w.read_text_capped("docs\\x.md", 1024).unwrap();
+        assert_eq!(got, Capped::Text(bytes.into()));
+        for rel in ["../x", "a/./b", "docs/missing.md", "docs"] {
+            assert_eq!(
+                w.read_text_capped(rel, 1024).unwrap_err().to_string(),
+                w.read_text(rel).unwrap_err().to_string(),
+                "{rel}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_text_capped_ignores_a_folders_reported_size() {
+        use std::os::unix::fs::MetadataExt;
+        let t = Temp::new();
+        let w = ws(&t);
+        for n in ["a", "b", "c"] {
+            t.write(&format!("docs/{n}.md"), "x");
+        }
+        assert!(std::fs::metadata(t.p("docs")).unwrap().size() > 0);
+        assert_eq!(
+            w.read_text_capped("docs", 0).unwrap_err().to_string(),
+            w.read_text("docs").unwrap_err().to_string(),
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn read_text_capped_refuses_symlinks() {
+        let t = Temp::new();
+        t.write("real/f.md", "x");
+        std::os::unix::fs::symlink(t.p("real/f.md"), t.p("real/alias.md")).unwrap();
+        let w = ws(&t);
+        let e = w.read_text_capped("real/alias.md", 1024).unwrap_err();
+        assert!(matches!(e, Error::ReadThroughSymlink { .. }), "{e}");
     }
 }

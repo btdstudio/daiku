@@ -37,7 +37,7 @@ pub mod watch;
 pub mod workspace;
 pub mod write;
 
-pub use artifacts::{Artifact, ArtifactList};
+pub use artifacts::{Artifact, ArtifactList, Capped};
 pub use env::{Clock, Cmd, Dirs, Env, Event, Events, Output, Process};
 pub use error::Error;
 pub use next::{NextItem, NextList};
