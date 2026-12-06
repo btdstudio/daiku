@@ -173,6 +173,9 @@ envelope; newlines and tabs stay.
 A theme is a set of token values. The person picks one, and a terminal font and size,
 in `settings.json` (ADR-0015).
 
+The terminal surface, cursor and selection follow each theme's upstream terminal port
+(Ghostty), not the palette's darkest shade. The `daiku` theme keeps its own.
+
 **The file.** `settings.json` sits in the app config folder, beside `view-state.json`:
 on macOS `~/Library/Application Support/com.btdstudio.daiku/settings.json`. It is
 optional. The app never creates or writes it. Every key is optional, and unknown keys
@@ -253,7 +256,7 @@ the upstream value, the new value and the ratio.
 4. Add a row to `src/theme/themes/README.md` and the upstream licence text beside it
    (`LICENSE-*.txt`). For Apache-2.0, say in the README that the values were remapped.
 5. Run `themes.test.ts` and `contrast.test.ts`. List an `--ansi-*` exemption per theme
-   in the test only where upstream fails (at most `ansi-0` and `ansi-8`).
+   in the test only where upstream fails (at most `ansi-0`, `ansi-8` and, for Frappe, `ansi-9`).
 
 ### View state
 
@@ -583,7 +586,9 @@ status module, the status bar and the list rail. It also keeps `ansi-3` and `ans
 literal, with no status or attention token in any `ansi-*`.
 
 Every terminal colour is at least 4.5:1 on `surface-terminal`, except `ansi-0`
-(1.36:1, a fill equal to `line`). `src/theme/contrast.test.ts` enforces it.
+(1.36:1, a fill equal to `line`) and the exemptions listed per theme in `ANSI_EXEMPT`
+in `src/theme/contrast.test.ts`, which enforces it. Terminal ink is also at least 4.5:1
+on the selection.
 
 The design system also has tokens for group bands (`surface-band`), the active
 workspace chip (`surface-workspace`), more line weights (`line-band`, `line-control`,
