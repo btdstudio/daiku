@@ -1,5 +1,6 @@
 // Test builders for tickets, builds and status.
 import type { Record as Adr } from "@/generated/AdrRecord";
+import type { ArtifactList } from "@/generated/ArtifactList";
 import type { Change } from "@/generated/Change";
 import type { Idea } from "@/generated/Idea";
 import type { Status } from "@/generated/Status";
@@ -16,6 +17,24 @@ export const PLAN_PHASES = [
   "breakdown",
   "publish",
 ];
+
+/** The build machine's phase names, as `artifacts` lists them for a build. */
+export const BUILD_PHASES = [
+  "ticket",
+  "requirements",
+  "design",
+  "tasks",
+  "implement",
+  "test",
+  "review",
+  "security",
+  "ship",
+];
+
+/** An `artifacts` reply for a build: its nine phases, no files unless `over` adds them. */
+export function buildList(name: string, over: Partial<ArtifactList> = {}): ArtifactList {
+  return { change: build(name), phases: BUILD_PHASES, artifacts: [], other: [], ...over };
+}
 
 export function ticket(id: string, over: Partial<TicketView> = {}): TicketView {
   return {
