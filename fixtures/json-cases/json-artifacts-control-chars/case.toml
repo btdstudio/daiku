@@ -68,6 +68,9 @@ stdout = '''
         "phase": "breakdown",
         "path": "plan/specs/1-auth-flow/tickets/S-0002.md"
       }
+    ],
+    "other": [
+      "plan/specs/1-auth-flow/README.md"
     ]
   },
   "warnings": []

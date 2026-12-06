@@ -29,6 +29,7 @@ const artifacts: ArtifactList = {
     { phase: "research", path: "plan/01_research/4/r.md" },
     { phase: "spec", path: "plan/specs/4-plan/spec.md" },
   ],
+  other: [],
 };
 
 interface Opts {

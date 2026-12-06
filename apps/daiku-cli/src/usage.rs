@@ -37,7 +37,7 @@ pub const COMMANDS: &[Command] = &[
     Command {
         path: &["artifacts"],
         synopsis: "daiku artifacts <change>",
-        summary: "list a change's files by phase (plan or build)",
+        summary: "list a change's files by phase, then its other files",
         notes: "",
     },
     Command {

@@ -13,4 +13,5 @@ spec  plan/specs/1-auth-flow/functional-spec.md
 architecture  plan/specs/1-auth-flow/architecture.md
 breakdown  plan/specs/1-auth-flow/tickets/E-0001.md
 breakdown  plan/specs/1-auth-flow/tickets/S-0002.md
+other  plan/specs/1-auth-flow/README.md
 '''

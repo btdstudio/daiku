@@ -453,8 +453,9 @@ fn idea_promote(args: &[String], stdout: &mut impl Write, stderr: &mut impl Writ
     }
 }
 
-/// `daiku artifacts <change>`: one `phase  path` line per file, in list order, each
-/// string shown with ADR-0008's escapes.
+/// `daiku artifacts <change>`: one `phase  path` line per file, in list order, then
+/// one `other  <path>` line per other file, each string shown with ADR-0008's
+/// escapes.
 pub fn artifacts(args: &[String], stdout: &mut impl Write, stderr: &mut impl Write) -> u8 {
     let [change] = args else {
         let _ = writeln!(stderr, "{}", usage::usage_line(&["artifacts"]));
@@ -467,6 +468,9 @@ pub fn artifacts(args: &[String], stdout: &mut impl Write, stderr: &mut impl Wri
     finish(workspace().artifacts(change), stderr, |list| {
         for a in &list.artifacts {
             let _ = writeln!(stdout, "{}  {}", field(&a.phase), field(&a.path));
+        }
+        for path in &list.other {
+            let _ = writeln!(stdout, "other  {}", field(path));
         }
     })
 }

@@ -19,6 +19,7 @@ const list = (over: Parameters<typeof plan>[1] = {}): ArtifactList => ({
     { phase: "spec", path: "plan/specs/4-plan/a.md" },
     { phase: "spec", path: "plan/specs/4-plan/b.md" },
   ],
+  other: [],
 });
 
 const TEXTS: Record<string, string> = {
