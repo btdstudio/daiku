@@ -86,6 +86,11 @@ describe("useCoreQuery", () => {
     expect(failureText(result.current.error)).toBe("Io: disk went away");
   });
 
+  it("words NotText as a file that is not text", () => {
+    const e = new FailureError({ schema: 1, error: { kind: "NotText", message: "file is not UTF-8 text" } });
+    expect(failureText(e)).toBe("File is not UTF-8 text");
+  });
+
   it("clears the error and shows current data on the next success", async () => {
     const first: Status = status([], ["S-1"]);
     const second: Status = status([], ["S-1", "S-2"]);

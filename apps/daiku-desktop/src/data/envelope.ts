@@ -24,9 +24,11 @@ function tooLarge(message: string): string {
   return n ? `File too large to show (${n} MiB)` : "File too large to show";
 }
 
-/** A query's failure as text: `TooLarge` reworded, others as "Kind: message". */
+/** A query's failure as text: `TooLarge` and `NotText` reworded, others as "Kind: message". */
 export function failureText(e: unknown): string {
   if (!(e instanceof FailureError)) return String(e);
   const { kind, message } = e.failure.error;
-  return kind === "TooLarge" ? tooLarge(message) : `${kind}: ${message}`;
+  if (kind === "TooLarge") return tooLarge(message);
+  if (kind === "NotText") return "File is not UTF-8 text";
+  return `${kind}: ${message}`;
 }

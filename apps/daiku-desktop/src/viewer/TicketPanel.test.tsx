@@ -172,6 +172,22 @@ describe("TicketPanel", () => {
     expect(screen.getByText("Fallback body")).toBeTruthy();
   });
 
+  it("shows a NotText ticket on the alert line, keeping the fields", async () => {
+    const t = ticket("S-7", { title: "Seven", body: "Fallback body" });
+    serve([t], { readText: () => fail("NotText", "file is not UTF-8 text") });
+    show(t.path);
+    expect((await screen.findByRole("alert")).textContent).toBe("File is not UTF-8 text");
+    expect(screen.getByText("S-7 · Seven")).toBeTruthy();
+    expect(screen.queryByText("No preview")).toBeNull();
+  });
+
+  it("keeps the too-large wording on the alert line for a ticket", async () => {
+    const t = ticket("S-7", { body: "Fallback body" });
+    serve([t], { readText: () => fail("TooLarge", "file too large to show (64.0 MiB)") });
+    show(t.path);
+    expect((await screen.findByRole("alert")).textContent).toBe("File too large to show (64.0 MiB)");
+  });
+
   it("keeps the last good body and metadata through a failed refetch, then recovers", async () => {
     const t = ticket("S-8", { body: "ignored list body" });
     let reply: unknown = ok("Initial body");
@@ -525,6 +541,18 @@ describe("TicketPanel build files", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("UnknownChange: no such change");
     expect(screen.getByText("Hello")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "Phases" })).toBeNull();
+  });
+
+  it("shows a build's .json file with the JSON viewer", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    const files = [{ phase: "design", path: "build/daiku/changes/S-1/tasks.json" }];
+    serve([t], {
+      artifacts: withFiles({ artifacts: files }),
+      readArtifact: () => ok('{"a":1}'),
+    });
+    const { container } = showAt(t.path);
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await waitFor(() => expect(container.querySelector("pre")?.textContent).toBe('{\n  "a": 1\n}'));
   });
 
   it("shows a file read error and keeps the strip and the Ticket entry", async () => {
