@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vite
 import {
   type ChannelLike,
   createController,
+  defaultDeps,
   sanitizePaste,
   type FitLike,
   type TerminalDeps,
@@ -9,13 +10,19 @@ import {
   type WebglLike,
 } from "./controller";
 
+const ready = vi.hoisted(() => ({ promise: Promise.resolve() as Promise<void> }));
+vi.mock("@/settings/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/settings/settings")>()),
+  fontReady: () => ready.promise,
+}));
+
 const ESC_C = [0x1b, 0x63];
 
 class FakeTerm implements TerminalLike {
   cols = 80;
   rows = 24;
   unicode = { activeVersion: "6" };
-  options: Record<string, unknown>;
+  options: Record<string, unknown> & TerminalLike["options"];
   writes: { data: string | Uint8Array; done?: () => void }[] = [];
   pasted: string[] = [];
   selected = "";
@@ -27,7 +34,7 @@ class FakeTerm implements TerminalLike {
   binaryCb: (d: string) => void = () => {};
   resizeCb: (s: { cols: number; rows: number }) => void = () => {};
   constructor(options: Record<string, unknown>) {
-    this.options = options;
+    this.options = options as FakeTerm["options"];
   }
   open() {}
   loadAddon() {}
@@ -105,6 +112,9 @@ interface Rig {
   glFails: { n: number };
   channel: () => FakeChannel;
   names: () => string[];
+  /** Resolves every loadFont call made so far. */
+  fonts: { family: string; done: () => void }[];
+  font: { fontFamily: string; fontSize: number };
 }
 
 function rig(): Rig {
@@ -118,6 +128,11 @@ function rig(): Rig {
   const observers: Rig["observers"] = [];
   const fit = { count: 0, onFit: () => {} };
   const glFails = { n: 0 };
+  const fonts: Rig["fonts"] = [];
+  const font = {
+    fontFamily: '"JetBrains Mono", "Symbols Nerd Font Mono", ui-monospace, monospace',
+    fontSize: 12,
+  };
   const channels: FakeChannel[] = [];
   const deps: TerminalDeps = {
     createTerminal: (o) => {
@@ -153,7 +168,9 @@ function rig(): Rig {
       clip.written.push(t);
     },
     loadFonts: async () => {},
+    loadFont: (family) => new Promise<void>((done) => fonts.push({ family, done })),
     theme: () => ({}),
+    font: () => ({ ...font }),
     Channel: class extends FakeChannel {
       constructor() {
         super();
@@ -186,6 +203,8 @@ function rig(): Rig {
     term: () => terms[0],
     channel: () => channels[channels.length - 1],
     names: () => calls.map((c) => c[0]),
+    fonts,
+    font,
   };
 }
 
@@ -438,6 +457,130 @@ describe("createController", () => {
       ["term_write", { root: "/w", data: "ls" }],
       ["term_write_bytes", { root: "/w", data: [255, 1] }],
     ]);
+  });
+});
+
+describe("theme and font settings (N-0047)", () => {
+  it("the real loadFonts waits for the person's font to be registered", async () => {
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+    vi.stubGlobal("ResizeObserver", class {});
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    let release!: () => void;
+    ready.promise = new Promise<void>((r) => (release = r));
+    try {
+      let done = false;
+      void defaultDeps()!
+        .loadFonts()
+        .then(() => (done = true));
+      await settle();
+      expect(done).toBe(false);
+      release();
+      await settle();
+      expect(done).toBe(true);
+    } finally {
+      ready.promise = Promise.resolve();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  const theme = (background: string) => ({ background });
+
+  it("creates the terminal with deps.font() and deps.theme()", async () => {
+    const r = rig();
+    r.font.fontFamily = '"Meslo", monospace';
+    r.font.fontSize = 14;
+    r.deps.theme = () => theme("#111111");
+    createController("/w", sized(), r.deps);
+    await settle();
+    expect(r.term().options.fontFamily).toBe('"Meslo", monospace');
+    expect(r.term().options.fontSize).toBe(14);
+    expect(r.term().options.theme).toEqual(theme("#111111"));
+  });
+
+  it("setTheme sets the theme on a hidden controller", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    c.setTheme(theme("#222222"));
+    expect(r.term().options.theme).toEqual(theme("#222222"));
+    expect(r.fit.count).toBe(0);
+  });
+
+  it("setTheme before creation applies at creation", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    c.setTheme(theme("#333333"));
+    await settle();
+    expect(r.term().options.theme).toEqual(theme("#333333"));
+  });
+
+  it("setOptions while active sets the font once loaded, then fits and resizes the pty", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    c.setActive(true);
+    await settle();
+    r.calls.length = 0;
+    const fits = r.fit.count;
+    r.fit.onFit = () => r.term().resizeCb({ cols: 90, rows: 28 });
+    c.setOptions({ fontFamily: '"Meslo", monospace', fontSize: 15 });
+    expect(r.fonts.map((f) => f.family)).toEqual(['"Meslo", monospace']);
+    // Not applied until the font is available.
+    expect(r.term().options.fontSize).toBe(12);
+    expect(r.fit.count).toBe(fits);
+    r.fonts[0].done();
+    await settle();
+    expect(r.term().options.fontFamily).toBe('"Meslo", monospace');
+    expect(r.term().options.fontSize).toBe(15);
+    expect(r.fit.count).toBe(fits + 1);
+    expect(r.calls).toEqual([["term_resize", { root: "/w", cols: 90, rows: 28 }]]);
+  });
+
+  it("setOptions while hidden sets the options and fits on the next show", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    c.setOptions({ fontFamily: '"Meslo", monospace', fontSize: 16 });
+    r.fonts[0].done();
+    await settle();
+    expect(r.term().options.fontSize).toBe(16);
+    expect(r.fit.count).toBe(0);
+    c.setActive(true);
+    expect(r.fit.count).toBe(1);
+  });
+
+  it("setOptions before creation applies at creation", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    c.setOptions({ fontFamily: '"Meslo", monospace', fontSize: 18 });
+    await settle();
+    expect(r.term().options.fontFamily).toBe('"Meslo", monospace');
+    expect(r.term().options.fontSize).toBe(18);
+    expect(r.fonts).toHaveLength(0);
+  });
+
+  it("only the latest setOptions applies when loads finish out of order", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    c.setOptions({ fontFamily: "a", fontSize: 10 });
+    c.setOptions({ fontFamily: "b", fontSize: 11 });
+    r.fonts[1].done();
+    await settle();
+    r.fonts[0].done();
+    await settle();
+    expect(r.term().options.fontFamily).toBe("b");
+    expect(r.term().options.fontSize).toBe(11);
+  });
+
+  it("setOptions after dispose does nothing", async () => {
+    const r = rig();
+    const c = createController("/w", sized(), r.deps);
+    await settle();
+    c.setOptions({ fontFamily: "a", fontSize: 10 });
+    c.dispose();
+    r.fonts[0].done();
+    await settle();
+    expect(r.term().options.fontSize).toBe(12);
   });
 });
 

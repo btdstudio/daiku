@@ -5,6 +5,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { type ITerminalOptions, type ITheme, Terminal } from "@xterm/xterm";
+import { currentSettings, fontReady, fontStack } from "@/settings/settings";
 import { keyAction } from "./keys";
 import { terminalTheme } from "./theme";
 
@@ -35,7 +36,17 @@ export interface Controller {
   focus(): void;
   hasFocus(): boolean;
   blur(): void;
+  /** Gives the terminal a theme, hidden or not (N-0047). */
+  setTheme(theme: ITheme): void;
+  /** Sets the font once it is available, then refits when shown (N-0047). */
+  setOptions(options: FontOptions): void;
   dispose(): void;
+}
+
+/** The terminal font: a CSS family list and a size in px. */
+export interface FontOptions {
+  fontFamily: string;
+  fontSize: number;
 }
 
 /** The part of xterm's Terminal this uses. */
@@ -43,6 +54,7 @@ export interface TerminalLike {
   cols: number;
   rows: number;
   unicode: { activeVersion: string };
+  options: { theme?: ITheme; fontFamily?: string; fontSize?: number };
   open(parent: HTMLElement): void;
   loadAddon(addon: unknown): void;
   write(data: string | Uint8Array, callback?: () => void): void;
@@ -83,7 +95,10 @@ export interface TerminalDeps {
   readText(): Promise<string>;
   writeText(text: string): Promise<void>;
   loadFonts(): Promise<void>;
+  /** Waits for one font family list to be available; never rejects the caller. */
+  loadFont(fontFamily: string): Promise<void>;
   theme(): ITheme;
+  font(): FontOptions;
   Channel: new () => ChannelLike;
   ResizeObserver: new (cb: () => void) => { observe(el: Element): void; disconnect(): void };
   raf(cb: () => void): number;
@@ -107,6 +122,15 @@ async function loadFonts(): Promise<void> {
   }
 }
 
+/** Loads the person's font, if it needs loading (an installed font needs none). */
+async function loadFont(fontFamily: string): Promise<void> {
+  try {
+    await document.fonts.load(`12px ${fontFamily}`);
+  } catch {
+    // Measuring with a fallback font is wrong but not fatal.
+  }
+}
+
 /** The real dependencies, or null outside the Tauri webview (unit tests, a browser). */
 export function defaultDeps(): TerminalDeps | null {
   if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return null;
@@ -119,8 +143,15 @@ export function defaultDeps(): TerminalDeps | null {
     listen: (event, cb) => listen(event, (e) => cb(e.payload)),
     readText,
     writeText,
-    loadFonts,
+    loadFonts: async () => {
+      await Promise.all([loadFonts(), fontReady()]);
+    },
+    loadFont,
     theme: () => terminalTheme(),
+    font: () => {
+      const { fontFamily, fontSize } = currentSettings().terminal;
+      return { fontFamily: fontStack(fontFamily), fontSize };
+    },
     Channel: Channel as unknown as new () => ChannelLike,
     ResizeObserver,
     raf: (cb) => requestAnimationFrame(cb),
@@ -133,6 +164,8 @@ const INERT: Controller = {
   focus: () => {},
   hasFocus: () => false,
   blur: () => {},
+  setTheme: () => {},
+  setOptions: () => {},
   dispose: () => {},
 };
 
@@ -160,6 +193,10 @@ export function createController(
   let unlistenExit: (() => void) | null = null;
   let channel: ChannelLike | null = null;
   let glReloads = 0;
+  // Settings that arrived before the terminal existed, or that it must take next.
+  let pendingTheme: ITheme | null = null;
+  let pendingFont: FontOptions | null = null;
+  let fontSeq = 0;
   // Repaint drop (D5): onData and onBinary send nothing while it is set.
   let dropping = false;
   let dropStart = 0;
@@ -273,16 +310,17 @@ export function createController(
   void (async () => {
     await d.loadFonts();
     if (disposed) return;
+    const font = pendingFont ?? d.font();
     const t = d.createTerminal({
-      fontFamily: `${FONT}, ${SYMBOLS}, ui-monospace, monospace`,
-      fontSize: 12,
+      fontFamily: font.fontFamily,
+      fontSize: font.fontSize,
       fontWeightBold: 700,
       lineHeight: 1.15,
       scrollback: 10000,
       macOptionIsMeta: true,
       cursorBlink: true,
       allowProposedApi: true,
-      theme: d.theme(),
+      theme: pendingTheme ?? d.theme(),
     });
     term = t;
     fit = d.createFit();
@@ -394,6 +432,25 @@ export function createController(
     },
     resync() {
       if (active && started) call("term_set_hidden", { root, hidden: false });
+    },
+    setTheme(theme) {
+      pendingTheme = theme;
+      if (term) term.options.theme = theme;
+    },
+    setOptions(o) {
+      pendingFont = o;
+      if (!term) return;
+      // The latest call wins if a slow font load finishes after a later one.
+      const mine = ++fontSeq;
+      void Promise.resolve(d.loadFont(o.fontFamily))
+        .catch(() => {})
+        .then(() => {
+          if (disposed || !term || mine !== fontSeq) return;
+          term.options.fontFamily = o.fontFamily;
+          term.options.fontSize = o.fontSize;
+          // Active: fit, which sends the new size to the pty. Hidden: the next show refits.
+          if (active) refit();
+        });
     },
     focus: () => term?.focus(),
     hasFocus: () => !!term && host.contains(document.activeElement),
