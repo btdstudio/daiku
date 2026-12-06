@@ -106,7 +106,7 @@ The frontend invokes Tauri commands. A command that reads a workspace opens a
 | Command | What it does |
 |---|---|
 | `status`, `tickets_list`, `next`, `idea_list`, `adr_list`, `artifacts` | one core call of the same name |
-| `read_artifact` | lists a change's `artifacts`, matches the path shown to one of them, then reads it with `read_text` |
+| `read_artifact` | lists a change's `artifacts` and `other` files, matches the path shown to one of them, then reads it with `read_text` |
 | `read_ticket` | the same, matching the path against `tickets_list` |
 | `read_text` | core's `read_text`; the frontend doesn't call it |
 
@@ -638,7 +638,7 @@ are lucide's outlines, at 1.8px stroke.
 | Closed builds, and the plan phases in order | `Status.closed_builds` and `Status.plan_phases` (`closedBuilds`, `planPhases` in JSON) |
 | Every ticket's fields and body | `Workspace::tickets_list()` → `TicketList` of `TicketView` (`tickets.rs`) |
 | What's waiting on the person | `Workspace::next()` → `NextList` (`next.rs`) |
-| A change's files by phase, with its gates and skip reasons | `Workspace::artifacts()` → `ArtifactList` (`artifacts.rs`) |
+| A change's files by phase and its other files, with its gates and skip reasons | `Workspace::artifacts()` → `ArtifactList` (`artifacts.rs`) |
 | One file's text | `Workspace::read_text()` (`artifacts.rs`) |
 | Ideas | `Workspace::idea_list()` (`room.rs`) |
 | ADRs | `Workspace::adr_list()` (`room.rs`) |
@@ -950,6 +950,7 @@ pub struct ArtifactList {
     pub change: Change,
     pub phases: Vec<String>,      // the machine's phase names, in order
     pub artifacts: Vec<Artifact>, // existing files only, in phase order then path
+    pub other: Vec<String>,       // files no phase lists, bytewise, at most 1000
 }
 
 impl Workspace {
