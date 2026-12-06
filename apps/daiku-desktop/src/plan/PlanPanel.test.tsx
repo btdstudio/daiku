@@ -167,12 +167,100 @@ describe("PlanPanel", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows a read failure inline", async () => {
+  it("shows No preview with the path and size for a too-large file, and no alert", async () => {
     vi.mocked(invoke).mockImplementation(async (cmd: string) =>
-      cmd === "artifacts" ? ok(list({ phase: "intake" })) : fail("TooLarge", "file too large to show (1.0 MiB)"),
+      cmd === "artifacts"
+        ? ok(list({ phase: "intake" }))
+        : { schema: 1, error: { kind: "TooLarge", message: "file too large to show (1.0 MiB)", bytes: 1048576 } },
     );
     show();
-    expect((await screen.findByRole("alert")).textContent).toBe("File too large to show (1.0 MiB)");
+    expect(await screen.findByText("No preview")).toBeTruthy();
+    expect(within(screen.getByText("No preview").parentElement as HTMLElement).getByText("plan/00_intake/4.md")).toBeTruthy();
+    expect(screen.getByText("1.0 MiB")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows No preview with the path for a file that is not text", async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      cmd === "artifacts" ? ok(list({ phase: "intake" })) : fail("NotText", "file is not UTF-8 text"),
+    );
+    show();
+    expect(await screen.findByText("No preview")).toBeTruthy();
+    expect(within(screen.getByText("No preview").parentElement as HTMLElement).getByText("plan/00_intake/4.md")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows a CannotRead failure on the alert line, not No preview", async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      cmd === "artifacts" ? ok(list({ phase: "intake" })) : fail("CannotRead", "denied"),
+    );
+    show();
+    expect((await screen.findByRole("alert")).textContent).toBe("CannotRead: denied");
+    expect(screen.queryByText("No preview")).toBeNull();
+  });
+
+  it("shows a read failure inline", async () => {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      cmd === "artifacts" ? ok(list({ phase: "intake" })) : fail("Io", "disk went away"),
+    );
+    show();
+    expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
+  });
+
+  it("pretty-prints a .json file, and shows one that doesn't parse as it is", async () => {
+    const l = list({ phase: "spec" });
+    l.artifacts = [
+      { phase: "spec", path: "plan/specs/4-plan/ok.json" },
+      { phase: "spec", path: "plan/specs/4-plan/bad.json" },
+      { phase: "spec", path: "plan/specs/4-plan/run.py" },
+    ];
+    const T: Record<string, string> = {
+      "plan/specs/4-plan/ok.json": '{"a":[1]}',
+      "plan/specs/4-plan/bad.json": "{nope",
+      "plan/specs/4-plan/run.py": "# not a heading\nprint('<b>x</b>')",
+    };
+    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) =>
+      cmd === "artifacts" ? ok(l) : ok(T[(args as { path?: string } | undefined)?.path ?? ""]),
+    );
+    const { container } = show();
+    await waitFor(() =>
+      expect(container.querySelector("pre")?.textContent).toBe('{\n  "a": [\n    1\n  ]\n}'),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "plan/specs/4-plan/bad.json" }));
+    await waitFor(() => expect(container.querySelector("pre")?.textContent).toBe("{nope"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "plan/specs/4-plan/run.py" }));
+    await waitFor(() =>
+      expect(container.querySelector("pre")?.textContent).toBe("# not a heading\nprint('<b>x</b>')"),
+    );
+    expect(container.querySelector("h1")).toBeNull();
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("shows an empty .txt file as an empty text view, with no alert", async () => {
+    const l = list({ phase: "spec" });
+    l.artifacts = [{ phase: "spec", path: "plan/specs/4-plan/empty.txt" }];
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      cmd === "artifacts" ? ok(l) : ok(""),
+    );
+    const { container } = show();
+    await waitFor(() => expect(container.querySelector("pre")?.textContent).toBe(""));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("No preview")).toBeNull();
+  });
+
+  it("shows No preview, not the old text, when a refetch fails with NotText", async () => {
+    serve(list({ phase: "spec" }));
+    const { client } = show();
+    await screen.findByText("First spec");
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      cmd === "artifacts" ? ok(list({ phase: "spec" })) : fail("NotText", "file is not UTF-8 text"),
+    );
+    await client.refetchQueries();
+    expect(await screen.findByText("No preview")).toBeTruthy();
+    expect(screen.queryByText("First spec")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps the last file with an error after a failed refetch", async () => {

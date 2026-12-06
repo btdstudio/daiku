@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -90,10 +90,13 @@ describe("Viewer", () => {
     expect(container.querySelector("pre[data-front-matter]")).toBeNull();
   });
 
-  it("shows the too-large message and no body (AC6)", async () => {
-    serve(fail("TooLarge", "file too large to show (1.0 MiB)"));
+  it("shows No preview with the path and size for a too-large file, and no alert (AC7)", async () => {
+    serve({ schema: 1, error: { kind: "TooLarge", message: "file too large to show (1.0 MiB)", bytes: 1048576 } });
     const { container } = show({ kind: "plan", name: "1-a" });
-    expect(await screen.findByText("File too large to show (1.0 MiB)")).toBeTruthy();
+    expect(await screen.findByText("No preview")).toBeTruthy();
+    expect(within(screen.getByText("No preview").parentElement as HTMLElement).getByText("plan/00_intake/1.md")).toBeTruthy();
+    expect(screen.getByText("1.0 MiB")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(container.querySelector("article")).toBeNull();
   });
 
