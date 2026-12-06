@@ -985,6 +985,10 @@ impl Workspace {
     (such as `devCsp`) or `withGlobalTauri` is set.
   - "sets base-uri, form-action and object-src to 'none'" fails if any of the three is
     dropped or given another source.
+- **Webviews stay on the app's origin.** They only navigate within `tauri://localhost`
+  (`http(s)://tauri.localhost` on other platforms, `devUrl` under `tauri dev`). The
+  `nav-guard` plugin refuses the rest, with no scheme exceptions, and logs only the
+  scheme and host (N-0054).
 - **Roots are allow-listed.** Terminal commands and workspace commands act only on a
   root the person opened (`refuse()`). The shell is their login shell, never a
   program from the workspace.
