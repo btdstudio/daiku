@@ -41,6 +41,8 @@ function fakes() {
         f.focused = false;
       },
       hasFocus: () => f.focused,
+      setTheme: vi.fn(),
+      setOptions: vi.fn(),
       dispose: () => {
         f.disposed = true;
       },
@@ -57,6 +59,8 @@ interface Props {
   open?: WorkspaceRef[];
   selected?: string | null;
   showSlot?: boolean;
+  themeKey?: number;
+  terminal?: { fontFamily: string | null; fontSize: number };
   children?: ReactNode;
 }
 
@@ -66,7 +70,14 @@ function setup(initial: Props = {}) {
   const Harness = (p: Props) => {
     const s = { ...state, ...p };
     return (
-      <TerminalHost open={s.open} selected={s.selected} deps={f.deps} create={f.create}>
+      <TerminalHost
+        open={s.open}
+        selected={s.selected}
+        deps={f.deps}
+        create={f.create}
+        themeKey={s.themeKey}
+        terminal={s.terminal}
+      >
         {s.showSlot && <TerminalPane focused={false} onFill={() => {}} />}
         <div data-pane="viewer" tabIndex={-1} />
         {p.children}
@@ -76,6 +87,41 @@ function setup(initial: Props = {}) {
   const r = render(<Harness />);
   return { ...f, r, Harness, rerender: (p: Props) => r.rerender(<Harness {...p} />) };
 }
+
+describe("TerminalHost settings (N-0047)", () => {
+  it("pushes a new theme to every controller, hidden ones too", () => {
+    document.documentElement.style.setProperty("--surface-terminal", "#010203");
+    const s = setup({ themeKey: 0 });
+    const [a, b] = s.made;
+    expect(a.setTheme).not.toHaveBeenCalled();
+    s.rerender({ themeKey: 1 });
+    for (const c of [a, b]) {
+      expect(c.setTheme).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(c.setTheme).mock.calls[0][0].background).toBe("#010203");
+    }
+    s.rerender({ themeKey: 1 });
+    expect(a.setTheme).toHaveBeenCalledTimes(1);
+    document.documentElement.style.removeProperty("--surface-terminal");
+  });
+
+  it("pushes a font change to every controller, and none on the first render", () => {
+    const s = setup({ terminal: { fontFamily: null, fontSize: 12 } });
+    const [a, b] = s.made;
+    expect(a.setOptions).not.toHaveBeenCalled();
+    s.rerender({ terminal: { fontFamily: "Meslo", fontSize: 12 } });
+    for (const c of [a, b]) {
+      expect(c.setOptions).toHaveBeenCalledWith({
+        fontFamily: '"Meslo", "JetBrains Mono", "Symbols Nerd Font Mono", ui-monospace, monospace',
+        fontSize: 12,
+      });
+    }
+    s.rerender({ terminal: { fontFamily: "Meslo", fontSize: 14 } });
+    expect(a.setOptions).toHaveBeenCalledTimes(2);
+    // Same values in a new object: nothing.
+    s.rerender({ terminal: { fontFamily: "Meslo", fontSize: 14 } });
+    expect(a.setOptions).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("TerminalHost", () => {
   it("moves the stable node into the slot and back to the holder", () => {

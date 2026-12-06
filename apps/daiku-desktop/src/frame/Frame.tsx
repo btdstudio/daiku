@@ -7,6 +7,7 @@ import { useStatus } from "@/data/hooks";
 import { useLiveUpdates } from "@/data/live";
 import { useBuildBoard } from "@/build/useBuildBoard";
 import { PlanList } from "@/plan/PlanList";
+import { useSettings } from "@/settings/settings";
 import { usePlanTab } from "@/plan/usePlanTab";
 import { TerminalHost } from "@/terminal/TerminalHost";
 import { TerminalPane } from "@/terminal/TerminalPane";
@@ -83,9 +84,11 @@ export function Frame({ state, dispatch }: Props) {
   const active = status.data?.active?.change;
   // The status bar's feedback (`S-0019`): status's warnings, then the nudge's `next` and
   // `tickets`, in query order.
+  // The settings file's warnings come first (N-0047).
+  const settings = useSettings();
   const warnings =
-    status.warnings.length > 0 || nudge.warnings.length > 0
-      ? [...status.warnings, ...nudge.warnings]
+    settings.warnings.length > 0 || status.warnings.length > 0 || nudge.warnings.length > 0
+      ? [...settings.warnings, ...status.warnings, ...nudge.warnings]
       : NO_WARNINGS;
   const nextGroup = view.tab === "build" ? nudge.buildGroup : nudge.planGroup;
   const nudgeClicks = useRef(0);
@@ -232,7 +235,13 @@ export function Frame({ state, dispatch }: Props) {
 
   return (
     <TooltipProvider>
-      <TerminalHost open={open} selected={root} onReveal={onReveal}>
+      <TerminalHost
+        open={open}
+        selected={root}
+        onReveal={onReveal}
+        themeKey={settings.themeKey}
+        terminal={settings.terminal}
+      >
         <div className="grid h-screen grid-rows-[44px_1fr_30px] bg-surface-window">
           <TitleBar
             tab={view.tab}

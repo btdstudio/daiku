@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceRef } from "@/frame/viewState";
+import { fontStack } from "@/settings/settings";
 import {
   type Controller,
   createController as realCreateController,
@@ -19,6 +20,7 @@ import {
   type TerminalDeps,
 } from "./controller";
 import { isFocusToggle } from "./keys";
+import { terminalTheme } from "./theme";
 
 type Register = (el: HTMLElement | null) => void;
 
@@ -40,6 +42,10 @@ interface Props {
   /** Cmd+` with no terminal on screen: the app opens one (Board's strip). Omitted means
    *  the key does nothing then. */
   onReveal?: () => void;
+  /** Counts up when the theme changed; every controller then takes the new colours. */
+  themeKey?: number;
+  /** The person's terminal font and size (N-0047); a change reaches every controller. */
+  terminal?: { fontFamily: string | null; fontSize: number };
   children: ReactNode;
 }
 
@@ -48,7 +54,16 @@ interface Props {
  * `TerminalSlot` adopts it; with no slot it rests in a hidden holder. A root is
  * active when a slot is set and it is the selected root (design D2).
  */
-export function TerminalHost({ open, selected, deps, create, onReveal, children }: Props) {
+export function TerminalHost({
+  open,
+  selected,
+  deps,
+  create,
+  onReveal,
+  themeKey = 0,
+  terminal,
+  children,
+}: Props) {
   const resolved = useMemo(() => (deps === undefined ? defaultDeps() : deps), [deps]);
   const make = create ?? realCreateController;
   const [node] = useState(() => {
@@ -96,6 +111,26 @@ export function TerminalHost({ open, selected, deps, create, onReveal, children 
     clearPending();
     controllers.get(root)?.focus();
   }, [slot, selected, controllers, clearPending]);
+
+  // A new theme or font goes to every controller, hidden ones too. The first run is skipped:
+  // controllers read the settings themselves when they are created.
+  const seenTheme = useRef(themeKey);
+  useEffect(() => {
+    if (seenTheme.current === themeKey) return;
+    seenTheme.current = themeKey;
+    const theme = terminalTheme();
+    for (const c of controllers.values()) c.setTheme(theme);
+  }, [themeKey, controllers]);
+
+  const family = terminal?.fontFamily ?? null;
+  const size = terminal?.fontSize;
+  const seenFont = useRef({ family, size });
+  useEffect(() => {
+    if (size === undefined) return;
+    if (seenFont.current.family === family && seenFont.current.size === size) return;
+    seenFont.current = { family, size };
+    for (const c of controllers.values()) c.setOptions({ fontFamily: fontStack(family), fontSize: size });
+  }, [family, size, controllers]);
 
   const rootsKey = JSON.stringify(open.map((w) => w.root));
   useEffect(() => {
