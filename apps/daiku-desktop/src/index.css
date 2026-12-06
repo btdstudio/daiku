@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./theme/tokens.css";
+@import "./theme/themes/tokyo-night.css";
+@import "./theme/themes/catppuccin-mocha.css";
+@import "./theme/themes/catppuccin-macchiato.css";
+@import "./theme/themes/catppuccin-frappe.css";
 @import "./theme/fonts.css";
 
 @theme inline {

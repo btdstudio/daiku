@@ -1,0 +1,65 @@
+/* Catppuccin Frappe, https://github.com/catppuccin/palette
+ * Commit 07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd (palette.json v1.8.0)
+ * Licence: MIT (see LICENSE-catppuccin.txt).
+ * Values taken from palette.json (colors and ansiColors) and remapped to daiku's tokens.
+ * Surfaces and ANSI are upstream's. Changes from upstream: the listed nudges only. */
+:root[data-theme="catppuccin-frappe"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --surface-window: #303446; /* base */
+  --surface-chrome: #292c3c; /* mantle */
+  --surface-terminal: #232634; /* crust */
+  --surface-raised: #414559; /* surface0 */
+  --surface-selected: #51576d; /* surface1 */
+
+  /* Lines */
+  --line: #51576d; /* surface1 */
+
+  /* Ink */
+  --ink: #c6d0f5; /* text */
+  --ink-secondary: #c5cde8; /* subtext1 */
+  --ink-muted: #aab2d1; /* subtext0 */
+  --ink-faint: #adb3cb; /* overlay2 */
+
+  /* Attention: the one accent */
+  --attention: #ef9f76; /* peach */
+  --attention-ink: #ef9f76; /* peach */
+  --on-attention: #232634; /* crust */
+
+  /* Status (ADR-0014) */
+  --status-in-build: #a6d189; /* green */
+  --status-ready: #ef9f76; /* peach */
+  --status-draft: #a5adce; /* subtext0 */
+  --status-done: #a0a8c3; /* overlay2 */
+
+  /* Prompt and links */
+  --prompt: #8caaee; /* blue */
+
+  /* Terminal */
+  --ink-terminal: #c6d0f5;
+  --terminal-cursor: var(--prompt);
+  --terminal-selection: #8caaee55; /* blue at 33%, as daiku */
+  --ansi-0: #51576d; /* black */
+  --ansi-1: #e78284; /* red */
+  --ansi-2: #a6d189; /* green */
+  --ansi-3: #e5c890; /* yellow */
+  --ansi-4: #8caaee; /* blue */
+  --ansi-5: #f4b8e4; /* magenta */
+  --ansi-6: #81c8be; /* cyan */
+  --ansi-7: #a5adce; /* white */
+  --ansi-8: #626880; /* bright black */
+  --ansi-9: #e67172; /* bright red */
+  --ansi-10: #8ec772; /* bright green */
+  --ansi-11: #d9ba73; /* bright yellow */
+  --ansi-12: #7b9ef0; /* bright blue */
+  --ansi-13: #f2a4db; /* bright magenta */
+  --ansi-14: #5abfb5; /* bright cyan */
+  --ansi-15: #b5bfe2; /* bright white */
+
+  /* Contrast nudges (N-0047 N1) */
+  /* Nudge: --ink-secondary upstream subtext1 #b5bfe2, now #c5cde8 (7.78 on window, 4.52 on selected). */
+  /* Nudge: --ink-muted upstream subtext0 #a5adce, now #aab2d1 (4.5 on raised, 3.41 on selected). */
+  /* Nudge: --ink-faint upstream overlay2 #949cbb, now #adb3cb (4.54 on raised, 3.44 on selected). */
+  /* Nudge: --status-done upstream overlay2 #949cbb, now #a0a8c3 (5.21 on window, 3.03 on selected). */
+}
