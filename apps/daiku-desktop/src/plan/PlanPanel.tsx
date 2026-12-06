@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { failureText } from "@/data/envelope";
-import { useArtifacts, useReadArtifact } from "@/data/hooks";
+import { useArtifacts } from "@/data/hooks";
 import { QueryFeedback } from "@/data/QueryFeedback";
 import { PaneHeader } from "@/frame/PaneHeader";
-import { FrontMatter } from "@/viewer/FrontMatter";
-import { Markdown } from "@/viewer/Markdown";
-import { splitFrontMatter } from "@/viewer/splitFrontMatter";
-import { gateStatus, StatusIcon } from "@/status/status";
-import { phaseStrip, type StripPhase } from "./phaseStrip";
+import { type Choice, resolveChoice } from "@/changes/choice";
+import { EntryChips } from "@/changes/EntryChips";
+import { FileList } from "@/changes/FileList";
+import { useFileView } from "@/changes/useFileView";
+import { phaseStrip } from "./phaseStrip";
 
 interface Props {
   root: string | null;
@@ -23,68 +23,44 @@ interface Props {
 }
 
 const EMPTY_WARNINGS: string[] = [];
-
-function Chip({ p, chosen, onChoose }: { p: StripPhase; chosen: boolean; onChoose: () => void }) {
-  const gate = gateStatus(p.status);
-  return (
-    <button
-      type="button"
-      onClick={onChoose}
-      aria-pressed={chosen}
-      aria-current={p.current ? "step" : undefined}
-      title={p.skipped && p.reason !== "" ? p.reason : undefined}
-      className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-list outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        chosen ? "border-ink-faint bg-surface-selected" : "border-line bg-surface-raised hover:bg-surface-selected"
-      } ${p.skipped ? "text-ink-faint line-through" : "text-ink"}`}
-    >
-      <StatusIcon kind={gate.kind} icon={gate.icon} />
-      <span>{p.name}</span>
-      <span className={`text-label no-underline ${p.current ? "text-ink-secondary" : "text-ink-faint"}`}>
-        {p.current ? `${p.status} · current` : p.status}
-      </span>
-    </button>
-  );
-}
+const NO_FILES: string[] = [];
 
 /** A plan in the viewer (design D6): the phase strip, the chosen phase's files, and
  *  the chosen file read through `read_artifact`. The phase and file choice is local,
  *  and starts again when the plan or the workspace changes. */
 export function PlanPanel({ root, name, initialPhase, nonce, focused, onFill, onClose }: Props) {
   const key = `${root}\0${name}\0${initialPhase ?? ""}\0${nonce ?? 0}`;
-  const start = { key, phase: initialPhase ?? null, file: null };
-  const [pick, setPick] = useState<{ key: string; phase: string | null; file: string | null }>(
-    start,
-  );
+  const start: { key: string; choice: Choice } = {
+    key,
+    choice: { entry: initialPhase ? { kind: "phase", name: initialPhase } : null, file: null },
+  };
+  const [pick, setPick] = useState(start);
   if (pick.key !== key) setPick(start);
   const chosen = pick.key === key ? pick : start;
 
   const artifacts = useArtifacts(root, name);
   const strip = artifacts.data ? phaseStrip(artifacts.data) : null;
-  const phase = strip
-    ? (strip.find((p) => p.name === chosen.phase) ?? strip.find((p) => p.current) ?? strip[0])
-    : undefined;
-  const file = phase ? (phase.files.find((f) => f === chosen.file) ?? phase.files[0] ?? null) : null;
-  const read = useReadArtifact(root, name, file);
+  const other = artifacts.data?.other ?? NO_FILES;
+  const r = strip ? resolveChoice(strip, other, chosen.choice) : null;
+  // Other emptied: forget it, so other files coming back don't reopen it unasked.
+  if (r && chosen.choice.entry?.kind === "other" && r.entry.kind !== "other") {
+    setPick({ key, choice: { entry: null, file: null } });
+  }
+  const view = useFileView(root, name, r?.file ?? null);
 
   let content;
-  if (phase && file === null) {
+  if (r?.entry.kind === "phase" && r.file === null) {
     content = <p className="p-4 text-list text-ink-faint">No files in this phase</p>;
-  } else if (read.data !== undefined) {
-    const { front, body } = splitFrontMatter(read.data);
-    content = (
-      <article className="p-4">
-        {front !== null && <FrontMatter text={front} />}
-        <Markdown source={body} />
-      </article>
-    );
-  } else if (read.isPending && file !== null) {
+  } else if (view.body !== undefined) {
+    content = view.body;
+  } else if (view.isPending && r?.file != null) {
     content = <p className="p-4 text-list text-ink-faint">Reading…</p>;
   }
 
-  const error = artifacts.error ?? read.error;
+  const error = artifacts.error ?? view.error;
   const warnings =
-    artifacts.warnings.length > 0 || read.warnings.length > 0
-      ? [...artifacts.warnings, ...read.warnings]
+    artifacts.warnings.length > 0 || view.warnings.length > 0
+      ? [...artifacts.warnings, ...view.warnings]
       : EMPTY_WARNINGS;
   return (
     <section aria-label="Viewer" className="flex h-full min-w-0 flex-col bg-surface-window">
@@ -99,42 +75,23 @@ export function PlanPanel({ root, name, initialPhase, nonce, focused, onFill, on
         {strip === null && artifacts.isPending && (
           <p className="p-4 text-list text-ink-faint">Reading…</p>
         )}
-        {strip !== null && phase && (
+        {strip !== null && r && (
           <>
-            <div role="group" aria-label="Phases" className="flex flex-wrap gap-1.5 px-4 pt-3">
-              {strip.map((p) => (
-                <Chip
-                  key={p.name}
-                  p={p}
-                  chosen={p.name === phase.name}
-                  onChoose={() => setPick({ key, phase: p.name, file: null })}
-                />
-              ))}
-            </div>
-            {phase.skipped && phase.reason !== "" && (
-              <p className="px-4 pt-2 text-list text-ink-muted">
-                Skipped: {phase.reason}
-              </p>
+            <EntryChips
+              strip={strip}
+              hasOther={other.length > 0}
+              entry={r.entry}
+              onChoose={(entry) => setPick({ key, choice: { entry, file: null } })}
+            />
+            {r.phase?.skipped && r.phase.reason !== "" && (
+              <p className="px-4 pt-2 text-list text-ink-muted">Skipped: {r.phase.reason}</p>
             )}
-            {phase.files.length > 0 && (
-              <ul aria-label="Files" className="flex flex-col px-3 pt-2">
-                {phase.files.map((f) => (
-                  <li key={f}>
-                    <button
-                      type="button"
-                      onClick={() => setPick({ key, phase: phase.name, file: f })}
-                      aria-current={f === file ? "true" : undefined}
-                      className={`w-full rounded-md px-2 py-1 text-left font-mono text-list outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        f === file
-                          ? "bg-surface-selected text-ink"
-                          : "text-ink-secondary hover:bg-surface-raised"
-                      }`}
-                    >
-                      {f}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            {r.files.length > 0 && (
+              <FileList
+                files={r.files}
+                file={r.file}
+                onPick={(file) => setPick({ key, choice: { entry: r.entry, file } })}
+              />
             )}
           </>
         )}

@@ -229,3 +229,181 @@ describe("PlanPanel phase strip colours", () => {
     );
   });
 });
+
+describe("PlanPanel other files", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset());
+  afterEach(cleanup);
+
+  const OTHER = ["plan/specs/4-plan/notes.md", "plan/specs/4-plan/sub/z.md"];
+  const OTEXTS: Record<string, string> = {
+    ...TEXTS,
+    "plan/specs/4-plan/notes.md": "# Notes body",
+    "plan/specs/4-plan/sub/z.md": "# Z body",
+    "plan/specs/4-plan/<b>x</b>.md": "# Markup body",
+  };
+  const withOther = (other: string[], over: Parameters<typeof plan>[1] = { phase: "spec" }) => ({
+    ...list(over),
+    other,
+  });
+  function serveOther(l: () => ArtifactList, warnings: string[] = []) {
+    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === "artifacts") return warns(l(), warnings);
+      const path = (args as { path?: string } | undefined)?.path ?? "";
+      return path in OTEXTS ? ok(OTEXTS[path]) : fail("NotAnArtifact", "nope");
+    });
+  }
+  const otherChip = () => screen.getByRole("button", { name: "Other" });
+  const pressed = () =>
+    screen
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-pressed") === "true")
+      .map((b) => b.querySelector("span")?.textContent);
+  const fileNames = () =>
+    [...screen.getByRole("list", { name: "Files" }).querySelectorAll("button")].map((b) => b.textContent);
+
+  it("adds an Other chip after the last phase, with no status, icon or current mark", async () => {
+    serveOther(() => withOther(OTHER));
+    show();
+    await screen.findByText("First spec");
+    const chips = [...screen.getByRole("group", { name: "Phases" }).querySelectorAll("button")];
+    expect(chips).toHaveLength(PLAN_PHASES.length + 1);
+    const last = chips[chips.length - 1];
+    expect(last).toBe(otherChip());
+    expect(last.textContent).toBe("Other");
+    expect(last.querySelector("svg")).toBeNull();
+    expect(last.getAttribute("aria-current")).toBeNull();
+    expect(last.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows no Other chip when there are no other files", async () => {
+    serveOther(() => withOther([]));
+    show();
+    await screen.findByText("First spec");
+    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
+  });
+
+  it("lists other files as given and reads the first when Other is chosen", async () => {
+    serveOther(() => withOther(OTHER, { phase: "spec", gates: { research: "skipped" }, reasons: { research: "r" } }));
+    show();
+    await screen.findByText("First spec");
+    fireEvent.click(chip("research"));
+    expect(screen.getByText("Skipped: r")).toBeTruthy();
+    fireEvent.click(otherChip());
+    expect(await screen.findByText("Notes body")).toBeTruthy();
+    expect(pressed()).toEqual(["Other"]);
+    expect(screen.queryByText(/^Skipped:/)).toBeNull();
+    expect(fileNames()).toEqual(OTHER);
+    expect(invoke).toHaveBeenCalledWith("read_artifact", {
+      root: "/w",
+      change: "4-plan",
+      path: OTHER[0],
+    });
+  });
+
+  it("shows another other file when clicked, and marks it", async () => {
+    serveOther(() => withOther(OTHER));
+    show();
+    await screen.findByText("First spec");
+    fireEvent.click(otherChip());
+    await screen.findByText("Notes body");
+    fireEvent.click(screen.getByRole("button", { name: OTHER[1] }));
+    expect(await screen.findByText("Z body")).toBeTruthy();
+    expect(screen.getByRole("button", { name: OTHER[1] }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("button", { name: OTHER[0] }).getAttribute("aria-current")).toBeNull();
+  });
+
+  it("keeps a phase named other apart from Other", async () => {
+    const l = { ...withOther(OTHER), phases: [...PLAN_PHASES, "other"] };
+    serveOther(() => l);
+    show();
+    await screen.findByText("First spec");
+    expect(screen.getAllByRole("button", { name: /^other/i })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Other" }));
+    await screen.findByText("Notes body");
+    expect(pressed()).toEqual(["Other"]);
+    fireEvent.click(screen.getByRole("button", { name: /^other not started/ }));
+    expect(await screen.findByText("No files in this phase")).toBeTruthy();
+    expect(pressed()).toEqual(["other"]);
+  });
+
+  it("does not choose Other by default when the current phase has no files", async () => {
+    serveOther(() => withOther(OTHER, { phase: "research" }));
+    show();
+    expect(await screen.findByText("No files in this phase")).toBeTruthy();
+    expect(otherChip().getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Files" })).toBeNull();
+  });
+
+  it("falls back to the current phase when Other empties", async () => {
+    let l = withOther(OTHER);
+    serveOther(() => l);
+    const { client } = show();
+    await screen.findByText("First spec");
+    fireEvent.click(otherChip());
+    await screen.findByText("Notes body");
+    l = withOther([]);
+    await client.refetchQueries();
+    await screen.findByText("First spec");
+    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
+    expect(pressed()).toEqual(["spec"]);
+  });
+
+  it("does not reopen Other when other files come back after it emptied", async () => {
+    let l = withOther(OTHER);
+    serveOther(() => l);
+    const { client } = show();
+    await screen.findByText("First spec");
+    fireEvent.click(otherChip());
+    await screen.findByText("Notes body");
+    l = withOther([]);
+    await client.refetchQueries();
+    await screen.findByText("First spec");
+    l = withOther(OTHER);
+    await client.refetchQueries();
+    await screen.findByRole("button", { name: "Other" });
+    expect(pressed()).toEqual(["spec"]);
+    expect(screen.getByText("First spec")).toBeTruthy();
+  });
+
+  it("bounds a long Other list, and leaves a short phase list unbounded", async () => {
+    const many = Array.from({ length: 1000 }, (_, i) => `plan/specs/4-plan/f${String(i).padStart(4, "0")}.md`);
+    serveOther(() => withOther(many));
+    show();
+    await screen.findByText("First spec");
+    expect(screen.getByRole("list", { name: "Files" }).className).not.toContain("max-h-48");
+    fireEvent.click(otherChip());
+    await screen.findByRole("button", { name: many[999] });
+    const ul = screen.getByRole("list", { name: "Files" });
+    expect(ul.className).toContain("max-h-48");
+    expect(ul.className).toContain("overflow-y-auto");
+    expect(ul.querySelectorAll("button")).toHaveLength(1000);
+  });
+
+  it("shows the too-many-files warning with Other chosen or not, and with no other files", async () => {
+    const warning = "4-plan: too many files to list; showing the first 1000 other files";
+    serveOther(() => withOther(OTHER), [warning]);
+    show();
+    await screen.findByText("First spec");
+    expect(screen.getByText(warning)).toBeTruthy();
+    fireEvent.click(otherChip());
+    await screen.findByText("Notes body");
+    expect(screen.getByText(warning)).toBeTruthy();
+    cleanup();
+    serveOther(() => withOther([]), [warning]);
+    show();
+    await screen.findByText("First spec");
+    expect(screen.getByText(warning)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
+  });
+
+  it("shows markup in an other file name as literal text", async () => {
+    const odd = "plan/specs/4-plan/<b>x</b>.md";
+    serveOther(() => withOther([odd]));
+    const { container } = show();
+    await screen.findByText("First spec");
+    fireEvent.click(otherChip());
+    await screen.findByText("Markup body");
+    expect(screen.getByRole("button", { name: odd })).toBeTruthy();
+    expect(container.querySelector("b")).toBeNull();
+  });
+});

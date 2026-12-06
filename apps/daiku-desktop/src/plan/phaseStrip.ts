@@ -16,8 +16,7 @@ export interface StripPhase {
 }
 
 /** Every phase of a plan in order, with its gate status, skip reason and files.
- *  `phases` defaults to the list's own (the machine's names); the Plan tab passes
- *  `Status.planPhases`. */
+ *  `phases` defaults to the list's own (the machine's names); a caller may pass its own. */
 export function phaseStrip(list: ArtifactList, phases: string[] = list.phases): StripPhase[] {
   const current = list.change.phase || phases[0];
   return phases.map((name) => {
