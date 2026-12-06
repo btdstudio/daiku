@@ -236,6 +236,15 @@ the bundled fonts, so Nerd Font icons still render (ADR-0015).
   and the bundled font is used.
 - There is no `url()`, no `@font-face` text and no CSP change.
 
+**What `terminal.fontSize` means** (N-0060).
+
+- It is in CSS px, which on macOS equals points at 1x and 2x. 13 here is 13 pt in Rex
+  or Ghostty.
+- Cells use line height 1 and match native terminals in width. When the advance isn't a
+  whole device px, xterm floors it, so the terminal adds 1 device px of letter spacing.
+- Cells can be up to 2 device px taller than native ones. WebKit rounds the font's
+  ascent and descent to whole CSS px, and xterm won't take a line height below 1.
+
 **The themes.** Each non-default theme is `src/theme/themes/<name>.css`, a
 `:root[data-theme="<name>"]` block that defines every colour token and sets
 `color-scheme: dark`. `themes.json` lists the names, and Rust reads it to validate
