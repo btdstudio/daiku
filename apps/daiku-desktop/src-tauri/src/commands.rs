@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use daiku_core::artifacts::ArtifactList;
-use daiku_core::{Error, Outcome, Workspace};
+use daiku_core::{Capped, Error, Outcome, Workspace};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
@@ -81,7 +81,7 @@ pub async fn artifacts(app: AppHandle, root: String, change: String) -> Value {
 }
 
 /// The text of the workspace file `rel`, or a `TooLarge` Failure over [`READ_CAP`]
-/// bytes. The size is checked on the bytes, before they're escaped.
+/// bytes. The cap is applied while reading, so a huge file is never read whole.
 #[tauri::command]
 pub async fn read_text(app: AppHandle, root: String, rel: String) -> Value {
     if let Some(no) = refuse(&app, &root) {
@@ -207,17 +207,15 @@ fn read_listed(ws: &Workspace, change: &str, path: &str) -> Value {
     }
 }
 
+/// Read `rel` through core's capped read, so a file over [`READ_CAP`] is never
+/// read whole: it is a `TooLarge` Failure naming its size.
 fn read_capped(ws: &Workspace, rel: &str) -> Value {
-    match ws.read_text(rel) {
+    match ws.read_text_capped(rel, READ_CAP) {
         Err(e) => envelope::reply::<()>(Err(e)),
-        Ok(text) => {
-            let len = text.as_bytes().len();
-            if len > READ_CAP {
-                envelope::too_large(len)
-            } else {
-                envelope::reply(Ok(Outcome::new(text)))
-            }
+        Ok(Capped::TooLarge { bytes }) => {
+            envelope::too_large(usize::try_from(bytes).unwrap_or(usize::MAX))
         }
+        Ok(Capped::Text(text)) => envelope::reply(Ok(Outcome::new(text))),
     }
 }
 
@@ -728,5 +726,61 @@ mod tests {
         let path = list["data"]["tickets"][0]["path"].as_str().unwrap();
         let v = read_listed_ticket(&ws, path);
         assert!(v["data"].as_str().unwrap().contains("Fix typo"), "{v}");
+    }
+
+    /// A sparse file of 64 MiB, which `read_capped` must refuse unread.
+    fn put_sparse(dir: &TempDir, rel: &str, head: &[u8]) {
+        put(dir, rel, head);
+        let f = std::fs::OpenOptions::new()
+            .write(true)
+            .open(dir.path().join(rel))
+            .unwrap();
+        f.set_len(64 * 1024 * 1024).unwrap();
+    }
+
+    #[test]
+    fn read_artifact_refuses_an_over_cap_other_file_by_its_size() {
+        let (dir, ws) = workspace();
+        let change = plan(&ws);
+        let rel = format!("plan/01_research/{change}/huge.bin");
+        put_sparse(&dir, &rel, b"x");
+        let list = ws.artifacts(&change).unwrap().value;
+        assert_eq!(
+            list.other,
+            vec![rel.clone()],
+            "an other file, not a phase file"
+        );
+        let v = read_listed(&ws, &change, &rel);
+        assert_eq!(v["error"]["kind"], "TooLarge", "{v}");
+        assert!(v["error"]["message"].as_str().unwrap().contains("64.0 MiB"));
+        assert!(v.get("data").is_none());
+    }
+
+    /// The kind only: `tickets_list` still loads the ticket whole first (N-0066).
+    #[test]
+    fn read_ticket_answers_too_large_for_an_over_cap_ticket() {
+        let (dir, ws) = workspace();
+        ws.repo_add("api", "https://example.com/api.git", None, "main")
+            .unwrap();
+        ws.tickets_new(&daiku_core::tickets::TicketNewOptions {
+            typ: "task".into(),
+            title: "Fix typo".into(),
+            parent: String::new(),
+            repo: "api".into(),
+            depends_on: vec![],
+            requirements: vec![],
+            inbox: true,
+        })
+        .unwrap();
+        let list = envelope::reply(ws.tickets_list());
+        let path = list["data"]["tickets"][0]["path"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let head = std::fs::read(dir.path().join(&path)).unwrap();
+        put_sparse(&dir, &path, &head);
+        let v = read_listed_ticket(&ws, &path);
+        assert_eq!(v["error"]["kind"], "TooLarge", "{v}");
+        assert!(v["error"]["message"].as_str().unwrap().contains("64.0 MiB"));
     }
 }
