@@ -1,6 +1,8 @@
 mod commands;
 mod env;
 mod envelope;
+mod fonts;
+mod settings;
 mod terminal;
 mod view_state;
 mod watch;
@@ -29,6 +31,8 @@ pub fn run() {
 
             let saved = store.current().window;
             app.manage(store);
+            #[cfg(not(feature = "measure"))]
+            settings::start_for(app.handle());
             app.manage(SessionRegistry::default());
             app.manage(WatchRegistry::new(Arc::new(AppEventSink::new(
                 app.handle().clone(),
@@ -105,6 +109,9 @@ pub fn run() {
         commands::measure_root,
         commands::view_state_load,
         commands::view_state_save,
+        settings::settings_load,
+        fonts::font_faces,
+        fonts::font_face,
         commands::probe_workspace,
         watch::sync_watchers,
         terminal::term_start,
@@ -133,6 +140,9 @@ pub fn run() {
         commands::measure_report,
         commands::view_state_load,
         commands::view_state_save,
+        settings::settings_load,
+        fonts::font_faces,
+        fonts::font_face,
         commands::probe_workspace,
         watch::sync_watchers,
         terminal::term_start,
