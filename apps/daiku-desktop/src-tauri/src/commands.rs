@@ -208,14 +208,18 @@ fn read_listed(ws: &Workspace, change: &str, path: &str) -> Value {
 }
 
 /// Read `rel` through core's capped read, so a file over [`READ_CAP`] is never
-/// read whole: it is a `TooLarge` Failure naming its size.
+/// read whole: it is a `TooLarge` Failure naming its size. Bytes that aren't valid
+/// UTF-8 are a `NotText` Failure, checked before the envelope's lossy escaping.
 fn read_capped(ws: &Workspace, rel: &str) -> Value {
     match ws.read_text_capped(rel, READ_CAP) {
         Err(e) => envelope::reply::<()>(Err(e)),
-        Ok(Capped::TooLarge { bytes }) => {
-            envelope::too_large(usize::try_from(bytes).unwrap_or(usize::MAX))
+        Ok(Capped::TooLarge { bytes }) => envelope::too_large(bytes),
+        Ok(Capped::Text(text)) => {
+            if std::str::from_utf8(text.as_bytes()).is_err() {
+                return envelope::not_text();
+            }
+            envelope::reply(Ok(Outcome::new(text)))
         }
-        Ok(Capped::Text(text)) => envelope::reply(Ok(Outcome::new(text))),
     }
 }
 
@@ -482,7 +486,21 @@ mod tests {
         let v = read_capped(&ws, "big.md");
         assert_eq!(v["error"]["kind"], "TooLarge");
         assert!(v["error"]["message"].as_str().unwrap().contains("1.0 MiB"));
+        assert_eq!(v["error"]["bytes"], READ_CAP as u64 + 1);
         assert!(v.get("data").is_none());
+    }
+
+    #[test]
+    fn read_text_refuses_non_utf8_and_keeps_bom_and_empty() {
+        let (dir, ws) = workspace();
+        put(&dir, "bin.dat", b"\xff\xfe a");
+        let v = read_capped(&ws, "bin.dat");
+        assert_eq!(v["error"]["kind"], "NotText", "{v}");
+        assert!(v.get("data").is_none());
+        put(&dir, "bom.md", b"\xef\xbb\xbfhi");
+        assert!(read_capped(&ws, "bom.md")["data"].is_string());
+        put(&dir, "empty.md", b"");
+        assert_eq!(read_capped(&ws, "empty.md")["data"], "");
     }
 
     #[test]
@@ -671,6 +689,14 @@ mod tests {
         );
         let v = read_listed(&ws, &change, &format!("plan/01_research/{change}/big.md"));
         assert_eq!(v["error"]["kind"], "TooLarge", "{v}");
+        put(
+            &dir,
+            &format!("plan/01_research/{change}/bin.md"),
+            b"\xff\xfe a",
+        );
+        let v = read_listed(&ws, &change, &format!("plan/01_research/{change}/bin.md"));
+        assert_eq!(v["error"]["kind"], "NotText", "{v}");
+        assert!(v.get("data").is_none());
         let v = read_listed(&ws, "nope", "x");
         assert_eq!(v["error"]["kind"], "UnknownChange");
     }
@@ -782,5 +808,33 @@ mod tests {
         let v = read_listed_ticket(&ws, &path);
         assert_eq!(v["error"]["kind"], "TooLarge", "{v}");
         assert!(v["error"]["message"].as_str().unwrap().contains("64.0 MiB"));
+    }
+
+    #[test]
+    fn read_ticket_answers_not_text_for_a_non_utf8_ticket() {
+        let (dir, ws) = workspace();
+        ws.repo_add("api", "https://example.com/api.git", None, "main")
+            .unwrap();
+        ws.tickets_new(&daiku_core::tickets::TicketNewOptions {
+            typ: "task".into(),
+            title: "Fix typo".into(),
+            parent: String::new(),
+            repo: "api".into(),
+            depends_on: vec![],
+            requirements: vec![],
+            inbox: true,
+        })
+        .unwrap();
+        let list = envelope::reply(ws.tickets_list());
+        let path = list["data"]["tickets"][0]["path"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let mut bytes = std::fs::read(dir.path().join(&path)).unwrap();
+        bytes.extend_from_slice(b"\xff\xfe a");
+        put(&dir, &path, &bytes);
+        let v = read_listed_ticket(&ws, &path);
+        assert_eq!(v["error"]["kind"], "NotText", "{v}");
+        assert!(v.get("data").is_none());
     }
 }

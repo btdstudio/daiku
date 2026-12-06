@@ -28,15 +28,25 @@ pub fn internal(message: &str) -> Value {
 }
 
 /// A `Failure` of kind `TooLarge`: a file over the viewer's cap. `bytes` is the
-/// file's size; the message names it in MiB to one decimal.
-pub fn too_large(bytes: usize) -> Value {
+/// file's size in bytes, as a number; the message names it in MiB to one decimal.
+pub fn too_large(bytes: u64) -> Value {
     let tenths = (bytes as u128 * 10 + 524_288) / 1_048_576;
     escape(serde_json::json!({
         "schema": 1,
         "error": {
             "kind": "TooLarge",
             "message": format!("file too large to show ({}.{} MiB)", tenths / 10, tenths % 10),
+            "bytes": bytes,
         },
+    }))
+}
+
+/// A `Failure` of kind `NotText`: a file whose bytes aren't valid UTF-8. It names
+/// no path; the page knows which file it asked for.
+pub fn not_text() -> Value {
+    escape(serde_json::json!({
+        "schema": 1,
+        "error": { "kind": "NotText", "message": "file is not UTF-8 text" },
     }))
 }
 
