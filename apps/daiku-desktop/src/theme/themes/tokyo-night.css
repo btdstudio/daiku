@@ -3,14 +3,15 @@
  * Licence: Apache-2.0 (see LICENSE-tokyonight.txt).
  * Values taken from lua/tokyonight/colors/night.lua (with storm.lua, which it extends) and
  * extras/ghostty/tokyonight_night, and remapped to daiku's tokens. Changes from upstream:
- * the listed nudges only. Surfaces and ANSI are upstream's. */
+ * the listed nudges only. Surfaces and ANSI are upstream's. The terminal surface, cursor and
+ * selection follow extras/ghostty/tokyonight_night, not the palette's darkest shade. */
 :root[data-theme="tokyo-night"] {
   color-scheme: dark;
 
   /* Surfaces */
   --surface-window: #1a1b26; /* bg */
   --surface-chrome: #16161e; /* bg_dark */
-  --surface-terminal: #0c0e14; /* bg_dark1 */
+  --surface-terminal: #1a1b26; /* ghostty background */
   --surface-raised: #292e42; /* bg_highlight */
   --surface-selected: #283457; /* selection (ghostty selection-background) */
 
@@ -39,7 +40,7 @@
 
   /* Terminal */
   --ink-terminal: #c0caf5;
-  --terminal-cursor: var(--prompt);
+  --terminal-cursor: #c0caf5; /* ghostty cursor-color */
   --terminal-selection: #283457; /* ghostty selection-background */
   --ansi-0: #15161e; /* black */
   --ansi-1: #f7768e; /* red */

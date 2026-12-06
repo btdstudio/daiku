@@ -2,14 +2,16 @@
  * Commit 07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd (palette.json v1.8.0)
  * Licence: MIT (see LICENSE-catppuccin.txt).
  * Values taken from palette.json (colors and ansiColors) and remapped to daiku's tokens.
- * Surfaces and ANSI are upstream's. Changes from upstream: the listed nudges only. */
+ * Surfaces and ANSI are upstream's. Changes from upstream: the listed nudges only.
+ * Terminal surface, cursor and selection: https://github.com/catppuccin/ghostty commit
+ * 92b40c1137b647bdc21f999c098d19d3f59a0227, themes/catppuccin-macchiato.conf (MIT, same licence). */
 :root[data-theme="catppuccin-macchiato"] {
   color-scheme: dark;
 
   /* Surfaces */
   --surface-window: #24273a; /* base */
   --surface-chrome: #1e2030; /* mantle */
-  --surface-terminal: #181926; /* crust */
+  --surface-terminal: #24273a; /* ghostty background */
   --surface-raised: #363a4f; /* surface0 */
   --surface-selected: #494d64; /* surface1 */
 
@@ -38,8 +40,8 @@
 
   /* Terminal */
   --ink-terminal: #cad3f5;
-  --terminal-cursor: var(--prompt);
-  --terminal-selection: #8aadf455; /* blue at 33%, as daiku */
+  --terminal-cursor: #f4dbd6; /* ghostty cursor-color */
+  --terminal-selection: #3a3e53; /* ghostty selection-background */
   --ansi-0: #494d64; /* black */
   --ansi-1: #ed8796; /* red */
   --ansi-2: #a6da95; /* green */
