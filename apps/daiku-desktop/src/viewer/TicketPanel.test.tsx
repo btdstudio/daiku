@@ -6,8 +6,10 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { build, fail, ok, status, ticket } from "@/board/fixtures";
+import { build, buildList, fail, ok, status, ticket } from "@/board/fixtures";
+import { invalidateChanged } from "@/data/live";
 import { makeQueryClient } from "@/data/queryClient";
+import type { ArtifactList } from "@/generated/ArtifactList";
 import type { TicketView } from "@/generated/TicketView";
 import { Viewer } from "./Viewer";
 
@@ -38,6 +40,8 @@ function serve(
     status?: unknown;
     tickets?: unknown;
     readText?: (rel: string) => unknown;
+    artifacts?: (change: string) => unknown;
+    readArtifact?: (path: string) => unknown;
   } = {},
 ) {
   const s = status([{ repo: "daiku", holder: "S-1", builds: [build("S-1")] }]);
@@ -46,6 +50,13 @@ function serve(
   vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
     if (cmd === "status") return over.status ?? ok(s);
     if (cmd === "read_ticket") return readText((args as { path: string }).path);
+    if (cmd === "artifacts") {
+      const change = (args as { change: string }).change;
+      return over.artifacts ? over.artifacts(change) : ok(buildList(change));
+    }
+    if (cmd === "read_artifact") {
+      return over.readArtifact?.((args as { path: string }).path) ?? fail("NotAnArtifact", "nope");
+    }
     return over.tickets ?? ok({ tickets: list, unreadable: [] });
   });
 }
@@ -256,5 +267,289 @@ describe("TicketPanel", () => {
       expect(row(container).textContent).toBe("wip");
       expect(row(container).innerHTML).not.toMatch(/status-|<svg/);
     });
+  });
+});
+
+describe("TicketPanel build files", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset());
+  afterEach(cleanup);
+
+  const TEXTS: Record<string, string> = {
+    "build/daiku/changes/S-1/design.md": "# Design one",
+    "build/daiku/changes/S-1/design-2.md": "# Design two",
+    "build/tickets/N-1.md": "# Inbox source",
+    "plan/specs/4-plan/tickets/S-1.md": "# Plan source",
+    "build/daiku/changes/S-1/notes.md": "# Notes",
+  };
+  const readArtifact = (path: string) => (path in TEXTS ? ok(TEXTS[path]) : undefined);
+  const DESIGN = [
+    { phase: "design", path: "build/daiku/changes/S-1/design.md" },
+    { phase: "design", path: "build/daiku/changes/S-1/design-2.md" },
+  ];
+  const withFiles = (over: Partial<ArtifactList> = {}) => (change: string) =>
+    ok(buildList(change, { artifacts: DESIGN, ...over }));
+
+  const chip = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+  const lead = () => screen.getByRole("button", { name: "Ticket" });
+  const fileNames = () =>
+    [...screen.getByRole("list", { name: "Files" }).querySelectorAll("button")].map(
+      (b) => b.textContent,
+    );
+  const artifactCalls = () => vi.mocked(invoke).mock.calls.filter(([c]) => c === "artifacts");
+  const readCalls = () => vi.mocked(invoke).mock.calls.filter(([c]) => c === "read_artifact");
+
+  /** `show` with a way to move to another ticket or root. */
+  function showAt(key: string, root = "/w") {
+    const client = makeQueryClient();
+    const ui = (k: string, r: string) => (
+      <QueryClientProvider client={client}>
+        <Viewer
+          root={r}
+          selected={{ kind: "ticket", key: k }}
+          focused={false}
+          onFill={() => {}}
+          onClose={() => {}}
+        />
+      </QueryClientProvider>
+    );
+    const view = render(ui(key, root));
+    return { ...view, client, to: (k: string, r = root) => view.rerender(ui(k, r)) };
+  }
+
+  it("shows the strip on the Ticket entry, with the ticket as today", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    serve([t], { artifacts: withFiles(), readArtifact });
+    showAt(t.path);
+    await screen.findByText("Hello");
+    await screen.findByRole("group", { name: "Phases" });
+    const chips = [...screen.getByRole("group", { name: "Phases" }).querySelectorAll("button")];
+    expect(chips.map((b) => b.textContent?.split(/\s/)[0])).toHaveLength(10);
+    expect(lead().getAttribute("aria-pressed")).toBe("true");
+    expect(chip("design").getAttribute("aria-pressed")).toBe("false");
+    expect(chip("implement").getAttribute("aria-current")).toBe("step");
+    expect(chip("implement").textContent).toContain("not started · current");
+    expect(chip("design").textContent).toContain("not started");
+    expect(screen.getByText(/Build: implement · in-progress/)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Files" })).toBeNull();
+    expect(readCalls()).toHaveLength(0);
+  });
+
+  it("lists a phase's files, reads the first, switches files, and returns to the ticket", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    serve([t], { artifacts: withFiles(), readArtifact });
+    showAt(t.path);
+    await screen.findByText("Hello");
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("Design one");
+    expect(chip("design").getAttribute("aria-pressed")).toBe("true");
+    expect(lead().getAttribute("aria-pressed")).toBe("false");
+    expect(fileNames()).toEqual(DESIGN.map((a) => a.path));
+    expect(screen.queryByText("Hello")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: DESIGN[1].path }));
+    await screen.findByText("Design two");
+    expect(screen.getByRole("button", { name: DESIGN[1].path }).getAttribute("aria-current")).toBe(
+      "true",
+    );
+    fireEvent.click(lead());
+    expect(await screen.findByText("Hello")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Files" })).toBeNull();
+    expect(lead().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("makes no artifacts call for a ticket without a build, during or after the load", async () => {
+    const t = ticket("S-9", { body: "Inbox body", inbox: true, change: "" });
+    serve([t], { readArtifact });
+    showAt(t.path);
+    expect(artifactCalls()).toHaveLength(0);
+    await screen.findByText("Inbox body");
+    expect(artifactCalls()).toHaveLength(0);
+    expect(screen.queryByRole("group", { name: "Phases" })).toBeNull();
+  });
+
+  it("shows a closed build's strip and files, without the Build line", async () => {
+    const t = ticket("S-2", { body: "Closed body", changeClosed: true });
+    serve([t], {
+      status: ok(status([{ repo: "daiku", builds: [] }], ["S-2"])),
+      artifacts: (c) => ok(buildList(c, { artifacts: [{ phase: "design", path: "d.md" }] })),
+      readArtifact: () => ok("# Closed design"),
+    });
+    showAt(t.path);
+    await screen.findByText("Closed body");
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("Closed design");
+    fireEvent.click(lead());
+    await screen.findByText("Closed body");
+    expect(screen.queryByText(/Build:/)).toBeNull();
+    expect(invoke).toHaveBeenCalledWith("artifacts", { root: "/w", change: "S-2" });
+  });
+
+  it("lists the ticket phase's sources: an inbox file and a plan file", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    const sources = ["build/tickets/N-1.md", "plan/specs/4-plan/tickets/S-1.md"];
+    serve([t], {
+      artifacts: (c) =>
+        ok(buildList(c, { artifacts: sources.map((path) => ({ phase: "ticket", path })) })),
+      readArtifact,
+    });
+    showAt(t.path);
+    fireEvent.click(await screen.findByRole("button", { name: /^ticket/ }));
+    await screen.findByText("Inbox source");
+    expect(fileNames()).toEqual(sources);
+    fireEvent.click(screen.getByRole("button", { name: sources[1] }));
+    expect(await screen.findByText("Plan source")).toBeTruthy();
+  });
+
+  it("says a phase with no files has none", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    serve([t], { readArtifact });
+    showAt(t.path);
+    fireEvent.click(await screen.findByRole("button", { name: /^implement/ }));
+    expect(await screen.findByText("No files in this phase")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Files" })).toBeNull();
+  });
+
+  it("adds Other after the phases only when there are other files", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    serve([t], { readArtifact });
+    const first = showAt(t.path);
+    await screen.findByRole("group", { name: "Phases" });
+    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
+    first.unmount();
+    serve([t], {
+      artifacts: withFiles({ other: ["build/daiku/changes/S-1/notes.md"] }),
+      readArtifact,
+    });
+    showAt(t.path);
+    const other = await screen.findByRole("button", { name: "Other" });
+    const group = screen.getByRole("group", { name: "Phases" });
+    expect(group.lastElementChild).toBe(other);
+    fireEvent.click(other);
+    await screen.findByText("Notes");
+    expect(fileNames()).toEqual(["build/daiku/changes/S-1/notes.md"]);
+  });
+
+  it("goes back to Ticket when Other empties, and doesn't reopen it", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    let other = ["build/daiku/changes/S-1/notes.md"];
+    serve([t], {
+      artifacts: (c) => ok(buildList(c, { other })),
+      readArtifact,
+    });
+    const { client } = showAt(t.path);
+    fireEvent.click(await screen.findByRole("button", { name: "Other" }));
+    await screen.findByText("Notes");
+    other = [];
+    await invalidateChanged(client, "/w", { kind: "buildArtifact", change: "S-1", repo: "daiku" });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Other" })).toBeNull());
+    expect(await screen.findByText("Hello")).toBeTruthy();
+    expect(lead().getAttribute("aria-pressed")).toBe("true");
+    other = ["build/daiku/changes/S-1/notes.md"];
+    await invalidateChanged(client, "/w", { kind: "buildArtifact", change: "S-1", repo: "daiku" });
+    expect((await screen.findByRole("button", { name: "Other" })).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    expect(lead().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("resets to Ticket when the ticket or the root changes, and keeps the choice on a refetch", async () => {
+    const a = ticket("S-1", { body: "Body A" });
+    const b = ticket("S-2", { body: "Body B" });
+    serve([a, b], {
+      status: ok(status([{ repo: "daiku", builds: [build("S-1"), build("S-2")] }])),
+      artifacts: withFiles(),
+      readArtifact,
+    });
+    const { client, to } = showAt(a.path);
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("Design one");
+    await invalidateChanged(client, "/w", { kind: "state" });
+    await client.refetchQueries();
+    expect(chip("design").getAttribute("aria-pressed")).toBe("true");
+
+    to(b.path);
+    expect(await screen.findByText("Body B")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("Design one");
+    to(a.path);
+    expect(await screen.findByText("Body A")).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("Design one");
+    to(a.path, "/other");
+    await waitFor(() => expect(screen.queryByText("Design one")).toBeNull());
+    expect(await screen.findByText("Body A")).toBeTruthy();
+    // The new root's list loads after the ticket; then Ticket is the choice.
+    expect((await screen.findByRole("button", { name: "Ticket" })).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+  });
+
+  it("orders warnings board, read, artifacts, file, and shows the first error in that order", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    const s = status([{ repo: "daiku", holder: "S-1", builds: [build("S-1")] }]);
+    serve([t], {
+      status: warns(s, ["status warning"]),
+      tickets: warns({ tickets: [t], unreadable: [] }, ["tickets warning"]),
+      readText: () => warns("# Body", ["read warning"]),
+      artifacts: (c) => warns(buildList(c, { artifacts: DESIGN }), ["artifacts warning"]),
+      readArtifact: () => warns("# Design", ["file warning"]),
+    });
+    showAt(t.path);
+    await screen.findByText("Body");
+    // Artifacts warnings show with Ticket chosen.
+    await screen.findByText("artifacts warning");
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("file warning");
+    const list = screen.getByText("status warning").closest("ul") as HTMLElement;
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "status warning",
+      "tickets warning",
+      "read warning",
+      "artifacts warning",
+      "file warning",
+    ]);
+    cleanup();
+
+    serve([t], {
+      readText: () => fail("Io", "read failed"),
+      artifacts: () => fail("UnknownChange", "artifacts failed"),
+    });
+    showAt(t.path);
+    expect((await screen.findByRole("alert")).textContent).toBe("Io: read failed");
+  });
+
+  it("shows the artifacts error and the ticket, without a strip", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    serve([t], { artifacts: () => fail("UnknownChange", "no such change") });
+    showAt(t.path);
+    expect((await screen.findByRole("alert")).textContent).toBe("UnknownChange: no such change");
+    expect(screen.getByText("Hello")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Phases" })).toBeNull();
+  });
+
+  it("shows a file read error and keeps the strip and the Ticket entry", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    serve([t], { artifacts: withFiles(), readArtifact: () => fail("Io", "gone") });
+    showAt(t.path);
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Io: gone");
+    fireEvent.click(lead());
+    expect(await screen.findByText("Hello")).toBeTruthy();
+  });
+
+  it("shows a file added to the build folder under Other, keeping the choice", async () => {
+    const t = ticket("S-1", { body: "Hello" });
+    let other: string[] = [];
+    serve([t], { artifacts: (c) => ok(buildList(c, { artifacts: DESIGN, other })), readArtifact });
+    const { client } = showAt(t.path);
+    fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
+    await screen.findByText("Design one");
+    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
+
+    other = ["build/daiku/changes/S-1/notes.md"];
+    await invalidateChanged(client, "/w", { kind: "buildArtifact", change: "S-1", repo: "daiku" });
+    expect(await screen.findByRole("button", { name: "Other" })).toBeTruthy();
+    expect(chip("design").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Design one")).toBeTruthy();
   });
 });
