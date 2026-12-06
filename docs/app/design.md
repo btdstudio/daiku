@@ -168,6 +168,93 @@ invalid byte in a workspace file shows as an escape in both clients and can't ac
 on the view. The app applies it, in document mode, to every string and key of the
 envelope; newlines and tabs stay.
 
+### Themes and settings
+
+A theme is a set of token values. The person picks one, and a terminal font and size,
+in `settings.json` (ADR-0015).
+
+**The file.** `settings.json` sits in the app config folder, beside `view-state.json`:
+on macOS `~/Library/Application Support/com.btdstudio.daiku/settings.json`. It is
+optional. The app never creates or writes it. Every key is optional, and unknown keys
+are ignored.
+
+```json
+{
+  "theme": "tokyo-night",
+  "terminal": { "fontFamily": "MesloLGL Nerd Font Mono", "fontSize": 13 }
+}
+```
+
+| Key | Values | Default |
+|---|---|---|
+| `theme` | `daiku`, `tokyo-night`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe` | `daiku` |
+| `terminal.fontFamily` | One installed family name, 1 to 128 characters | The bundled font |
+| `terminal.fontSize` | A number from 8 to 32 | 12 |
+
+**Fallbacks and warnings.** The app crate reads and validates the file
+(`src-tauri/src/settings.rs`). Each key is checked alone, so a bad value costs only
+that key.
+
+- A missing file uses the defaults, silently.
+- A file over 64 KiB, unreadable, not UTF-8, not valid JSON, or not an object uses all
+  the defaults, with one warning that says why.
+- An unknown `theme` uses `daiku`. The warning names the value and lists the valid ones.
+- A `fontFamily` that is not a string, has a quote, backslash, semicolon, brace, angle
+  bracket or control character, or is the wrong length, is dropped with a warning.
+- A `fontSize` that is not a number from 8 to 32 uses 12. The warning names the value.
+- A font that CoreText can't find, or that is over the size caps, is dropped, and the
+  warning names it.
+
+Warnings show in the status bar, before core's, with or without a workspace open. They
+are text, with control characters made visible (ADR-0008), and
+they clear when the file is fixed.
+
+**Live reload.** A watcher on the config folder (not the file, because editors save by
+rename) re-reads the file after a 150 ms debounce. It covers create, edit, rename-over
+and delete. The page then sets `data-theme` on the root and gives every terminal, hidden
+ones too, the new xterm theme. A changed family or size is applied once the font is
+available. Active terminals refit and send the new size to their pty, and hidden ones
+refit when shown. No session restarts and no scrollback is lost. The window applies the
+saved theme before its first render.
+
+**The terminal font.** `fontFamily` goes first in xterm's font list, quoted, followed by
+the bundled fonts, so Nerd Font icons still render (ADR-0015).
+
+- WKWebView hides user-installed fonts (`~/Library/Fonts`) from web content, so the app
+  crate finds the family's files through CoreText (`src-tauri/src/fonts.rs`) and the
+  page registers their bytes with `FontFace`. The page never sends a path.
+- It takes the regular, bold, italic and bold italic faces the family has. Only `.ttf`,
+  `.otf` and `.ttc` files are read: 16 MiB a file and 64 MiB a family at most. A `.ttc`
+  that the page can't see already loads its first face only.
+- A font the page already sees (such as Menlo) is not loaded. On other systems the name
+  alone works.
+- Faces load once per change of family. The terminal waits for them at start-up, and the
+  window does not. A font that can't be found or loaded gives a warning that names it,
+  and the bundled font is used.
+- There is no `url()`, no `@font-face` text and no CSP change.
+
+**The themes.** Each non-default theme is `src/theme/themes/<name>.css`, a
+`:root[data-theme="<name>"]` block that defines every colour token and sets
+`color-scheme: dark`. `themes.json` lists the names, and Rust reads it to validate
+`theme`. `src/theme/themes/README.md` records each palette's source, commit and licence.
+Surfaces and ANSI colours are upstream's. Only the inks, `--status-*` and
+`--attention-ink` may be nudged to pass the contrast tests, each with a comment giving
+the upstream value, the new value and the ratio.
+
+**How to add a theme.**
+
+1. Fetch the upstream palette at a pinned commit. Don't use remembered values.
+2. Write `src/theme/themes/<name>.css`, with a header naming the source URL, commit and
+   the upstream's licence (read it from the upstream `LICENSE` file; don't assume MIT:
+   Tokyo Night is Apache-2.0). Define every colour token from `tokens.css`, with `--ansi-3` and
+   `--ansi-11` as literal hex.
+3. Add the name to `themes.json`, and import the file in `src/index.css` after
+   `tokens.css`.
+4. Add a row to `src/theme/themes/README.md` and the upstream licence text beside it
+   (`LICENSE-*.txt`). For Apache-2.0, say in the README that the values were remapped.
+5. Run `themes.test.ts` and `contrast.test.ts`. List an `--ansi-*` exemption per theme
+   in the test only where upstream fails (at most `ansi-0` and `ansi-8`).
+
 ### View state
 
 The app keeps only view state, in `view-state.json` in Tauri's app config folder: the
@@ -432,7 +519,7 @@ or resizing it in Board never changes List's terminal. Narrow Board has no strip
 
 Principles:
 
-- Dark only for now.
+- Dark themes only for now, `daiku` by default (Themes and settings).
 - Quiet and native, not a web dashboard.
 - One accent, amber, meaning "ready for you". Work state has its own four colours:
   green, amber, muted and faint (ADR-0014).
@@ -442,7 +529,7 @@ Principles:
 - The terminal gets out of the way. With focus, every keystroke goes to it, except the
   few app shortcuts in The terminal.
 
-Colours:
+Colours (the `daiku` theme's values; the other themes set the same tokens):
 
 | Role | Token | Hex | Use |
 |---|---|---|---|
