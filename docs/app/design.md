@@ -155,7 +155,8 @@ Core's kinds are those of `daiku_core::json::error_kind`. The app adds its own:
 | Kind | When |
 |---|---|
 | `NotOpen` | the workspace isn't one the person opened |
-| `TooLarge` | the file is over 1 MiB |
+| `TooLarge` | the file is over 1 MiB; the error carries `bytes`, the file's size |
+| `NotText` | the file isn't UTF-8 text |
 | `NotAnArtifact`, `NotATicket` | the path isn't in the listing |
 | `AmbiguousArtifact`, `AmbiguousTicket` | two listed files show as the same path |
 | `Internal` | a failure that isn't a core error |
