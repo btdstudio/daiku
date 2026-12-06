@@ -181,15 +181,17 @@ fn read_listed_ticket(ws: &Workspace, path: &str) -> Value {
     }
 }
 
-/// The raw path of the one artifact of `change` whose escaped path is `path`, or the
-/// Failure to return instead.
+/// The raw path of the one listed file of `change` (a phase file or an other file)
+/// whose escaped path is `path`, or the Failure to return instead.
 fn find_artifact(list: &ArtifactList, change: &str, path: &str) -> Result<String, Value> {
     let mut matches = list
         .artifacts
         .iter()
-        .filter(|a| envelope::shown(&a.path) == path);
+        .map(|a| a.path.as_str())
+        .chain(list.other.iter().map(String::as_str))
+        .filter(|p| envelope::shown(p) == path);
     match (matches.next(), matches.next()) {
-        (Some(a), None) => Ok(a.path.clone()),
+        (Some(p), None) => Ok(p.to_string()),
         (None, _) => Err(envelope::not_an_artifact(path, change)),
         (Some(_), Some(_)) => Err(envelope::ambiguous_artifact(path, change)),
     }
@@ -621,6 +623,19 @@ mod tests {
             assert_eq!(v["error"]["kind"], "NotAnArtifact", "{path}: {v}");
             assert!(v.get("data").is_none());
         }
+    }
+
+    #[test]
+    fn read_artifact_reads_an_other_file_but_not_a_dotfile() {
+        let (dir, ws) = workspace();
+        let change = plan(&ws);
+        let spec = format!("plan/specs/{change}");
+        put(&dir, &format!("{spec}/make-tile.py"), b"print(1)\n");
+        put(&dir, &format!("{spec}/.scratch"), b"no");
+        let v = read_listed(&ws, &change, &format!("{spec}/make-tile.py"));
+        assert_eq!(v["data"], "print(1)\n", "{v}");
+        let v = read_listed(&ws, &change, &format!("{spec}/.scratch"));
+        assert_eq!(v["error"]["kind"], "NotAnArtifact", "{v}");
     }
 
     #[test]

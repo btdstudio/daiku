@@ -4,8 +4,10 @@
 //! lives here and not in a client. [`Workspace::artifacts`] lists the files a
 //! change has, one phase at a time; [`Workspace::read_text`] reads one workspace
 //! file and refuses anything outside the root or through a symlink. Neither
-//! writes, and the mapping never reads a file's contents.
+//! writes, and the mapping never reads a file's contents. Files in a change's own
+//! folders that no phase lists come back as its other files (N-0039).
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -14,7 +16,7 @@ use serde::Serialize;
 use crate::state::store::at;
 use crate::state::{BUILD_LOOP, Change, Store};
 use crate::text::Text;
-use crate::{Error, Outcome, Workspace, gofmt, write};
+use crate::{Error, Outcome, Warning, Workspace, gofmt, write};
 
 /// One existing file a change produced, and the phase it belongs to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -34,7 +36,15 @@ pub struct ArtifactList {
     pub phases: Vec<String>,
     /// Within a phase, paths are sorted bytewise.
     pub artifacts: Vec<Artifact>,
+    /// Files in the change's own folders that no phase lists, sorted bytewise.
+    /// Dot-entries and symlinks are skipped; at most 1000.
+    pub other: Vec<String>,
 }
+
+/// The most other files one change lists.
+const OTHER_CAP: usize = 1000;
+/// The most directory entries read for one change, skipped ones included.
+const ENTRY_BUDGET: usize = 10_000;
 
 /// Where a phase's files are.
 enum Pattern {
@@ -139,6 +149,91 @@ fn gather(root: &Path, c: &Change, p: &Pattern) -> Vec<String> {
     }
 }
 
+/// The folders whose files can be other files: a build's change folder, or a
+/// plan's research, explore and specs folders.
+fn other_roots(c: &Change, build_dir: Option<&str>) -> Vec<String> {
+    match build_dir {
+        Some(d) => vec![d.to_string()],
+        None => ["plan/01_research", "plan/02_explore", "plan/specs"]
+            .iter()
+            .map(|r| format!("{r}/{}", c.name))
+            .collect(),
+    }
+}
+
+/// A bounded, deterministic walk for files no phase claims.
+struct Walk {
+    cap: usize,
+    budget: usize,
+    found: Vec<String>,
+    stopped: bool,
+}
+
+impl Walk {
+    fn new(cap: usize, budget: usize) -> Self {
+        Walk {
+            cap,
+            budget,
+            found: Vec::new(),
+            stopped: false,
+        }
+    }
+
+    /// Walks `rel` (under `root`) depth-first, names sorted bytewise. Symlinks,
+    /// dot-entries and non-UTF-8 names are skipped, and never followed.
+    fn dir(&mut self, root: &Path, rel: &str, claimed: &HashSet<&str>) {
+        if write::through_symlink(root, rel).is_some() {
+            return;
+        }
+        let Ok(entries) = std::fs::read_dir(at(root, rel)) else {
+            return;
+        };
+        let mut names = Vec::new();
+        for e in entries.flatten() {
+            if self.budget == 0 {
+                self.stopped = true;
+                break;
+            }
+            self.budget -= 1;
+            if let Ok(n) = e.file_name().into_string()
+                && !n.starts_with('.')
+            {
+                names.push(n);
+            }
+        }
+        names.sort();
+        for n in names {
+            if self.stopped {
+                return;
+            }
+            let child = format!("{rel}/{n}");
+            let Ok(meta) = std::fs::symlink_metadata(at(root, &child)) else {
+                continue;
+            };
+            let kind = meta.file_type();
+            if kind.is_dir() {
+                self.dir(root, &child, claimed);
+            } else if kind.is_file()
+                && let Some(path) = confine(root, &child)
+                && !claimed.contains(path.as_str())
+            {
+                if self.found.len() >= self.cap {
+                    self.stopped = true;
+                    return;
+                }
+                self.found.push(path);
+            }
+        }
+    }
+}
+
+/// The warning for a walk that stopped early with `n` files listed.
+fn cap_warning(change: &str, n: usize) -> Warning {
+    Warning {
+        message: format!("{change}: too many files to list; showing the first {n} other files"),
+    }
+}
+
 impl Workspace {
     /// A change's existing files by phase. An unknown change is `UnknownChange`;
     /// a phase with no files contributes nothing. It reads no file's contents and
@@ -146,10 +241,14 @@ impl Workspace {
     pub fn artifacts(&self, change: &str) -> Result<Outcome<ArtifactList>, Error> {
         let store = Store::reader(self.root(), self.env());
         let c = store.find(change)?;
-        let map = if c.loop_ == BUILD_LOOP {
-            build_map(&store.rel_dir(&c)?)
+        let build_dir = if c.loop_ == BUILD_LOOP {
+            Some(store.rel_dir(&c)?)
         } else {
-            plan_map(&c.name)
+            None
+        };
+        let map = match &build_dir {
+            Some(d) => build_map(d),
+            None => plan_map(&c.name),
         };
         let mut artifacts = Vec::new();
         for phase in c.machine().names() {
@@ -169,13 +268,26 @@ impl Workspace {
             }));
         }
         let phases = c.machine().names().map(str::to_string).collect();
+        let claimed: HashSet<&str> = artifacts.iter().map(|a| a.path.as_str()).collect();
+        let mut walk = Walk::new(OTHER_CAP, ENTRY_BUDGET);
+        for root in other_roots(&c, build_dir.as_deref()) {
+            walk.dir(self.root(), &root, &claimed);
+        }
+        let stopped = walk.stopped;
+        let mut other = walk.found;
+        other.sort();
+        let mut warnings = store.take_warnings();
+        if stopped {
+            warnings.push(cap_warning(&c.name, other.len()));
+        }
         Ok(Outcome {
             value: ArtifactList {
                 change: c,
                 phases,
                 artifacts,
+                other,
             },
-            warnings: store.take_warnings(),
+            warnings,
         })
     }
 
@@ -269,8 +381,18 @@ mod tests {
         t.write("plan/specs/1-x/tickets/S-0001.md", "t");
         t.write("plan/specs/1-x/tickets/S-0002.md", "t");
         t.write("plan/specs/1-x/tickets/nested/S-0009.md", "t");
+        t.write("plan/specs/1-x/README.md", "r");
+        t.write("plan/04_architecture/adr/0001-x.md", "adr");
         let w = ws(&t);
         let list = w.artifacts("1-x").unwrap().value;
+        assert_eq!(
+            list.other,
+            [
+                "plan/01_research/1-x/notes.txt",
+                "plan/specs/1-x/README.md",
+                "plan/specs/1-x/tickets/nested/S-0009.md",
+            ]
+        );
         assert_eq!(
             list.phases,
             [
@@ -339,6 +461,7 @@ mod tests {
         let w = ws(&t);
         let list = w.artifacts("S-0001").unwrap().value;
         assert!(list.artifacts.is_empty());
+        assert!(list.other.is_empty());
         assert_eq!(list.phases.len(), 9);
         // A plan folder found on disk and not recorded has no sources.
         std::fs::create_dir_all(t.p("plan/specs/7-found")).unwrap();
@@ -371,9 +494,16 @@ mod tests {
             for f in ["test-results.md", "code-review.md", "security-review.md"] {
                 t.write(&format!("{d}/{f}"), "x");
             }
-            // Files implement and ship might own are not listed.
-            t.write(&format!("{d}/notes.md"), "x");
+            // Files no phase lists are other files, subfolders included.
+            for f in ["notes.md", "make-tile.py", "icon-preview.png", "sub/x.txt"] {
+                t.write(&format!("{d}/{f}"), "x");
+            }
             let list = w.artifacts("S-0001").unwrap().value;
+            let want: Vec<String> = ["icon-preview.png", "make-tile.py", "notes.md", "sub/x.txt"]
+                .iter()
+                .map(|f| format!("{d}/{f}"))
+                .collect();
+            assert_eq!(list.other, want);
             let phases: Vec<_> = list.artifacts.iter().map(|a| a.phase.as_str()).collect();
             assert_eq!(
                 phases,
@@ -428,6 +558,58 @@ mod tests {
         assert_eq!(
             listed(&ws(&t), "1-x"),
             pairs(&[("architecture", "plan/specs/1-x/architecture.md")])
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn other_skips_dot_entries_and_symlinks() {
+        use std::os::unix::fs::symlink;
+        let t = Temp::new();
+        seed(&t, "1-x", PLAN_LOOP, &[], &[]);
+        let elsewhere = Temp::new();
+        elsewhere.write("secret.txt", "s");
+        t.write("plan/specs/1-x/README.md", "r");
+        t.write("plan/specs/1-x/.DS_Store", "d");
+        t.write("plan/specs/1-x/.hidden/x.md", "h");
+        t.write("real.txt", "x");
+        symlink(t.p("real.txt"), t.p("plan/specs/1-x/alias.txt")).unwrap();
+        symlink(elsewhere.path(), t.p("plan/specs/1-x/linked")).unwrap();
+        symlink(elsewhere.path(), t.p("plan/01_research")).unwrap();
+        let list = ws(&t).artifacts("1-x").unwrap().value;
+        assert_eq!(list.other, ["plan/specs/1-x/README.md"]);
+    }
+
+    #[test]
+    fn walk_stops_at_the_cap_and_the_budget() {
+        let t = Temp::new();
+        for i in 0..5 {
+            t.write(&format!("d/f{i}.txt"), "x");
+        }
+        let claimed = HashSet::from(["d/f0.txt"]);
+        let mut w = Walk::new(10, 10);
+        w.dir(t.path(), "d", &claimed);
+        assert!(!w.stopped);
+        assert_eq!(w.found.len(), 4);
+        let mut w = Walk::new(2, 10);
+        w.dir(t.path(), "d", &claimed);
+        assert!(w.stopped);
+        assert_eq!(w.found, ["d/f1.txt", "d/f2.txt"]);
+        // A folder of dotfiles spends the entry budget and lists nothing.
+        for i in 0..5 {
+            t.write(&format!("dots/.f{i}"), "x");
+        }
+        let mut w = Walk::new(10, 3);
+        w.dir(t.path(), "dots", &HashSet::new());
+        assert!(w.stopped);
+        assert!(w.found.is_empty());
+    }
+
+    #[test]
+    fn cap_warning_text_is_exact() {
+        assert_eq!(
+            cap_warning("N-0037", 1000).message,
+            "N-0037: too many files to list; showing the first 1000 other files"
         );
     }
 

@@ -9,4 +9,5 @@ requirements  build/api/changes/S-0002/requirements.md
 design  build/api/changes/S-0002/design.md
 tasks  build/api/changes/S-0002/tasks.json
 test  build/api/changes/S-0002/test-results.md
+other  build/api/changes/S-0002/make-tile.py
 '''

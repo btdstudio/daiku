@@ -24,6 +24,7 @@ const artifacts: ArtifactList = {
     { phase: "intake", path: "plan/00_intake/4.md" },
     { phase: "spec", path: "plan/specs/4-plan/spec.md" },
   ],
+  other: [],
 };
 
 function serve(items: NextItem[]) {

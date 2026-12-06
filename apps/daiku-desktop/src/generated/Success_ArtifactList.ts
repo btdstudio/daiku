@@ -22,6 +22,10 @@ export interface ArtifactList {
   artifacts: Artifact[];
   change: Change;
   /**
+   * Files in the change's own folders that no phase lists, sorted bytewise. Dot-entries and symlinks are skipped; at most 1000.
+   */
+  other: string[];
+  /**
    * The machine's phase names in order (plan: eight, build: nine).
    */
   phases: string[];

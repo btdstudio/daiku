@@ -16,6 +16,7 @@ const artifacts = (): ArtifactList => ({
   change: plan("1-a", { phase: "intake" }),
   phases: PLAN_PHASES,
   artifacts: [{ phase: "intake", path: "plan/00_intake/1.md" }],
+  other: [],
 });
 
 function serve(read: unknown) {

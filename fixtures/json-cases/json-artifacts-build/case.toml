@@ -60,6 +60,9 @@ stdout = '''
         "phase": "test",
         "path": "build/api/changes/S-0002/test-results.md"
       }
+    ],
+    "other": [
+      "build/api/changes/S-0002/make-tile.py"
     ]
   },
   "warnings": []

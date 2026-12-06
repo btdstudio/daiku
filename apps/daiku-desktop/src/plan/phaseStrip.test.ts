@@ -12,6 +12,7 @@ function list(over: Parameters<typeof plan>[1] = {}): ArtifactList {
       { phase: "spec", path: "plan/specs/4-plan/functional-spec.md" },
       { phase: "spec", path: "plan/specs/4-plan/other.md" },
     ],
+    other: [],
   };
 }
 

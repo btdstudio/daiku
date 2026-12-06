@@ -6,6 +6,7 @@
   "required": [
     "artifacts",
     "change",
+    "other",
     "phases"
   ],
   "properties": {
@@ -18,6 +19,13 @@
     },
     "change": {
       "$ref": "#/definitions/Change"
+    },
+    "other": {
+      "description": "Files in the change's own folders that no phase lists, sorted bytewise. Dot-entries and symlinks are skipped; at most 1000.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "phases": {
       "description": "The machine's phase names in order (plan: eight, build: nine).",
