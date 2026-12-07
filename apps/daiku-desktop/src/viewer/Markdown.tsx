@@ -3,8 +3,16 @@ import type { ComponentProps } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
+import { Diagram } from "./diagram/Diagram";
+import { remarkMermaid } from "./diagram/remarkMermaid";
 
-const REMARK_PLUGINS = [remarkGfm, remarkFrontmatter];
+const REMARK_PLUGINS = [remarkGfm, remarkFrontmatter, remarkMermaid];
+
+type HastNode = { type: string; value?: string; children?: HastNode[]; properties?: Record<string, unknown> };
+
+function textOf(node: HastNode): string {
+  return node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("");
+}
 
 /** Only `https:` and in-page `#` URLs survive; anything else becomes "". */
 export function allowUrl(url: string): string {
@@ -39,11 +47,18 @@ const components: Components = {
   a: Link,
   // An image renders as its alt text and loads nothing.
   img: ({ alt }) => <span>{alt}</span>,
-  pre: ({ children }) => (
-    <pre className="my-3 overflow-x-auto rounded-md bg-surface-raised p-3 text-list text-ink [&>code]:bg-transparent [&>code]:p-0">
-      {children}
-    </pre>
-  ),
+  pre: ({ children, node }) => {
+    const code = (node?.children as HastNode[] | undefined)?.find((c) => c.type === "element");
+    const index = code?.properties?.["data-mermaid"];
+    if (code && index !== undefined) {
+      return <Diagram source={textOf(code).replace(/\n$/, "")} index={Number(index)} />;
+    }
+    return (
+      <pre className="my-3 overflow-x-auto rounded-md bg-surface-raised p-3 text-list text-ink [&>code]:bg-transparent [&>code]:p-0">
+        {children}
+      </pre>
+    );
+  },
   code: ({ children, className }) => (
     <code className={`rounded-sm bg-surface-raised px-1 font-mono text-list ${className ?? ""}`}>
       {children}
