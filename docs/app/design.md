@@ -39,6 +39,9 @@ The app is built with **Tauri 2** and a **React + TypeScript** frontend
   style, and there is no runtime CSS-in-JS. HeroUI is out because its resizable panes
   and segmented control are paid. Ant Design is out because of its strong dashboard
   look and styles generated at runtime.
+- **Diagrams.** Mermaid draws the fenced `mermaid` blocks in markdown. It is imported
+  on first use, so it stays out of the main bundle (ADR-0016). A diagram opens larger
+  in a dialog (`src/components/ui/dialog.tsx`, over `radix-ui`).
 - **Packaging.** Phase one ships as a local, unsigned macOS build: `npm run tauri build
   -- --bundles app` in `apps/daiku-desktop/` makes `daiku.app`. The minimum is macOS 13.3, which
   Tailwind v4 needs. There is no signing, notarization, `.dmg`, updater or release.
@@ -69,6 +72,7 @@ apps/daiku-desktop/      the React + TypeScript frontend (Vite)
   src/build/             the Build list
   src/plan/              the Plan list, the phase strip, ideas and ADRs
   src/viewer/            markdown and tickets
+  src/viewer/diagram/    Mermaid diagrams: render, theme mapping, the Diagram component
   src/board/             the two boards
   src/data/              queries and live invalidation
   src/theme/             design tokens
@@ -976,6 +980,13 @@ impl Workspace {
   `rehype-raw` stays off). Neither may be loosened. It also sets `base-uri` and
   `form-action` to `'none'`, since neither falls back to `default-src`, and narrows
   `object-src` from `default-src`'s `'self'` to `'none'`.
+- **Diagram text becomes an inert image (ADR-0016).** Mermaid runs strict, with
+  `htmlLabels` off and locked against a `%%{init}%%` directive. To measure text it
+  draws the diagram once in a temporary node in the page, which it removes; there
+  the CSP (no inline script or handlers, no remote loads) and its strict sanitizing
+  cover it. The viewer then shows the SVG only as a `data:` image in `<img>`, where
+  no script runs, no link works and nothing loads. `skipHtml` and `rehype-raw` are
+  unchanged, and so is the CSP, which this now relies on.
 - **Four tests guard the CSP,** in `src/csp.test.ts`:
   - "is unchanged (no font-src, no data: for fonts)" pins the exact string.
   - "allows no inline, eval or outside script" fails if a script policy (`script-src`,
