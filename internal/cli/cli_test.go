@@ -233,7 +233,7 @@ func TestIntakeFloorCountsClosedChanges(t *testing.T) {
 // intake, so no file is left that no change records.
 func TestChangeNewRemovesIntakeWhenSeedFails(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("S-0034: chmod can't make a file unreadable on Windows")
+		t.Skip("Windows ignores a folder's read-only attribute, so chmod can't make Seed fail")
 	}
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
