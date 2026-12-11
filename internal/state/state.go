@@ -24,6 +24,7 @@ package state
 import (
 	"io"
 	"path/filepath"
+	"sort"
 	"time"
 
 	core "github.com/btdstudio/daiku/internal/core/state"
@@ -323,3 +324,25 @@ func CheckStateFiles(root string) error {
 
 // AppendLog appends one timestamped line to LOG.md.
 func AppendLog(root, line string) error { return store.Log(root, line) }
+
+// PlanPhases is the plan loop's phase names, in order.
+func PlanPhases() []string {
+	names := make([]string, 0, len(PlanMachine.Phases))
+	for _, p := range PlanMachine.Phases {
+		names = append(names, p.Name)
+	}
+	return names
+}
+
+// ClosedBuilds is the names of closed build-loop changes, sorted. It is empty,
+// never nil, when there are none.
+func ClosedBuilds(changes map[string]*State) []string {
+	names := []string{}
+	for name, c := range changes {
+		if c.IsClosed() && c.Loop == BuildLoop {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}

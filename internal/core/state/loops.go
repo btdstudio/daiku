@@ -43,7 +43,7 @@ func buildFolder(c Change) (string, error) {
 		return "", fmt.Errorf("build change %q has no repo", c.Name)
 	}
 	repo := c.Repos[0]
-	if !repos.NameRe.MatchString(repo) {
+	if repos.InvalidNameReason(repo) != "" {
 		return "", fmt.Errorf("build change %q has an invalid repo name %q", c.Name, repo)
 	}
 	return path.Join("build", repo, "changes", c.Name), nil

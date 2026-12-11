@@ -403,3 +403,20 @@ func TestSaveRefusesSymlinks(t *testing.T) {
 		}
 	}
 }
+
+// R5, AC6: Rust's repo-name rule, including the Windows-only refusals.
+func TestInvalidNameReason(t *testing.T) {
+	const pattern = "use lowercase letters, digits, '.', '_' and '-'"
+	const dot = "a trailing '.' is not allowed on Windows"
+	const device = "reserved device names are not allowed on Windows"
+	for name, want := range map[string]string{
+		"../outside": pattern, "Web": pattern, "": pattern, "a/b": pattern,
+		"a.": dot, "a..": dot,
+		"con": device, "nul.git": device, "com1": device, "lpt9": device, "aux.x.y": device,
+		"console": "", "nulls": "", "com10": "", "a.b": "", "a-": "", "api": "", "my.repo": "",
+	} {
+		if got := InvalidNameReason(name); got != want {
+			t.Errorf("InvalidNameReason(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
