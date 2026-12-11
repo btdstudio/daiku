@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -117,9 +116,6 @@ func TestNextIDRefusesBadState(t *testing.T) {
 }
 
 func TestNextIDRefusesUnreadableSpecs(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("S-0034: chmod can't make a file unreadable on Windows")
-	}
 	root, s := t.TempDir(), store()
 	if err := os.WriteFile(specsPath(root), nil, 0o644); err != nil {
 		t.Fatal(err)
