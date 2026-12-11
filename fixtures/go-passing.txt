@@ -1,6 +1,6 @@
 # Cases the Go daiku (apps/daiku) must pass in CI on macOS, Linux and Windows.
 # Later tickets add theirs. A case that passes on only some OSes stays out.
-# Regenerate (bash): d=$(mktemp -d); CGO_ENABLED=0 go build -o "$d/daiku" ./apps/daiku
+# Regenerate (bash): d=$(mktemp -d); CGO_ENABLED=0 go build -buildvcs=false -o "$d/daiku" ./apps/daiku
 # CGO_ENABLED=0 go build -o "$d/daiku-fixtures" ./apps/daiku-fixtures
 # "$d/daiku-fixtures" check --bin "$d/daiku" --cases fixtures/cases | awk '$1 == "ok" {print $2}'
 adr-help-flag
