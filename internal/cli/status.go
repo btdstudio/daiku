@@ -10,6 +10,7 @@ import (
 	"github.com/btdstudio/daiku/internal/core/repos"
 	"github.com/btdstudio/daiku/internal/settings"
 	"github.com/btdstudio/daiku/internal/state"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // runStatus prints the active change's block and the board of every open change
@@ -101,7 +102,7 @@ func codePaths(root string, names []string) string {
 		path := "(not set)"
 		if err == nil {
 			if p, perr := reg.Resolve(n); perr == nil {
-				path = p
+				path = text.Display(p, text.Field)
 			}
 		}
 		parts = append(parts, n+"="+path)

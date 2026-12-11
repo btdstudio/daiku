@@ -241,3 +241,42 @@ func TestBuildChangeCommitsUnderGit(t *testing.T) {
 		t.Errorf("uncommitted after the transitions:\n%s", st)
 	}
 }
+
+// R6, AC7: a recorded build whose repo breaks the name rule is refused where its
+// folder is resolved. The folder is never created.
+func TestRecordedBuildWithInvalidRepoIsRefused(t *testing.T) {
+	for _, bad := range []string{"con", "a.", "nul.git", "../x"} {
+		root, s := t.TempDir(), daikuStore()
+		if _, err := s.Seed(root, "S-0002", BuildLoopName, SeedOptions{Repos: []string{"api"}}); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(s.StatePath(root))
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited := strings.Replace(string(raw), `"api"`, `"`+bad+`"`, 1)
+		if edited == string(raw) {
+			t.Fatalf("no repo in STATE.json:\n%s", raw)
+		}
+		if err := os.WriteFile(s.StatePath(root), []byte(edited), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		changes, err := s.ReadChanges(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.ChangeDir(root, *changes["S-0002"])
+		want := `build change "S-0002" has an invalid repo name "` + bad + `"`
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("repo %q: err = %v, want %q", bad, err, want)
+		}
+		if _, err := s.Advance(root, "ticket", Approved, ""); err == nil {
+			t.Errorf("repo %q: Advance succeeded", bad)
+		}
+		if bad != "../x" {
+			if _, err := os.Stat(filepath.Join(root, "build", bad)); !os.IsNotExist(err) {
+				t.Errorf("repo %q: folder created", bad)
+			}
+		}
+	}
+}

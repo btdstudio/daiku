@@ -777,3 +777,30 @@ func TestFoldReasonTwiceEqualsOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanPhases(t *testing.T) {
+	want := []string{"intake", "research", "explore", "synthesis", "spec", "architecture", "breakdown", "publish"}
+	if got := PlanPhases(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("PlanPhases = %v", got)
+	}
+}
+
+func TestClosedBuilds(t *testing.T) {
+	if got := ClosedBuilds(nil); got == nil || len(got) != 0 {
+		t.Fatalf("ClosedBuilds(nil) = %#v, want empty non-nil", got)
+	}
+	changes := map[string]*State{
+		"S-0002": {Loop: BuildLoop, Status: "closed"},
+		"S-0001": {Loop: BuildLoop, Status: "closed"},
+		"S-0003": {Loop: BuildLoop, Status: "draft"},
+		"1-plan": {Loop: PlanLoop, Status: "closed"},
+	}
+	if got, want := ClosedBuilds(changes), []string{"S-0001", "S-0002"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("ClosedBuilds = %v, want %v", got, want)
+	}
+	delete(changes, "S-0001")
+	delete(changes, "S-0002")
+	if got := ClosedBuilds(changes); got == nil || len(got) != 0 {
+		t.Fatalf("no closed builds = %#v", got)
+	}
+}

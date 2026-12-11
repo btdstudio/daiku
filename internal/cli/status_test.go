@@ -276,3 +276,26 @@ func TestStatusViewsWriteNothing(t *testing.T) {
 		}
 	}
 }
+
+// R4, AC5: a registered path with a line break prints escaped on the code line.
+func TestStatusEscapesCodePath(t *testing.T) {
+	root := buildRoot(t)
+	seedBuild(t, root, "S-0036", "api")
+	reg, err := repos.Load(root, "daiku")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.SetPath("api", filepath.Join(t.TempDir(), "a\nb")); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	_, out := captureStdout(t, func() int { return runStatus(root, nil) })
+	if !strings.Contains(out, `code:     api=`) || !strings.Contains(out, `a\nb`+"\n") {
+		t.Fatalf("status:\n%s", out)
+	}
+	if strings.Contains(out, "a\nb") {
+		t.Fatalf("raw newline in status:\n%s", out)
+	}
+}

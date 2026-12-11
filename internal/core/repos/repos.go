@@ -116,6 +116,29 @@ func (r Registry) Names() []string {
 // single folder name: no separators, and it can't be "." or "..".
 var NameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
+var reservedDeviceNames = map[string]bool{
+	"con": true, "prn": true, "aux": true, "nul": true,
+	"com1": true, "com2": true, "com3": true, "com4": true, "com5": true,
+	"com6": true, "com7": true, "com8": true, "com9": true,
+	"lpt1": true, "lpt2": true, "lpt3": true, "lpt4": true, "lpt5": true,
+	"lpt6": true, "lpt7": true, "lpt8": true, "lpt9": true,
+}
+
+// InvalidNameReason says why name can't be a repo name, or "" when it can.
+func InvalidNameReason(name string) string {
+	if !NameRe.MatchString(name) {
+		return "use lowercase letters, digits, '.', '_' and '-'"
+	}
+	if strings.HasSuffix(name, ".") {
+		return "a trailing '.' is not allowed on Windows"
+	}
+	base, _, _ := strings.Cut(name, ".")
+	if reservedDeviceNames[strings.ToLower(base)] {
+		return "reserved device names are not allowed on Windows"
+	}
+	return ""
+}
+
 // checkRemote refuses remotes that shouldn't be committed or handed to git. The
 // registry comes from a shared repo, so a remote can reach `git clone` on another
 // person's machine.
