@@ -58,9 +58,9 @@ func TestMerge(t *testing.T) {
 			"# P\n\n## A\n\na body\n\n## B\n\nb body\n\n## Tech stack & standards\n\nx\n\n## C\n\nc body\n\n## Team notes\n\nn\n",
 		},
 		{
-			"a deleted user-owned section isn't put back",
+			"a missing user-owned section is put back with the scaffold's text (N-0010)",
 			"# P\n\n## A\n\nold a\n\n## B\n\nold b\n\n## C\n\nold c\n",
-			"# P\n\n## A\n\na body\n\n## B\n\nb body\n\n## C\n\nc body\n",
+			"# P\n\n## A\n\na body\n\n## B\n\nb body\n\n## Tech stack & standards\n\n- <FILL IN>\n\n## C\n\nc body\n",
 		},
 		{
 			"no final newline is kept",
@@ -185,6 +185,29 @@ func TestMergeAgentsRealScaffold(t *testing.T) {
 	}
 	if again, _ := Merge(got, real); again != got {
 		t.Error("the merge of the real scaffold isn't idempotent")
+	}
+}
+
+// A person's own Model routing mapping survives a merge byte for byte.
+func TestMergeKeepsModelRouting(t *testing.T) {
+	real := scaffoldAgents(t)
+	mine := "## Model routing\n\n| Tier | Use for | Model |\n|---|---|---|\n| `deep` | judgment | `my-big-model` |\n| `standard` | work | `my-mid-model` |\n| `fast` | mechanical | `my-small-model` |\n"
+	doc := parseAgents(real)
+	var user []string
+	user = append(user, strings.Join(doc.preamble, "\n")+"\n")
+	for _, sec := range doc.sections {
+		text := strings.Join(sec.body, "\n") + "\n\n"
+		if sec.heading == "Model routing" {
+			text = mine + "\n"
+		}
+		user = append(user, text)
+	}
+	got, reason := Merge(strings.Join(user, ""), real)
+	if reason != "" {
+		t.Fatal(reason)
+	}
+	if !strings.Contains(got, mine) {
+		t.Errorf("Model routing was overwritten:\n%s", got)
 	}
 }
 

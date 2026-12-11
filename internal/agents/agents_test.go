@@ -47,7 +47,6 @@ func TestRootOnlyNamesEveryWayIn(t *testing.T) {
 // R4: with the plan room, every Plan section follows the root's, and no heading
 // repeats across fragments.
 func TestAssembleWithPlan(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
 	root, err := Assemble()
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +69,7 @@ func TestAssembleWithPlan(t *testing.T) {
 			plan = append(plan, h)
 		}
 	}
-	want := []string{"Plan loop", "Plan commands", "Plan routing", "Plan naming", "Plan directory map", "Plan handoff"}
+	want := []string{"Plan loop", "Plan routing", "Plan naming", "Plan directory map", "Plan handoff"}
 	if strings.Join(plan, ",") != strings.Join(want, ",") {
 		t.Errorf("plan sections = %v, want %v", plan, want)
 	}
@@ -98,7 +97,7 @@ func TestAssembleWithPlan(t *testing.T) {
 			build = append(build, h)
 		}
 	}
-	if want := []string{"Build loop", "Build commands", "Build routing", "Build naming", "Build directory map"}; strings.Join(build, ",") != strings.Join(want, ",") {
+	if want := []string{"Build loop", "Build routing", "Build naming", "Build directory map"}; strings.Join(build, ",") != strings.Join(want, ",") {
 		t.Errorf("build sections = %v, want %v", build, want)
 	}
 	if _, err := Assemble("ideas"); err == nil {
