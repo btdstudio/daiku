@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 func fixedNow(t time.Time) func() time.Time { return func() time.Time { return t } }
@@ -664,5 +667,113 @@ func TestMachineCheckIsWired(t *testing.T) {
 	}
 	if ps := PlanMachine.CheckArtifacts(root, "1-x", "architecture", "await-approval"); ps != nil {
 		t.Fatalf("await-approval = %v", ps)
+	}
+}
+
+func logLines(t *testing.T, root string) []string {
+	t.Helper()
+	b, err := os.ReadFile(LogPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+}
+
+func seededPlan(t *testing.T) string {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	root := t.TempDir()
+	if _, err := SeedChange(root, "1-x", false, nil); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// R1, AC2: a reason with a line break is folded to one line before it is recorded.
+func TestReasonsAreFolded(t *testing.T) {
+	root := seededPlan(t)
+	before := len(logLines(t, root))
+	st, err := AdvanceGate(root, "research", "skipped", "a\nb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.Reasons["research"]; got != "a b" {
+		t.Fatalf("recorded reason = %q", got)
+	}
+	lines := logLines(t, root)
+	if len(lines) != before+1 || !strings.HasSuffix(lines[len(lines)-1], "(a b)") {
+		t.Fatalf("log = %q", lines)
+	}
+
+	if _, err := AdvanceGate(root, "intake", "approved", ""); err != nil {
+		t.Fatal(err)
+	}
+	before = len(logLines(t, root))
+	if _, err := Reopen(root, "intake", "a\r\nb"); err != nil {
+		t.Fatal(err)
+	}
+	lines = logLines(t, root)
+	if len(lines) != before+1 || !strings.HasSuffix(lines[len(lines)-1], "(a b)") {
+		t.Fatalf("reopen log = %q", lines)
+	}
+
+	before = len(logLines(t, root))
+	if _, err := CloseChange(root, "1-x", "a\rb"); err != nil {
+		t.Fatal(err)
+	}
+	lines = logLines(t, root)
+	if len(lines) != before+1 || !strings.HasSuffix(lines[len(lines)-1], "(a b)") {
+		t.Fatalf("close log = %q", lines)
+	}
+}
+
+// R2, AC3: a reason of only line breaks counts as missing, and nothing is written.
+func TestBlankFoldedReasonIsRefused(t *testing.T) {
+	for _, blank := range []string{"\n", " \r\n "} {
+		root := seededPlan(t)
+		if _, err := AdvanceGate(root, "intake", "approved", ""); err != nil {
+			t.Fatal(err)
+		}
+		stateBefore, _ := os.ReadFile(StatePath(root))
+		logBefore, _ := os.ReadFile(LogPath(root))
+		check := func(what string, err error) {
+			t.Helper()
+			if err == nil || !strings.Contains(err.Error(), "requires a reason") {
+				t.Errorf("%s with %q: err = %v", what, blank, err)
+			}
+		}
+		_, err := AdvanceGate(root, "research", "skipped", blank)
+		check("skipped", err)
+		_, err = Reopen(root, "intake", blank)
+		check("reopen", err)
+		_, err = CloseChange(root, "1-x", blank)
+		check("close", err)
+		stateAfter, _ := os.ReadFile(StatePath(root))
+		logAfter, _ := os.ReadFile(LogPath(root))
+		if !bytes.Equal(stateBefore, stateAfter) || !bytes.Equal(logBefore, logAfter) {
+			t.Errorf("blank %q: a refusal wrote STATE.json or LOG.md", blank)
+		}
+	}
+}
+
+// An approved gate takes a blank folded reason, and its log line has no parentheses.
+func TestApprovedAcceptsBlankFoldedReason(t *testing.T) {
+	root := seededPlan(t)
+	if _, err := AdvanceGate(root, "intake", "approved", "\n"); err != nil {
+		t.Fatal(err)
+	}
+	lines := logLines(t, root)
+	if last := lines[len(lines)-1]; strings.Contains(last, "(") {
+		t.Fatalf("log line has parentheses: %q", last)
+	}
+}
+
+// runGate probes with SetGate and then advances, so folding must be idempotent.
+func TestFoldReasonTwiceEqualsOnce(t *testing.T) {
+	for _, r := range []string{"a\nb", "a\r\n\r\nb", " \n ", "plain"} {
+		once := text.FoldReason(r)
+		if twice := text.FoldReason(once); twice != once {
+			t.Errorf("fold(%q) = %q, twice = %q", r, once, twice)
+		}
 	}
 }

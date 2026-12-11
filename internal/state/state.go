@@ -32,6 +32,7 @@ import (
 	"github.com/btdstudio/daiku/internal/plan"
 	"github.com/btdstudio/daiku/internal/plan/layout"
 	"github.com/btdstudio/daiku/internal/settings"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // PlanMachine is the plan loop. Check is plan.CheckArtifacts: it's set here,
@@ -225,6 +226,7 @@ func MachineFor(loop string) core.Machine {
 
 // SetGate starts the given phase and sets its status, in the change's own loop.
 func SetGate(st *State, phase, status, reason string) error {
+	reason = text.FoldReason(reason)
 	return MachineFor(st.Loop).SetGate(st, phase, status, reason)
 }
 
@@ -269,6 +271,7 @@ func SeedBuild(root, id, repo, source string) (State, error) {
 // AdvanceGate sets a gate on the active change, logs it with any notes, and
 // commits under vcs: git.
 func AdvanceGate(root, phase, status, reason string, notes ...string) (State, error) {
+	reason = text.FoldReason(reason)
 	s, err := storeAt(root)
 	if err != nil {
 		return State{}, err
@@ -279,6 +282,7 @@ func AdvanceGate(root, phase, status, reason string, notes ...string) (State, er
 // Reopen moves the active change back to a phase, logs it and commits under
 // vcs: git.
 func Reopen(root, phase, reason string, notes ...string) (State, error) {
+	reason = text.FoldReason(reason)
 	s, err := storeAt(root)
 	if err != nil {
 		return State{}, err
@@ -288,6 +292,7 @@ func Reopen(root, phase, reason string, notes ...string) (State, error) {
 
 // CloseChange closes a change by name, logs it and commits under vcs: git.
 func CloseChange(root, name, reason string) (State, error) {
+	reason = text.FoldReason(reason)
 	s, err := storeAt(root)
 	if err != nil {
 		return State{}, err

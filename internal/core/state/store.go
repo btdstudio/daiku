@@ -17,6 +17,7 @@ import (
 	"github.com/btdstudio/daiku/internal/core/changelog"
 	"github.com/btdstudio/daiku/internal/core/settings"
 	"github.com/btdstudio/daiku/internal/core/workspace"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // Schema is the STATE.json version. daiku starts at 1 and has no migrations: a
@@ -754,7 +755,7 @@ func (s Store) Log(root, line string) error {
 	if err := workspace.CheckPath(root, s.LogPath(root)); err != nil {
 		return err
 	}
-	return changelog.Append(s.LogPath(root), s.now(), line)
+	return changelog.Append(s.LogPath(root), s.now(), text.FoldReason(line))
 }
 
 // Record logs lines and, when Commit is on and VCS is not none, commits them with
@@ -772,7 +773,7 @@ func (s Store) Record(root string, lines []string, paths ...string) error {
 	if !s.commits() {
 		return nil
 	}
-	return s.commit(root, s.tool()+": "+lines[0], append([]string{"STATE.json", "LOG.md"}, paths...))
+	return s.commit(root, s.tool()+": "+text.FoldReason(lines[0]), append([]string{"STATE.json", "LOG.md"}, paths...))
 }
 
 // commit commits exactly paths. Anything else already staged stays staged and out
