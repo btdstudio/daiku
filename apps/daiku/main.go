@@ -19,16 +19,17 @@ func main() {
 }
 
 func run(args []string) int {
-	if code, ok := cli.Help(args, os.Stdout); ok {
+	defer cli.Flush()
+	if code, ok := cli.Help(args, cli.Stdout); ok {
 		return code
 	}
 	if len(args) == 0 {
-		cli.PrintUsage(os.Stderr)
+		cli.PrintUsage(cli.Stderr)
 		return 1
 	}
 	switch args[0] {
 	case "version", "--version", "-v":
-		fmt.Printf("daiku %s\n", version.String())
+		fmt.Fprintf(cli.Stdout, "daiku %s\n", version.String())
 		return 0
 	case "init":
 		return runInit(args[1:])
@@ -52,7 +53,7 @@ func runInit(args []string) int {
 		case a == "--force":
 			force = true
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "daiku init: unknown flag %s\n", a)
+			fmt.Fprintf(cli.Stderr, "daiku init: unknown flag %s\n", a)
 			return 1
 		default:
 			dir = a
@@ -60,47 +61,47 @@ func runInit(args []string) int {
 	}
 	vcs, err := settings.InitVCS(noGit)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(cli.Stderr, err)
 		return 1
 	}
 	rep, err := icm.Scaffold(dir, icm.Options{NoGit: noGit, Force: force}, vcs)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(cli.Stderr, err)
 		return 1
 	}
 	for _, rel := range rep.Written {
-		fmt.Println("wrote", rel)
+		fmt.Fprintln(cli.Stdout, "wrote", rel)
 	}
 	for rel, reason := range rep.NotMerged {
-		fmt.Printf("skipped (edited) %s: can't merge: %s\n", rel, reason)
+		fmt.Fprintf(cli.Stdout, "skipped (edited) %s: can't merge: %s\n", rel, reason)
 	}
 	if rep.GitInit {
-		fmt.Println("git init")
+		fmt.Fprintln(cli.Stdout, "git init")
 	}
-	fmt.Printf("scaffolded daiku workspace in %s\n", dir)
+	fmt.Fprintf(cli.Stdout, "scaffolded daiku workspace in %s\n", dir)
 	return 0
 }
 
 func runUpdate() int {
 	rep, err := icm.Update(".")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(cli.Stderr, err)
 		return 1
 	}
 	for _, rel := range rep.Updated {
-		fmt.Println("updated", rel)
+		fmt.Fprintln(cli.Stdout, "updated", rel)
 	}
 	for _, rel := range rep.Merged {
-		fmt.Printf("merged %s (daiku's ## sections updated; your sections and the text under the title kept)\n", rel)
+		fmt.Fprintf(cli.Stdout, "merged %s (daiku's ## sections updated; your sections and the text under the title kept)\n", rel)
 	}
 	for _, rel := range rep.Skipped {
 		if reason, ok := rep.NotMerged[rel]; ok {
-			fmt.Printf("skipped (edited) %s: can't merge: %s\n", rel, reason)
+			fmt.Fprintf(cli.Stdout, "skipped (edited) %s: can't merge: %s\n", rel, reason)
 			continue
 		}
-		fmt.Println("skipped (edited)", rel)
+		fmt.Fprintln(cli.Stdout, "skipped (edited)", rel)
 	}
-	fmt.Printf("update complete (%d updated, %d skipped, %d unchanged, %d merged)\n",
+	fmt.Fprintf(cli.Stdout, "update complete (%d updated, %d skipped, %d unchanged, %d merged)\n",
 		len(rep.Updated), len(rep.Skipped), len(rep.Unchanged), len(rep.Merged))
 	return 0
 }
@@ -108,11 +109,11 @@ func runUpdate() int {
 func runCheck() int {
 	problems := icm.Check()
 	for _, p := range problems {
-		fmt.Fprintln(os.Stderr, p)
+		fmt.Fprintln(cli.Stderr, p)
 	}
 	if len(problems) > 0 {
 		return 1
 	}
-	fmt.Println("scaffold is clean")
+	fmt.Fprintln(cli.Stdout, "scaffold is clean")
 	return 0
 }
