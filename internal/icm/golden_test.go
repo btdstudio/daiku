@@ -3,6 +3,7 @@ package icm
 import (
 	"encoding/json"
 	"flag"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,16 +61,9 @@ func TestGoldenManifest(t *testing.T) {
 		}
 		return
 	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatalf("read golden: %v (run `go test ./internal/icm -run GoldenManifest -update`; it writes %s)", err, goldenPath)
-	}
-	got, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got = append(got, '\n')
-	if string(got) != string(want) {
+	// Compare decoded maps, not bytes: git may check the golden file out with
+	// CRLF on Windows.
+	if !maps.Equal(m.Files, goldenFiles(t)) {
 		t.Fatalf("golden mismatch; run `go test ./internal/icm -run GoldenManifest -update` to rewrite %s", goldenPath)
 	}
 }
