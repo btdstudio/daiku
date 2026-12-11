@@ -2,7 +2,10 @@
 
 The daiku CLI, in Rust. It replaced the Go CLI at `v0.3.0`; the Go code is in this repo's
 history, tagged `v0.2.0`. The Rust CLI is now its own reference: nothing checks it
-against Go, and its behaviour may differ from Go's. Read this before changing code.
+against Go, and its behaviour may differ from Go's. Plan 7 ports it back to Go
+(`apps/daiku`, `internal/`): until the switchover, Rust ships, and CI checks the Go
+CLI against the fixture cases in `fixtures/go-passing.txt`. Read this before changing
+code.
 
 ## Layout
 
