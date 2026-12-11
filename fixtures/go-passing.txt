@@ -79,6 +79,8 @@ change-new-second
 change-new-unknown-flag
 change-new-unknown-repo-name
 change-new-unquoted-title
+check
+check-extra-argument
 check-help-flag
 commit-corrupt-state
 commit-staged
@@ -207,6 +209,13 @@ idea-show-missing-id
 idea-show-non-utf8
 idea-show-outside-workspace
 idea-show-unknown
+init-dir-argument
+init-existing
+init-force
+init-fresh
+init-git
+init-through-symlink
+init-two-dirs
 init-unknown-flag
 overview
 overview-check-and-stdout
@@ -404,6 +413,10 @@ tickets-unfreeze-outside-workspace
 tickets-unfreeze-through-symlink
 tickets-unfreeze-unknown
 update-corrupt-manifest
+update-edited-file
+update-extra-argument
+update-keeps-non-utf8-agents
 update-outside-workspace
 update-through-symlink
+update-unchanged
 version-help-flag
