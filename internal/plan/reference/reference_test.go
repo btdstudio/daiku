@@ -151,3 +151,12 @@ func TestCheckOutsideAndAbsentFolder(t *testing.T) {
 		t.Errorf("an outside path was looked up on disk: %q", got)
 	}
 }
+
+// D9: Go's \s is ASCII only, so a field line indented with U+00A0 is not a field.
+func TestAFieldLineIndentedWithANonBreakingSpaceIsNotAField(t *testing.T) {
+	text := "- `a.md`\n\u00a0\u00a0- purpose: x\n"
+	got := ParseIndex(text)
+	if len(got) != 1 || len(got[0].Fields) != 0 {
+		t.Fatalf("entries = %+v", got)
+	}
+}
