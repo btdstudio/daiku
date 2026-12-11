@@ -4,6 +4,18 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.9.2
+
+The last Rust release before the Go port. It ships two changes from `main`.
+
+- **`daiku artifacts` lists a change's other files.** These are files in the
+  change's own folders that no phase lists. Each prints as an `other  <path>` line
+  after the phase lines. `--json` and `docs/json-schema/ArtifactList.json` gain
+  `other`. Dot-entries and symlinks are skipped, and the list stops at 1000 files
+  (or 10 000 entries) with a warning.
+- **`daiku-core`'s `read_text_capped` reads at most cap + 1 bytes.** A regular file
+  over the cap is refused without being read. `read_text` is unchanged.
+
 ## 0.9.1
 
 No em-dashes in the scaffold or in daiku's messages.
