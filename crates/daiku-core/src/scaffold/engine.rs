@@ -13,7 +13,8 @@ use crate::env::{Cmd, Env};
 use crate::{Error, gofmt, gojson, json, write};
 
 /// The scaffold as Go embedded it at `5aa7a78`: `root`, `plan`, `build`, `agents`.
-static SCAFFOLD: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/scaffold");
+/// Go and Rust both embed `internal/scaffold/files`.
+static SCAFFOLD: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/../../internal/scaffold/files");
 
 /// The rooms, sorted, as Go's `roomNames` gives them, with their marker files.
 pub(crate) const ROOMS: [(&str, Option<&str>); 2] = [("build", Some("01_design")), ("plan", None)];
