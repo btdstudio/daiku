@@ -1,12 +1,17 @@
 package icm
 
 import (
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/btdstudio/daiku/internal/agents"
+	"github.com/btdstudio/daiku/internal/scaffold"
 )
 
 func exists(p string) bool {
@@ -312,4 +317,79 @@ func TestEnsureBuildRefusesASymlink(t *testing.T) {
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Fatalf("wrote %d entries outside", len(entries))
 	}
+}
+
+// R6: the first use of each room writes exactly the shipped scaffold, and the
+// manifest matches Rust's golden one. On vcs: none no git files appear.
+func TestFirstUseRoomsMatchScaffold(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	setup := func(t *testing.T, vcs string) string {
+		t.Helper()
+		dir := t.TempDir()
+		if _, err := Scaffold(dir, Options{NoGit: true}, vcs); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := EnsurePlan(dir); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := EnsureBuild(dir); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	t.Run("git", func(t *testing.T) {
+		dir := setup(t, "git")
+		for prefix, fsys := range map[string]fs.FS{"plan/": scaffold.PlanFS, "build/": scaffold.BuildFS} {
+			err := fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() || d.Name() == ".DS_Store" {
+					return err
+				}
+				want, err := fs.ReadFile(fsys, rel)
+				if err != nil {
+					return err
+				}
+				got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(prefix+rel)))
+				if err != nil {
+					t.Errorf("%s%s: %v", prefix, rel, err)
+					return nil
+				}
+				if string(got) != string(want) {
+					t.Errorf("%s%s differs from the scaffold", prefix, rel)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		m, err := ReadManifest(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !maps.Equal(m.Files, goldenFiles(t)) {
+			t.Error("the manifest's files differ from the golden manifest")
+		}
+		want, err := agents.Assemble("plan", "build")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := agentsText(t, dir); got != want {
+			t.Error("AGENTS.md isn't the assembled scaffold")
+		}
+	})
+	t.Run("none", func(t *testing.T) {
+		dir := setup(t, "none")
+		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && (d.Name() == ".gitattributes" || d.Name() == ".gitkeep") {
+				t.Errorf("vcs: none wrote %s", p)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !exists(filepath.Join(dir, ".gitignore")) {
+			t.Error("vcs: none didn't write .gitignore")
+		}
+	})
 }

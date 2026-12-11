@@ -77,7 +77,6 @@ func TestLintTermBoundaries(t *testing.T) {
 
 // R2: the shipped scaffold is clean, so `daiku check` passes.
 func TestShippedScaffoldIsClean(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
 	if problems := Check(); len(problems) > 0 {
 		t.Fatalf("daiku check problems:\n%s", strings.Join(problems, "\n"))
 	}
@@ -86,7 +85,9 @@ func TestShippedScaffoldIsClean(t *testing.T) {
 // Every listed term is real vocabulary: it occurs in its own room's shipped
 // docs, so the lists don't go stale as the docs change.
 func TestLintTermsAreUsed(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
+	// Command tables moved into daiku help (N-0027), so these no longer appear
+	// in the room's docs.
+	exempt := map[string]bool{"build new": true, "tickets pull": true}
 	text := map[string]string{}
 	for _, r := range scaffoldRooms() {
 		var b strings.Builder
@@ -111,6 +112,9 @@ func TestLintTermsAreUsed(t *testing.T) {
 	}
 	for owner, terms := range map[string][]string{PlanRoom: planOnlyTerms, BuildRoom: buildOnlyTerms} {
 		for _, term := range terms {
+			if exempt[term] {
+				continue
+			}
 			if !termPattern(term).MatchString(text[owner]) {
 				t.Errorf("%s-only term %q isn't used anywhere in the %s room", owner, term, owner)
 			}
