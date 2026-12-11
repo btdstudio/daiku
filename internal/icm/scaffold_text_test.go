@@ -58,7 +58,6 @@ func TestScaffoldArchitectureTemplateDiagrams(t *testing.T) {
 // AC5: the personas, contexts, spec template and AGENTS.md carry the new
 // guidance.
 func TestScaffoldGuidanceText(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
 	for _, tc := range []struct{ file, want string }{
 		{"04_architecture/templates/architecture.md", "Use standard `mermaid`"},
 		{"04_architecture/templates/architecture.md", "about 15 nodes per diagram"},
@@ -120,8 +119,8 @@ func TestScaffoldGuidanceText(t *testing.T) {
 		{"ideas/templates/log-entry.md", "<option> (agent)"},
 		{"ideas/templates/log-entry.md", "**Choice**"},
 		{"ideas/templates/log-entry.md", "**Reason**"},
-		{"AGENTS.md", "| Work an idea | `ideas/` | facilitator | `ideas/context.md`, `ideas/<n>-<slug>/*`, `references/index.md` | `plan/specs/*`, the repos |"},
-		{"AGENTS.md", "**Think an idea through** — `daiku idea new \"Title\"`"},
+		{"AGENTS.md", "| Work an idea | `ideas/` | facilitator | `deep` | `ideas/context.md`, `ideas/<n>-<slug>/*`, `references/index.md` | `plan/specs/*`, the repos |"},
+		{"AGENTS.md", "**Think an idea through**: `daiku idea new \"Title\"`"},
 		{"AGENTS.md", "- Ideas: `ideas/<n>-<slug>/summary.md|log.md`"},
 		{"AGENTS.md", "ideas/ # ideas, one <n>-<slug>/ folder each (summary.md, log.md)"},
 		{"sync.md", "only for a ticket that has a parent"},
@@ -132,7 +131,7 @@ func TestScaffoldGuidanceText(t *testing.T) {
 		{"sync-examples/github.md", "needs no planning repo"},
 		{"03_spec/personas/analyst.md", "on one line"},
 		{"03_spec/templates/functional-spec.md", "all on one line"},
-		{"AGENTS.md", "`daiku tickets new <type> <title> [--parent <id>] [--repo <name>] [--depends <id,id>] [--requirements <id,id>] [--inbox]`"},
+		// The `daiku tickets new ...` usage line moved into daiku help (N-0027).
 	} {
 		data := scaffoldText(t, tc.file)
 		// Whitespace is collapsed, so rewrapping a paragraph can't hide a phrase.
@@ -158,7 +157,6 @@ func TestBreakdownWordingIsNotAlwaysEpics(t *testing.T) {
 
 // AC4: every routing row can read the references index.
 func TestRoutingRowsReadTheReferencesIndex(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
 	rows := 0
 	inTable := false
 	for _, line := range strings.Split(scaffoldText(t, "AGENTS.md"), "\n") {
@@ -169,7 +167,7 @@ func TestRoutingRowsReadTheReferencesIndex(t *testing.T) {
 		case inTable && strings.HasPrefix(line, "| "):
 			rows++
 			cells := strings.Split(line, "|")
-			if len(cells) != 7 || !strings.Contains(cells[4], "`references/index.md`") {
+			if len(cells) != 8 || !strings.Contains(cells[5], "`references/index.md`") {
 				t.Errorf("a routing row's Read column lacks references/index.md: %s", line)
 			}
 		default:

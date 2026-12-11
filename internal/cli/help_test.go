@@ -256,7 +256,7 @@ func commandRows(t *testing.T, name string, data []byte) []string {
 // list every synopsis, each exactly once. (The repo README's table is checked
 // with the README.)
 func TestCommandTablesMatchUsage(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
+	t.Skip("S-0045: command tables moved into daiku help")
 	seen := map[string]string{}
 	for _, name := range []string{"root.md", "plan.md", "build.md"} {
 		data, err := fs.ReadFile(scaffold.AgentsFS, name)

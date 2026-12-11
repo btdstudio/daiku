@@ -8,13 +8,31 @@ import (
 	"testing"
 )
 
+// goldenPath is Rust's golden file: one copy, so the two languages can't drift.
+var goldenPath = filepath.Join("..", "..", "crates", "daiku-core", "tests", "data", "golden-manifest.json")
+
+// goldenFiles is the files map of Rust's golden manifest.
+func goldenFiles(t *testing.T) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(goldenPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Files map[string]string `json:"files"`
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m.Files
+}
+
 var update = flag.Bool("update", false, "update golden fixtures")
 
 // TestGoldenManifest pins the scaffold's byte-identity: any edit to scaffold/
 // changes a file hash and fails this test until the golden is regenerated. It
 // covers the root tree and both rooms.
 func TestGoldenManifest(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, PlanRoom), 0o755); err != nil {
 		t.Fatal(err)
@@ -27,7 +45,7 @@ func TestGoldenManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Version = "dev" // normalize (release builds stamp a real version)
-	golden := filepath.Join("..", "..", "testdata", "golden", "icm", "manifest.json")
+	golden := goldenPath
 	if *update {
 		data, err := json.MarshalIndent(m, "", "  ")
 		if err != nil {
@@ -44,7 +62,7 @@ func TestGoldenManifest(t *testing.T) {
 	}
 	want, err := os.ReadFile(golden)
 	if err != nil {
-		t.Fatalf("read golden: %v (run `go test ./internal/icm -update`)", err)
+		t.Fatalf("read golden: %v (run `go test ./internal/icm -run GoldenManifest -update`; it writes %s)", err, goldenPath)
 	}
 	got, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
@@ -52,6 +70,6 @@ func TestGoldenManifest(t *testing.T) {
 	}
 	got = append(got, '\n')
 	if string(got) != string(want) {
-		t.Fatalf("golden mismatch; run `go test ./internal/icm -update` to regenerate")
+		t.Fatalf("golden mismatch; run `go test ./internal/icm -run GoldenManifest -update` to rewrite %s", goldenPath)
 	}
 }

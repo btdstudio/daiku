@@ -56,11 +56,12 @@ func mdBlocks(text string) (blocks, headings []string) {
 // AC12: every scaffolded statement about committing is qualified by vcs: git, so
 // a local workspace's instructions never promise commits.
 func TestScaffoldCommitWordingIsConditional(t *testing.T) {
-	t.Skip("S-0037: scaffold drift since v0.2.0")
 	for rel, data := range scaffoldMarkdown(t) {
 		blocks, headings := mdBlocks(data)
 		for i, block := range blocks {
-			if !commitWord.MatchString(block) {
+			// A command named in backticks (a list of what a subagent never runs)
+			// isn't a promise to commit.
+			if !commitWord.MatchString(strings.ReplaceAll(block, "`daiku commit`", "")) {
 				continue
 			}
 			if headings[i] == "## Version control" || strings.Contains(block, "vcs: git") {
