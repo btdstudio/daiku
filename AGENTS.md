@@ -6,6 +6,9 @@ against Go, and its behaviour may differ from Go's. Read this before changing co
 
 ## Layout
 
+- `go.mod`, `apps/daiku` and `internal/`: the Go CLI, restored from `v0.2.0` and being
+  ported to again (plan 7). CI checks it against `fixtures/go-passing.txt`, a ratchet
+  of the fixture cases it passes.
 - `crates/daiku-core`: the library. All daiku behaviour lives here.
 - `apps/daiku-cli`: the `daiku` binary, which parses arguments, calls core and prints.
 - `crates/daiku-fixtures`: the golden fixture runner (`publish = false`).
@@ -67,8 +70,9 @@ against Go, and its behaviour may differ from Go's. Read this before changing co
 
 ## The scaffold
 
-`crates/daiku-core/scaffold/` is the workspace scaffold `daiku init` writes, embedded
-in the binary with `include_dir`. It came from Go daiku at `5aa7a78` byte for byte.
+`internal/scaffold/files/` is the workspace scaffold `daiku init` writes. Go embeds it
+(`internal/scaffold`) and Rust embeds it with `include_dir!`. It came from Go daiku at
+`5aa7a78` byte for byte.
 Its manifest hashes must match the golden manifest
 (`crates/daiku-core/tests/data/golden-manifest.json`), which is updated in the same
 change that edits the scaffold.
