@@ -964,3 +964,41 @@ func TestFolderMustStayInsideTheWorkspace(t *testing.T) {
 		t.Fatal("a folder was created outside the workspace")
 	}
 }
+
+// R3, AC4: one Log call adds one LOG.md line, even when the text has line breaks.
+func TestLogFoldsLineBreaks(t *testing.T) {
+	root, s := t.TempDir(), store()
+	if err := s.Log(root, "a\nb\r\nc"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(s.LogPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	if len(lines) != 1 || !strings.HasSuffix(lines[0], "a b c") {
+		t.Fatalf("log = %q", lines)
+	}
+}
+
+// R3, AC4: a multiline first line gives a one-line commit subject.
+func TestRecordFoldsCommitSubject(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	root, s := gitRepo(t)
+	if _, err := s.Seed(root, "1-x", planLoop, SeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Record(root, []string{"1-x: note a\nb", "second"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(run(t, root, "log", "-1", "--format=%s")); got != "sample: 1-x: note a b" {
+		t.Fatalf("subject = %q", got)
+	}
+	files := run(t, root, "show", "--name-only", "--format=", "HEAD")
+	// STATE.json is unchanged by Record, so only LOG.md has something to commit.
+	if !strings.Contains(files, "LOG.md") {
+		t.Errorf("commit missing LOG.md:\n%s", files)
+	}
+}
