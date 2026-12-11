@@ -122,7 +122,6 @@ gate-out-of-order-forced
 gate-out-of-order-global-overridden
 gate-out-of-order-global-prompt
 gate-out-of-order-invalid-global
-gate-out-of-order-invalid-project
 gate-out-of-order-prompt
 gate-publish-complete-unpublished
 gate-publish-in-progress
