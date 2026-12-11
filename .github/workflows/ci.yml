@@ -27,6 +27,10 @@ jobs:
         os: [macos-latest, ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       # rustup reads rust-toolchain.toml and installs the pinned toolchain.
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
@@ -41,14 +45,19 @@ jobs:
         id: bins
         if: ${{ !cancelled() }}
         shell: bash
-        run: cargo build -p daiku-cli -p daiku-fixtures
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
+          cargo build -p daiku-cli
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures$exe" ./apps/daiku-fixtures
       - name: check the cases against the Rust daiku
         if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
         shell: bash
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          target/debug/daiku-fixtures$exe check --bin "target/debug/daiku$exe"
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "target/debug/daiku$exe"
       # The --json cases: fixtures/json-cases/README.md
       - name: check the --json cases against the Rust daiku
         if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
@@ -56,18 +65,19 @@ jobs:
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          target/debug/daiku-fixtures$exe check --bin "target/debug/daiku$exe" --cases fixtures/json-cases
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "target/debug/daiku$exe" --cases fixtures/json-cases
       - name: every command and verb has a case
         if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
         shell: bash
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          target/debug/daiku-fixtures$exe coverage
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage
 
   # The Go port (plan 7): lints and tests the Go packages, then checks the Go daiku
-  # against only the cases in fixtures/go-passing.txt (the ratchet). npm ci runs
-  # because node_modules holds a Go package; GO_PKGS keeps vet and staticcheck off it.
+  # against only the cases in fixtures/go-passing.txt (the ratchet), using the Go
+  # fixtures runner. No Rust is needed here. npm ci runs because node_modules holds a
+  # Go package; GO_PKGS keeps vet and staticcheck off it.
   go:
     name: go (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -76,7 +86,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     env:
-      GO_PKGS: ./apps/daiku/... ./internal/...
+      GO_PKGS: ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
     defaults:
       run:
         shell: bash
@@ -94,15 +104,8 @@ jobs:
       - name: npm ci
         working-directory: apps/daiku-desktop
         run: npm ci
-      # rustup reads rust-toolchain.toml and installs the pinned toolchain.
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: fixtures-runner
-      - name: build the fixtures runner
-        run: cargo build -p daiku-fixtures
       - name: gofmt
-        run: test -z "$(gofmt -l apps/daiku internal)"
+        run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures internal)"
       - name: go vet
         run: go vet $GO_PKGS
       - name: staticcheck
@@ -118,11 +121,17 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           mkdir -p "$RUNNER_TEMP/bin"
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku$exe" ./apps/daiku
+      - name: build the fixtures runner
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures$exe" ./apps/daiku-fixtures
       - name: check the listed cases against the Go daiku
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          target/debug/daiku-fixtures$exe check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/cases --list fixtures/go-passing.txt
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/cases --list fixtures/go-passing.txt
 
   # Keeps the generated release workflow (.github/workflows/release.yml) in step with
   # dist-workspace.toml, and checks that dist can plan a release (S-0010). The dist
