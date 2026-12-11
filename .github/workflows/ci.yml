@@ -120,7 +120,7 @@ jobs:
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           mkdir -p "$RUNNER_TEMP/bin"
-          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku$exe" ./apps/daiku
+          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/bin/daiku$exe" ./apps/daiku
       - name: build the fixtures runner
         run: |
           exe=""
