@@ -76,6 +76,7 @@ func capture(t *testing.T, fn func() int) (int, string) {
 	os.Stdout = orig
 	w.Close()
 	<-done
+	r.Close()
 	return code, out.String()
 }
 

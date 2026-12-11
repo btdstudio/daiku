@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -252,6 +253,9 @@ func TestWriteNewSourceRefusesOverflow(t *testing.T) {
 // An open that fails for a reason other than "exists" is reported as is, and
 // leaves nothing behind; so does a store folder that can't be created.
 func TestWriteSourceReportsOtherErrors(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("S-0038: chmod can't make a file unreadable on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
 	}

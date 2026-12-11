@@ -43,6 +43,9 @@ func remoteRepo(t *testing.T) string {
 }
 
 func TestAddSplitsCommittedAndLocal(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("S-0041: Windows path quoting differs")
+	}
 	root := t.TempDir()
 	code, _, errOut := run(t, root, "add", "actions", "git@github.com:org/actions.git", "--path", "/work/actions", "--branch", "trunk")
 	if code != 0 {
@@ -304,6 +307,9 @@ func TestCloneRefusesHostileCommittedRemote(t *testing.T) {
 }
 
 func TestEnvFlags(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("S-0041: Windows path quoting differs")
+	}
 	root := t.TempDir()
 	spaced := filepath.Join(t.TempDir(), "my repo's")
 	plain := t.TempDir()

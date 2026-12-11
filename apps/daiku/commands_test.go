@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,14 +17,15 @@ func captureBoth(t *testing.T, fn func() int) (int, string, string) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		done := make(chan []byte, 1)
+		go func() { b, _ := io.ReadAll(r); done <- b }()
 		orig := os.Stderr
 		os.Stderr = w
 		c := fn()
 		os.Stderr = orig
 		w.Close()
-		buf := make([]byte, 1<<16)
-		n, _ := r.Read(buf)
-		errOut = string(buf[:n])
+		errOut = string(<-done)
+		r.Close()
 		return c
 	})
 	return code, out, errOut
