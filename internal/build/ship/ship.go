@@ -6,6 +6,7 @@ package ship
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"sort"
@@ -15,6 +16,9 @@ import (
 	core "github.com/btdstudio/daiku/internal/core/state"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 )
+
+// Warn receives warnings. The CLI sets it to its stderr writer.
+var Warn io.Writer = io.Discard
 
 // Runner runs a command in dir with the person's terminal attached, as tomo's run
 // did. It never goes through a shell.
@@ -109,7 +113,7 @@ func PRArgs(dir string, t *ticket.Ticket, planFolder string, args []string) []st
 		}
 		ghArgs = append(ghArgs, "--body", PRBody(t, planFolder))
 		if branch, err := Output(dir, "git", "branch", "--show-current"); err == nil && !strings.Contains(strings.ToLower(branch), strings.ToLower(t.ID)) {
-			fmt.Fprintf(os.Stderr, "warning: branch %s doesn't include %s — `daiku status` shows the suggested name\n", branch, t.ID)
+			fmt.Fprintf(Warn, "warning: branch %s doesn't include %s — `daiku status` shows the suggested name\n", branch, t.ID)
 		}
 	}
 	if title != "" {

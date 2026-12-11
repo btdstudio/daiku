@@ -1,7 +1,7 @@
 package ship
 
 import (
-	"io"
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,28 +96,15 @@ func TestBranchName(t *testing.T) {
 func TestPRArgsWarnsAboutABranchWithoutTheID(t *testing.T) {
 	t.Cleanup(restore())
 	Output = func(string, string, ...string) (string, error) { return "main", nil }
-	stderr := captureStderr(t, func() { PRArgs(t.TempDir(), published(t), "", nil) })
+	var buf bytes.Buffer
+	old := Warn
+	Warn = &buf
+	t.Cleanup(func() { Warn = old })
+	PRArgs(t.TempDir(), published(t), "", nil)
+	stderr := buf.String()
 	if !strings.Contains(stderr, "warning: branch main doesn't include S-0014") {
 		t.Fatalf("stderr = %q", stderr)
 	}
-}
-
-func captureStderr(t *testing.T, fn func()) string {
-	t.Helper()
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan []byte, 1)
-	go func() { b, _ := io.ReadAll(r); done <- b }()
-	old := os.Stderr
-	os.Stderr = w
-	fn()
-	w.Close()
-	os.Stderr = old
-	data := <-done
-	r.Close()
-	return string(data)
 }
 
 // registered makes a workspace with repo app at path, which may not exist.

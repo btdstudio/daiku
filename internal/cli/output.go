@@ -3,6 +3,8 @@ package cli
 import (
 	"os"
 
+	"github.com/btdstudio/daiku/internal/build/ship"
+	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
 )
 
@@ -23,4 +25,9 @@ var (
 func Flush() {
 	_ = Stdout.Flush()
 	_ = Stderr.Flush()
+}
+
+func init() {
+	state.SetWarn(Stderr)
+	ship.Warn = Stderr
 }
