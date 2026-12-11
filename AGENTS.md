@@ -14,7 +14,9 @@ code.
   of the fixture cases it passes.
 - `crates/daiku-core`: the library. All daiku behaviour lives here.
 - `apps/daiku-cli`: the `daiku` binary, which parses arguments, calls core and prints.
-- `crates/daiku-fixtures`: the golden fixture runner (`publish = false`).
+- `apps/daiku-fixtures`: the golden fixture runner, in Go (`go run ./apps/daiku-fixtures`).
+  It imports only the standard library and `github.com/BurntSushi/toml`; a test
+  enforces that.
 - `fixtures/cases/`: fixture cases, first captured from the Go CLI at `5aa7a78`
   (`v0.2.0`), now daiku's expected behaviour.
 - `fixtures/json-cases/`: `--json` cases, run against the Rust CLI only
@@ -69,7 +71,7 @@ code.
   `thiserror`, `sha2`, `regex`, `jiff`, `include_dir` and `schemars` only. The CLI adds
   no runtime dependency beyond core; argument parsing is a port of Go's parsers, not
   clap. Adding a runtime dependency to core or the CLI needs an ADR.
-- `daiku-fixtures` may use test-only crates; nothing it uses reaches a released binary.
+- The fixtures runner is Go, so Rust crates never depend on it.
 
 ## The scaffold
 
@@ -184,11 +186,11 @@ text with LF line endings.
 
 ```sh
 # check a binary against every case (or name some)
-cargo run -p daiku-fixtures -- check --bin target/debug/daiku [CASE...]
+go run ./apps/daiku-fixtures check --bin target/debug/daiku [CASE...]
 # write expect/ from a binary's run, for new or changed cases
-cargo run -p daiku-fixtures -- capture --bin target/debug/daiku CASE...
+go run ./apps/daiku-fixtures capture --bin target/debug/daiku CASE...
 # list the commands and verbs in fixtures/usage.txt that no case exercises
-cargo run -p daiku-fixtures -- coverage
+go run ./apps/daiku-fixtures coverage
 ```
 
 `capture` rewrites a case's `[expect]` and `expect/`. Review the result before
@@ -213,7 +215,7 @@ text = "..."
 
 ```sh
 # rebuild every workspace (or name some; missing parents are built too)
-cargo run -p daiku-fixtures -- workspaces --bin target/debug/daiku [NAME...]
+go run ./apps/daiku-fixtures workspaces --bin target/debug/daiku [NAME...]
 ```
 
 Stored workspaces hold fixed values, not the build's: timestamps become
@@ -241,14 +243,14 @@ cargo test --workspace
 and the fixture checks:
 
 ```sh
-cargo build -p daiku-cli -p daiku-fixtures
-target/debug/daiku-fixtures check --bin target/debug/daiku
-target/debug/daiku-fixtures check --bin target/debug/daiku --cases fixtures/json-cases
-target/debug/daiku-fixtures coverage
+cargo build -p daiku-cli
+go run ./apps/daiku-fixtures check --bin target/debug/daiku
+go run ./apps/daiku-fixtures check --bin target/debug/daiku --cases fixtures/json-cases
+go run ./apps/daiku-fixtures coverage
 ```
 
-CI's `test` job runs the four cargo commands, and its `rust-fixtures` job runs the
-fixture checks, both on macOS, Linux and Windows. A case added to `fixtures/cases/`
+CI's `test` job runs the four cargo commands and the fixture checks (with the Go
+runner), on macOS, Linux and Windows. A case added to `fixtures/cases/`
 is checked from then on; there's no list to add it to.
 
 ## Releases
