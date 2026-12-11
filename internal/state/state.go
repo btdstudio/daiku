@@ -22,6 +22,7 @@
 package state
 
 import (
+	"io"
 	"path/filepath"
 	"time"
 
@@ -87,6 +88,9 @@ var store = core.Store{
 	Commit: true,
 	Now:    func() time.Time { return Now() },
 }
+
+// SetWarn sets where store warnings go.
+func SetWarn(w io.Writer) { store.Warn = w }
 
 // planLoop is the core plan layout with the plan machine. Gates commit each
 // change's research notes and findings too.
