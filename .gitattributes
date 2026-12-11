@@ -1,6 +1,6 @@
 # Fixture bytes are compared exactly; never convert line endings.
 fixtures/** -text
-crates/daiku-fixtures/tests/cases/** -text
+apps/daiku-fixtures/testdata/** -text
 # The embedded scaffold must keep its bytes (manifest hashes, AC4).
 internal/scaffold/files/** -text
 # The overview golden test compares the golden bytes exactly (S-0006 D10).
