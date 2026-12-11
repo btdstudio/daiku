@@ -203,7 +203,7 @@ fn checked_in_cases_cover_every_usage_entry() {
 // ---- T10: the self-test case suite ----
 
 fn suite_dir() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/cases")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/daiku-fixtures/testdata/cases")
 }
 
 /// Each case's result: `ok`, `skip`, or `FAIL <first part>`.
