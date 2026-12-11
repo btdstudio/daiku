@@ -5,3 +5,7 @@ crates/daiku-fixtures/tests/cases/** -text
 internal/scaffold/files/** -text
 # The overview golden test compares the golden bytes exactly (S-0006 D10).
 testdata/** -text
+# gofmt rejects CRLF, so Go source keeps LF on every checkout (Windows too).
+*.go text eol=lf
+# Go test data is read byte for byte, like testdata/ above.
+internal/**/testdata/** -text
