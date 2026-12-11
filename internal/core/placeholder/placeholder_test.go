@@ -222,3 +222,12 @@ func FuzzFind(f *testing.F) {
 		}
 	})
 }
+
+// D9: an angle slot needs a letter by unicode.IsLetter, so an accented letter
+// counts and an Arabic-Indic digit does not.
+func TestAngleSlotLettersFollowUnicodeIsLetter(t *testing.T) {
+	runCases(t, []findCase{
+		{"accented letter", "<\u00e9>", []Match{{1, "<\u00e9>"}}},
+		{"non-ASCII digit", "<\u0663>", nil},
+	})
+}

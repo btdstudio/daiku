@@ -373,3 +373,13 @@ func TestListIsOrderedAndComplete(t *testing.T) {
 		t.Fatalf("List = %q, want %q", summary, want)
 	}
 }
+
+// D9: Go's \d is ASCII only, so an Arabic-Indic digit prefix is not an idea.
+func TestAFolderWithANonASCIIDigitPrefixIsNotAnIdea(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "ideas/\u0663-x/summary.md", "x")
+	got, err := List(root)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("List = %+v, %v", got, err)
+	}
+}
