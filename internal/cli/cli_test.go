@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -231,6 +232,9 @@ func TestIntakeFloorCountsClosedChanges(t *testing.T) {
 // When seeding fails after the intake is written, change new removes the
 // intake, so no file is left that no change records.
 func TestChangeNewRemovesIntakeWhenSeedFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("S-0034: chmod can't make a file unreadable on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root ignores directory permissions")
 	}
@@ -588,12 +592,15 @@ func TestSwitchHidesClosedUnlessAll(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		done := make(chan []byte, 1)
+		go func() { b, _ := io.ReadAll(r); done <- b }()
 		orig := os.Stdout
 		os.Stdout = w
 		code := runSwitch(root, args)
 		os.Stdout = orig
 		w.Close()
-		out, _ := io.ReadAll(r)
+		out := <-done
+		r.Close()
 		if code != 0 {
 			t.Fatalf("switch = %d", code)
 		}
@@ -613,16 +620,22 @@ func captureStdout(t *testing.T, fn func() int) (int, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	done := make(chan []byte, 1)
+	go func() { b, _ := io.ReadAll(r); done <- b }()
 	orig := os.Stdout
 	os.Stdout = w
 	code := fn()
 	os.Stdout = orig
 	w.Close()
-	out, _ := io.ReadAll(r)
+	out := <-done
+	r.Close()
 	return code, string(out)
 }
 
 func TestEnvPrintsFlagsForTheChangesRepos(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("S-0041: Windows path quoting differs")
+	}
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	root := newRoot(t)
 	first, second := t.TempDir(), t.TempDir()

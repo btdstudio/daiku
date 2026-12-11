@@ -212,6 +212,9 @@ func TestShipCompleteFreesTheRepo(t *testing.T) {
 
 // AC9 / spec R21: env prints a plan change's repos, then a build's one repo.
 func TestEnvForEachLoop(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("S-0041: Windows path quoting differs")
+	}
 	root := buildRoot(t)
 	if code := runChange(root, []string{"new", "Gateway", "--repo", "api", "--repo", "web"}); code != 0 {
 		t.Fatal("change new")

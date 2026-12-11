@@ -108,12 +108,15 @@ func captureStderr(t *testing.T, fn func()) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	done := make(chan []byte, 1)
+	go func() { b, _ := io.ReadAll(r); done <- b }()
 	old := os.Stderr
 	os.Stderr = w
 	fn()
 	w.Close()
 	os.Stderr = old
-	data, _ := io.ReadAll(r)
+	data := <-done
+	r.Close()
 	return string(data)
 }
 
