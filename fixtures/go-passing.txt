@@ -54,6 +54,7 @@ build-no-verb
 build-unknown-verb
 change-close
 change-close-already-closed
+change-close-blank-reason
 change-close-build
 change-close-build-archived-repo
 change-close-corrupt-state
@@ -62,6 +63,7 @@ change-close-help-flag
 change-close-missing-change
 change-close-missing-reason
 change-close-outside-workspace
+change-close-reason-multiline
 change-close-through-symlink
 change-close-unknown
 change-close-unknown-flag
@@ -90,6 +92,7 @@ env-corrupt-repos
 env-corrupt-state
 env-extra-argument
 env-plan-without-repos
+gate-approved-reason-multiline
 gate-architecture-no-diagrams
 gate-bad-status-for-phase
 gate-breakdown-approved
@@ -119,6 +122,7 @@ gate-out-of-order-forced
 gate-out-of-order-global-overridden
 gate-out-of-order-global-prompt
 gate-out-of-order-invalid-global
+gate-out-of-order-invalid-project
 gate-out-of-order-prompt
 gate-publish-complete-unpublished
 gate-publish-in-progress
@@ -126,6 +130,7 @@ gate-reason-missing-value
 gate-refresh-keeps-non-utf8
 gate-research-skipped
 gate-skip-needs-reason
+gate-skip-reason-multiline-git
 gate-spec-approved
 gate-spec-artifact-forced
 gate-spec-artifact-problems
@@ -249,6 +254,7 @@ reopen-missing-phase
 reopen-missing-reason
 reopen-not-started
 reopen-reason-missing-value
+reopen-reason-multiline
 reopen-spec
 reopen-through-symlink
 reopen-unknown-flag
@@ -323,6 +329,7 @@ status-extra-argument
 status-git-workspace
 status-no-change
 status-outside-workspace
+status-path-newline
 status-plan-argument
 status-plan-change
 status-repo-explore-skipped
