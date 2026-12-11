@@ -880,3 +880,16 @@ func TestUpdateSwitchToNoneKeepsUneditedGitignoreManaged(t *testing.T) {
 		t.Errorf(".gitignore changed: %q", got)
 	}
 }
+
+func TestHasTemplateSyntax(t *testing.T) {
+	for text, want := range map[string]bool{
+		"{{links}}":       false,
+		"a {{ x }}":       true,
+		"{{links}} {{y}}": true,
+		"plain":           false,
+	} {
+		if got := hasTemplateSyntax(text); got != want {
+			t.Errorf("hasTemplateSyntax(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

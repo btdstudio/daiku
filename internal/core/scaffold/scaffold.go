@@ -536,7 +536,7 @@ func (e Engine) Check() []string {
 		return []string{err.Error()}
 	}
 	if err := e.walk(e.allTrees(), func(rel string, data []byte) error {
-		if strings.Contains(string(data), "{{") {
+		if hasTemplateSyntax(string(data)) {
 			problems = append(problems, rel+": contains template syntax")
 		}
 		return nil
@@ -544,6 +544,12 @@ func (e Engine) Check() []string {
 		problems = append(problems, err.Error())
 	}
 	return problems
+}
+
+// hasTemplateSyntax reports a "{{" left in text, ignoring the {{links}}
+// placeholder, which is literal output.
+func hasTemplateSyntax(text string) bool {
+	return strings.Contains(strings.ReplaceAll(text, "{{links}}", ""), "{{")
 }
 
 // write writes data to rel, a slash-separated path under dir, creating folders

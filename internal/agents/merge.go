@@ -8,11 +8,11 @@ import (
 
 // userOwnedSections are the scaffold's `##` sections that a user fills in, so a
 // merge keeps the user's text. Every other scaffold section belongs to daiku.
-var userOwnedSections = []string{"Tech stack & standards"}
+var userOwnedSections = []string{"Tech stack & standards", "Model routing"}
 
 // retiredSections are `##` headings a past scaffold had and the current one has
-// dropped. A merge removes them. There are none yet.
-var retiredSections []string
+// dropped. A merge removes them. N-0027 moved the command tables into daiku help.
+var retiredSections = []string{"Commands (the `daiku` CLI)", "Plan commands", "Build commands"}
 
 // agentsSection is one `##` section: its heading line through its last non-blank
 // line (body), and the blank lines after it (trail). They're kept apart so the
@@ -115,13 +115,13 @@ func (d agentsDoc) String() string {
 }
 
 // Merge merges the scaffold's `##` sections into a user's edited
-// AGENTS.md. Each daiku-owned section takes the scaffold's text, and a daiku
-// section the user's file lacks is inserted after its nearest preceding scaffold
-// section. The `#` title, the text under it, the user-owned sections and any
-// section of the user's own are kept byte for byte, in the user's order. When
-// it can't merge, merged is "" and reason says why: the file has no `##`
-// heading, repeats a daiku heading, or ends inside a code fence. The merge is
-// idempotent.
+// AGENTS.md. Each daiku-owned section takes the scaffold's text. A scaffold
+// section the user's file lacks, user-owned or not (N-0010), is inserted after
+// its nearest preceding scaffold section. The `#` title, the text under it, the
+// user-owned sections and any section of the user's own are kept byte for
+// byte, in the user's order. When it can't merge, merged is "" and reason says
+// why: the file has no `##` heading, repeats a daiku heading, or ends inside a
+// code fence. The merge is idempotent.
 func Merge(user, scaffold string) (merged, reason string) {
 	return mergeAgents(user, scaffold, userOwnedSections, retiredSections)
 }
@@ -181,7 +181,8 @@ func mergeAgents(user, scaffold string, userOwned, retired []string) (merged, re
 		return -1
 	}
 	for i, sec := range s.sections {
-		if !owned[sec.heading] || indexOf(sec.heading) >= 0 {
+		// A missing scaffold section goes in, user-owned or not (N-0010).
+		if indexOf(sec.heading) >= 0 {
 			continue
 		}
 		at := 0 // right after the preamble, unless a scaffold section precedes
