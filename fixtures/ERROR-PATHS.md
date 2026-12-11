@@ -2,8 +2,8 @@
 
 Which of S-0002's error classes (R2) each command and verb has, and the case that
 covers each. `n/a` gives the reason a class doesn't apply. Every case under
-`fixtures/cases/` is named here once, and a self-test (`cli.rs`,
-`error_paths_name_every_case`) checks that both ways.
+`fixtures/cases/` is named here once, and a self-test (`main_test.go`,
+`TestErrorPathsNameEveryCase`) checks that both ways.
 
 The classes:
 
