@@ -273,10 +273,17 @@ func TestRecordedBuildWithInvalidRepoIsRefused(t *testing.T) {
 		if _, err := s.Advance(root, "ticket", Approved, ""); err == nil {
 			t.Errorf("repo %q: Advance succeeded", bad)
 		}
-		if bad != "../x" {
-			if _, err := os.Stat(filepath.Join(root, "build", bad)); !os.IsNotExist(err) {
-				t.Errorf("repo %q: folder created", bad)
-			}
+		// List folders rather than stat build/<bad>: on Windows a path ending in a
+		// device name such as con can resolve to the device.
+		entries, err := os.ReadDir(filepath.Join(root, "build"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 || entries[0].Name() != "api" {
+			t.Errorf("repo %q: build/ holds %v, want only api", bad, entries)
+		}
+		if _, err := os.Stat(filepath.Join(root, "x")); !os.IsNotExist(err) {
+			t.Errorf("repo %q: folder created outside build/", bad)
 		}
 	}
 }
