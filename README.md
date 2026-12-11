@@ -199,9 +199,9 @@ workspace.
 
 ## Development
 
-daiku is a Cargo workspace:
+daiku is a Cargo workspace, plus a Go fixtures runner:
 
-| Crate | What it is |
+| Crate or app | What it is |
 |---|---|
 | `crates/daiku-core` | The library: workspaces, changes, gates, tickets. It returns data and never prints, so any client (the CLI, a desktop app) can use it. |
 | `apps/daiku-cli` | The `daiku` binary: argument parsing, calling core, and printing. |
