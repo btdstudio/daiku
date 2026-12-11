@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -21,60 +20,60 @@ func runStatus(root string, args []string) int {
 	case len(args) == 1 && !strings.HasPrefix(args[0], "-"):
 		return runInitiative(root, args[0])
 	case len(args) > 0:
-		fmt.Fprintln(os.Stderr, usageLine("status"))
+		fmt.Fprintln(Stderr, usageLine("status"))
 		return 1
 	}
 	loaded, err := settings.LoadSettings(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	st, err := state.LoadState(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	changes, err := state.ReadChanges(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	if st.Name == "" {
-		fmt.Println("no active change")
+		fmt.Fprintln(Stdout, "no active change")
 	} else {
 		printActive(root, st)
 	}
-	fmt.Printf("vcs:      %s\n", loaded.VCS)
+	fmt.Fprintf(Stdout, "vcs:      %s\n", loaded.VCS)
 	if st.Name != "" {
 		warnSkippedExplore(root, st)
 	}
-	fmt.Print(board(changes, st.Name))
+	fmt.Fprint(Stdout, board(changes, st.Name))
 	return 0
 }
 
 // printActive is the active change's block, without its vcs line.
 func printActive(root string, st state.State) {
-	fmt.Printf("change:   %s\n", st.Name)
-	fmt.Printf("room:     %s\n", st.Loop)
+	fmt.Fprintf(Stdout, "change:   %s\n", st.Name)
+	fmt.Fprintf(Stdout, "room:     %s\n", st.Loop)
 	if len(st.Repos) > 0 {
-		fmt.Printf("repo:     %s\n", strings.Join(st.Repos, ", "))
+		fmt.Fprintf(Stdout, "repo:     %s\n", strings.Join(st.Repos, ", "))
 	}
-	fmt.Printf("phase:    %s\n", st.Phase)
-	fmt.Printf("status:   %s\n", st.Status)
+	fmt.Fprintf(Stdout, "phase:    %s\n", st.Phase)
+	fmt.Fprintf(Stdout, "status:   %s\n", st.Status)
 	var gates []string
 	for _, p := range state.MachineFor(st.Loop).Phases {
 		gates = append(gates, p.Name+"="+st.Gates[p.Name])
 	}
-	fmt.Printf("gates:    %s\n", strings.Join(gates, " "))
-	fmt.Printf("initiative: %s\n", initiative(root, st))
+	fmt.Fprintf(Stdout, "gates:    %s\n", strings.Join(gates, " "))
+	fmt.Fprintf(Stdout, "initiative: %s\n", initiative(root, st))
 	if len(st.Repos) > 0 {
-		fmt.Printf("code:     %s\n", codePaths(root, st.Repos))
+		fmt.Fprintf(Stdout, "code:     %s\n", codePaths(root, st.Repos))
 	}
 	if st.Loop == state.BuildLoop {
 		// tomo's ticket and branch lines: the branch ship expects.
 		if t := changeTicket(root, st); t != nil {
-			fmt.Printf("ticket:   %s %s\n", t.ID, t.Title)
-			fmt.Printf("branch:   %s\n", ship.BranchName(t))
+			fmt.Fprintf(Stdout, "ticket:   %s %s\n", t.ID, t.Title)
+			fmt.Fprintf(Stdout, "branch:   %s\n", ship.BranchName(t))
 		}
 	}
 }
@@ -196,12 +195,12 @@ func board(changes map[string]*state.State, active string) string {
 func runInitiative(root, name string) int {
 	changes, err := state.ReadChanges(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	ok, err := state.IsPlan(root, name)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	if !ok {
@@ -209,25 +208,25 @@ func runInitiative(root, name string) int {
 		if c := changes[name]; c != nil && c.Loop == state.BuildLoop {
 			msg += " (it's a build — bare daiku status lists it)"
 		}
-		fmt.Fprintln(os.Stderr, msg)
+		fmt.Fprintln(Stderr, msg)
 		return 1
 	}
 	rows, err := state.BuildRows(root, name)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	c := changes[name]
-	fmt.Printf("%s  %s %s\n", name, c.Phase, c.Status)
+	fmt.Fprintf(Stdout, "%s  %s %s\n", name, c.Phase, c.Status)
 	if len(rows) == 0 {
-		fmt.Println("  no tickets yet")
+		fmt.Fprintln(Stdout, "  no tickets yet")
 	}
 	for _, r := range rows {
 		repo := r.Repo
 		if repo == "" {
 			repo = "-"
 		}
-		fmt.Printf("  %s  %s  %s\n", r.ID, repo, r.Build())
+		fmt.Fprintf(Stdout, "  %s  %s  %s\n", r.ID, repo, r.Build())
 	}
 	return 0
 }

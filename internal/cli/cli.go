@@ -23,17 +23,18 @@ import (
 
 // Run dispatches a helper subcommand and returns a process exit code.
 func Run(args []string) int {
-	if code, ok := Help(args, os.Stdout); ok {
+	defer Flush()
+	if code, ok := Help(args, Stdout); ok {
 		return code
 	}
 	if len(args) == 0 {
-		PrintUsage(os.Stderr)
+		PrintUsage(Stderr)
 		return 1
 	}
 	run, ok := handlers[args[0]]
 	if !ok {
-		fmt.Fprintf(os.Stderr, "daiku: unknown command %q\n", args[0])
-		PrintUsage(os.Stderr)
+		fmt.Fprintf(Stderr, "daiku: unknown command %q\n", args[0])
+		PrintUsage(Stderr)
 		return 1
 	}
 	return run(".", args[1:])
@@ -56,7 +57,7 @@ var handlers = map[string]func(root string, args []string) int{
 	"idea":       runIdea,
 	"references": runReferences,
 	"repo": func(root string, args []string) int {
-		return repos.Run(root, "daiku", args, os.Stdout, os.Stderr)
+		return repos.Run(root, "daiku", args, Stdout, Stderr)
 	},
 	"env":    func(root string, _ []string) int { return runEnv(root) },
 	"commit": runCommit,
@@ -78,7 +79,7 @@ func warnSkippedExplore(root string, st state.State) {
 			continue
 		}
 		if s.Source == source.SOURCE_REPO && st.Gates["explore"] == kiso.Skipped {
-			fmt.Fprintf(os.Stderr, "warning: source #%d is a repo (%s) but the explore phase is skipped\n", id, s.Title)
+			fmt.Fprintf(Stderr, "warning: source #%d is a repo (%s) but the explore phase is skipped\n", id, s.Title)
 		}
 	}
 }
@@ -86,16 +87,16 @@ func warnSkippedExplore(root string, st state.State) {
 func runSettings(root string) int {
 	loaded, err := settings.LoadSettings(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	e := loaded.Effective
-	fmt.Printf("baseSource:  %s\n", e.BaseSource)
-	fmt.Printf("gates:       %s\n", e.Gates)
-	fmt.Printf("sourceDir:   %s\n", e.SourceDir)
-	fmt.Printf("adrDir:      %s\n", e.AdrDir)
-	fmt.Printf("syncFile:    %s\n", e.SyncFile)
-	fmt.Printf("overview:    %s\n", e.Overview)
+	fmt.Fprintf(Stdout, "baseSource:  %s\n", e.BaseSource)
+	fmt.Fprintf(Stdout, "gates:       %s\n", e.Gates)
+	fmt.Fprintf(Stdout, "sourceDir:   %s\n", e.SourceDir)
+	fmt.Fprintf(Stdout, "adrDir:      %s\n", e.AdrDir)
+	fmt.Fprintf(Stdout, "syncFile:    %s\n", e.SyncFile)
+	fmt.Fprintf(Stdout, "overview:    %s\n", e.Overview)
 	return 0
 }
 
@@ -107,11 +108,11 @@ func runSwitch(root string, args []string) int {
 	if len(args) == 0 {
 		changes, err := state.KnownChanges(root)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 		if len(changes) == 0 {
-			fmt.Println("no changes yet — run `daiku change new <title>` first")
+			fmt.Fprintln(Stdout, "no changes yet — run `daiku change new <title>` first")
 			return 0
 		}
 		// A loop column only once a build change exists, so a plan-only list
@@ -125,19 +126,19 @@ func runSwitch(root string, args []string) int {
 				continue
 			}
 			if showLoop {
-				fmt.Printf("%s  %s  %s %s\n", c.Name, c.Loop, c.Phase, c.Status)
+				fmt.Fprintf(Stdout, "%s  %s  %s %s\n", c.Name, c.Loop, c.Phase, c.Status)
 				continue
 			}
-			fmt.Printf("%s  %s %s\n", c.Name, c.Phase, c.Status)
+			fmt.Fprintf(Stdout, "%s  %s %s\n", c.Name, c.Phase, c.Status)
 		}
 		return 0
 	}
 	st, err := state.SwitchTo(root, args[0])
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("switched to %s\n", st.Name)
+	fmt.Fprintf(Stdout, "switched to %s\n", st.Name)
 	return 0
 }
 
@@ -163,7 +164,7 @@ func gatePolicyAll(root string, violations []string, force bool) error {
 		return errors.New(msg + " (pass --force to override)")
 	}
 	for _, v := range violations {
-		fmt.Fprintf(os.Stderr, "warning: %s\n", v)
+		fmt.Fprintf(Stderr, "warning: %s\n", v)
 	}
 	return nil
 }
@@ -173,7 +174,7 @@ func runChange(root string, args []string) int {
 		return runChangeClose(root, args[1:])
 	}
 	if len(args) == 0 || args[0] != "new" {
-		fmt.Fprint(os.Stderr, usageText("change"))
+		fmt.Fprint(Stderr, usageText("change"))
 		return 1
 	}
 	args = args[1:]
@@ -191,23 +192,23 @@ func runChange(root string, args []string) int {
 			i++
 			body = args[i]
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "daiku change new: unknown flag %q\n", a)
+			fmt.Fprintf(Stderr, "daiku change new: unknown flag %q\n", a)
 			return 1
 		case title != "":
-			fmt.Fprintf(os.Stderr, "daiku change new: unexpected argument %q (quote a multi-word title)\n", a)
+			fmt.Fprintf(Stderr, "daiku change new: unexpected argument %q (quote a multi-word title)\n", a)
 			return 1
 		default:
 			title = a
 		}
 	}
 	if title == "" {
-		fmt.Fprintln(os.Stderr, usageLine("change", "new"))
+		fmt.Fprintln(Stderr, usageLine("change", "new"))
 		return 1
 	}
 	st, sourceID, room, err := newChange(root, changeSpec{Title: title, Rev: rev, Body: body, Repos: repoArgs})
 	printRoom(room)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	printCreatedChange(st, sourceID)
@@ -285,16 +286,16 @@ func newChange(root string, spec changeSpec) (st state.State, sourceID int, room
 // printRoom reports a room this command created, even when a later step failed.
 func printRoom(created bool) {
 	if created {
-		fmt.Printf("created room %s/\n", icm.PlanRoom)
+		fmt.Fprintf(Stdout, "created room %s/\n", icm.PlanRoom)
 	}
 }
 
 // printCreatedChange prints what `change new` reports for a new change.
 func printCreatedChange(st state.State, sourceID int) {
-	fmt.Printf("created change %s (source #%d)\n", st.Name, sourceID)
+	fmt.Fprintf(Stdout, "created change %s (source #%d)\n", st.Name, sourceID)
 	for _, phase := range []string{"explore", "synthesis"} {
 		if st.Gates[phase] == kiso.Skipped {
-			fmt.Printf("%s skipped\n", phase)
+			fmt.Fprintf(Stdout, "%s skipped\n", phase)
 		}
 	}
 }
@@ -337,35 +338,35 @@ func changeRepos(root string, args []string) ([]string, error) {
 func runEnv(root string) int {
 	st, err := state.LoadState(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	if st.Name == "" {
-		fmt.Fprintln(os.Stderr, "daiku: no active change — run `daiku switch <change>` first")
+		fmt.Fprintln(Stderr, "daiku: no active change — run `daiku switch <change>` first")
 		return 1
 	}
 	// A plan change's repos, or a build's one repo (spec R21).
-	return repos.RunEnv(root, "daiku", st.Repos, os.Stdout, os.Stderr)
+	return repos.RunEnv(root, "daiku", st.Repos, Stdout, Stderr)
 }
 
 func runChangeClose(root string, args []string) int {
 	pos, reason, _, err := parseTransition(args)
 	if err != nil || len(pos) != 1 {
-		fmt.Fprintln(os.Stderr, usageLine("change", "close"))
+		fmt.Fprintln(Stderr, usageLine("change", "close"))
 		return 1
 	}
 	// A close refreshes the overview, so a README that can't be written
 	// safely refuses it before anything changes (S-0042 D5).
 	if err := state.CheckClose(root, pos[0]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	st, err := state.CloseChange(root, pos[0], reason)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("%s: closed\n", st.Name)
+	fmt.Fprintf(Stdout, "%s: closed\n", st.Name)
 	return 0
 }
 
@@ -409,13 +410,13 @@ func runGate(root string, args []string) int {
 	usage := usageLine("gate")
 	pos, reason, force, err := parseTransition(args)
 	if err != nil || len(pos) != 2 {
-		fmt.Fprintln(os.Stderr, usage)
+		fmt.Fprintln(Stderr, usage)
 		return 1
 	}
 	phase, status := pos[0], pos[1]
 	st, err := state.LoadState(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	var notes []string
@@ -423,12 +424,12 @@ func runGate(root string, args []string) int {
 		// The gate refreshes an overview: refuse now if it can't be written
 		// safely, before any state changes (S-0042 D5).
 		if err := state.CheckOverview(root, st); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 		probe := st
 		if err := state.SetGate(&probe, phase, status, reason); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 		// Order, artifact and lock problems go through one policy step, so a
@@ -440,7 +441,7 @@ func runGate(root string, args []string) int {
 			notes = append(notes, "override: "+violation.Error())
 		}
 		if msg, err := lockViolation(root, st, phase); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		} else if msg != "" {
 			violations = append(violations, msg)
@@ -458,63 +459,63 @@ func runGate(root string, args []string) int {
 		}
 		if len(violations) > 0 {
 			if err := gatePolicyAll(root, violations, force); err != nil {
-				fmt.Fprintln(os.Stderr, err)
+				fmt.Fprintln(Stderr, err)
 				return 1
 			}
 		}
 	}
 	st, err = state.AdvanceGate(root, phase, status, reason, notes...)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("%s: %s = %s\n", st.Name, st.Phase, st.Status)
+	fmt.Fprintf(Stdout, "%s: %s = %s\n", st.Name, st.Phase, st.Status)
 	return 0
 }
 
 func runReopen(root string, args []string) int {
 	pos, reason, force, err := parseTransition(args)
 	if err != nil || len(pos) != 1 {
-		fmt.Fprintln(os.Stderr, usageLine("reopen"))
+		fmt.Fprintln(Stderr, usageLine("reopen"))
 		return 1
 	}
 	// Reopening a build into implement through ship takes its repo, as a gate
 	// does, so the lock applies here too (code review finding 1).
 	active, err := state.LoadState(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	if active.Name != "" {
 		if err := state.CheckOverview(root, active); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 	}
 	var notes []string
 	if msg, err := lockViolation(root, active, pos[0]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	} else if msg != "" {
 		if err := gatePolicyAll(root, []string{msg}, force); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 		notes = append(notes, "override: "+msg)
 	}
 	st, err := state.Reopen(root, pos[0], reason, notes...)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("%s: %s = %s\n", st.Name, st.Phase, st.Status)
+	fmt.Fprintf(Stdout, "%s: %s = %s\n", st.Name, st.Phase, st.Status)
 	return 0
 }
 
 func runSource(root string, args []string) int {
 	loaded, err := settings.LoadSettings(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	dir := loaded.Effective.SourceDir
@@ -528,29 +529,29 @@ func runSource(root string, args []string) int {
 			if s.Source == source.SOURCE_REPO {
 				label = "repo:" + s.Repo
 			}
-			fmt.Printf("#%d [%s] %s\n", s.ID, label, s.Title)
+			fmt.Fprintf(Stdout, "#%d [%s] %s\n", s.ID, label, s.Title)
 		}
 		return 0
 	case "show":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, usageLine("source", "show"))
+			fmt.Fprintln(Stderr, usageLine("source", "show"))
 			return 1
 		}
 		id, err := strconv.Atoi(args[1])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "invalid id: %s\n", args[1])
+			fmt.Fprintf(Stderr, "invalid id: %s\n", args[1])
 			return 1
 		}
 		s, err := source.ReadSource(root, dir, id)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 		extra := ""
 		if s.Source == source.SOURCE_REPO {
 			extra = fmt.Sprintf("\nrepo:     %s\nrev:      %s", s.Repo, s.Rev)
 		}
-		fmt.Printf("#%d [%s] %s%s\n%s\n", s.ID, s.Source, s.Title, extra, s.Body)
+		fmt.Fprintf(Stdout, "#%d [%s] %s%s\n%s\n", s.ID, s.Source, s.Title, extra, s.Body)
 		return 0
 	case "new":
 		var title, repo, rev, body string
@@ -569,20 +570,20 @@ func runSource(root string, args []string) int {
 				i++
 				body = args[i]
 			case strings.HasPrefix(a, "-"):
-				fmt.Fprintf(os.Stderr, "daiku source new: unknown flag %q, or it needs a value (see daiku source new --help)\n", a)
+				fmt.Fprintf(Stderr, "daiku source new: unknown flag %q, or it needs a value (see daiku source new --help)\n", a)
 				return 1
 			default:
-				fmt.Fprintf(os.Stderr, "daiku source new: unexpected argument %q (use --title <t>; see daiku source new --help)\n", a)
+				fmt.Fprintf(Stderr, "daiku source new: unexpected argument %q (use --title <t>; see daiku source new --help)\n", a)
 				return 1
 			}
 		}
 		if title == "" {
-			fmt.Fprintln(os.Stderr, usageLine("source", "new"))
+			fmt.Fprintln(Stderr, usageLine("source", "new"))
 			return 1
 		}
 		floor, err := intakeFloor(root, dir)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
 		src := source.SOURCE_ISSUE
@@ -591,14 +592,14 @@ func runSource(root string, args []string) int {
 		}
 		s, err := source.WriteNewSource(root, dir, source.NewSourceOptions{Title: title, Source: src, Repo: repo, Rev: rev, Body: body, After: floor})
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
-		fmt.Printf("created #%d [%s] %s\n", s.ID, s.Source, s.Title)
+		fmt.Fprintf(Stdout, "created #%d [%s] %s\n", s.ID, s.Source, s.Title)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "daiku source: unknown verb %q\n", args[0])
-		fmt.Fprint(os.Stderr, usageText("source"))
+		fmt.Fprintf(Stderr, "daiku source: unknown verb %q\n", args[0])
+		fmt.Fprint(Stderr, usageText("source"))
 		return 1
 	}
 }
@@ -606,7 +607,7 @@ func runSource(root string, args []string) int {
 func runAdr(root string, args []string) int {
 	loaded, err := settings.LoadSettings(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	dir := loaded.Effective.AdrDir
@@ -616,25 +617,25 @@ func runAdr(root string, args []string) int {
 	switch args[0] {
 	case "list":
 		for _, r := range adr.List(root, dir) {
-			fmt.Printf("%04d [%s] %s\n", r.Number, r.Status, r.Title)
+			fmt.Fprintf(Stdout, "%04d [%s] %s\n", r.Number, r.Status, r.Title)
 		}
 		return 0
 	case "show":
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, usageLine("adr", "show"))
+			fmt.Fprintln(Stderr, usageLine("adr", "show"))
 			return 1
 		}
 		n, err := strconv.Atoi(args[1])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "invalid number: %s\n", args[1])
+			fmt.Fprintf(Stderr, "invalid number: %s\n", args[1])
 			return 1
 		}
 		r, err := adr.Show(root, dir, n)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
-		fmt.Print(r.Raw)
+		fmt.Fprint(Stdout, r.Raw)
 		return 0
 	case "new":
 		var title, deciders, context, decision, consequences, file string
@@ -659,36 +660,36 @@ func runAdr(root string, args []string) int {
 				i++
 				file = args[i]
 			case strings.HasPrefix(a, "-"):
-				fmt.Fprintf(os.Stderr, "daiku adr new: unknown flag %q, or it needs a value (see daiku adr new --help)\n", a)
+				fmt.Fprintf(Stderr, "daiku adr new: unknown flag %q, or it needs a value (see daiku adr new --help)\n", a)
 				return 1
 			default:
-				fmt.Fprintf(os.Stderr, "daiku adr new: unexpected argument %q (use --title <t>; see daiku adr new --help)\n", a)
+				fmt.Fprintf(Stderr, "daiku adr new: unexpected argument %q (use --title <t>; see daiku adr new --help)\n", a)
 				return 1
 			}
 		}
 		if title == "" {
-			fmt.Fprintln(os.Stderr, usageLine("adr", "new"))
+			fmt.Fprintln(Stderr, usageLine("adr", "new"))
 			return 1
 		}
 		opts := adr.Options{Title: title, Deciders: deciders, Context: context, Decision: decision, Consequences: consequences}
 		if file != "" {
 			data, err := os.ReadFile(file)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, err)
+				fmt.Fprintln(Stderr, err)
 				return 1
 			}
 			opts.Body = string(data)
 		}
 		r, err := adr.Create(root, dir, opts)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(Stderr, err)
 			return 1
 		}
-		fmt.Printf("created %04d %s\n", r.Number, r.Title)
+		fmt.Fprintf(Stdout, "created %04d %s\n", r.Number, r.Title)
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "daiku adr: unknown verb %q\n", args[0])
-		fmt.Fprint(os.Stderr, usageText("adr"))
+		fmt.Fprintf(Stderr, "daiku adr: unknown verb %q\n", args[0])
+		fmt.Fprint(Stderr, usageText("adr"))
 		return 1
 	}
 }
@@ -697,21 +698,21 @@ func runAdr(root string, args []string) int {
 // code, so a check can sit in a script.
 func runReferences(root string, args []string) int {
 	if len(args) != 1 || args[0] != "check" {
-		fmt.Fprint(os.Stderr, usageText("references"))
+		fmt.Fprint(Stderr, usageText("references"))
 		return 1
 	}
 	res, err := reference.Check(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	if !res.Present {
-		fmt.Println("no references/ folder: run `daiku update` to add it")
+		fmt.Fprintln(Stdout, "no references/ folder: run `daiku update` to add it")
 		return 0
 	}
 	for _, f := range res.Findings {
-		fmt.Println("!", f.Message)
+		fmt.Fprintln(Stdout, "!", f.Message)
 	}
-	fmt.Printf("%d of %d file(s) indexed, %d warning(s)\n", res.Indexed, res.Files, len(res.Findings))
+	fmt.Fprintf(Stdout, "%d of %d file(s) indexed, %d warning(s)\n", res.Indexed, res.Files, len(res.Findings))
 	return 0
 }

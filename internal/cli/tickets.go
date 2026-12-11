@@ -24,7 +24,7 @@ import (
 
 func runTickets(root string, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usageText("tickets"))
+		fmt.Fprint(Stderr, usageText("tickets"))
 		return 1
 	}
 	var code int
@@ -47,11 +47,11 @@ func runTickets(root string, args []string) int {
 	case "pull":
 		code, err = ticketsPull(root, args[1:])
 	default:
-		fmt.Fprint(os.Stderr, usageText("tickets"))
+		fmt.Fprint(Stderr, usageText("tickets"))
 		return 1
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	return code
@@ -165,7 +165,7 @@ func ticketsNew(root string, args []string) (int, error) {
 	}
 	// Regenerated, but not recorded: the next recorded transition commits it.
 	refreshOverviews(root, st.Name)
-	fmt.Printf("created %s %s\n", f.ID, path)
+	fmt.Fprintf(Stdout, "created %s %s\n", f.ID, path)
 	return 0, nil
 }
 
@@ -329,19 +329,19 @@ func ticketsCheck(root string) (int, error) {
 		}
 	}
 	for _, p := range problems {
-		fmt.Printf("✗ %s\n", p)
+		fmt.Fprintf(Stdout, "✗ %s\n", p)
 	}
 	for _, w := range warnings {
-		fmt.Printf("! %s\n", w)
+		fmt.Fprintf(Stdout, "! %s\n", w)
 	}
 	if len(problems) > 0 {
 		return 1, nil
 	}
 	if len(warnings) > 0 {
-		fmt.Printf("%d tickets ok, %d warning(s)\n", len(all)+len(inboxed), len(warnings))
+		fmt.Fprintf(Stdout, "%d tickets ok, %d warning(s)\n", len(all)+len(inboxed), len(warnings))
 		return 0, nil
 	}
-	fmt.Printf("%d tickets ok\n", len(all)+len(inboxed))
+	fmt.Fprintf(Stdout, "%d tickets ok\n", len(all)+len(inboxed))
 	return 0, nil
 }
 
@@ -363,10 +363,10 @@ func ticketsStatus(root string) (int, error) {
 	for _, bucket := range []string{ticket.StatusDraft, ticket.StatusReady, ticket.StatusPublished, "unfrozen", "drifted"} {
 		ids := buckets[bucket]
 		sort.Strings(ids)
-		fmt.Printf("%-10s %d  %s\n", bucket, len(ids), strings.Join(ids, " "))
+		fmt.Fprintf(Stdout, "%-10s %d  %s\n", bucket, len(ids), strings.Join(ids, " "))
 	}
 	for _, p := range problems {
-		fmt.Fprintf(os.Stderr, "✗ %s\n", p)
+		fmt.Fprintf(Stderr, "✗ %s\n", p)
 	}
 	return 0, nil
 }
@@ -384,7 +384,7 @@ func ticketsOrder(root string) (int, error) {
 		return 0, fmt.Errorf("daiku: %v", err)
 	}
 	for _, t := range ordered {
-		fmt.Printf("%s  %s\n", t.ID, t.Title)
+		fmt.Fprintf(Stdout, "%s  %s\n", t.ID, t.Title)
 	}
 	return 0, nil
 }
@@ -437,7 +437,7 @@ func saveTicket(root string, t *ticket.Ticket, lines ...string) error {
 func refreshOverviews(root string, changes ...string) []string {
 	written, err := state.RefreshOverview(root, changes...)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "warning: %v\n", err)
+		fmt.Fprintf(Stderr, "warning: %v\n", err)
 	}
 	return written
 }
@@ -492,7 +492,7 @@ func ticketsReady(root string, args []string) (int, error) {
 			}
 		}
 		if len(targets) == 0 && len(problems) == 0 {
-			fmt.Printf("no draft tickets in %s\n", st.Name)
+			fmt.Fprintf(Stdout, "no draft tickets in %s\n", st.Name)
 			return 0, nil
 		}
 	} else {
@@ -562,7 +562,7 @@ func ticketsReady(root string, args []string) (int, error) {
 	}
 	if len(problems) > 0 {
 		for _, p := range problems {
-			fmt.Printf("✗ %s\n", p)
+			fmt.Fprintf(Stdout, "✗ %s\n", p)
 		}
 		return 1, nil
 	}
@@ -597,7 +597,7 @@ func ticketsReady(root string, args []string) (int, error) {
 		return 0, err
 	}
 	for _, c := range copies {
-		fmt.Printf("%s: ready\n", c.ID)
+		fmt.Fprintf(Stdout, "%s: ready\n", c.ID)
 	}
 	return 0, nil
 }
@@ -658,7 +658,7 @@ func ticketsMarkPublished(root string, args []string) (int, error) {
 	problems = append(problems, publishProblems(t, tool, byID)...)
 	if len(problems) > 0 {
 		for _, p := range problems {
-			fmt.Printf("✗ %s\n", p)
+			fmt.Fprintf(Stdout, "✗ %s\n", p)
 		}
 		return 1, nil
 	}
@@ -670,7 +670,7 @@ func ticketsMarkPublished(root string, args []string) (int, error) {
 	if err := saveTicket(root, t, lines...); err != nil {
 		return 0, err
 	}
-	fmt.Printf("%s: published to %s (%s)\n", id, tool, itemID)
+	fmt.Fprintf(Stdout, "%s: published to %s (%s)\n", id, tool, itemID)
 	return 0, nil
 }
 
@@ -730,7 +730,7 @@ func ticketsUnfreeze(root string, args []string) (int, error) {
 	if err := saveTicket(root, t, fmt.Sprintf("%s unfrozen (%s)", pos[0], reason)); err != nil {
 		return 0, err
 	}
-	fmt.Printf("%s: unfrozen\n", pos[0])
+	fmt.Fprintf(Stdout, "%s: unfrozen\n", pos[0])
 	return 0, nil
 }
 
@@ -762,7 +762,7 @@ func inboxTicket(root string, f ticket.Ticket) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	fmt.Printf("created %s %s\n", t.ID, t.Path)
+	fmt.Fprintf(Stdout, "created %s %s\n", t.ID, t.Path)
 	return 0, nil
 }
 
@@ -792,7 +792,7 @@ func ticketsPull(root string, args []string) (int, error) {
 	if err := state.Record(root, []string{fmt.Sprintf("%s: pulled from %s", t.ID, tool)}, rel); err != nil {
 		return 0, err
 	}
-	fmt.Printf("pulled %s %s\n", t.ID, rel)
+	fmt.Fprintf(Stdout, "pulled %s %s\n", t.ID, rel)
 	return 0, nil
 }
 

@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"strings"
 
@@ -34,16 +33,16 @@ func activeBuild(root string) (state.State, string, error) {
 func runCommit(root string, args []string) int {
 	_, dir, err := activeBuild(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	// `git diff --cached --quiet` exits 0 when nothing is staged.
 	if _, err := ship.Output(dir, "git", "diff", "--cached", "--quiet"); err == nil {
-		fmt.Fprintln(os.Stderr, "daiku commit: nothing staged — stage one logical change with `git add`, then commit it")
+		fmt.Fprintln(Stderr, "daiku commit: nothing staged — stage one logical change with `git add`, then commit it")
 		return 1
 	}
 	if err := ship.Runner(dir, "git", append([]string{"commit"}, args...)...); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	return 0
@@ -53,12 +52,12 @@ func runCommit(root string, args []string) int {
 func runPR(root string, args []string) int {
 	st, dir, err := activeBuild(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	t := changeTicket(root, st)
 	if err := ship.Runner(dir, "gh", ship.PRArgs(dir, t, planFolder(st), args)...); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	return 0

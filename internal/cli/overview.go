@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -25,14 +24,14 @@ func runOverview(root string, args []string) int {
 		case a == "--stdout":
 			stdout = true
 		case strings.HasPrefix(a, "-") || change != "":
-			fmt.Fprintln(os.Stderr, usageLine("overview"))
+			fmt.Fprintln(Stderr, usageLine("overview"))
 			return 1
 		default:
 			change = a
 		}
 	}
 	if check && stdout {
-		fmt.Fprintln(os.Stderr, usageLine("overview"))
+		fmt.Fprintln(Stderr, usageLine("overview"))
 		return 1
 	}
 	failed := 1
@@ -41,30 +40,30 @@ func runOverview(root string, args []string) int {
 	}
 	merged, existing, rel, err := buildOverview(root, change)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return failed
 	}
 	switch {
 	case stdout:
-		os.Stdout.Write(merged)
+		Stdout.Write(merged)
 		return 0
 	case check:
 		if existing != nil && bytes.Equal(existing, merged) {
-			fmt.Printf("%s is up to date\n", rel)
+			fmt.Fprintf(Stdout, "%s is up to date\n", rel)
 			return 0
 		}
-		fmt.Printf("%s is out of date — run daiku overview\n", rel)
+		fmt.Fprintf(Stdout, "%s is out of date — run daiku overview\n", rel)
 		return 1
 	}
 	if existing != nil && bytes.Equal(existing, merged) {
-		fmt.Printf("%s is up to date\n", rel)
+		fmt.Fprintf(Stdout, "%s is up to date\n", rel)
 		return 0
 	}
 	if err := coreworkspace.WriteFile(root, filepath.Join(root, filepath.FromSlash(rel)), merged, 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("wrote %s\n", rel)
+	fmt.Fprintf(Stdout, "wrote %s\n", rel)
 	return 0
 }
 

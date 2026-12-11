@@ -17,11 +17,11 @@ import (
 // runBuild handles `daiku build`: only `new` so far.
 func runBuild(root string, args []string) int {
 	if len(args) == 0 || args[0] != "new" {
-		fmt.Fprint(os.Stderr, usageText("build"))
+		fmt.Fprint(Stderr, usageText("build"))
 		return 1
 	}
 	if err := buildNew(root, args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	return 0
@@ -66,12 +66,12 @@ func buildNew(root string, args []string) error {
 		return err
 	}
 	if created {
-		fmt.Println("created room build/")
+		fmt.Fprintln(Stdout, "created room build/")
 	}
 	if _, err := state.SeedBuild(root, id, t.Repo, rel); err != nil {
 		return err
 	}
-	fmt.Printf("created build %s for %s (%s)\n", id, t.Repo, rel)
+	fmt.Fprintf(Stdout, "created build %s for %s (%s)\n", id, t.Repo, rel)
 	return nil
 }
 

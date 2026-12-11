@@ -17,7 +17,7 @@ var today = func() string { return time.Now().Format("2006-01-02") }
 // runIdea runs `daiku idea <verb>`.
 func runIdea(root string, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprint(os.Stderr, usageText("idea"))
+		fmt.Fprint(Stderr, usageText("idea"))
 		return 1
 	}
 	verb, rest := args[0], args[1:]
@@ -33,8 +33,8 @@ func runIdea(root string, args []string) int {
 	case "promote":
 		return ideaPromote(root, rest)
 	}
-	fmt.Fprintf(os.Stderr, "daiku idea: unknown verb %q\n", verb)
-	fmt.Fprint(os.Stderr, usageText("idea"))
+	fmt.Fprintf(Stderr, "daiku idea: unknown verb %q\n", verb)
+	fmt.Fprint(Stderr, usageText("idea"))
 	return 1
 }
 
@@ -43,32 +43,32 @@ func ideaNew(root string, args []string) int {
 	for _, a := range args {
 		switch {
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "daiku idea new: unknown flag %q\n", a)
+			fmt.Fprintf(Stderr, "daiku idea new: unknown flag %q\n", a)
 			return 1
 		case title != "":
-			fmt.Fprintf(os.Stderr, "daiku idea new: unexpected argument %q (quote a multi-word title)\n", a)
+			fmt.Fprintf(Stderr, "daiku idea new: unexpected argument %q (quote a multi-word title)\n", a)
 			return 1
 		default:
 			title = a
 		}
 	}
 	if strings.TrimSpace(title) == "" {
-		fmt.Fprintln(os.Stderr, usageLine("idea", "new"))
+		fmt.Fprintln(Stderr, usageLine("idea", "new"))
 		return 1
 	}
 	i, err := idea.New(root, title, today())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("created idea %d %s (%s/)\n", i.ID, i.Title, i.Dir)
+	fmt.Fprintf(Stdout, "created idea %d %s (%s/)\n", i.ID, i.Title, i.Dir)
 	return 0
 }
 
 func ideaList(root string) int {
 	ideas, err := idea.List(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	for _, i := range ideas {
@@ -76,7 +76,7 @@ func ideaList(root string) int {
 		if (i.Status == idea.Parked || i.Status == idea.Dropped) && i.Reason != "" {
 			line += " — reason: " + i.Reason
 		}
-		fmt.Println(line)
+		fmt.Fprintln(Stdout, line)
 	}
 	return 0
 }
@@ -92,25 +92,25 @@ func parseIdeaID(s string) (int, error) {
 
 func ideaShow(root string, args []string) int {
 	if len(args) != 1 {
-		fmt.Fprintln(os.Stderr, usageLine("idea", "show"))
+		fmt.Fprintln(Stderr, usageLine("idea", "show"))
 		return 1
 	}
 	id, err := parseIdeaID(args[0])
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	i, err := idea.Load(root, id)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(i.Dir), "summary.md"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Print(string(data))
+	fmt.Fprint(Stdout, string(data))
 	return 0
 }
 
@@ -123,22 +123,22 @@ func ideaStatus(root, verb string, args []string) int {
 			i++
 			reason = args[i]
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "daiku idea %s: unknown flag %q, or it needs a value\n", verb, a)
+			fmt.Fprintf(Stderr, "daiku idea %s: unknown flag %q, or it needs a value\n", verb, a)
 			return 1
 		case idArg != "":
-			fmt.Fprintln(os.Stderr, usageLine("idea", verb))
+			fmt.Fprintln(Stderr, usageLine("idea", verb))
 			return 1
 		default:
 			idArg = a
 		}
 	}
 	if idArg == "" || strings.TrimSpace(reason) == "" {
-		fmt.Fprintln(os.Stderr, usageLine("idea", verb))
+		fmt.Fprintln(Stderr, usageLine("idea", verb))
 		return 1
 	}
 	id, err := parseIdeaID(idArg)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	do := map[string]func(string, int, string, string) (idea.Idea, error){
@@ -146,10 +146,10 @@ func ideaStatus(root, verb string, args []string) int {
 	}[verb]
 	i, err := do(root, id, reason, today())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	fmt.Printf("idea %d: %s\n", i.ID, i.Status)
+	fmt.Fprintf(Stdout, "idea %d: %s\n", i.ID, i.Status)
 	return 0
 }
 
@@ -172,22 +172,22 @@ func ideaPromote(root string, args []string) int {
 			i++
 			rev = args[i]
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintf(os.Stderr, "daiku idea promote: unknown flag %q, or it needs a value\n", a)
+			fmt.Fprintf(Stderr, "daiku idea promote: unknown flag %q, or it needs a value\n", a)
 			return 1
 		case idArg != "":
-			fmt.Fprintln(os.Stderr, usageLine("idea", "promote"))
+			fmt.Fprintln(Stderr, usageLine("idea", "promote"))
 			return 1
 		default:
 			idArg = a
 		}
 	}
 	if idArg == "" || strings.TrimSpace(title) == "" {
-		fmt.Fprintln(os.Stderr, usageLine("idea", "promote"))
+		fmt.Fprintln(Stderr, usageLine("idea", "promote"))
 		return 1
 	}
 	id, err := parseIdeaID(idArg)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	i, err := idea.Load(root, id)
@@ -195,7 +195,7 @@ func ideaPromote(root string, args []string) int {
 		err = i.CanPromote()
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	date := today()
@@ -203,14 +203,14 @@ func ideaPromote(root string, args []string) int {
 	st, sourceID, room, err := newChange(root, changeSpec{Title: title, Rev: rev, Body: body, Repos: repos, Idea: id})
 	printRoom(room)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(Stderr, err)
 		return 1
 	}
 	printCreatedChange(st, sourceID)
 	if _, err := idea.MarkPromoted(root, id, st.Name, date); err != nil {
-		fmt.Fprintf(os.Stderr, "daiku: created change %s, but couldn't update idea %d: %v; add the change to its changes line by hand\n", st.Name, id, err)
+		fmt.Fprintf(Stderr, "daiku: created change %s, but couldn't update idea %d: %v; add the change to its changes line by hand\n", st.Name, id, err)
 		return 1
 	}
-	fmt.Printf("idea %d: promoted\n", id)
+	fmt.Fprintf(Stdout, "idea %d: promoted\n", id)
 	return 0
 }

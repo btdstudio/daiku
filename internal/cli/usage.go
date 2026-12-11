@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
 
@@ -167,6 +166,7 @@ func helpText(path []string) string {
 // name no known command. It reads and writes nothing else, so a command asked
 // for help never runs.
 func Help(args []string, stdout io.Writer) (code int, ok bool) {
+	defer Flush()
 	help := false
 	var words []string
 	for i, a := range args {
@@ -194,8 +194,8 @@ func Help(args []string, stdout io.Writer) (code int, ok bool) {
 			if args[0] == words[0] {
 				return 0, false // `daiku bogus --help`: dispatch reports it
 			}
-			fmt.Fprintf(os.Stderr, "daiku: unknown command %q\n", words[0])
-			PrintUsage(os.Stderr)
+			fmt.Fprintf(Stderr, "daiku: unknown command %q\n", words[0])
+			PrintUsage(Stderr)
 			return 1, true
 		}
 		PrintUsage(stdout)
