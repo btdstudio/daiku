@@ -9,6 +9,7 @@ adr-list-default-verb
 adr-list-empty
 adr-list-extra-argument
 adr-list-help-flag
+adr-list-non-utf8
 adr-list-outside-workspace
 adr-new
 adr-new-dir-absolute
@@ -23,11 +24,13 @@ adr-new-title-only
 adr-new-unknown-flag
 adr-show
 adr-show-bad-file
+adr-show-control-chars
 adr-show-crlf-unchanged
 adr-show-extra-arg
 adr-show-help-flag
 adr-show-invalid-number
 adr-show-missing-number
+adr-show-non-utf8
 adr-show-outside-workspace
 adr-show-unknown
 adr-unknown-verb
@@ -201,6 +204,7 @@ idea-show-corrupt-summary
 idea-show-help-flag
 idea-show-invalid-id
 idea-show-missing-id
+idea-show-non-utf8
 idea-show-outside-workspace
 idea-show-unknown
 init-unknown-flag
@@ -214,6 +218,7 @@ overview-keeps-non-utf8
 overview-manual-setting
 overview-named-change
 overview-stdout
+overview-stdout-non-utf8
 overview-through-symlink
 overview-two-changes
 overview-unknown-change
@@ -281,6 +286,7 @@ source-list-default-verb
 source-list-empty
 source-list-extra-argument
 source-list-help-flag
+source-list-non-utf8
 source-list-outside-workspace
 source-new
 source-new-corrupt-state
@@ -299,6 +305,7 @@ source-show-extra-arg
 source-show-help-flag
 source-show-invalid-id
 source-show-missing-id
+source-show-non-utf8
 source-unknown-verb
 status-build-archived-repo
 status-build-change
@@ -357,6 +364,7 @@ tickets-new-unknown-requirement
 tickets-new-unknown-type
 tickets-new-unquoted-title
 tickets-order
+tickets-order-control-chars
 tickets-order-cycle
 tickets-order-extra-argument
 tickets-order-help-flag
