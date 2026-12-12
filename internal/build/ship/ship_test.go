@@ -45,7 +45,7 @@ func published(t *testing.T) *ticket.Ticket {
 
 // Ported from tomo TestPublishedTicketImportsFrozenAndPRLinksIt (its PR part):
 // the import is gone, since daiku reads the ticket in place.
-func TestPRBodyAndArgsLinkTheTicket(t *testing.T) {
+func TestPRBodyAndCommandLinkTheTicket(t *testing.T) {
 	tk := published(t)
 	body := PRBody(tk, "plan/specs/3-release")
 	for _, want := range []string{"Implements S-0014: Add release workflow", "**github:** org/app#7", "**Plan:** `plan/specs/3-release/`", "**Spec:** `plan/specs/3-release/functional-spec.md`", "ADR-0004"} {
@@ -54,15 +54,66 @@ func TestPRBodyAndArgsLinkTheTicket(t *testing.T) {
 		}
 	}
 	p := branchProc("s-0014-add-release-workflow")
-	joined := strings.Join(PRArgs(p, t.TempDir(), tk, "plan/specs/3-release", nil), " ")
-	if !strings.Contains(joined, "--title [S-0014] Add release workflow") || !strings.Contains(joined, "--body") {
-		t.Fatalf("args = %s", joined)
+	root, dir := t.TempDir(), t.TempDir()
+	cmd, warnings, err := PRCommand(p, root, dir, tk, "plan/specs/3-release", PROptions{})
+	joined := strings.Join(cmd.Args, " ")
+	if err != nil || len(warnings) != 0 || cmd.Program != "gh" || cmd.Dir != dir || !strings.Contains(joined, "--title [S-0014] Add release workflow") || !strings.Contains(joined, "--body") {
+		t.Fatalf("cmd = %+v, warnings %v, err %v", cmd, warnings, err)
 	}
-	if args := PRArgs(p, t.TempDir(), tk, "", []string{"My title"}); !strings.Contains(strings.Join(args, " "), "--title My title") {
-		t.Fatalf("args = %v", args)
+	cmd, _, _ = PRCommand(p, root, dir, tk, "", PROptions{Title: "My title"})
+	if !strings.Contains(strings.Join(cmd.Args, " "), "--title My title") {
+		t.Fatalf("args = %v", cmd.Args)
 	}
-	if args := PRArgs(p, t.TempDir(), nil, "", nil); strings.Join(args, " ") != "pr create" {
-		t.Fatalf("args without a ticket = %v", args)
+	// No ticket: no body unless a body file is given, and then it is used as is.
+	cmd, _, _ = PRCommand(p, root, dir, nil, "", PROptions{})
+	if strings.Join(cmd.Args, " ") != "pr create" {
+		t.Fatalf("args without a ticket = %v", cmd.Args)
+	}
+	empty := ""
+	cmd, _, _ = PRCommand(p, root, dir, nil, "", PROptions{Title: "T", Body: &empty})
+	if got := strings.Join(cmd.Args, "|"); got != "pr|create|--body||--title|T" {
+		t.Fatalf("args with an empty body file = %q", got)
+	}
+}
+
+// A finished body gets the links when it lacks them, and a stale block is
+// refreshed.
+func TestPRCommandWithABodyAddsOrRefreshesTheLinks(t *testing.T) {
+	tk := published(t)
+	run := func(body string) string {
+		cmd, _, err := PRCommand(branchProc("s-0014"), t.TempDir(), t.TempDir(), tk, "", PROptions{Body: &body})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cmd.Args[3]
+	}
+	got := run("My summary\n")
+	if !strings.HasPrefix(got, "My summary\n\n<!-- daiku:links -->\nImplements S-0014: ") {
+		t.Fatalf("got %q", got)
+	}
+	got = run("x\n<!-- daiku:links -->\nstale\n<!-- /daiku:links -->\ny\n")
+	if strings.Contains(got, "stale") || strings.Count(got, LinksOpen) != 1 || !strings.HasSuffix(got, "<!-- /daiku:links -->\ny\n") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// A template linked outside the repo is not in the command, and says so once.
+func TestPRCommandWarnsAboutATemplateLinkedOutsideTheRepo(t *testing.T) {
+	root, repo, outside := t.TempDir(), t.TempDir(), t.TempDir()
+	write(t, outside, "secret.txt", "TOP SECRET\n")
+	if err := os.MkdirAll(filepath.Join(repo, ".github"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(repo, ".github", "pull_request_template.md")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	write(t, root, WorkspaceTemplate, "workspace\n\n{{links}}\n")
+	cmd, warnings, err := PRCommand(branchProc("s-0014"), root, repo, published(t), "", PROptions{})
+	if err != nil || len(warnings) != 1 || !strings.Contains(warnings[0], "points outside the repo; ignored") {
+		t.Fatalf("warnings %v, err %v", warnings, err)
+	}
+	if strings.Contains(strings.Join(cmd.Args, " "), "SECRET") {
+		t.Fatalf("args = %v", cmd.Args)
 	}
 }
 
@@ -117,15 +168,11 @@ func TestBranchName(t *testing.T) {
 	}
 }
 
-func TestPRArgsWarnsAboutABranchWithoutTheID(t *testing.T) {
-	var buf bytes.Buffer
-	old := Warn
-	Warn = &buf
-	t.Cleanup(func() { Warn = old })
-	PRArgs(branchProc("main"), t.TempDir(), published(t), "", nil)
-	stderr := buf.String()
-	if !strings.Contains(stderr, "warning: branch main doesn't include S-0014") {
-		t.Fatalf("stderr = %q", stderr)
+func TestPRCommandWarnsAboutABranchWithoutTheID(t *testing.T) {
+	_, warnings, err := PRCommand(branchProc("main"), t.TempDir(), t.TempDir(), published(t), "", PROptions{})
+	want := "branch main doesn't include S-0014; `daiku status` shows the suggested name"
+	if err != nil || len(warnings) != 1 || warnings[0] != want {
+		t.Fatalf("warnings = %q, err %v", warnings, err)
 	}
 }
 

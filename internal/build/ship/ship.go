@@ -5,7 +5,6 @@ package ship
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"sort"
 	"strings"
@@ -15,9 +14,6 @@ import (
 	core "github.com/btdstudio/daiku/internal/core/state"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 )
-
-// Warn receives warnings. The CLI sets it to its stderr writer.
-var Warn io.Writer = io.Discard
 
 // probe runs a command in dir and returns its trimmed standard output. A
 // non-zero exit is an error, as exec's was.
@@ -110,26 +106,51 @@ func PRBody(t *ticket.Ticket, planFolder string) string {
 	return strings.TrimRight(strings.Join(lines, "\n"), "\n") + "\n"
 }
 
-// PRArgs builds the `gh pr create` arguments, run in dir. With a ticket, the pull
-// request links it and gets the title "[ID] Title" unless args gives one, and a
-// branch without the ticket's id gets a warning.
-func PRArgs(p env.Process, dir string, t *ticket.Ticket, planFolder string, args []string) []string {
-	ghArgs := []string{"pr", "create"}
-	title := ""
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		title = args[0]
-	}
+// PROptions are what the person asked of `daiku pr`. A nil Body means no body
+// file; a pointer to "" is a body file that is empty.
+type PROptions struct {
+	Title string
+	Body  *string
+}
+
+// Command is a program to run in Dir.
+type Command struct {
+	Dir, Program string
+	Args         []string
+}
+
+// PRCommand builds the `gh pr create` command, run in dir, and the warnings to
+// show before it runs. With a ticket the pull request links it, takes its body
+// from o.Body or else the chosen template, and is titled "[ID] Title" unless
+// o.Title says otherwise. A branch without the ticket's id is a warning.
+func PRCommand(p env.Process, root, dir string, t *ticket.Ticket, planFolder string, o PROptions) (Command, []string, error) {
+	args := []string{"pr", "create"}
+	title := o.Title
+	var warnings []string
 	if t != nil {
 		if title == "" {
 			title = "[" + t.ID + "] " + t.Title
 		}
-		ghArgs = append(ghArgs, "--body", PRBody(t, planFolder))
-		if branch, err := probe(p, dir, "git", "branch", "--show-current"); err == nil && !strings.Contains(strings.ToLower(branch), strings.ToLower(t.ID)) {
-			fmt.Fprintf(Warn, "warning: branch %s doesn't include %s — `daiku status` shows the suggested name\n", branch, t.ID)
+		var body string
+		if o.Body != nil {
+			body = *o.Body
+		} else {
+			tpl, w, err := TemplateSource(root, dir)
+			warnings = append(warnings, w...)
+			if err != nil {
+				return Command{}, warnings, err
+			}
+			body = tpl.Text
 		}
+		args = append(args, "--body", RenderBody(body, PRBody(t, planFolder)))
+		if branch, err := probe(p, dir, "git", "branch", "--show-current"); err == nil && !strings.Contains(strings.ToLower(branch), strings.ToLower(t.ID)) {
+			warnings = append(warnings, fmt.Sprintf("branch %s doesn't include %s; `daiku status` shows the suggested name", branch, t.ID))
+		}
+	} else if o.Body != nil {
+		args = append(args, "--body", *o.Body)
 	}
 	if title != "" {
-		ghArgs = append(ghArgs, "--title", title)
+		args = append(args, "--title", title)
 	}
-	return ghArgs
+	return Command{Dir: dir, Program: "gh", Args: args}, warnings, nil
 }

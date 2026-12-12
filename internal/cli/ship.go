@@ -56,7 +56,19 @@ func runPR(root string, args []string) int {
 		return 1
 	}
 	t := changeTicket(root, st)
-	if err := ship.Run(Env.Process, dir, "gh", ship.PRArgs(Env.Process, dir, t, planFolder(st), args)...); err != nil {
+	var o ship.PROptions
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		o.Title = args[0]
+	}
+	cmd, warnings, err := ship.PRCommand(Env.Process, root, dir, t, planFolder(st), o)
+	for _, w := range warnings {
+		fmt.Fprintf(Stderr, "warning: %s\n", w)
+	}
+	if err != nil {
+		fmt.Fprintln(Stderr, err)
+		return 1
+	}
+	if err := ship.Run(Env.Process, cmd.Dir, cmd.Program, cmd.Args...); err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
