@@ -6,6 +6,7 @@ package reference
 import (
 	"errors"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"io/fs"
 	"os"
 	"path"
@@ -91,7 +92,7 @@ func Check(root string) (Result, error) {
 		return Result{}, nil
 	}
 	if err != nil {
-		return Result{}, err
+		return Result{}, errs.Wrap("Io", err)
 	}
 	res := Result{Present: true}
 
@@ -123,12 +124,12 @@ func Check(root string) (Result, error) {
 		return nil
 	})
 	if err != nil {
-		return Result{}, err
+		return Result{}, errs.Wrap("Io", err)
 	}
 
 	indexText, err := os.ReadFile(filepath.Join(dir, "index.md"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return Result{}, err
+		return Result{}, errs.Wrap("Io", err)
 	}
 	listed := map[string]bool{}
 	for _, e := range ParseIndex(string(indexText)) {

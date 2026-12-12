@@ -8,6 +8,7 @@ package idea
 import (
 	"errors"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"io/fs"
 	"math"
 	"os"
@@ -102,7 +103,7 @@ func summaryPath(root string, f folder) string {
 func New(root, title, today string) (Idea, error) {
 	title = oneLine(title)
 	if title == "" {
-		return Idea{}, errors.New("daiku: an idea needs a title")
+		return Idea{}, errs.New("IdeaTitleRequired", "daiku: an idea needs a title")
 	}
 	existing, err := folders(root)
 	if err != nil {
@@ -113,7 +114,7 @@ func New(root, title, today string) (Idea, error) {
 		highest = existing[len(existing)-1].id
 	}
 	if highest >= math.MaxInt {
-		return Idea{}, errors.New("daiku: idea id out of range: the highest idea id leaves no next id")
+		return Idea{}, errs.New("IdeaIdOutOfRange", "daiku: idea id out of range: the highest idea id leaves no next id")
 	}
 	id := highest + 1
 	slug := kiso.Slugify(title)
@@ -136,7 +137,7 @@ func New(root, title, today string) (Idea, error) {
 	}
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return Idea{}, fmt.Errorf("daiku: %s/%s already exists", Dir, name)
+			return Idea{}, errs.New("IdeaExists", fmt.Sprintf("daiku: %s/%s already exists", Dir, name))
 		}
 		return Idea{}, err
 	}
@@ -179,11 +180,11 @@ func find(root string, id int) (folder, error) {
 	}
 	switch len(matches) {
 	case 0:
-		return folder{}, fmt.Errorf("daiku: idea %d not found", id)
+		return folder{}, errs.New("IdeaNotFound", fmt.Sprintf("daiku: idea %d not found", id))
 	case 1:
 		return matches[0], nil
 	}
-	return folder{}, fmt.Errorf("daiku: idea %d is ambiguous: more than one folder in %s/ starts with %d-", id, Dir, id)
+	return folder{}, errs.New("IdeaAmbiguous", fmt.Sprintf("daiku: idea %d is ambiguous: more than one folder in %s/ starts with %d-", id, Dir, id))
 }
 
 // Load reads idea id from its summary.md.
@@ -198,11 +199,11 @@ func Load(root string, id int) (Idea, error) {
 func load(root string, f folder) (Idea, error) {
 	raw, err := os.ReadFile(summaryPath(root, f))
 	if err != nil {
-		return Idea{}, fmt.Errorf("daiku: cannot read %s/%s/summary.md: %v", Dir, f.name, err)
+		return Idea{}, errs.New("IdeaUnreadable", fmt.Sprintf("daiku: cannot read %s/%s/summary.md: %v", Dir, f.name, err))
 	}
 	fm, body := source.ParseFrontmatter(string(raw))
 	if len(fm) == 0 {
-		return Idea{}, fmt.Errorf("daiku: %s/%s/summary.md has no frontmatter", Dir, f.name)
+		return Idea{}, errs.New("IdeaNoFrontmatter", fmt.Sprintf("daiku: %s/%s/summary.md has no frontmatter", Dir, f.name))
 	}
 	var changes []string
 	for _, c := range strings.Split(fm["changes"], ",") {
@@ -266,7 +267,7 @@ func apply(root string, id int, today string, c change) (Idea, error) {
 		return Idea{}, err
 	}
 	if !slices.Contains(knownStatuses, i.Status) {
-		return Idea{}, fmt.Errorf("daiku: idea %d has an unknown status %q", id, i.Status)
+		return Idea{}, errs.New("IdeaUnknownStatus", fmt.Sprintf("daiku: idea %d has an unknown status %q", id, i.Status))
 	}
 	if !slices.Contains(c.from, i.Status) {
 		return Idea{}, c.refuse(i)

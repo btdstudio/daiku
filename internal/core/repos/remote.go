@@ -2,6 +2,7 @@ package repos
 
 import (
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"regexp"
 	"strings"
 	"unicode"
@@ -17,20 +18,20 @@ var helperRe = regexp.MustCompile(`^[A-Za-z0-9+.-]+::`)
 func checkRemote(tool, remote string) error {
 	switch {
 	case remote == "":
-		return fmt.Errorf("%s: a remote is required", tool)
+		return errs.New("RemoteRequired", fmt.Sprintf("%s: a remote is required", tool))
 	case strings.HasPrefix(remote, "-"):
-		return fmt.Errorf("%s: invalid remote %q", tool, maskUserinfo(remote))
+		return errs.New("InvalidRemote", fmt.Sprintf("%s: invalid remote %q", tool, maskUserinfo(remote)))
 	case helperRe.MatchString(remote):
-		return fmt.Errorf("%s: remote helpers aren't allowed: %q", tool, maskUserinfo(remote))
+		return errs.New("RemoteHelper", fmt.Sprintf("%s: remote helpers aren't allowed: %q", tool, maskUserinfo(remote)))
 	}
 	// The same predicate RedactRemote masks by, from the raw scan, so it holds
 	// when no URL parser would accept the remote.
 	if u, ok := splitUserinfo(remote); ok && (isHTTP(u.scheme) || strings.Contains(u.userinfo, ":")) {
-		return fmt.Errorf("%s: remote has credentials in it, and REPOS.json is committed; remove them", tool)
+		return errs.New("RemoteCredentials", fmt.Sprintf("%s: remote has credentials in it, and REPOS.json is committed; remove them", tool))
 	}
 	for i := 0; i < len(remote); i++ {
 		if b := remote[i]; b < 0x20 || b == 0x7f {
-			return fmt.Errorf("%s: invalid remote %q", tool, maskUserinfo(remote))
+			return errs.New("InvalidRemote", fmt.Sprintf("%s: invalid remote %q", tool, maskUserinfo(remote)))
 		}
 	}
 	return nil

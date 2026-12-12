@@ -7,6 +7,7 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,7 +25,7 @@ func CheckGates(tool, value string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s: invalid gates %q (expected %s)", tool, value, strings.Join(ValidGates, "|"))
+	return errs.New("InvalidGates", fmt.Sprintf("%s: invalid gates %q (expected %s)", tool, value, strings.Join(ValidGates, "|")))
 }
 
 // The accepted values of the core "vcs" setting: whether the workspace lives in
@@ -47,7 +48,7 @@ func CheckVCS(tool, value string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s: invalid vcs %q (expected %s)", tool, value, strings.Join(ValidVCS, "|"))
+	return errs.New("InvalidVcs", fmt.Sprintf("%s: invalid vcs %q (expected %s)", tool, value, strings.Join(ValidVCS, "|")))
 }
 
 // VCSOf resolves the effective "vcs" value from raw layers, in the same order as
@@ -62,7 +63,7 @@ func VCSOf(tool string, layers ...map[string]any) (string, error) {
 		}
 		v, ok := value.(string)
 		if !ok {
-			return "", fmt.Errorf("%s: invalid vcs %v (expected %s)", tool, value, strings.Join(ValidVCS, "|"))
+			return "", errs.New("InvalidVcs", fmt.Sprintf("%s: invalid vcs %v (expected %s)", tool, value, strings.Join(ValidVCS, "|")))
 		}
 		vcs = v
 	}
@@ -116,15 +117,15 @@ func (s Spec[T]) ReadIfExists(file string) (map[string]any, error) {
 		if os.IsNotExist(err) {
 			return map[string]any{}, nil
 		}
-		return nil, err
+		return nil, errs.Wrap("Io", err)
 	}
 	var parsed any
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("%s: cannot parse settings %s: %v", s.Tool, file, err)
+		return nil, errs.New("SettingsParse", fmt.Sprintf("%s: cannot parse settings %s: %v", s.Tool, file, err))
 	}
 	m, ok := parsed.(map[string]any)
 	if !ok || m == nil {
-		return nil, fmt.Errorf("%s: settings must be a JSON object: %s", s.Tool, file)
+		return nil, errs.New("SettingsNotObject", fmt.Sprintf("%s: settings must be a JSON object: %s", s.Tool, file))
 	}
 	return m, nil
 }

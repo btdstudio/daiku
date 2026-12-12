@@ -6,6 +6,7 @@ package adr
 
 import (
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/plan/layout"
 	"os"
@@ -114,7 +115,7 @@ func Create(root, adrDir string, opts Options) (Record, error) {
 	name := fmt.Sprintf("%04d-%s.md", n, slug)
 	p := filepath.Join(dir, name)
 	if _, err := os.Stat(p); err == nil {
-		return Record{}, fmt.Errorf("daiku: adr %s already exists; not overwriting", name)
+		return Record{}, errs.New("AdrExists", fmt.Sprintf("daiku: adr %s already exists; not overwriting", name))
 	}
 	date := time.Now().Format("2006-01-02")
 	if err := workspace.WriteFile(root, p, []byte(render(n, opts, date)), 0o644); err != nil {
@@ -182,5 +183,5 @@ func Show(root, adrDir string, number int) (Record, error) {
 			return rec, nil
 		}
 	}
-	return Record{}, fmt.Errorf("daiku: adr %04d not found", number)
+	return Record{}, errs.New("AdrNotFound", fmt.Sprintf("daiku: adr %04d not found", number))
 }

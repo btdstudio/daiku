@@ -8,6 +8,7 @@ package source
 import (
 	"errors"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/plan/layout"
 	"io/fs"
@@ -204,7 +205,7 @@ func ReadSource(root, sourceDir string, id int) (Source, error) {
 	p := SourcePath(SourceDir(root, sourceDir), id)
 	raw, err := os.ReadFile(p)
 	if err != nil {
-		return Source{}, fmt.Errorf("daiku: source %d not found at %s", id, p)
+		return Source{}, errs.New("SourceNotFound", fmt.Sprintf("daiku: source %d not found at %s", id, p))
 	}
 	s := ParseSource(string(raw), id)
 	s.Path = p
@@ -216,7 +217,7 @@ func ReadSource(root, sourceDir string, id int) (Source, error) {
 // pick the same id at once. An id below 1 is refused.
 func WriteSource(root, sourceDir string, s Source) (Source, error) {
 	if s.ID < 1 {
-		return Source{}, fmt.Errorf("daiku: intake id %d out of range", s.ID)
+		return Source{}, errs.New("IntakeIdExhausted", fmt.Sprintf("daiku: intake id %d out of range", s.ID))
 	}
 	dir := SourceDir(root, sourceDir)
 	if err := workspace.MkdirAll(root, dir, 0o755); err != nil {
@@ -225,7 +226,7 @@ func WriteSource(root, sourceDir string, s Source) (Source, error) {
 	p := SourcePath(dir, s.ID)
 	f, err := workspace.OpenFile(root, p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, fs.ErrExist) {
-		return Source{}, fmt.Errorf("daiku: source %d already exists at %s; not overwriting", s.ID, p)
+		return Source{}, errs.New("SourceExists", fmt.Sprintf("daiku: source %d already exists at %s; not overwriting", s.ID, p))
 	}
 	if err != nil {
 		return Source{}, err
@@ -263,7 +264,7 @@ type NewSourceOptions struct {
 func WriteNewSource(root, sourceDir string, opts NewSourceOptions) (Source, error) {
 	hi := max(maxFileId(root, sourceDir), opts.After)
 	if hi >= math.MaxInt {
-		return Source{}, fmt.Errorf("daiku: intake id out of range: the highest intake id (%d) leaves no next id", hi)
+		return Source{}, errs.New("IntakeIdExhausted", fmt.Sprintf("daiku: intake id out of range: the highest intake id (%d) leaves no next id", hi))
 	}
 	id := hi + 1
 	src := opts.Source
