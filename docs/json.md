@@ -59,6 +59,8 @@ workspace.
 ## Commands
 
 The schema files are generated from the code, and a test keeps them current.
+`Success_Read.json` and `WatchEvent.json` are written by hand, and the Go
+tests validate the output against them.
 
 | Command | `data` | Schema |
 |---|---|---|
@@ -79,6 +81,8 @@ The schema files are generated from the code, and a test keeps them current.
 | `references check` | what the check found | [`Success_ReferenceCheck.json`](json-schema/Success_ReferenceCheck.json) |
 | `env` | `{"flags": <the harness flags>}` | [`Success_EnvFlags.json`](json-schema/Success_EnvFlags.json) |
 | `version` (or `--version`, `-v`) | `{"version": "v<version>"}` for a release, or `"dev"` for a build from source | [`Success_Version.json`](json-schema/Success_Version.json) |
+| `read [--change <change> \| --ticket] <path>` | the file's text, a string (see [`daiku read`](#daiku-read)) | [`Success_Read.json`](json-schema/Success_Read.json) |
+| `watch` | none: a stream of lines (see [`daiku watch`](#daiku-watch)) | [`WatchEvent.json`](json-schema/WatchEvent.json) |
 | any failure | none | [`Failure.json`](json-schema/Failure.json) |
 
 `--json` can go anywhere among the arguments. Text that isn't valid UTF-8 in your
@@ -96,6 +100,70 @@ files comes through as U+FFFD, since JSON strings can't hold raw bytes.
   - An unknown verb, such as `tickets frob --json`, prints the group's usage on
     stderr.
 - `--help` wins over `--json`: `daiku status --json --help` prints help as text.
+
+## `--escape`
+
+- A flag on any `--json` read form, anywhere among the arguments.
+- Every string value and every object key in the output is shown as text, as the
+  text form shows it (ADR-0008, Document mode). That includes `kind`, `message`
+  and `warnings`.
+- It escapes:
+  - control characters, as `\x1b`, `\x7f` and so on (a tab, `\n` and a `\r`
+    before `\n` are kept)
+  - C1 controls, bidi overrides, U+200B and similar, as `\uNNNN`
+  - U+2028 and U+2029, as that visible text, never a raw character
+  - each byte of invalid UTF-8, as `\xNN`
+- It leaves numbers, booleans, null and U+FFFD alone.
+- The output stays valid JSON. Without `--escape` the output is unchanged.
+- Without `--json`, `--escape` is an ordinary argument, as a stray `--json` is.
+
+## `daiku read`
+
+- `daiku read <path>`: the workspace file `<path>`, as given.
+- `daiku read --change <change> <path>`: a file of the change.
+- `daiku read --ticket <path>`: a ticket file.
+- For `--change` and `--ticket`, `<path>` is the path as the page shows it
+  (escaped). It is matched against a fresh `artifacts <change>` or tickets listing
+  by comparing each raw path's escaped form. The one match is read by its raw path.
+- A file is text when it is valid UTF-8 and at most 1,048,576 bytes. An empty file
+  and a BOM are text. `data` is the text, `warnings` is empty.
+- Without `--json`, the file is printed with controls shown as escapes, and a
+  failure goes to stderr with exit 1.
+- With `--json`, a failure is one envelope, exit 1, nothing on stderr:
+
+| `kind` | When |
+|---|---|
+| `TooLarge` | Over the cap. `message` is `file too large to show (N.N MiB)`, and `error.bytes` is the size in bytes. The file is never read whole. |
+| `NotText` | The bytes are not valid UTF-8. |
+| `ReadOutside` | The path is absolute, or has a `.` or `..` part. Backslashes count as `/`. |
+| `ReadThroughSymlink` | A component of the path is a symlink (or, on Windows, a junction). |
+| `CannotRead` | Missing, unreadable, or not a regular file. |
+| `NotAnArtifact`, `NotATicket` | No listed file shows as `<path>`. |
+| `AmbiguousArtifact`, `AmbiguousTicket` | Two or more listed files show as `<path>`. |
+| `Usage` | `--change` with `--ticket`, a missing path or an extra argument. |
+
+An unknown change, or an unreadable state, is that command's own error.
+
+## `daiku watch`
+
+- `daiku watch --json` streams to stdout until stdin reaches EOF. `daiku watch`
+  without `--json` is a `Usage` error.
+- Each line is one compact object plus `\n`, written as soon as it is ready:
+  `{"schema":1,"data":{"changed":[...],"reloadAll":false}}`. `changed` holds
+  `Changed` values (see [`Changed.json`](json-schema/Changed.json)).
+- The first line is `reloadAll: true` with an empty `changed`, written once the
+  watches are registered.
+- Events are debounced: those within 150 ms make one line, with each distinct
+  `Changed` once, in first-seen order. A batch that changes nothing the views show
+  writes no line.
+- `reloadAll: true` with an empty `changed` also means: events were lost, a
+  watch failed or was lost, or a top-level folder (`plan`, `plan/specs`, `build`,
+  `build/tickets`) or the workspace itself changed. Reload everything.
+- A change in the ADR folder (from the settings) adds `{"kind":"adr"}`.
+- With `--escape`, every string in every line is escaped.
+- A workspace that can't be opened is one failure envelope, exit 1.
+- When stdin closes, the process writes nothing more and exits 0. A write error
+  exits 1. SIGINT and SIGTERM end the process.
 
 ## Exit codes
 
