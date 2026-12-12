@@ -18,6 +18,9 @@ func TestJunctionIsLink(t *testing.T) {
 	}
 	junction := filepath.Join(root, "junc")
 	if out, err := exec.Command("cmd", "/c", "mklink", "/J", junction, outside).CombinedOutput(); err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatalf("mklink /J: %v: %s", err, out) // CI must run it (AC7)
+		}
 		t.Skipf("mklink /J: %v: %s", err, out)
 	}
 	if got := ThroughSymlink(root, "junc/f.md"); got != junction {
