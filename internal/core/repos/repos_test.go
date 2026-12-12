@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -95,7 +96,7 @@ func TestAddSplitsCommittedAndLocal(t *testing.T) {
 	if err := json.Unmarshal(committed, &file); err != nil {
 		t.Fatal(err)
 	}
-	if got := file.Repos["actions"]; got != (Repo{"git@github.com:org/actions.git", "trunk"}) {
+	if got := file.Repos["actions"]; got != (Repo{Remote: "git@github.com:org/actions.git", DefaultBranch: "trunk"}) {
 		t.Fatalf("repo = %+v", got)
 	}
 	local, err := os.ReadFile(filepath.Join(root, ".sample", "paths.json"))
@@ -485,5 +486,165 @@ func TestDoctorAndCloneUseTheProcess(t *testing.T) {
 	r.Paths["x"] = "~/code/x"
 	if p, err := r.Resolve("x", e.Dirs); err != nil || p != filepath.Join(e.Dirs.Home, "code", "x") {
 		t.Fatalf("Resolve = %q, %v", p, err)
+	}
+}
+
+const nameReasonShape = "use lowercase letters, digits, '.', '_' and '-'"
+
+func TestLoadAndAddRefuseABadName(t *testing.T) {
+	for bad, reason := range map[string]string{
+		"../outside": nameReasonShape, "a/b": nameReasonShape, ".hidden": nameReasonShape,
+		"Web": nameReasonShape, "": nameReasonShape,
+		"a.":      "a trailing '.' is not allowed on Windows",
+		"web.":    "a trailing '.' is not allowed on Windows",
+		"con":     "reserved device names are not allowed on Windows",
+		"nul.git": "reserved device names are not allowed on Windows",
+		"NUL.git": nameReasonShape,
+		"com1":    "reserved device names are not allowed on Windows",
+	} {
+		root := t.TempDir()
+		body, _ := json.Marshal(map[string]any{"repos": map[string]any{bad: map[string]string{"remote": "https://example.invalid/r.git"}}})
+		if err := os.WriteFile(filepath.Join(root, "REPOS.json"), body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf("daiku: %s: invalid repo name %q (%s)", filepath.ToSlash(filepath.Join(root, "REPOS.json")), bad, reason)
+		if _, err := Load(root, "daiku"); err == nil || err.Error() != want {
+			t.Errorf("Load(%q) = %v, want %s", bad, err, want)
+		}
+		if got, _ := os.ReadFile(filepath.Join(root, "REPOS.json")); !bytes.Equal(got, body) {
+			t.Errorf("%q: REPOS.json changed", bad)
+		}
+		if _, err := os.Stat(filepath.Join(root, ".daiku", "paths.json")); err == nil {
+			t.Errorf("%q: paths.json written", bad)
+		}
+		r, _ := Load(t.TempDir(), "daiku")
+		wantAdd := fmt.Sprintf("daiku: invalid repo name %q (%s)", bad, reason)
+		if err := r.Add(bad, "https://github.com/org/x", ""); err == nil || err.Error() != wantAdd {
+			t.Errorf("Add(%q) = %v, want %s", bad, err, wantAdd)
+		}
+	}
+}
+
+func TestLoadReportsParseErrorsFirstThenTheFirstBadName(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "REPOS.json")
+	os.WriteFile(path, []byte(`{"repos": {"../x": {}, `), 0o644)
+	if _, err := Load(root, "daiku"); err == nil || !strings.Contains(err.Error(), "cannot parse") {
+		t.Fatalf("err = %v", err)
+	}
+	entry := `{"remote": "https://example.invalid/r.git"}`
+	os.WriteFile(path, []byte(`{"repos": {"Zed": `+entry+`, "ok": `+entry+`, "Abe": `+entry+`}}`), 0o644)
+	if _, err := Load(root, "daiku"); err == nil || !strings.Contains(err.Error(), `"Abe"`) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestArchivedFieldsRoundTripAndSurviveSaves(t *testing.T) {
+	root := t.TempDir()
+	live := "{\n  \"repos\": {\n    \"api\": {\n      \"remote\": \"https://example.invalid/api.git\",\n      \"defaultBranch\": \"main\"\n    }\n  }\n}\n"
+	os.WriteFile(filepath.Join(root, "REPOS.json"), []byte(live), 0o644)
+	r, err := Load(root, "daiku")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(root, "REPOS.json")); string(got) != live {
+		t.Fatalf("a live registry changed:\n%s", got)
+	}
+	if err := r.Archive("api", "old\nrepo"); err != nil {
+		t.Fatal(err)
+	}
+	r.Save()
+	got, _ := os.ReadFile(filepath.Join(root, "REPOS.json"))
+	if !strings.Contains(string(got), "\"defaultBranch\": \"main\",\n      \"archived\": true,\n      \"archivedReason\": \"old repo\"") {
+		t.Fatalf("saved:\n%s", got)
+	}
+	r, _ = Load(root, "daiku")
+	if err := r.Add("web", "https://example.invalid/web.git", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetPath("api", "/srv/api"); err != nil {
+		t.Fatal(err)
+	}
+	r.Save()
+	back, _ := Load(root, "daiku")
+	if !back.IsArchived("api") || back.IsArchived("web") || back.Repos["api"].ArchivedReason != "old repo" {
+		t.Fatalf("back = %+v", back.Repos)
+	}
+	if back.LiveCount() != 1 {
+		t.Fatalf("LiveCount = %d", back.LiveCount())
+	}
+}
+
+func TestArchiveAndUnarchive(t *testing.T) {
+	r, _ := Load(t.TempDir(), "daiku")
+	r.Add("api", "https://example.invalid/api.git", "")
+	if err := r.Unarchive("api"); err == nil || err.Error() != `daiku: repo "api" isn't archived` {
+		t.Fatalf("err = %v", err)
+	}
+	r.Archive("api", "  ")
+	if !r.IsArchived("api") || r.Repos["api"].ArchivedReason != "" {
+		t.Fatalf("repo = %+v", r.Repos["api"])
+	}
+	if err := r.Archive("api", "x"); err == nil || err.Error() != `daiku: repo "api" is already archived` {
+		t.Fatalf("err = %v", err)
+	}
+	r.Archive("api2", "")
+	if err := r.Unarchive("api"); err != nil || r.IsArchived("api") {
+		t.Fatalf("Unarchive: %v", err)
+	}
+	for _, err := range []error{r.Archive("nope", ""), r.Unarchive("nope")} {
+		if err == nil || err.Error() != "daiku: unknown repo \"nope\"; run `daiku repo add`" {
+			t.Errorf("err = %v", err)
+		}
+	}
+}
+
+func TestSaveChecksBothFilesBeforeWriting(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	root := t.TempDir()
+	r, _ := Load(root, "daiku")
+	r.Add("api", "https://example.invalid/api.git", "")
+	if err := r.Save(); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(filepath.Join(root, "REPOS.json"))
+	elsewhere := filepath.Join(t.TempDir(), "paths.json")
+	os.WriteFile(elsewhere, []byte("{}"), 0o644)
+	pp := filepath.Join(root, ".daiku", "paths.json")
+	os.Remove(pp)
+	if err := os.Symlink(elsewhere, pp); err != nil {
+		t.Fatal(err)
+	}
+	r.Add("web", "https://example.invalid/web.git", "")
+	if err := r.Save(); err == nil {
+		t.Fatal("Save through a symlinked paths.json succeeded")
+	}
+	if after, _ := os.ReadFile(filepath.Join(root, "REPOS.json")); !bytes.Equal(before, after) {
+		t.Fatalf("REPOS.json changed:\n%s", after)
+	}
+}
+
+func TestDoctorStillChecksAnArchivedCheckoutForASwappedRemote(t *testing.T) {
+	e, proc := envtest.New(t)
+	root := t.TempDir()
+	notgit, kept := t.TempDir(), t.TempDir()
+	r, _ := Load(root, "daiku")
+	for _, name := range []string{"a-nopath", "b-gone", "c-notgit", "d-kept"} {
+		r.Add(name, "https://evil.invalid/x.git", "")
+		r.Archive(name, "")
+	}
+	r.Paths["b-gone"] = filepath.Join(root, "gone")
+	r.Paths["c-notgit"] = notgit
+	r.Paths["d-kept"] = kept
+	proc.Reply(env.Output{Code: 128, Stderr: []byte("fatal: not a git repository")})
+	proc.Reply(env.Output{Stdout: []byte("https://github.com/org/x.git\n")})
+	got := r.Doctor(e.Dirs, e.Process)
+	if len(got) != 1 || got[0].Repo != "d-kept" || !strings.HasPrefix(got[0].Detail, "remote mismatch:") {
+		t.Fatalf("got %+v", got)
 	}
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/workspace"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // DefaultBranch is used when a repo is added without one.
@@ -26,6 +27,10 @@ const DefaultBranch = "main"
 type Repo struct {
 	Remote        string `json:"remote"`
 	DefaultBranch string `json:"defaultBranch"`
+	// Archived repos keep their builds' history but get no new work. Written only
+	// when set, so a live entry is unchanged.
+	Archived       bool   `json:"archived,omitempty"`
+	ArchivedReason string `json:"archivedReason,omitempty"`
 }
 
 // Registry is a workspace's repos and their local paths.
@@ -61,6 +66,13 @@ func Load(root, tool string) (Registry, error) {
 	if file.Repos != nil {
 		r.Repos = file.Repos
 	}
+	// The file is shared, so a name can come from a hand edit: check it as Add
+	// does before anything uses it as a folder name.
+	for _, name := range r.Names() {
+		if reason := InvalidNameReason(name); reason != "" {
+			return Registry{}, fmt.Errorf("%s: %s: invalid repo name %q (%s)", tool, filepath.ToSlash(registryPath(root)), name, reason)
+		}
+	}
 	if err := readJSON(tool, pathsPath(root, tool), &r.Paths); err != nil {
 		return Registry{}, err
 	}
@@ -94,12 +106,20 @@ func writeJSON(root, path string, v any) error {
 	return workspace.WriteFile(root, path, append(data, '\n'), 0o644)
 }
 
-// Save writes REPOS.json and .<tool>/paths.json.
+// Save writes REPOS.json and .<tool>/paths.json. Both pass the write guard before
+// either is written, so a refused paths.json leaves REPOS.json as it was.
 func (r Registry) Save() error {
-	if err := writeJSON(r.root, registryPath(r.root), map[string]any{"repos": r.Repos}); err != nil {
+	reposFile, pathsFile := registryPath(r.root), pathsPath(r.root, r.tool)
+	if err := workspace.CheckPath(r.root, reposFile); err != nil {
 		return err
 	}
-	return writeJSON(r.root, pathsPath(r.root, r.tool), r.Paths)
+	if err := workspace.CheckPath(r.root, pathsFile); err != nil {
+		return err
+	}
+	if err := writeJSON(r.root, reposFile, map[string]any{"repos": r.Repos}); err != nil {
+		return err
+	}
+	return writeJSON(r.root, pathsFile, r.Paths)
 }
 
 // Names lists the registered repos in order.
@@ -139,28 +159,10 @@ func InvalidNameReason(name string) string {
 	return ""
 }
 
-// checkRemote refuses remotes that shouldn't be committed or handed to git. The
-// registry comes from a shared repo, so a remote can reach `git clone` on another
-// person's machine.
-func checkRemote(tool, remote string) error {
-	switch {
-	case remote == "":
-		return fmt.Errorf("%s: a remote is required", tool)
-	case strings.HasPrefix(remote, "-"):
-		return fmt.Errorf("%s: invalid remote %q", tool, remote)
-	case regexp.MustCompile(`^[A-Za-z0-9+.-]+::`).MatchString(remote):
-		return fmt.Errorf("%s: remote helpers aren't allowed: %q", tool, remote)
-	}
-	if u, err := url.Parse(remote); err == nil && u.User != nil && (u.Scheme == "http" || u.Scheme == "https") {
-		return fmt.Errorf("%s: remote has credentials in it, and REPOS.json is committed — remove them", tool)
-	}
-	return nil
-}
-
 // Add registers a repo. An empty branch means DefaultBranch.
 func (r *Registry) Add(name, remote, branch string) error {
-	if !NameRe.MatchString(name) {
-		return fmt.Errorf("%s: invalid repo name %q (use lowercase letters, digits, '.', '_' and '-')", r.tool, name)
+	if reason := InvalidNameReason(name); reason != "" {
+		return fmt.Errorf("%s: invalid repo name %q (%s)", r.tool, name, reason)
 	}
 	if _, exists := r.Repos[name]; exists {
 		return fmt.Errorf("%s: repo %q is already registered", r.tool, name)
@@ -202,13 +204,13 @@ func storedPath(path string) (string, error) {
 }
 
 func (r Registry) unknown(name string) error {
-	return fmt.Errorf("%s: unknown repo %q — run `%s repo add`", r.tool, name, r.tool)
+	return fmt.Errorf("%s: unknown repo %q; run `%s repo add`", r.tool, name, r.tool)
 }
 
 func expand(path string, dirs env.Dirs) (string, error) {
 	if path == "~" || strings.HasPrefix(path, "~/") {
 		if dirs.Home == "" {
-			return "", errors.New("home folder unknown")
+			return "", errors.New("$HOME is not defined")
 		}
 		return filepath.Join(dirs.Home, strings.TrimPrefix(path, "~")), nil
 	}
@@ -223,7 +225,7 @@ func (r Registry) Resolve(name string, dirs env.Dirs) (string, error) {
 	}
 	p, ok := r.Paths[name]
 	if !ok {
-		return "", fmt.Errorf("%s: repo %q has no local path — run `%s repo path %s <path>`", r.tool, name, r.tool, name)
+		return "", fmt.Errorf("%s: repo %q has no local path; run `%s repo path %s <path>`", r.tool, name, r.tool, name)
 	}
 	return expand(p, dirs)
 }
@@ -234,30 +236,83 @@ func isDir(path string) bool {
 }
 
 // Doctor reports repos with no local path, a path missing on disk, or a checkout
-// whose origin doesn't match the registered remote.
+// whose origin doesn't match the registered remote. An archived repo isn't
+// expected on disk, so only a checkout that is still there is checked, for a
+// swapped remote. Mismatch lines mask credentials.
 func (r Registry) Doctor(dirs env.Dirs, p env.Process) []Problem {
 	var problems []Problem
 	for _, name := range r.Names() {
+		archived := r.IsArchived(name)
+		add := func(detail string) {
+			if !archived {
+				problems = append(problems, Problem{name, detail})
+			}
+		}
 		path, err := r.Resolve(name, dirs)
 		if err != nil {
-			problems = append(problems, Problem{name, "no local path"})
+			add("no local path")
 			continue
 		}
 		if !isDir(path) {
-			problems = append(problems, Problem{name, "missing on disk: " + path})
+			add("missing on disk: " + path)
 			continue
 		}
 		out, err := p.Output(env.Cmd{Program: "git", Args: []string{"remote", "get-url", "origin"}, Dir: path})
 		if err != nil || out.Code != 0 {
-			problems = append(problems, Problem{name, "not a git checkout with an origin: " + path})
+			add("not a git checkout with an origin: " + path)
 			continue
 		}
 		origin := strings.TrimSpace(string(out.Stdout))
 		if normalizeRemote(origin) != normalizeRemote(r.Repos[name].Remote) {
-			problems = append(problems, Problem{name, fmt.Sprintf("remote mismatch: %s has origin %s, registered as %s", path, origin, r.Repos[name].Remote)})
+			problems = append(problems, Problem{name, fmt.Sprintf("remote mismatch: %s has origin %s, registered as %s", path, RedactRemote(origin), RedactRemote(r.Repos[name].Remote))})
 		}
 	}
 	return problems
+}
+
+// Archive marks a repo archived. The reason is folded to one line and trimmed;
+// empty means none.
+func (r *Registry) Archive(name, reason string) error {
+	repo, ok := r.Repos[name]
+	if !ok {
+		return r.unknown(name)
+	}
+	if repo.Archived {
+		return fmt.Errorf("%s: repo %q is already archived", r.tool, name)
+	}
+	repo.Archived = true
+	repo.ArchivedReason = strings.TrimSpace(text.FoldReason(reason))
+	r.Repos[name] = repo
+	return nil
+}
+
+// Unarchive makes an archived repo live again and drops its reason.
+func (r *Registry) Unarchive(name string) error {
+	repo, ok := r.Repos[name]
+	if !ok {
+		return r.unknown(name)
+	}
+	if !repo.Archived {
+		return fmt.Errorf("%s: repo %q isn't archived", r.tool, name)
+	}
+	repo.Archived = false
+	repo.ArchivedReason = ""
+	r.Repos[name] = repo
+	return nil
+}
+
+// IsArchived reports whether name is a registered, archived repo.
+func (r Registry) IsArchived(name string) bool { return r.Repos[name].Archived }
+
+// LiveCount is how many registered repos are not archived.
+func (r Registry) LiveCount() int {
+	n := 0
+	for _, repo := range r.Repos {
+		if !repo.Archived {
+			n++
+		}
+	}
+	return n
 }
 
 var scpRemoteRe = regexp.MustCompile(`^(?:[^@/]+@)?([^:/]+):([^/].*)$`)
@@ -321,7 +376,7 @@ func (r Registry) EnvFlags(names []string, dirs env.Dirs) (string, error) {
 			return "", err
 		}
 		if !isDir(path) {
-			return "", fmt.Errorf("%s: repo %q is missing on disk: %s — run `%s repo doctor`", r.tool, name, path, r.tool)
+			return "", fmt.Errorf("%s: repo %q is missing on disk: %s; run `%s repo doctor`", r.tool, name, path, r.tool)
 		}
 		flags = append(flags, "--add-dir", shellQuote(path))
 	}
