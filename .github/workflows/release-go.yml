@@ -1,0 +1,64 @@
+name: Release (Go)
+
+# NOT LIVE. This is the Go release pipeline (S-0043). It runs only by hand
+# (workflow_dispatch) and cannot start from a tag, so the Rust release.yml still ships
+# every tag. S-0044 renames this file to release.yml, names it `Release` and adds the
+# tag trigger, which is what release-smoke.yml's workflow_run waits for.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to release, such as v0.10.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$TAG' isn't a release tag like v0.10.0"
+            exit 1
+          fi
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          # Nothing later in the job needs the git credential.
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Extract this version's CHANGELOG section
+        # Fails before goreleaser runs when the section is missing or empty.
+        run: python scripts/changelog-section.py "${TAG#v}" > notes.md
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --clean --release-notes notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ env.TAG }}
+      # Attests every archive listed in sha256.sum. If this does not attest each archive
+      # (check with `gh attestation verify`), switch to:
+      #   subject-path: |
+      #     dist/daiku-*.tar.gz
+      #     dist/daiku-*.zip
+      # actions/attest is the upstream-preferred equivalent of this action.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/sha256.sum
