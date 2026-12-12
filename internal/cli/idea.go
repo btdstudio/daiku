@@ -74,7 +74,7 @@ func ideaList(root string) int {
 	for _, i := range ideas {
 		line := fmt.Sprintf("%d [%s] %s", i.ID, i.Status, i.Title)
 		if (i.Status == idea.Parked || i.Status == idea.Dropped) && i.Reason != "" {
-			line += " — reason: " + i.Reason
+			line += " (reason: " + i.Reason + ")"
 		}
 		fmt.Fprintln(Stdout, line)
 	}
