@@ -337,6 +337,16 @@ func TestNothingAfterStop(t *testing.T) {
 	r.silent(quiet)
 }
 
+func TestStopClosedAtStartWritesOnlyTheFirstLine(t *testing.T) {
+	stop := make(chan struct{})
+	close(stop)
+	n := 0
+	err := run(workspace(t, "{}"), func(Event) error { n++; return nil }, stop, nil)
+	if err != nil || n != 1 {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+}
+
 func TestMissingRootIsAnError(t *testing.T) {
 	err := Run(filepath.Join(t.TempDir(), "nope"), func(Event) error { return nil }, make(chan struct{}))
 	if err == nil {
