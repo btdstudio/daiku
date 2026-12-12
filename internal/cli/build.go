@@ -44,7 +44,7 @@ func buildNew(root string, args []string) error {
 		return err
 	}
 	if changes[id] != nil {
-		return fmt.Errorf("daiku: %s is already a change — run `daiku switch %s`", id, id)
+		return fmt.Errorf("daiku: %s is already a change; run `daiku switch %s`", id, id)
 	}
 	t, rel, err := findBuildTicket(root, id)
 	if err != nil {
@@ -133,7 +133,7 @@ func checkBuildable(root string, t *ticket.Ticket) error {
 		return fmt.Errorf("daiku: %s is %s; only a ready or published planned ticket can be built", t.ID, t.Status)
 	}
 	if t.Repo == "" {
-		return fmt.Errorf("daiku: %s has no repo — a build needs one", t.ID)
+		return fmt.Errorf("daiku: %s has no repo; a build needs one", t.ID)
 	}
 	reg, err := repos.Load(root, "daiku")
 	if err != nil {

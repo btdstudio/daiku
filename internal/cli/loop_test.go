@@ -195,7 +195,7 @@ func TestBuildChangeActive(t *testing.T) {
 		"overview":         {"overview", func() int { return runOverview(root, nil) }},
 		"overview <build>": {"overview", func() int { return runOverview(root, []string{"S-0036"}) }},
 	} {
-		want := "daiku: S-0036 is a build change — " + tc.verb + " works on plan changes"
+		want := "daiku: S-0036 is a build change; " + tc.verb + " works on plan changes"
 		if code, stderr := captureStderr(t, tc.run); code != 1 || !strings.Contains(stderr, want) {
 			t.Errorf("%s = %d, stderr %q", name, code, stderr)
 		}

@@ -54,5 +54,5 @@ func Holder(changes map[string]*core.Change, c core.Change) (string, core.Change
 
 // Message is the gate violation for a locked repo.
 func Message(repo, holder string, at core.Change) string {
-	return fmt.Sprintf("daiku: %s is locked by %s (%s %s) — finish, close or reopen it to tasks", repo, holder, at.Phase, at.Status)
+	return fmt.Sprintf("daiku: %s is locked by %s (%s %s); finish, close or reopen it to tasks", repo, holder, at.Phase, at.Status)
 }
