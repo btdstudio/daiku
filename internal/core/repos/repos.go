@@ -88,10 +88,10 @@ func readJSON(tool, path string, into any) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("%s: cannot read %s: %v", tool, path, err)
+		return fmt.Errorf("%s: cannot read %s: %v", tool, filepath.ToSlash(path), err)
 	}
 	if err := json.Unmarshal(data, into); err != nil {
-		return fmt.Errorf("%s: cannot parse %s: %v", tool, path, err)
+		return fmt.Errorf("%s: cannot parse %s: %v", tool, filepath.ToSlash(path), err)
 	}
 	return nil
 }

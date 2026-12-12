@@ -5,8 +5,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-
-	"github.com/btdstudio/daiku/internal/core/repos"
 )
 
 // command is one daiku command's usage. Its synopsis is the one source of the
@@ -59,7 +57,10 @@ var commands = []command{
 	{path: []string{"idea", "reopen"}, synopsis: "daiku idea reopen <id> --reason <r>", summary: "reopen a parked or dropped idea, with a reason"},
 	{path: []string{"idea", "promote"}, synopsis: "daiku idea promote <id> --title <t> [--repo <name|path>]... [--rev <r>]", summary: "start a change from an idea"},
 	{path: []string{"references", "check"}, synopsis: "daiku references check", summary: "warn about unindexed references and bad index entries"},
-	{path: []string{"repo"}, raw: repos.Usage("daiku")},
+	{path: []string{"repo"}, raw: repoUsageText},
+	{path: []string{"repo", "archive"}, synopsis: "daiku repo archive <name> [--reason <r>]", summary: "mark a repo archived: no clones, no new builds",
+		notes: "\nKept for its history.\n"},
+	{path: []string{"repo", "unarchive"}, synopsis: "daiku repo unarchive <name>", summary: "make an archived repo live again"},
 	{path: []string{"env"}, synopsis: "daiku env", summary: "print harness flags for the active change's repos"},
 	{path: []string{"commit"}, synopsis: "daiku commit [git commit args]", summary: "commit what's staged in the active build's repo"},
 	{path: []string{"pr"}, synopsis: "daiku pr [title]", summary: "open a pull request from the active build's repo, linking its ticket"},
@@ -67,6 +68,16 @@ var commands = []command{
 	{path: []string{"version"}, synopsis: "daiku version", summary: "print the version"},
 	{path: []string{"help"}, synopsis: "daiku help [<command> [<verb>]]", summary: "this help, or one command's"},
 }
+
+// repoUsageText is the repo verbs that have no page of their own; archive and
+// unarchive are entries of their own below it.
+const repoUsageText = `  daiku repo add <name> <remote> [--path <p>] [--branch <b>]
+                                           register a repo
+  daiku repo list                          list repos and their local paths
+  daiku repo path <name> <path>            set a repo's local path
+  daiku repo doctor [--clone] [--into <dir>]
+                                           check repos; --clone fetches missing ones
+`
 
 // summaryColumn is where listings start a command's summary.
 const summaryColumn = 43

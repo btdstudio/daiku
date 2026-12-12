@@ -19,7 +19,7 @@ func activeBuild(root string) (state.State, string, error) {
 		return state.State{}, "", err
 	}
 	if st.Name == "" || st.Loop != state.BuildLoop || len(st.Repos) == 0 {
-		return state.State{}, "", errors.New("daiku: commit and pr need an active build — run `daiku build new <ticket-id>`")
+		return state.State{}, "", errors.New("daiku: commit and pr need an active build; run `daiku build new <ticket-id>`")
 	}
 	dir, err := ship.RepoDir(root, st.Repos[0], Env)
 	if err != nil {
@@ -38,7 +38,7 @@ func runCommit(root string, args []string) int {
 	}
 	// `git diff --cached --quiet` exits 0 when nothing is staged.
 	if !ship.Staged(Env.Process, dir) {
-		fmt.Fprintln(Stderr, "daiku commit: nothing staged — stage one logical change with `git add`, then commit it")
+		fmt.Fprintln(Stderr, "daiku commit: nothing staged; stage one logical change with `git add`, then commit it")
 		return 1
 	}
 	if err := ship.Run(Env.Process, dir, "git", append([]string{"commit"}, args...)...); err != nil {

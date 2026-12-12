@@ -56,12 +56,10 @@ var handlers = map[string]func(root string, args []string) int{
 	"overview":   runOverview,
 	"idea":       runIdea,
 	"references": runReferences,
-	"repo": func(root string, args []string) int {
-		return repos.Run(root, "daiku", args, Stdout, Stderr, Env)
-	},
-	"env":    func(root string, _ []string) int { return runEnv(root) },
-	"commit": runCommit,
-	"pr":     runPR,
+	"repo":       runRepo,
+	"env":        func(root string, _ []string) int { return runEnv(root) },
+	"commit":     runCommit,
+	"pr":         runPR,
 }
 
 // warnSkippedExplore warns when a change's intake is a repo but its explore phase
@@ -346,7 +344,7 @@ func runEnv(root string) int {
 		return 1
 	}
 	// A plan change's repos, or a build's one repo (spec R21).
-	return repos.RunEnv(root, "daiku", st.Repos, Stdout, Stderr, Env)
+	return runRepoEnv(root, st.Repos)
 }
 
 func runChangeClose(root string, args []string) int {

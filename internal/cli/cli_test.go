@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/btdstudio/daiku/internal/core/repos"
 	"github.com/btdstudio/daiku/internal/icm"
 	"github.com/btdstudio/daiku/internal/state"
 )
@@ -689,7 +688,7 @@ func TestEnvNeedsAnActiveChange(t *testing.T) {
 }
 
 func repoCmd(root string, args ...string) int {
-	return repos.Run(root, "daiku", args, os.Stdout, os.Stderr, Env)
+	return runRepo(root, args)
 }
 
 func ticketRepo(t *testing.T, root string) {
