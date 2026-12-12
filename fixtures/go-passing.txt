@@ -9,15 +9,18 @@ adr-list-default-verb
 adr-list-empty
 adr-list-extra-argument
 adr-list-help-flag
+adr-list-invalid-settings
 adr-list-non-utf8
 adr-list-outside-workspace
 adr-new
 adr-new-dir-absolute
 adr-new-dir-outside-workspace
 adr-new-extra-argument
+adr-new-file-missing
 adr-new-file-non-utf8
 adr-new-from-file
 adr-new-help-flag
+adr-new-invalid-settings
 adr-new-missing-title
 adr-new-outside-workspace
 adr-new-through-symlink
@@ -162,6 +165,7 @@ gate-out-of-order-forced
 gate-out-of-order-global-overridden
 gate-out-of-order-global-prompt
 gate-out-of-order-invalid-global
+gate-out-of-order-invalid-project
 gate-out-of-order-prompt
 gate-outside-workspace
 gate-publish-complete-unpublished
@@ -484,6 +488,7 @@ settings-extra-argument
 settings-global
 settings-help-flag
 settings-invalid-global
+settings-invalid-project
 settings-outside-workspace
 settings-project
 settings-project-overrides-global
@@ -494,6 +499,7 @@ source-list-default-verb
 source-list-empty
 source-list-extra-argument
 source-list-help-flag
+source-list-invalid-settings
 source-list-non-utf8
 source-list-outside-workspace
 source-new
@@ -514,6 +520,8 @@ source-show-help-flag
 source-show-invalid-id
 source-show-missing-id
 source-show-non-utf8
+source-show-outside-workspace
+source-show-unknown
 source-unknown-verb
 status-build-archived-repo
 status-build-change
