@@ -135,13 +135,14 @@ func contains(s []string, v string) bool {
 }
 
 func TestGateEmitsNothingAfterClose(t *testing.T) {
-	var g gate
+	stop := make(chan struct{})
+	g := gate{stop: stop}
 	n := 0
 	f := func(Event) error { n++; return nil }
 	if err := g.emit(f, reloadAll()); err != nil || n != 1 {
 		t.Fatal(err, n)
 	}
-	g.close()
+	close(stop)
 	if err := g.emit(f, reloadAll()); err != nil || n != 1 {
 		t.Fatal(err, n)
 	}

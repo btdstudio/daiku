@@ -25,7 +25,8 @@ const (
 
 // Run watches the workspace at root and calls emit for each line: first a
 // reloadAll, then one per debounced batch. It returns nil when stop closes, and
-// emit's error if emit fails. Nothing is emitted once stop is seen.
+// emit's error if emit fails. After the first line, the gate checks stop
+// before each write, so nothing is written once stop closes.
 func Run(root string, emit func(Event) error, stop <-chan struct{}) error {
 	return run(root, emit, stop, nil)
 }
@@ -49,8 +50,9 @@ func run(root string, emit func(Event) error, stop <-chan struct{}, inject <-cha
 	l.adr = l.readADR(adrDir(""))
 	l.plan = newPlan(append(slices.Clone(l.rooms), adrWatches(real, l.rooms, l.adr)...))
 	l.plan.register(exists, l.add)
-	var g gate
-	if err := g.emit(emit, reloadAll()); err != nil {
+	g := gate{stop: stop}
+	// The first line is written even if stdin is already closed.
+	if err := emit(reloadAll()); err != nil {
 		return err
 	}
 
@@ -68,7 +70,6 @@ func run(root string, emit func(Event) error, stop <-chan struct{}, inject <-cha
 	for {
 		select {
 		case <-stop:
-			g.close()
 			return nil
 		case ev, ok := <-w.Events:
 			if !ok {
@@ -87,12 +88,6 @@ func run(root string, emit func(Event) error, stop <-chan struct{}, inject <-cha
 			l.failed = true
 		case <-timer.C:
 			open = false
-			select {
-			case <-stop:
-				g.close()
-				return nil
-			default:
-			}
 			if out, ok := l.flush(); ok {
 				if err := g.emit(emit, out); err != nil {
 					return err
@@ -107,23 +102,20 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// gate holds the way out: once shut, nothing leaves.
+// gate holds the way out. It checks stop under its lock before each write, so
+// a write in progress finishes and none starts once stop is closed.
 type gate struct {
 	mu   sync.Mutex
-	shut bool
-}
-
-func (g *gate) close() {
-	g.mu.Lock()
-	g.shut = true
-	g.mu.Unlock()
+	stop <-chan struct{}
 }
 
 func (g *gate) emit(f func(Event) error, ev Event) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if g.shut {
+	select {
+	case <-g.stop:
 		return nil
+	default:
 	}
 	return f(ev)
 }
