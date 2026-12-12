@@ -39,7 +39,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          cache-dependency-path: go.sum
+          # No cache in the release job: it builds with write and signing scopes.
+          cache: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
@@ -49,7 +50,8 @@ jobs:
         run: python scripts/changelog-section.py "${TAG#v}" > "$RUNNER_TEMP/notes.md"
       - uses: goreleaser/goreleaser-action@v7
         with:
-          version: "~> v2"
+          # Exact, so the release runs the goreleaser the dry run proved. Bump both together.
+          version: v2.20.6
           args: release --clean --release-notes ${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
