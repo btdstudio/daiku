@@ -79,7 +79,7 @@ func TestTicketsNewInboxRefusals(t *testing.T) {
 	}{
 		{[]string{"story", "X", "--repo", "api", "--inbox"}, "an inbox ticket is a task"},
 		{[]string{"task", "X", "--inbox"}, "needs a repo"},
-		{[]string{"task", "X", "--repo", "web", "--inbox"}, `repo "web" isn't registered`},
+		{[]string{"task", "X", "--repo", "web", "--inbox"}, "daiku: repo \"web\" isn't registered; run `daiku repo add web <remote>`\n"},
 		{[]string{"task", "X", "--repo", "api", "--parent", "F-0001", "--inbox"}, "no --parent, --depends or --requirements"},
 	} {
 		code, stderr := captureStderr(t, func() int { return runTickets(root, append([]string{"new"}, tc.args...)) })

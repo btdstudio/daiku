@@ -283,7 +283,7 @@ func (s Store) ReadChanges(root string) (map[string]*Change, error) {
 		return nil, errs.New("StateParse", fmt.Sprintf("%s: cannot parse %s: %v", s.tool(), p, err))
 	}
 	if sf.Schema > Schema {
-		return nil, errs.New("StateSchema", fmt.Sprintf("%s: %s has schema %d, newer than this version supports (%d) — upgrade %s", s.tool(), p, sf.Schema, Schema, s.tool()))
+		return nil, errs.New("StateSchema", fmt.Sprintf("%s: %s has schema %d, newer than this version supports (%d); upgrade %s", s.tool(), p, sf.Schema, Schema, s.tool()))
 	}
 	if sf.Changes == nil {
 		return map[string]*Change{}, nil
@@ -639,11 +639,11 @@ func (s Store) active(root string) (Change, Loop, error) {
 		for _, loop := range s.loopNames() {
 			if l, _ := s.loop(loop); l.Dir != "" {
 				if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(l.Dir), c.Name)); err == nil {
-					return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
+					return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder; run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 				}
 			}
 		}
-		return Change{}, Loop{}, errs.New("ActiveNoFolder", fmt.Sprintf("%s: active change %q has no folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
+		return Change{}, Loop{}, errs.New("ActiveNoFolder", fmt.Sprintf("%s: active change %q has no folder; run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 	}
 	l, err := s.loopOf(c)
 	if err != nil {
@@ -653,13 +653,13 @@ func (s Store) active(root string) (Change, Loop, error) {
 	// that can't escape its folder, and a real folder, not a symlink.
 	rel, err := s.relDir(c, l)
 	if err != nil {
-		return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
+		return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder; run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 	}
 	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
-		return Change{}, Loop{}, errs.New("ActiveNoFolderAt", fmt.Sprintf("%s: active change %q has no folder %s/ — run `%s switch <change>`", s.tool(), c.Name, rel, s.tool()))
+		return Change{}, Loop{}, errs.New("ActiveNoFolderAt", fmt.Sprintf("%s: active change %q has no folder %s/; run `%s switch <change>`", s.tool(), c.Name, rel, s.tool()))
 	}
 	if err := s.checkFolder(root, c); err != nil {
-		return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
+		return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder; run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 	}
 	return c, l, nil
 }
@@ -805,7 +805,7 @@ func (s Store) Record(root string, lines []string, paths ...string) error {
 // a failed commit is an error, because the state on disk is now ahead of git.
 func (s Store) commit(root, message string, paths []string) error {
 	if _, err := s.git(root, "rev-parse", "--is-inside-work-tree"); err != nil {
-		fmt.Fprintf(s.warn(), "warning: %s is not in a git repo — this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local\n", root)
+		fmt.Fprintf(s.warn(), "warning: %s is not in a git repo, so this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local\n", root)
 		return nil
 	}
 	failed := func(err error) error {

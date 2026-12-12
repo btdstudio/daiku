@@ -294,7 +294,7 @@ func StatusPlan(root string, _ env.Env, name string) (PlanStatus, []outcome.Warn
 	if !ok {
 		msg := fmt.Sprintf("daiku: %s isn't a plan change in this workspace", name)
 		if c := changes[name]; c != nil && c.Loop == state.BuildLoop {
-			msg += " (it's a build — bare daiku status lists it)"
+			msg += " (it's a build; bare daiku status lists it)"
 		}
 		return PlanStatus{}, nil, errs.New("NotAPlan", msg)
 	}

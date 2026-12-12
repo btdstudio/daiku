@@ -1313,3 +1313,29 @@ func TestLoadDirPathsUseSlashes(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkPublishedRefusalMessages(t *testing.T) {
+	tk := mk(t, Ticket{ID: "S-0001", Status: StatusReady, Body: readyBody})
+	if err := tk.MarkPublished("ado", "1"); err != nil {
+		t.Fatal(err)
+	}
+
+	malformed, err := Parse(tk.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	malformed.PublishedHash = "v2:nope"
+	want := `ticket S-0001: published_hash "v2:nope" isn't a valid v2 hash; unfreeze it to re-freeze`
+	if err := malformed.MarkPublished("jira", "X-1"); err == nil || err.Error() != want {
+		t.Errorf("malformed: err = %v, want %q", err, want)
+	}
+
+	drifted, err := Parse([]byte(strings.Replace(string(tk.Bytes()), "AC1", "AC9", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "ticket S-0001: body changed since it was published; unfreeze it or write a superseding ticket"
+	if err := drifted.MarkPublished("jira", "X-1"); err == nil || err.Error() != want {
+		t.Errorf("drifted: err = %v, want %q", err, want)
+	}
+}

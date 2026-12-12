@@ -189,3 +189,16 @@ func TestWriteHelpers(t *testing.T) {
 		t.Errorf("outside has %d entries", len(entries))
 	}
 }
+
+func TestCheckLegacyMessage(t *testing.T) {
+	for _, tool := range []string{"zumen", "tomo"} {
+		root := t.TempDir()
+		if err := os.Mkdir(filepath.Join(root, "."+tool), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		want := "daiku: this is a " + tool + " workspace (found ." + tool + "/); use " + tool + ", or start a new daiku workspace"
+		if err := CheckLegacy(root); err == nil || err.Error() != want {
+			t.Errorf("CheckLegacy = %v, want %q", err, want)
+		}
+	}
+}

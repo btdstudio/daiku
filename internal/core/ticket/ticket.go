@@ -443,10 +443,10 @@ func (t *Ticket) MarkPublished(tool, itemID string) error {
 		return fmt.Errorf("ticket %s: a tool and an item id are required", t.ID)
 	}
 	if t.malformedFreeze() {
-		return fmt.Errorf("ticket %s: published_hash %q isn't a valid v2 hash — unfreeze it to re-freeze", t.ID, t.PublishedHash)
+		return fmt.Errorf("ticket %s: published_hash %q isn't a valid v2 hash; unfreeze it to re-freeze", t.ID, t.PublishedHash)
 	}
 	if body, fm := t.Drift(); body || fm {
-		return fmt.Errorf("ticket %s: %s since it was published — unfreeze it or write a superseding ticket", t.ID, driftMessage(body, fm))
+		return fmt.Errorf("ticket %s: %s since it was published; unfreeze it or write a superseding ticket", t.ID, driftMessage(body, fm))
 	}
 	if existing := t.External[tool]; t.Frozen() && existing != "" && existing != itemID {
 		return fmt.Errorf("ticket %s: frozen with %s id %s, can't change it to %s", t.ID, tool, existing, itemID)
