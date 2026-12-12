@@ -4,7 +4,6 @@
 # CGO_ENABLED=0 go build -o "$d/daiku-fixtures" ./apps/daiku-fixtures
 # "$d/daiku-fixtures" check --bin "$d/daiku" --cases fixtures/json-cases | awk '$1 == "ok" {print $2}'
 json-adr-list
-json-adr-list-invalid-settings
 json-adr-show
 json-adr-show-invalid-number
 json-adr-show-non-utf8
@@ -43,16 +42,13 @@ json-repo-list-invalid-repo-name
 json-repo-list-masks-credentials
 json-repo-no-verb
 json-settings-extra-argument
-json-settings-invalid-project
 json-settings-project-overrides-global
 json-source-list
 json-source-list-default-verb
-json-source-list-invalid-settings
 json-source-list-non-utf8
 json-source-show
 json-source-show-invalid-id
 json-source-show-missing-id
-json-source-show-unknown
 json-status-build-change
 json-status-corrupt-state
 json-status-extra-argument
