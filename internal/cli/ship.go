@@ -1,15 +1,15 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"github.com/btdstudio/daiku/internal/core/views"
 	"os"
 	"path"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/btdstudio/daiku/internal/build/ship"
+	"github.com/btdstudio/daiku/internal/core/errs"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/plan/layout"
 	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
@@ -23,7 +23,7 @@ func activeBuild(root string) (state.State, string, error) {
 		return state.State{}, "", err
 	}
 	if st.Name == "" || st.Loop != state.BuildLoop || len(st.Repos) == 0 {
-		return state.State{}, "", errors.New("daiku: commit and pr need an active build; run `daiku build new <ticket-id>`")
+		return state.State{}, "", errs.New("NoActiveBuild", "daiku: commit and pr need an active build; run `daiku build new <ticket-id>`")
 	}
 	dir, err := ship.RepoDir(root, st.Repos[0], Env)
 	if err != nil {

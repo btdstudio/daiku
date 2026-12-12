@@ -629,7 +629,7 @@ func (s Store) active(root string) (Change, Loop, error) {
 		return Change{}, Loop{}, err
 	}
 	if c.Name == "" {
-		return Change{}, Loop{}, errs.New("NoActiveChange", fmt.Sprintf("%s: no active change — run `%s switch <change>` first", s.tool(), s.tool()))
+		return Change{}, Loop{}, errs.New("NoActiveChange", fmt.Sprintf("%s: no active change; run `%s switch <change>` first", s.tool(), s.tool()))
 	}
 	// The pointer is local, so a branch switch can leave it naming a change that
 	// doesn't exist here.

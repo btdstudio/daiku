@@ -102,3 +102,20 @@ func TestUsageFailureTrims(t *testing.T) {
 		t.Errorf("%+v", f)
 	}
 }
+
+func TestWriteKeepsInvalidBytesAndSeparatorsAsCharacters(t *testing.T) {
+	var b strings.Builder
+	v := map[string]string{
+		"a": "x\xffy",
+		"b": "p\u2028q\u2029r",
+		"c": `\ufffd`,
+		"d": "ok \ufffd",
+	}
+	if err := Write(&b, v); err != nil {
+		t.Fatal(err)
+	}
+	want := "{\n  \"a\": \"x\ufffdy\",\n  \"b\": \"p\u2028q\u2029r\",\n  \"c\": \"\\\\ufffd\",\n  \"d\": \"ok \ufffd\"\n}\n"
+	if b.String() != want {
+		t.Errorf("got %q\nwant %q", b.String(), want)
+	}
+}

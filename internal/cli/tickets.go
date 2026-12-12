@@ -414,7 +414,7 @@ func ticketsReady(root string, args []string) (int, error) {
 			return 0, err
 		}
 		if st.Name == "" {
-			return 0, fmt.Errorf("daiku: no active change — run `daiku switch <change>` first")
+			return 0, fmt.Errorf("daiku: no active change; run `daiku switch <change>` first")
 		}
 		if err := requirePlan(st, "tickets ready --all"); err != nil {
 			return 0, err

@@ -76,7 +76,7 @@ func buildOverview(root, change string) (merged, existing []byte, rel string, er
 			return nil, nil, "", err
 		}
 		if st.Name == "" {
-			return nil, nil, "", errors.New("daiku: no active change — name one, or run `daiku switch <change>` first")
+			return nil, nil, "", errors.New("daiku: no active change; name one, or run `daiku switch <change>` first")
 		}
 		if err := requirePlan(st, "overview"); err != nil {
 			return nil, nil, "", err
