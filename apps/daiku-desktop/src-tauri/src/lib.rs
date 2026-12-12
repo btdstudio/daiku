@@ -5,6 +5,8 @@ mod fonts;
 mod nav_guard;
 mod settings;
 mod terminal;
+#[cfg(test)]
+mod test_support;
 mod text;
 mod view_state;
 mod watch;
