@@ -69,7 +69,7 @@ func ThroughSymlink(root, rel string) string {
 		if err != nil {
 			return ""
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
+		if isLink(cur, info) {
 			return cur
 		}
 	}
