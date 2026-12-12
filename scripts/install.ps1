@@ -45,12 +45,17 @@ function Install-Daiku {
         throw "DAIKU_INSTALL_DIR must be an absolute path, got '$installDir'"
     }
     $installDir = $installDir.TrimEnd('\', '/')
+    # TrimEnd turns C:\ into C:, a drive-relative path, so a drive root is refused.
+    if ($installDir -match '^[A-Za-z]:$') {
+        throw "DAIKU_INSTALL_DIR must not be a drive root, got '$env:DAIKU_INSTALL_DIR'"
+    }
 
     $version = $env:DAIKU_VERSION
     if ($version) {
-        if (-not $version.StartsWith('v')) { $version = "v$version" }
-        if ($version -notmatch $versionPattern) {
-            throw "DAIKU_VERSION '$version' is not a version like v0.10.0"
+        # Case-sensitive: a leading V is refused, not lowered.
+        if (-not $version.StartsWith('v', [StringComparison]::Ordinal)) { $version = "v$version" }
+        if ($version -cnotmatch $versionPattern) {
+            throw "DAIKU_VERSION '$($env:DAIKU_VERSION)' is not a version like v0.10.0"
         }
     }
     $base = $env:DAIKU_DOWNLOAD_BASE
@@ -76,7 +81,7 @@ function Install-Daiku {
             $final = $r.BaseResponse.ResponseUri
             if (-not $final) { $final = $r.BaseResponse.RequestMessage.RequestUri }
             $tag = ([string]$final).Split('/')[-1]
-            if ($tag -notmatch $versionPattern) {
+            if ($tag -cnotmatch $versionPattern) {
                 throw "could not work out the latest release from '$final'"
             }
             $version = $tag
@@ -121,14 +126,23 @@ function Install-Daiku {
         if ($hashes.Count -ne 1) {
             throw "checksum: sha256.sum has $($hashes.Count) lines for $archive, want 1"
         }
-        $got = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $tmp $archive)).Hash
+        # .NET, not Get-FileHash: a powershell.exe started from pwsh inherits pwsh's
+        # PSModulePath and can't load script-module cmdlets.
+        $stream = [IO.File]::OpenRead((Join-Path $tmp $archive))
+        try {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try {
+                $got = ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '')
+            } finally { $sha.Dispose() }
+        } finally { $stream.Dispose() }
         if ($got -ine $hashes[0]) {
             throw "checksum mismatch for ${archive}: got $got, sha256.sum says $($hashes[0])"
         }
 
         # Extract and install every executable at the top level.
         $x = Join-Path $tmp 'x'
-        Expand-Archive -LiteralPath (Join-Path $tmp $archive) -DestinationPath $x
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $tmp $archive), $x)
         $exes = @(Get-ChildItem -LiteralPath $x -File -Filter '*.exe')
         if ($exes.Count -eq 0) { throw 'the archive holds no executable' }
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
@@ -138,6 +152,7 @@ function Install-Daiku {
                 Copy-Item -LiteralPath $exe.FullName -Destination $staged -Force
                 Move-Item -LiteralPath $staged -Destination (Join-Path $installDir $exe.Name) -Force
             } catch {
+                Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
                 throw "could not replace $($exe.Name) in ${installDir}: $($_.Exception.Message) (close any running daiku and try again)"
             }
         }
