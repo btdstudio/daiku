@@ -1,0 +1,7 @@
+# pull refuses a draft with a bad byte in its title (S-0038).
+args = ["tickets", "pull", "pulled.md"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: invalid ticket: X-1234: frontmatter field title isn't valid UTF-8\n"
