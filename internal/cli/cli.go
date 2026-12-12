@@ -19,6 +19,7 @@ import (
 	"github.com/btdstudio/daiku/internal/plan/source"
 	"github.com/btdstudio/daiku/internal/settings"
 	"github.com/btdstudio/daiku/internal/state"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // Run dispatches a helper subcommand and returns a process exit code.
@@ -668,7 +669,7 @@ func runAdr(root string, args []string) int {
 		if file != "" {
 			data, err := os.ReadFile(file)
 			if err != nil {
-				fmt.Fprintln(Stderr, err)
+				fmt.Fprintln(Stderr, text.ShownPathErrorText(err))
 				return 1
 			}
 			opts.Body = string(data)

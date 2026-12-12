@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/core/workspace"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // ValidGates lists the accepted values of the core "gates" setting.
@@ -117,15 +118,15 @@ func (s Spec[T]) ReadIfExists(file string) (map[string]any, error) {
 		if os.IsNotExist(err) {
 			return map[string]any{}, nil
 		}
-		return nil, errs.Wrap("Io", err)
+		return nil, errs.WrapMsg("Io", text.ShownPathErrorText(err), err)
 	}
 	var parsed any
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, errs.New("SettingsParse", fmt.Sprintf("%s: cannot parse settings %s: %v", s.Tool, file, err))
+		return nil, errs.New("SettingsParse", fmt.Sprintf("%s: cannot parse settings %s: %v", s.Tool, filepath.ToSlash(file), err))
 	}
 	m, ok := parsed.(map[string]any)
 	if !ok || m == nil {
-		return nil, errs.New("SettingsNotObject", fmt.Sprintf("%s: settings must be a JSON object: %s", s.Tool, file))
+		return nil, errs.New("SettingsNotObject", fmt.Sprintf("%s: settings must be a JSON object: %s", s.Tool, filepath.ToSlash(file)))
 	}
 	return m, nil
 }

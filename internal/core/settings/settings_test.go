@@ -1,10 +1,15 @@
 package settings
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/btdstudio/daiku/internal/core/errs"
 )
 
 type sample struct {
@@ -100,6 +105,45 @@ func TestReadIfExistsErrors(t *testing.T) {
 	writeJSON(t, list, `[]`)
 	if _, err := s.ReadIfExists(list); err == nil || !strings.Contains(err.Error(), "must be a JSON object") {
 		t.Fatalf("non-object err = %v", err)
+	}
+}
+
+func TestReadIfExistsShowsSlashedPaths(t *testing.T) {
+	s := spec()
+	dir := filepath.Join(t.TempDir(), "a")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for body, want := range map[string]string{
+		`{`:  "cannot parse settings " + filepath.ToSlash(filepath.Join(dir, "s.json")),
+		`[]`: "must be a JSON object: " + filepath.ToSlash(filepath.Join(dir, "s.json")),
+	} {
+		file := filepath.Join(dir, "s.json")
+		writeJSON(t, file, body)
+		if _, err := s.ReadIfExists(file); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", body, err, want)
+		}
+	}
+}
+
+func TestReadIfExistsIoKeepsKindAndCause(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("chmod does not deny here")
+	}
+	file := filepath.Join(t.TempDir(), "a", "s.json")
+	writeJSON(t, file, `{}`)
+	if err := os.Chmod(file, 0); err != nil {
+		t.Fatal(err)
+	}
+	_, err := spec().ReadIfExists(file)
+	if k, ok := errs.KindOf(err); !ok || k != "Io" {
+		t.Errorf("kind = %q, %v", k, ok)
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("errors.Is(ErrPermission) false: %v", err)
+	}
+	if want := "open " + filepath.ToSlash(file) + ": permission denied"; err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
 	}
 }
 

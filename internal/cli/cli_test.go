@@ -1597,3 +1597,13 @@ func TestAdrNewLongTitleTwice(t *testing.T) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
 }
+
+func TestAdrNewFileMissingShowsSlashedPath(t *testing.T) {
+	chdir(t, t.TempDir())
+	code, out := captureStderr(t, func() int {
+		return Run([]string{"adr", "new", "--title", "T", "--file", filepath.Join("notes", "none.md")})
+	})
+	if code != 1 || out != "open notes/none.md: no such file or directory\n" {
+		t.Errorf("code %d, stderr %q", code, out)
+	}
+}

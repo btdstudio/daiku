@@ -676,6 +676,25 @@ func TestScaffoldLocalRefusesTrailingData(t *testing.T) {
 	}
 }
 
+func TestScaffoldSettingsErrorsShowSlashedPath(t *testing.T) {
+	for body, want := range map[string]string{
+		"{} x\n": "cannot parse settings ",
+		"{":      "cannot parse settings ",
+		"[]":     "settings must be a JSON object: ",
+	} {
+		dir := filepath.Join(t.TempDir(), "a")
+		if err := os.MkdirAll(filepath.Join(dir, ".sample"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dir, ".sample", "settings.json"), body)
+		_, err := localEngine().Scaffold(dir, Options{})
+		file := filepath.ToSlash(filepath.Join(dir, ".sample", "settings.json"))
+		if err == nil || !strings.Contains(err.Error(), want+file) {
+			t.Errorf("%q: err = %v, want %q", body, err, want+file)
+		}
+	}
+}
+
 // v070LocalDir scaffolds a local workspace the v0.7.0 way: no .gitignore on disk
 // or in the manifest.
 func v070LocalDir(t *testing.T) string {
