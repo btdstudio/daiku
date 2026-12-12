@@ -90,7 +90,7 @@ type call struct {
 	args      []string
 }
 
-// recorder is an env.Process that answers the probes RepoDir and PRArgs make
+// recorder is an env.Process that answers the probes RepoDir and PRCommand make
 // (rev-parse, the current branch) with branch, and records attached runs.
 type recorder struct {
 	branch string
@@ -295,5 +295,150 @@ func TestRepoDoctorRunsGitThroughTheEnv(t *testing.T) {
 	clone := env.Cmd{Program: "git", Args: []string{"clone", "--quiet", "--", "https://github.com/org/web", dest}}
 	if len(proc.Calls) < 2 || !reflect.DeepEqual(proc.Calls[1], clone) {
 		t.Fatalf("calls = %+v", proc.Calls)
+	}
+}
+
+func TestParsePR(t *testing.T) {
+	str := func(s string) *string { return &s }
+	for _, c := range []struct {
+		args []string
+		want prArgs
+	}{
+		{nil, prArgs{}},
+		{[]string{"--template"}, prArgs{template: true}},
+		{[]string{"My title"}, prArgs{title: "My title", hasTitle: true}},
+		{[]string{"--body-file", "f.md"}, prArgs{bodyFile: str("f.md")}},
+		{[]string{"--body-file=f.md"}, prArgs{bodyFile: str("f.md")}},
+		{[]string{"--body-file", "f.md", "My title"}, prArgs{bodyFile: str("f.md"), title: "My title", hasTitle: true}},
+		{[]string{"My title", "--body-file=f.md"}, prArgs{bodyFile: str("f.md"), title: "My title", hasTitle: true}},
+	} {
+		got, ok := parsePR(c.args)
+		if !ok || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("parsePR(%q) = %+v, %v; want %+v", c.args, got, ok, c.want)
+		}
+	}
+	// A title that is given but empty is still a title.
+	if got, ok := parsePR([]string{""}); !ok || !got.hasTitle || got.title != "" {
+		t.Errorf("empty title = %+v, %v", got, ok)
+	}
+	for _, args := range [][]string{
+		{"--body-file"},
+		{"--body-file", "a", "--body-file", "b"},
+		{"--body-file", "a", "--body-file=b"},
+		{"--body-file=a", "--body-file", "b"},
+		{"--body-file="},
+		{"--body-file", ""},
+		{"--template", "title"},
+		{"--template", "--body-file", "f.md"},
+		{"--template", "--body-file=f.md"},
+		{"one", "two"},
+		{"-x"},
+		{"--nope"},
+		{"--template", "-x"},
+	} {
+		if got, ok := parsePR(args); ok {
+			t.Errorf("parsePR(%q) = %+v, want a usage error", args, got)
+		}
+	}
+}
+
+func TestPRUsageErrorTouchesNothing(t *testing.T) {
+	root := workspace(t)
+	calls := record(t, "main")
+	code, stderr := captureStderr(t, func() int { return runPR(root, []string{"--template", "title"}) })
+	if code != 1 || stderr != "usage: daiku pr [--template | --body-file <path>] [title]\n" || len(*calls) != 0 {
+		t.Fatalf("pr = %d: %q, calls %+v", code, stderr, *calls)
+	}
+}
+
+// AC2 and AC4: a body file that can't be read runs nothing, not even the probe
+// that finds the build's repo.
+func TestPRBodyFileIsReadBeforeAnythingRuns(t *testing.T) {
+	root, _ := shipRoot(t)
+	seedBuild(t, root, "N-0001", "api")
+	bad := filepath.Join(t.TempDir(), "bad.md")
+	if err := os.WriteFile(bad, []byte{0xff, 0xfe}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ path, want string }{
+		{"nope.md", "daiku: cannot read nope.md: open nope.md: no such file or directory\n"},
+		{bad, "daiku: cannot read " + bad + ": not valid UTF-8\n"},
+	} {
+		e, proc := envtest.New(t)
+		swapEnv(t, e)
+		code, stderr := captureStderr(t, func() int { return runPR(root, []string{"--body-file", c.path}) })
+		if code != 1 || stderr != c.want || len(proc.Calls) != 0 {
+			t.Errorf("%s: code %d, stderr %q, calls %+v", c.path, code, stderr, proc.Calls)
+		}
+	}
+}
+
+// AC5: the exact gh command, with the probes in the build's repo.
+func TestPRRunsGhWithTheTemplateABodyFileAndATitle(t *testing.T) {
+	root, checkout := shipRoot(t)
+	seedBuild(t, root, "N-0001", "api")
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(checkout, ".github", "pull_request_template.md"), "repo\n\n{{links}}\n")
+	bodyFile := filepath.Join(t.TempDir(), "body.md")
+	write(bodyFile, "Mine\n")
+	links := "<!-- daiku:links -->\nImplements N-0001: Fix login\n<!-- /daiku:links -->\n"
+	probes := []env.Cmd{
+		{Program: "git", Args: []string{"rev-parse", "--is-inside-work-tree"}, Dir: checkout},
+		{Program: "git", Args: []string{"branch", "--show-current"}, Dir: checkout},
+	}
+	for _, c := range []struct {
+		args []string
+		want []string
+	}{
+		{nil, []string{"pr", "create", "--body", "repo\n\n" + links, "--title", "[N-0001] Fix login"}},
+		{[]string{"--body-file", bodyFile}, []string{"pr", "create", "--body", "Mine\n\n" + links, "--title", "[N-0001] Fix login"}},
+		{[]string{"My title"}, []string{"pr", "create", "--body", "repo\n\n" + links, "--title", "My title"}},
+		{[]string{"--body-file=" + bodyFile, "My title"}, []string{"pr", "create", "--body", "Mine\n\n" + links, "--title", "My title"}},
+	} {
+		e, proc := envtest.New(t)
+		swapEnv(t, e)
+		proc.Reply(env.Output{Stdout: []byte("true\n")})
+		proc.Reply(env.Output{Stdout: []byte("n-0001-fix-login\n")})
+		proc.Reply(env.Output{})
+		if code := runPR(root, c.args); code != 0 {
+			t.Fatalf("pr %v = %d", c.args, code)
+		}
+		want := append(append([]env.Cmd{}, probes...), env.Cmd{Program: "gh", Args: c.want, Dir: checkout})
+		if !reflect.DeepEqual(proc.Calls, want) || !reflect.DeepEqual(proc.Attached, []int{2}) {
+			t.Errorf("pr %v: calls = %+v, attached = %v", c.args, proc.Calls, proc.Attached)
+		}
+	}
+}
+
+// AC3: --template prints the body and the origin and never runs gh.
+func TestPRTemplatePrintsTheBodyAndTheOrigin(t *testing.T) {
+	root, checkout := shipRoot(t)
+	seedBuild(t, root, "N-0001", "api")
+	if err := os.WriteFile(filepath.Join(checkout, "PULL_REQUEST_TEMPLATE.md"), []byte("repo\n\n{{links}}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e, proc := envtest.New(t)
+	swapEnv(t, e)
+	proc.Reply(env.Output{Stdout: []byte("true\n")})
+	var stderr string
+	code, stdout := captureStdout(t, func() int {
+		var c int
+		c, stderr = captureStderr(t, func() int { return runPR(root, []string{"--template"}) })
+		return c
+	})
+	wantOut := "repo\n\n<!-- daiku:links -->\nImplements N-0001: Fix login\n<!-- /daiku:links -->\n"
+	if code != 0 || stdout != wantOut || stderr != "template: repo PULL_REQUEST_TEMPLATE.md\n" {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if len(proc.Calls) != 1 || len(proc.Attached) != 0 {
+		t.Fatalf("calls = %+v, attached = %v", proc.Calls, proc.Attached)
 	}
 }
