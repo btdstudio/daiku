@@ -153,17 +153,19 @@ An unknown change, or an unreadable state, is that command's own error.
   `Changed` values (see [`Changed.json`](json-schema/Changed.json)).
 - The first line is `reloadAll: true` with an empty `changed`, written once the
   watches are registered.
-- Events are debounced: those within 150 ms make one line, with each distinct
-  `Changed` once, in first-seen order. A batch that changes nothing the views show
-  writes no line.
+- Events are debounced: 150 ms of quiet ends a batch, at most 1 s after its
+  first event. A batch makes one line, with each distinct `Changed` once, in
+  first-seen order. A batch that changes nothing the views show writes no line.
 - `reloadAll: true` with an empty `changed` also means: events were lost, a
   watch failed or was lost, or a top-level folder (`plan`, `plan/specs`, `build`,
   `build/tickets`) or the workspace itself changed. Reload everything.
 - A change in the ADR folder (from the settings) adds `{"kind":"adr"}`.
 - With `--escape`, every string in every line is escaped.
-- A workspace that can't be opened is one failure envelope, exit 1.
-- When stdin closes, the process writes nothing more and exits 0. A write error
-  exits 1. SIGINT and SIGTERM end the process.
+- If the watcher can't start (the folder can't be resolved, or the OS refuses a
+  watcher), one failure envelope, exit 1. A folder that isn't a workspace is
+  watched like any other, as the other read forms treat it.
+- When stdin closes, the process writes nothing more and exits 0. It also ends
+  when stdout is closed. SIGINT and SIGTERM end the process.
 
 ## Exit codes
 
