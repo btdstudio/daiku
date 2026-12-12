@@ -92,3 +92,19 @@ func TestDisplayBorrowsCleanText(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestLossy(t *testing.T) {
+	for _, c := range [][2]string{
+		{"", ""},
+		{"plain", "plain"},
+		{"caf\u00e9 \u20ac", "caf\u00e9 \u20ac"},
+		{"caf\xe9", "caf\uFFFD"},
+		{"\xe2\x82", "\uFFFD\uFFFD"},
+		{"\xff\xfe", "\uFFFD\uFFFD"},
+		{"a\xffb\xe2\x82\xacc", "a\uFFFDb\u20acc"},
+	} {
+		if got := Lossy(c[0]); got != c[1] {
+			t.Errorf("Lossy(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+}
