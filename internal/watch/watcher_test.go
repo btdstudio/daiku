@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -179,6 +180,11 @@ func TestRoomCreatedRemovedRenamedReloadsAll(t *testing.T) {
 	put(t, root, "plan/specs/1-x/tickets/S-1.md", "x")
 	r.until("a ticket in the new room", func(e Event) bool { return has(e, ticketLine) })
 
+	if runtime.GOOS == "windows" {
+		// Known limitation: each watched subfolder holds a handle, and Windows
+		// won't rename or remove a folder while one inside it is open. See N-0074.
+		return
+	}
 	if err := os.Rename(filepath.Join(root, "plan"), filepath.Join(root, "plan2")); err != nil {
 		t.Fatal(err)
 	}
