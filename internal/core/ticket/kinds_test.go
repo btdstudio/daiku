@@ -3,6 +3,7 @@ package ticket
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/btdstudio/daiku/internal/core/errs"
@@ -28,6 +29,11 @@ func TestLoadDirIoKind(t *testing.T) {
 	}
 	if _, _, err := LoadDir(dir); err != nil {
 		t.Fatalf("a directory is skipped: %v", err)
+	}
+	if runtime.GOOS == "windows" {
+		// Windows reports a file read as a folder as not found, which LoadDir
+		// treats as no tickets.
+		return
 	}
 	file := filepath.Join(dir, "f")
 	if err := os.WriteFile(file, nil, 0o644); err != nil {
