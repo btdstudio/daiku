@@ -37,7 +37,8 @@ impl Sidecar {
         Sidecar::resolve_from(std::env::var_os("DAIKU_BIN"), &exe_dir)
     }
 
-    /// `env` is `DAIKU_BIN`. Set and non-empty, it is used exactly as given.
+    /// `env` is `DAIKU_BIN`. Set and non-empty, it is kept exactly as given; a
+    /// path that isn't absolute is refused when run, never searched on `PATH`.
     pub fn resolve_from(env: Option<OsString>, exe_dir: &Path) -> Sidecar {
         let path = match env {
             Some(p) if !p.is_empty() => PathBuf::from(p),
@@ -51,6 +52,9 @@ impl Sidecar {
     /// timeout, and a `Usage` failure come back as `Internal`.
     pub fn run(&self, root: &str, args: &[&str]) -> Value {
         let command = args.first().copied().unwrap_or("");
+        if let Some(refused) = self.relative() {
+            return refused;
+        }
         if !self.path.exists() {
             return self.missing();
         }
@@ -105,6 +109,12 @@ impl Sidecar {
     /// `daiku watch --json --escape` in `root`, with stdin open so the caller
     /// can end it by closing the pipe. stderr is dropped.
     pub fn spawn_watch(&self, root: &str) -> std::io::Result<Child> {
+        if self.relative().is_some() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "DAIKU_BIN must be an absolute path",
+            ));
+        }
         Command::new(&self.path)
             .args(["watch", "--json", "--escape"])
             .current_dir(root)
@@ -112,6 +122,17 @@ impl Sidecar {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
+    }
+
+    /// The `Internal` failure for a path that isn't absolute, which `Command`
+    /// would search for on `PATH` when it is a bare name.
+    fn relative(&self) -> Option<Value> {
+        (!self.path.is_absolute()).then(|| {
+            internal(&format!(
+                "daiku-desktop: DAIKU_BIN must be an absolute path: {}",
+                self.path.display()
+            ))
+        })
     }
 
     fn missing(&self) -> Value {
@@ -203,6 +224,28 @@ mod tests {
                 .path
                 .ends_with(if cfg!(windows) { "daiku.exe" } else { "daiku" })
         );
+    }
+
+    /// R14: a bare or relative `DAIKU_BIN` is never run or searched on `PATH`.
+    #[cfg(unix)]
+    #[test]
+    fn a_relative_daiku_bin_is_refused_and_nothing_spawns() {
+        let tmp = TempDir::new().unwrap();
+        let record = tmp.path().join("rec");
+        // A stub named `daiku` in the root, which `./daiku` would run.
+        let (decoy, _) = recording_stub(&record, OK);
+        let root = decoy.path().to_string_lossy().into_owned();
+        for bin in ["daiku", "./daiku"] {
+            let sc = Sidecar::resolve_from(Some(bin.into()), Path::new("/x"));
+            assert_eq!(sc.path, Path::new(bin));
+            let v = sc.run(&root, &["status"]);
+            assert_eq!(
+                message(&v),
+                format!("daiku-desktop: DAIKU_BIN must be an absolute path: {bin}")
+            );
+            assert!(sc.spawn_watch(&root).is_err());
+        }
+        assert!(!record.exists());
     }
 
     #[test]
