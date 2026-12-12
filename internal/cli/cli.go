@@ -44,6 +44,7 @@ func Run(args []string) int {
 // and version itself.
 var handlers = map[string]func(root string, args []string) int{
 	"status":     runStatus,
+	"artifacts":  runArtifacts,
 	"settings":   func(root string, _ []string) int { return runSettings(root) },
 	"switch":     runSwitch,
 	"source":     runSource,
