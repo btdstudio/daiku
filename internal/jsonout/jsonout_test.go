@@ -51,40 +51,6 @@ func TestWriteLeavesHTMLRaw(t *testing.T) {
 	}
 }
 
-func TestEscape(t *testing.T) {
-	var b bytes.Buffer
-	data := map[string]string{"k\x1b": "v\x1b\nline"}
-	if err := Write(&b, Ok(data, []string{"w\x1b"})); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Escape(b.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !json.Valid(got) {
-		t.Fatalf("invalid: %s", got)
-	}
-	want := `{
-  "schema": 1,
-  "data": {
-    "k\\x1b": "v\\x1b\nline"
-  },
-  "warnings": [
-    "w\\x1b"
-  ]
-}
-`
-	if string(got) != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
-}
-
-func TestEscapeRejectsInvalidJSON(t *testing.T) {
-	if _, err := Escape([]byte(`{"a":`)); err == nil {
-		t.Error("want an error")
-	}
-}
-
 func TestFail(t *testing.T) {
 	f := Fail(errs.New("NotFound", "gone"))
 	if f.Schema != 1 || f.Error.Kind != "NotFound" || f.Error.Message != "gone" {

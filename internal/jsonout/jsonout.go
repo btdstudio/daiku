@@ -27,6 +27,8 @@ type Success[T any] struct {
 type ErrorBody struct {
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
+	// Bytes is the size of a TooLarge file; nil (omitted) for every other kind.
+	Bytes *int64 `json:"bytes,omitempty"`
 }
 
 // Failure is a failed read.
