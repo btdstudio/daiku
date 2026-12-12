@@ -1,0 +1,10 @@
+args = ["read", "notes.md"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+# Notes
+
+A line.
+'''

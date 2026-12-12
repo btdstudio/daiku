@@ -12,15 +12,18 @@ import (
 const usage = `usage:
   daiku-fixtures check    --bin PATH [--cases DIR] [--list FILE] [CASE...]
   daiku-fixtures capture  --bin PATH [--cases DIR] [CASE...]
-  daiku-fixtures coverage [--cases DIR] [--usage FILE]
+  daiku-fixtures coverage [--cases DIR]... [--usage FILE]
   daiku-fixtures workspaces --bin PATH [--workspaces DIR] [NAME...]
 `
 
 type args struct {
-	command    string
-	bin        string
-	hasBin     bool
-	cases      string
+	command string
+	bin     string
+	hasBin  bool
+	cases   string
+	// more are the further --cases folders coverage reads.
+	more       []string
+	casesSet   bool
 	usage      string
 	workspaces string
 	names      []string
@@ -63,7 +66,12 @@ func parse(argv []string) (args, error) {
 			if err != nil {
 				return args{}, err
 			}
-			a.cases = v
+			switch {
+			case a.casesSet && command == "coverage":
+				a.more = append(a.more, v)
+			default:
+				a.cases, a.casesSet = v, true
+			}
 		case arg == "--list" && command == "check":
 			file, err := value()
 			if err != nil {
@@ -143,6 +151,14 @@ func run(argv []string) int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "daiku-fixtures: %s\n", err)
 		return 1
+	}
+	for _, dir := range a.more {
+		extra, err := fixtures.LoadCases(dir, nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "daiku-fixtures: %s\n", err)
+			return 1
+		}
+		cases = append(cases, extra...)
 	}
 	var ok bool
 	switch a.command {

@@ -41,6 +41,12 @@ pub const COMMANDS: &[Command] = &[
         notes: "",
     },
     Command {
+        path: &["read"],
+        synopsis: "daiku read [--change <change> | --ticket] <path>",
+        summary: "print a workspace file, a change's file or a ticket, capped at 1 MiB",
+        notes: "  --change   read a file of <change>; <path> is the path `daiku artifacts` shows\n  --ticket   read a ticket; <path> is the path `daiku tickets list` shows\n",
+    },
+    Command {
         path: &["next"],
         synopsis: "daiku next",
         summary: "list what is waiting on you: gates to approve, phases to start, tickets ready to build",
@@ -334,8 +340,9 @@ const CLOSING: &str = "\n\
 daiku <command> [<verb>] --help (or -h) prints one command's page, with its\n\
 notes. Read commands accept --json and print JSON instead of text: version,\n\
 settings, artifacts, next, status, env, repo list, tickets check, status, list\n\
-and order, references check, source and adr list and show, and idea list and\n\
-show. switch takes it with --all, and pr with --template.\n";
+and order, read, references check, source and adr list and show, and idea list\n\
+and show. switch takes it with --all, and pr with --template. --escape with\n\
+--json shows control characters in every string as visible escapes.\n";
 
 /// The full usage, as `daiku help` prints it.
 pub fn usage() -> String {

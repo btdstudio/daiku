@@ -217,12 +217,20 @@ func TestCoverageListsUncoveredEntries(t *testing.T) {
 }
 
 func TestCheckedInCasesCoverEveryUsageEntry(t *testing.T) {
-	out := fixturesCmd(t, "../..", "coverage")
+	// Go-only commands have their cases in fixtures/go-cases until S-0044.
+	out := fixturesCmd(t, "../..", "coverage", "--cases", "fixtures/cases", "--cases", "fixtures/go-cases")
 	if out.code != 0 {
 		t.Errorf("exit %d: %s", out.code, out.stdout)
 	}
-	if out.stdout != "48 of 48 covered\n" {
+	if out.stdout != "49 of 49 covered\n" {
 		t.Errorf("stdout %q", out.stdout)
+	}
+}
+
+func TestCoverageReadsEveryCasesFolder(t *testing.T) {
+	out := fixturesCmd(t, "../..", "coverage", "--cases", "fixtures/cases")
+	if out.code != 1 || out.stdout != "uncovered: read\n48 of 49 covered\n" {
+		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
 	}
 }
 
