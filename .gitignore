@@ -6,3 +6,4 @@ __pycache__/
 /apps/daiku-desktop/src-tauri/target/
 /apps/daiku-desktop/src-tauri/gen/
 .DS_Store
+/dist/

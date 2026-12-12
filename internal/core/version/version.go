@@ -3,11 +3,17 @@ package version
 
 import "runtime/debug"
 
-// String returns the version with a leading "v" (e.g. "v0.2.0"). A binary
-// installed via `go install pkg@version` reports the main module's version from
-// build info (the git tag), so releases never need a manual version bump. Local
+// Version is set by goreleaser ldflags (with a leading "v"); empty in local builds.
+var Version string
+
+// String returns the version with a leading "v" (e.g. "v0.2.0"). A stamped
+// release returns Version. A binary installed via `go install pkg@version`
+// reports the main module's version from build info (the git tag). Local
 // `go build`/`go run` builds report "dev".
 func String() string {
+	if Version != "" {
+		return Version
+	}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "dev"

@@ -26,3 +26,26 @@ func TestStringNonEmpty(t *testing.T) {
 		t.Fatal("String() returned empty")
 	}
 }
+
+func TestStringStamped(t *testing.T) {
+	old := Version
+	t.Cleanup(func() { Version = old })
+	Version = "v1.2.3"
+	if got := String(); got != "v1.2.3" {
+		t.Errorf("String() = %q, want v1.2.3", got)
+	}
+}
+
+func TestStringUnstamped(t *testing.T) {
+	old := Version
+	t.Cleanup(func() { Version = old })
+	Version = ""
+	info, ok := debug.ReadBuildInfo()
+	want := "dev"
+	if ok {
+		want = fromBuildInfo(info)
+	}
+	if got := String(); got != want {
+		t.Errorf("String() = %q, want %q", got, want)
+	}
+}

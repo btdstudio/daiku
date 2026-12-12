@@ -9,3 +9,7 @@ testdata/** -text
 *.go text eol=lf
 # Go test data is read byte for byte, like testdata/ above.
 internal/**/testdata/** -text
+# dash and bash fail on CR, so shell scripts keep LF.
+*.sh text eol=lf
+# Windows PowerShell 5.1 and Windows editors expect CRLF.
+*.ps1 text eol=crlf
