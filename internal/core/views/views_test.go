@@ -224,3 +224,35 @@ func TestRoomViews(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+func TestRepoListAndPRTemplate(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "REPOS.json", `{"repos":{"api":{"remote":"https://u:pw@h/api.git","defaultBranch":"main"},"old":{"remote":"r","defaultBranch":"main","archived":true,"archivedReason":"gone"}}}`)
+	put(t, root, ".daiku/paths.json", `{"api":"/src/api"}`)
+	rows, _, err := RepoList(root, env.Env{})
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	if strings.Contains(rows[0].Remote, "pw") || rows[0].Path == nil || *rows[0].Path != "/src/api" || rows[1].Path != nil {
+		t.Errorf("%+v", rows)
+	}
+	got := render(t, rows)
+	for _, want := range []string{`"archived": false`, `"archivedReason": ""`, `"path": null`, `"archivedReason": "gone"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+	put(t, root, "REPOS.json", `{"repos":{"../x":{}}}`)
+	_, _, err = RepoList(root, env.Env{})
+	if k, _ := errs.KindOf(err); k != "InvalidRepoName" {
+		t.Errorf("kind = %q", k)
+	}
+
+	tpl, _, err := PRTemplateOf(root, t.TempDir(), nil, "")
+	if err != nil || tpl.Origin == "" || tpl.Body == "" {
+		t.Fatalf("%+v %v", tpl, err)
+	}
+	if got := render(t, tpl); !strings.Contains(got, `"origin"`) || !strings.Contains(got, `"body"`) {
+		t.Errorf("%s", got)
+	}
+}

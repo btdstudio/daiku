@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"os"
 	"path"
 	"strings"
@@ -126,13 +127,13 @@ func runPR(root string, args []string) int {
 	}
 	t := changeTicket(root, st)
 	if a.template {
-		tpl, warnings, err := ship.PRTemplate(root, dir, t, planFolder(st))
-		printWarnings(warnings)
+		tpl, warnings, err := views.PRTemplateOf(root, dir, t, planFolder(st))
+		printWarnings(views.Messages(warnings))
 		if err != nil {
 			fmt.Fprintln(Stderr, err)
 			return 1
 		}
-		fmt.Fprint(Stdout, tpl.Text)
+		fmt.Fprint(Stdout, tpl.Body)
 		fmt.Fprintf(Stderr, "template: %s %s\n", tpl.Origin, field(tpl.Path))
 		return 0
 	}
