@@ -45,6 +45,7 @@ func Run(args []string) int {
 var handlers = map[string]func(root string, args []string) int{
 	"status":     runStatus,
 	"artifacts":  runArtifacts,
+	"next":       runNext,
 	"settings":   func(root string, _ []string) int { return runSettings(root) },
 	"switch":     runSwitch,
 	"source":     runSource,

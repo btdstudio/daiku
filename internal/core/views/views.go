@@ -86,3 +86,50 @@ type ArtifactList struct {
 	Artifacts []Artifact `json:"artifacts"`
 	Other     []string   `json:"other"`
 }
+
+// NextItem is one thing waiting on the person. It marshals as the tagged object
+// in docs/json-schema/NextList.json: kind "approve" and "start" carry change,
+// loop, phase, active and since; "build" carries ticket, title, repo, change and
+// since.
+type NextItem struct {
+	Kind   string
+	Change string
+	Loop   string
+	Phase  string
+	Active bool
+	Ticket string
+	Title  string
+	Repo   string
+	// Since is the stamp the item has waited since, nil when unknown.
+	Since *string
+}
+
+// MarshalJSON writes "kind" first, then the kind's fields in schema order.
+func (n NextItem) MarshalJSON() ([]byte, error) {
+	if n.Kind == "build" {
+		return noEscape(struct {
+			Kind   string  `json:"kind"`
+			Ticket string  `json:"ticket"`
+			Title  string  `json:"title"`
+			Repo   string  `json:"repo"`
+			Change string  `json:"change"`
+			Since  *string `json:"since"`
+		}{n.Kind, n.Ticket, n.Title, n.Repo, n.Change, n.Since})
+	}
+	return noEscape(struct {
+		Kind   string  `json:"kind"`
+		Change string  `json:"change"`
+		Loop   string  `json:"loop"`
+		Phase  string  `json:"phase"`
+		Active bool    `json:"active"`
+		Since  *string `json:"since"`
+	}{n.Kind, n.Change, n.Loop, n.Phase, n.Active, n.Since})
+}
+
+// NextList is what is waiting, first to last.
+type NextList struct {
+	Items []NextItem `json:"items"`
+}
+
+// RelID drops the root prefix from a problem id that is a path under it.
+func RelID(root, id string) string { return relID(root, id) }
