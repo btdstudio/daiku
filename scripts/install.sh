@@ -61,7 +61,10 @@ fi
 archive="daiku-$goos-$goarch.tar.gz"
 
 # Environment.
-install_dir=${DAIKU_INSTALL_DIR:-${HOME:-}/.local/bin}
+if [ -z "${DAIKU_INSTALL_DIR:-}" ] && [ -z "${HOME:-}" ]; then
+	die "HOME is not set; set DAIKU_INSTALL_DIR to an absolute folder"
+fi
+install_dir=${DAIKU_INSTALL_DIR:-$HOME/.local/bin}
 case "$install_dir" in
 /*) ;;
 *) die "DAIKU_INSTALL_DIR must be an absolute path, got '$install_dir'" ;;
@@ -169,7 +172,10 @@ for f in "$tmp"/x/*; do
 		name=$(basename "$f")
 		cp "$f" "$install_dir/.$name.tmp"
 		chmod 755 "$install_dir/.$name.tmp"
-		mv -f "$install_dir/.$name.tmp" "$install_dir/$name"
+		if ! mv -f "$install_dir/.$name.tmp" "$install_dir/$name"; then
+			rm -f "$install_dir/.$name.tmp"
+			die "could not replace $name in $install_dir"
+		fi
 		installed=$((installed + 1))
 	fi
 done

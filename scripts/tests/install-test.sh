@@ -269,4 +269,12 @@ install /bin/bash "$dist" 'DAIKU_VERSION=1.0;rm -rf'
 grep -q DAIKU_VERSION "$errf" || fail "stderr: $(cat "$errf")"
 ok
 
+case_name="empty HOME without DAIKU_INSTALL_DIR"
+new_home
+install /bin/bash "$dist" HOME=
+[ "$rc" != 0 ] || fail "exit 0"
+grep -q HOME "$errf" || fail "stderr: $(cat "$errf")"
+[ ! -e /.local ] || fail "/.local exists"
+ok
+
 echo "all install.sh cases passed"
