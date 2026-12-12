@@ -4,6 +4,7 @@ mod envelope;
 mod fonts;
 mod nav_guard;
 mod settings;
+mod sidecar;
 mod terminal;
 #[cfg(test)]
 mod test_support;
@@ -38,6 +39,7 @@ pub fn run() {
             app.manage(store);
             #[cfg(not(feature = "measure"))]
             settings::start_for(app.handle());
+            app.manage(sidecar::Sidecar::resolve());
             app.manage(SessionRegistry::default());
             app.manage(WatchRegistry::new(Arc::new(AppEventSink::new(
                 app.handle().clone(),
