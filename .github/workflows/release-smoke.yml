@@ -91,16 +91,28 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
             --source-ref "refs/tags/$TAG"
+      - name: Pick the installer's version
+        env:
+          # Only this lookup gets the token; the installer steps below get none.
+          GH_TOKEN: ${{ github.token }}
+        # The installer installs the latest release unless DAIKU_VERSION is set. Leave
+        # it unset only for a non-prerelease tag that is the latest release, so the
+        # "latest" path is exercised; otherwise pin the tag (a prerelease is never
+        # latest, and an older tag run by hand isn't either).
+        run: |
+          latest=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName || true)
+          case "$TAG" in
+            *-*) echo "DAIKU_VERSION=$TAG" >> "$GITHUB_ENV" ;;
+            *) if [ "$TAG" != "$latest" ]; then echo "DAIKU_VERSION=$TAG" >> "$GITHUB_ENV"; fi ;;
+          esac
       # The installers download without logging in, so these steps get no token. Each
       # installs into a throwaway folder, leaves PATH and GITHUB_PATH alone, and checks
-      # what it installed. A prerelease is never "latest", so only a prerelease tag sets
-      # DAIKU_VERSION; otherwise the installer resolves the latest release itself.
+      # what it installed. DAIKU_VERSION comes from the step above, when it set one.
       - name: Install with the shell installer
         if: runner.os != 'Windows'
         run: |
           dir="$RUNNER_TEMP/daiku-install"
           rm -rf "$dir"
-          case "$TAG" in *-*) export DAIKU_VERSION="$TAG" ;; esac
           curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.sh" \
             | env -u GITHUB_PATH DAIKU_INSTALL_DIR="$dir" DAIKU_NO_MODIFY_PATH=1 sh
           got=$("$dir/daiku" version)
@@ -117,7 +129,6 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'daiku-install'
           $env:DAIKU_INSTALL_DIR = $dir
           $env:DAIKU_NO_MODIFY_PATH = '1'
-          if ($env:TAG -like '*-*') { $env:DAIKU_VERSION = $env:TAG } else { Remove-Item Env:DAIKU_VERSION -ErrorAction SilentlyContinue }
           Remove-Item Env:GITHUB_PATH -ErrorAction SilentlyContinue
           if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
           $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
