@@ -48,7 +48,7 @@ func CheckLegacy(root string) error {
 	for _, tool := range legacyTools {
 		info, err := os.Stat(filepath.Join(root, DirName(tool)))
 		if err == nil && info.IsDir() {
-			return errs.New("LegacyWorkspace", fmt.Sprintf("daiku: this is a %s workspace (found %s/) — use %s, or start a new daiku workspace", tool, DirName(tool), tool))
+			return errs.New("LegacyWorkspace", fmt.Sprintf("daiku: this is a %s workspace (found %s/); use %s, or start a new daiku workspace", tool, DirName(tool), tool))
 		}
 	}
 	return nil

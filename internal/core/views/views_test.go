@@ -256,3 +256,19 @@ func TestRepoListAndPRTemplate(t *testing.T) {
 		t.Errorf("%s", got)
 	}
 }
+
+func TestStatusPlanNotAPlanMessage(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, ".daiku/settings.json", `{"vcs":"none"}`)
+	put(t, root, "build/api/changes/S-0001/.keep", "")
+	put(t, root, "STATE.json", `{"schema":1,"changes":{"S-0001":{"loop":"build","repo":"api","phase":"ticket","status":"draft","gates":{},"sources":[]}}}`)
+	for name, want := range map[string]string{
+		"9-nope": "daiku: 9-nope isn't a plan change in this workspace",
+		"S-0001": "daiku: S-0001 isn't a plan change in this workspace (it's a build; bare daiku status lists it)",
+	} {
+		_, _, err := StatusPlan(root, env.Env{}, name)
+		if err == nil || err.Error() != want {
+			t.Errorf("%s: err = %v, want %q", name, err, want)
+		}
+	}
+}

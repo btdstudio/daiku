@@ -52,7 +52,7 @@ func runOverview(root string, args []string) int {
 			fmt.Fprintf(Stdout, "%s is up to date\n", rel)
 			return 0
 		}
-		fmt.Fprintf(Stdout, "%s is out of date — run daiku overview\n", rel)
+		fmt.Fprintf(Stdout, "%s is out of date; run daiku overview\n", rel)
 		return 1
 	}
 	if existing != nil && bytes.Equal(existing, merged) {

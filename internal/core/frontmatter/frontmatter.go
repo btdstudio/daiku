@@ -100,7 +100,7 @@ func parseLines(lines []string, body, eol string) (*Document, error) {
 			return nil, fmt.Errorf("frontmatter: line %d: unexpected indentation", lineNo)
 		}
 		if strings.HasPrefix(line, "- ") {
-			return nil, fmt.Errorf("frontmatter: line %d: block lists aren't supported — use [a, b]", lineNo)
+			return nil, fmt.Errorf("frontmatter: line %d: block lists aren't supported; use [a, b]", lineNo)
 		}
 		key, rawValue, err := splitKey(line, lineNo)
 		if err != nil {
@@ -168,7 +168,7 @@ func parseSub(line string, lineNo int) (subfield, error) {
 		return subfield{}, fmt.Errorf("frontmatter: line %d: only one level of nesting is supported", lineNo)
 	}
 	if strings.HasPrefix(inner, "- ") {
-		return subfield{}, fmt.Errorf("frontmatter: line %d: block lists aren't supported — use [a, b]", lineNo)
+		return subfield{}, fmt.Errorf("frontmatter: line %d: block lists aren't supported; use [a, b]", lineNo)
 	}
 	key, raw, err := splitKey(inner, lineNo)
 	if err != nil {

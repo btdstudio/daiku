@@ -1,6 +1,7 @@
 package frontmatter
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -258,5 +259,21 @@ func TestFields(t *testing.T) {
 
 	if fields := New("body").Fields(); len(fields) != 0 {
 		t.Fatalf("empty document has fields %#v", fields)
+	}
+}
+
+func TestBlockListMessage(t *testing.T) {
+	for name, text := range map[string]string{
+		"top level": "---\n- a\n---\n",
+		"in a map":  "---\na:\n  - b\n---\n",
+	} {
+		line := 2
+		if name == "in a map" {
+			line = 3
+		}
+		want := fmt.Sprintf("frontmatter: line %d: block lists aren't supported; use [a, b]", line)
+		if _, err := Parse([]byte(text)); err == nil || err.Error() != want {
+			t.Errorf("%s: err = %v, want %q", name, err, want)
+		}
 	}
 }

@@ -91,7 +91,7 @@ func findBuildTicket(root, id string) (*ticket.Ticket, string, error) {
 	}
 	if p := inbox.Path(root, id); isFile(p) {
 		if plannedID(id) {
-			return nil, "", fmt.Errorf("daiku: %s is a planned ticket in the inbox — planned tickets live under plan/specs/", id)
+			return nil, "", fmt.Errorf("daiku: %s is a planned ticket in the inbox; planned tickets live under plan/specs/", id)
 		}
 		found = append(found, p)
 	}

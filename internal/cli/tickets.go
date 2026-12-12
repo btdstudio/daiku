@@ -694,7 +694,7 @@ func inboxTicket(root string, f ticket.Ticket) (int, error) {
 		return 0, err
 	}
 	if _, ok := reg.Repos[f.Repo]; !ok {
-		return 0, fmt.Errorf("daiku: repo %q isn't registered — run `daiku repo add %s <remote>`", f.Repo, f.Repo)
+		return 0, fmt.Errorf("daiku: repo %q isn't registered; run `daiku repo add %s <remote>`", f.Repo, f.Repo)
 	}
 	body, err := templateBody()
 	if err != nil {

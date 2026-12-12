@@ -228,7 +228,7 @@ func TestStatusOfANonPlanIsRefused(t *testing.T) {
 	boardBuild(t, root, "S-0036", "api", "7-gateway")
 	for name, want := range map[string]string{
 		"7-gateway": "daiku: 7-gateway isn't a plan change in this workspace\n",
-		"S-0036":    "daiku: S-0036 isn't a plan change in this workspace (it's a build — bare daiku status lists it)\n",
+		"S-0036":    "daiku: S-0036 isn't a plan change in this workspace (it's a build; bare daiku status lists it)\n",
 		"../etc":    "daiku: ../etc isn't a plan change in this workspace\n",
 	} {
 		code, stderr := captureStderr(t, func() int { return runStatus(root, []string{name}) })

@@ -358,7 +358,7 @@ func TestBuildNewRefusals(t *testing.T) {
 		{"no repo", "N-0006", "repo is required for a task", func(t *testing.T, root string) {
 			writeInbox(t, root, "N-0006", strings.Replace(native("N-0006", "api"), "repo: api\n", "", 1))
 		}},
-		{"planned id in the inbox", "S-0007", "planned ticket in the inbox", func(t *testing.T, root string) {
+		{"planned id in the inbox", "S-0007", "daiku: S-0007 is a planned ticket in the inbox; planned tickets live under plan/specs/\n", func(t *testing.T, root string) {
 			writeInbox(t, root, "S-0007", strings.Replace(native("S-0007", "api"), "type: task", "type: story", 1))
 		}},
 		{"invalid ticket", "N-0008", "invalid ticket", func(t *testing.T, root string) {

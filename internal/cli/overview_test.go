@@ -178,7 +178,7 @@ func TestOverviewCheck(t *testing.T) {
 	if err := os.WriteFile(ticketFile, []byte(strings.Replace(string(data), "title: Rotate signing keys", "title: Rotate all keys", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, _ := overviewRun(t, root, "1-auth-flow", "--check"); code != 1 || !strings.Contains(out, "is out of date — run daiku overview") {
+	if code, out, _ := overviewRun(t, root, "1-auth-flow", "--check"); code != 1 || !strings.Contains(out, "is out of date; run daiku overview") {
 		t.Fatalf("stale: --check = %d, %q", code, out)
 	}
 	if readme(t, root) != before {
