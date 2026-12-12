@@ -12,7 +12,7 @@ import (
 // gate, reopen, change close, env) work on both loops.
 func requirePlan(c state.State, verb string) error {
 	if c.Loop == state.BuildLoop {
-		return fmt.Errorf("daiku: %s is a build change — %s works on plan changes", c.Name, verb)
+		return fmt.Errorf("daiku: %s is a build change; %s works on plan changes", c.Name, verb)
 	}
 	return nil
 }

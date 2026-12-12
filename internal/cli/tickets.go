@@ -247,7 +247,7 @@ func resolveTicketRepo(root string, st state.State, f *ticket.Ticket) error {
 		return err
 	}
 	if _, ok := reg.Repos[f.Repo]; !ok {
-		return fmt.Errorf("daiku: repo %q isn't registered — run `daiku repo add`", f.Repo)
+		return fmt.Errorf("daiku: repo %q isn't registered; run `daiku repo add`", f.Repo)
 	}
 	return nil
 }
@@ -623,7 +623,7 @@ func publishProblems(t *ticket.Ticket, tool string, byID map[string][]*ticket.Ti
 	}
 	switch t.Status {
 	case ticket.StatusDraft:
-		add("is a draft — run `daiku tickets ready %s` first", t.ID)
+		add("is a draft; run `daiku tickets ready %s` first", t.ID)
 	case ticket.StatusReady:
 		problems = append(problems, ticket.ValidateFile(t)...)
 	case ticket.StatusPublished:

@@ -39,7 +39,7 @@ func (e Engine) EnsureRoom(dir, room string) (RoomReport, error) {
 		return rep, err
 	}
 	if roomIsSymlink(dir, room) {
-		return rep, fmt.Errorf("%s: %s/ is a symlink, which could lead outside the workspace — replace it with a folder", e.Tool, room)
+		return rep, fmt.Errorf("%s: %s/ is a symlink, which could lead outside the workspace; replace it with a folder", e.Tool, room)
 	}
 	if e.HasRoom(dir, room) {
 		return rep, nil

@@ -97,7 +97,7 @@ func runSwitch(root string, args []string) int {
 			return 1
 		}
 		if len(changes) == 0 {
-			fmt.Fprintln(Stdout, "no changes yet — run `daiku change new <title>` first")
+			fmt.Fprintln(Stdout, "no changes yet; run `daiku change new <title>` first")
 			return 0
 		}
 		// A loop column only once a build change exists, so a plan-only list
@@ -314,7 +314,7 @@ func changeRepos(root string, args []string) ([]string, error) {
 		if _, ok := reg.Repos[a]; ok {
 			registered = append(registered, a)
 		} else if len(args) > 1 {
-			return nil, fmt.Errorf("daiku: %q isn't registered — run `daiku repo add` for each repo in a multi-repo change", a)
+			return nil, fmt.Errorf("daiku: %q isn't registered; run `daiku repo add` for each repo in a multi-repo change", a)
 		}
 	}
 	return registered, nil
