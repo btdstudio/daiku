@@ -31,6 +31,9 @@ func Run(args []string) int {
 		PrintUsage(Stderr)
 		return 1
 	}
+	if code, ok := RunJSON(args[0], args[1:]); ok {
+		return code
+	}
 	run, ok := handlers[args[0]]
 	if !ok {
 		fmt.Fprintf(Stderr, "daiku: unknown command %q\n", args[0])

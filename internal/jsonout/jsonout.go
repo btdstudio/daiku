@@ -2,6 +2,7 @@
 package jsonout
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"strings"
@@ -57,9 +58,47 @@ func UsageFailure(message string) Failure {
 }
 
 // Write writes v as two-space indented JSON plus a newline, without HTML escaping.
+// Go escapes invalid UTF-8 as \ufffd and U+2028 and U+2029 as \u2028 and \u2029;
+// Rust writes the characters themselves, so they are put back (see unescape).
 func Write(w io.Writer, v any) error {
-	enc := json.NewEncoder(w)
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	return enc.Encode(v)
+	if err := enc.Encode(v); err != nil {
+		return err
+	}
+	_, err := w.Write(unescape(b.Bytes()))
+	return err
+}
+
+// unescape turns the escapes \ufffd, \u2028 and \u2029 into their characters. It
+// walks escapes pairwise, so a "\\ufffd" (a backslash then text) is left alone.
+func unescape(b []byte) []byte {
+	out := make([]byte, 0, len(b))
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\\' || i+1 >= len(b) {
+			out = append(out, b[i])
+			continue
+		}
+		if b[i+1] == 'u' && i+6 <= len(b) {
+			switch string(b[i+2 : i+6]) {
+			case "fffd":
+				out = append(out, "\uFFFD"...)
+				i += 5
+				continue
+			case "2028":
+				out = append(out, "\u2028"...)
+				i += 5
+				continue
+			case "2029":
+				out = append(out, "\u2029"...)
+				i += 5
+				continue
+			}
+		}
+		out = append(out, b[i], b[i+1])
+		i++
+	}
+	return out
 }

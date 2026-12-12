@@ -62,7 +62,7 @@ func EnvView(root string, e env.Env) (EnvFlags, []outcome.Warning, error) {
 		return EnvFlags{}, nil, err
 	}
 	if st.Name == "" {
-		return EnvFlags{}, nil, errs.New("NoActiveChange", "daiku: no active change — run `daiku switch <change>` first")
+		return EnvFlags{}, nil, errs.New("NoActiveChange", "daiku: no active change; run `daiku switch <change>` first")
 	}
 	// A plan change's repos, or a build's one repo (spec R21).
 	f, err := EnvFlagsFor(root, e, st.Repos)

@@ -29,6 +29,9 @@ func run(args []string) int {
 	}
 	switch args[0] {
 	case "version", "--version", "-v":
+		if code, ok := cli.RunJSON(args[0], args[1:]); ok {
+			return code
+		}
 		fmt.Fprintf(cli.Stdout, "daiku %s\n", version.String())
 		return 0
 	case "init":

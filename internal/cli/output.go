@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 
+	"github.com/btdstudio/daiku/internal/jsonout"
 	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
 )
@@ -28,6 +29,13 @@ func Flush() {
 
 func init() {
 	state.SetWarn(Stderr)
+}
+
+// writeEnvelope writes to the raw stdout file: the envelope escapes control
+// characters itself, so it bypasses the ADR-0008 writer.
+func writeEnvelope(v any, code int) int {
+	_ = jsonout.Write(os.Stdout, v)
+	return code
 }
 
 // terminal is the person's terminal, for programs that run attached to it.
