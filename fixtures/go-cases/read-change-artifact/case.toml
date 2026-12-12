@@ -1,0 +1,12 @@
+args = ["read", "--json", "--change", "1-auth-flow", "plan/specs/1-auth-flow/functional-spec.md"]
+workspace = "plan-published"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": "# Functional spec — Auth flow\n\n## Functional requirements\n\n- R1. Sign in. — **must**\n",
+  "warnings": []
+}
+'''

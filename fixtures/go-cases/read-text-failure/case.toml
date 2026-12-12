@@ -1,0 +1,6 @@
+args = ["read", "../outside"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: won't read ../outside: it's outside the workspace\n"

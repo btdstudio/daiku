@@ -1,0 +1,14 @@
+args = ["read", "--json", "--ticket", "plan/specs/1-auth-flow/tickets/S-9999.md"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "NotATicket",
+    "message": "daiku: plan/specs/1-auth-flow/tickets/S-9999.md isn't a ticket of this workspace"
+  }
+}
+'''

@@ -1,0 +1,15 @@
+args = ["read", "--json", "link/inner.md"]
+workspace = "init"
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "ReadThroughSymlink",
+    "message": "daiku: won't read link/inner.md: link is a symlink, which could lead outside the workspace"
+  }
+}
+'''

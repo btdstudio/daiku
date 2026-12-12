@@ -1,0 +1,12 @@
+args = ["read", "--json", "--escape", "esc.txt"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": "red \\x1b[31mtext\\x1b[0m\n",
+  "warnings": []
+}
+'''
