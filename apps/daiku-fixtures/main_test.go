@@ -222,14 +222,14 @@ func TestCheckedInCasesCoverEveryUsageEntry(t *testing.T) {
 	if out.code != 0 {
 		t.Errorf("exit %d: %s", out.code, out.stdout)
 	}
-	if out.stdout != "49 of 49 covered\n" {
+	if out.stdout != "50 of 50 covered\n" {
 		t.Errorf("stdout %q", out.stdout)
 	}
 }
 
 func TestCoverageReadsEveryCasesFolder(t *testing.T) {
 	out := fixturesCmd(t, "../..", "coverage", "--cases", "fixtures/cases")
-	if out.code != 1 || out.stdout != "uncovered: read\n48 of 49 covered\n" {
+	if out.code != 1 || out.stdout != "uncovered: read\nuncovered: watch\n48 of 50 covered\n" {
 		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
 	}
 }

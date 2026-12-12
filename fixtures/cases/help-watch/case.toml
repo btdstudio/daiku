@@ -1,0 +1,14 @@
+args = ["help", "watch"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku watch --json
+
+stream workspace changes as JSON lines until stdin closes
+
+  --json     required: watch writes JSON lines only
+  --escape   show control characters in every string as visible escapes
+
+It stops when stdin reaches end of file.
+'''

@@ -50,6 +50,7 @@ var handlers = map[string]func(root string, args []string) int{
 	"artifacts":  runArtifacts,
 	"next":       runNext,
 	"read":       runRead,
+	"watch":      runWatch,
 	"settings":   func(root string, _ []string) int { return runSettings(root) },
 	"switch":     runSwitch,
 	"source":     runSource,

@@ -43,3 +43,6 @@ func writeEnvelope(v any, code int) int {
 
 // terminal is the person's terminal, for programs that run attached to it.
 func terminal() (in, out, errOut *os.File) { return os.Stdin, os.Stdout, os.Stderr }
+
+// writeLine writes v as one JSON line to the raw stdout file, like writeEnvelope.
+func writeLine(v any) error { return jsonout.WriteLine(os.Stdout, v) }

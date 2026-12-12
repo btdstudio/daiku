@@ -191,6 +191,7 @@ help-tickets-order
 help-tickets-status
 help-unknown-verb
 help-version
+help-watch
 idea-drop
 idea-drop-already-dropped
 idea-drop-corrupt-summary

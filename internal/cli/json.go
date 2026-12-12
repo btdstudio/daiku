@@ -97,6 +97,8 @@ func runJSON(root, command string, rest []string) (int, bool) {
 		return usageErr(usageLine("artifacts")), true
 	case "read":
 		return jsonRead(root, rest), true
+	case "watch":
+		return jsonWatch(root, rest), true
 	case "next":
 		if len(rest) == 0 {
 			return read(func() (views.NextList, []outcome.Warning, error) { return next.Next(root, e) }), true
