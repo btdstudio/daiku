@@ -31,3 +31,6 @@ func init() {
 	state.SetWarn(Stderr)
 	ship.Warn = Stderr
 }
+
+// terminal is the person's terminal, for programs that run attached to it.
+func terminal() (in, out, errOut *os.File) { return os.Stdin, os.Stdout, os.Stderr }

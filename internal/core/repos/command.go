@@ -5,6 +5,8 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+
+	"github.com/btdstudio/daiku/internal/core/env"
 )
 
 // Usage is the `repo` command's help, for a tool's usage text.
@@ -19,7 +21,7 @@ func Usage(tool string) string {
 }
 
 // Run handles a tool's `repo` command and returns a process exit code.
-func Run(root, tool string, args []string, stdout, stderr io.Writer) int {
+func Run(root, tool string, args []string, stdout, stderr io.Writer, e env.Env) int {
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -93,12 +95,12 @@ func Run(root, tool string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s: %s\n", args[0], r.Paths[args[0]])
 		return 0
 	case "doctor":
-		return runDoctor(&r, tool, args, stdout, stderr)
+		return runDoctor(&r, tool, args, stdout, stderr, e)
 	}
 	return usage()
 }
 
-func runDoctor(r *Registry, tool string, args []string, stdout, stderr io.Writer) int {
+func runDoctor(r *Registry, tool string, args []string, stdout, stderr io.Writer, e env.Env) int {
 	clone := false
 	into := ""
 	for i := 0; i < len(args); i++ {
@@ -116,7 +118,7 @@ func runDoctor(r *Registry, tool string, args []string, stdout, stderr io.Writer
 	if clone {
 		for _, name := range r.Names() {
 			dest, ok := r.Paths[name]
-			if path, err := r.Resolve(name); err == nil && isDir(path) {
+			if path, err := r.Resolve(name, e.Dirs); err == nil && isDir(path) {
 				continue
 			}
 			if !ok {
@@ -126,7 +128,7 @@ func runDoctor(r *Registry, tool string, args []string, stdout, stderr io.Writer
 				}
 				dest = filepath.Join(into, name)
 			}
-			if err := r.Clone(name, dest); err != nil {
+			if err := r.Clone(name, dest, e.Dirs, e.Process); err != nil {
 				fmt.Fprintln(stderr, err)
 				continue
 			}
@@ -137,7 +139,7 @@ func runDoctor(r *Registry, tool string, args []string, stdout, stderr io.Writer
 			fmt.Fprintf(stdout, "cloned %s to %s\n", name, r.Paths[name])
 		}
 	}
-	problems := r.Doctor()
+	problems := r.Doctor(e.Dirs, e.Process)
 	for _, p := range problems {
 		fmt.Fprintf(stdout, "✗ %s: %s\n", p.Repo, p.Detail)
 	}
@@ -150,13 +152,13 @@ func runDoctor(r *Registry, tool string, args []string, stdout, stderr io.Writer
 
 // RunEnv handles a tool's `env` command for the named repos, printing harness
 // flags on stdout, and returns a process exit code.
-func RunEnv(root, tool string, names []string, stdout, stderr io.Writer) int {
+func RunEnv(root, tool string, names []string, stdout, stderr io.Writer, e env.Env) int {
 	r, err := Load(root, tool)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	flags, err := r.EnvFlags(names)
+	flags, err := r.EnvFlags(names, e.Dirs)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

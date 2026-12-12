@@ -76,7 +76,7 @@ func apiPath(t *testing.T, root string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := reg.Resolve("api")
+	p, err := reg.Resolve("api", Env.Dirs)
 	if err != nil {
 		t.Fatal(err)
 	}

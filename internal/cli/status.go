@@ -101,7 +101,7 @@ func codePaths(root string, names []string) string {
 	for _, n := range names {
 		path := "(not set)"
 		if err == nil {
-			if p, perr := reg.Resolve(n); perr == nil {
+			if p, perr := reg.Resolve(n, Env.Dirs); perr == nil {
 				path = text.Display(p, text.Field)
 			}
 		}

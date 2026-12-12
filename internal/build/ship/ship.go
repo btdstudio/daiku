@@ -1,17 +1,16 @@
 // Package ship is the build loop's last step, ported from tomo (af54ad2): the
 // branch name and pull-request body for a build's ticket, and running git and gh
-// in the build's repo. Commands run without a shell, through Runner and Output,
-// which tests replace to record what would run.
+// in the build's repo. Commands run without a shell, through an env.Process.
 package ship
 
 import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"sort"
 	"strings"
 
+	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	core "github.com/btdstudio/daiku/internal/core/state"
 	"github.com/btdstudio/daiku/internal/core/ticket"
@@ -20,33 +19,46 @@ import (
 // Warn receives warnings. The CLI sets it to its stderr writer.
 var Warn io.Writer = io.Discard
 
-// Runner runs a command in dir with the person's terminal attached, as tomo's run
-// did. It never goes through a shell.
-var Runner = func(dir, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-	return cmd.Run()
+// probe runs a command in dir and returns its trimmed standard output. A
+// non-zero exit is an error, as exec's was.
+func probe(p env.Process, dir, name string, args ...string) (string, error) {
+	out, err := p.Output(env.Cmd{Program: name, Args: args, Dir: dir})
+	if err != nil {
+		return "", err
+	}
+	if out.Code != 0 {
+		return "", fmt.Errorf("exit status %d", out.Code)
+	}
+	return strings.TrimSpace(string(out.Stdout)), nil
 }
 
-// Output runs a command in dir and returns its trimmed standard output.
-var Output = func(dir, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	return strings.TrimSpace(string(out)), err
+// Run runs a command in dir with the person's terminal attached, never through a
+// shell. A non-zero exit is an error.
+func Run(p env.Process, dir, name string, args ...string) error {
+	code, err := p.RunAttached(env.Cmd{Program: name, Args: args, Dir: dir})
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("exit status %d", code)
+	}
+	return nil
+}
+
+// Staged reports whether anything is staged in dir.
+func Staged(p env.Process, dir string) bool {
+	_, err := probe(p, dir, "git", "diff", "--cached", "--quiet")
+	return err != nil
 }
 
 // RepoDir is repo's local path from .daiku/paths.json. It must be a directory
 // inside a git work tree, so commit and pr never run anywhere else.
-func RepoDir(root, repo string) (string, error) {
+func RepoDir(root, repo string, e env.Env) (string, error) {
 	reg, err := repos.Load(root, "daiku")
 	if err != nil {
 		return "", err
 	}
-	dir, err := reg.Resolve(repo)
+	dir, err := reg.Resolve(repo, e.Dirs)
 	if err != nil {
 		return "", err
 	}
@@ -54,7 +66,7 @@ func RepoDir(root, repo string) (string, error) {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return "", unusable
 	}
-	if out, err := Output(dir, "git", "rev-parse", "--is-inside-work-tree"); err != nil || out != "true" {
+	if out, err := probe(e.Process, dir, "git", "rev-parse", "--is-inside-work-tree"); err != nil || out != "true" {
 		return "", fmt.Errorf("daiku: %s's local path %s isn't a git checkout — run `daiku repo path %s <dir>`", repo, dir, repo)
 	}
 	return dir, nil
@@ -101,7 +113,7 @@ func PRBody(t *ticket.Ticket, planFolder string) string {
 // PRArgs builds the `gh pr create` arguments, run in dir. With a ticket, the pull
 // request links it and gets the title "[ID] Title" unless args gives one, and a
 // branch without the ticket's id gets a warning.
-func PRArgs(dir string, t *ticket.Ticket, planFolder string, args []string) []string {
+func PRArgs(p env.Process, dir string, t *ticket.Ticket, planFolder string, args []string) []string {
 	ghArgs := []string{"pr", "create"}
 	title := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -112,7 +124,7 @@ func PRArgs(dir string, t *ticket.Ticket, planFolder string, args []string) []st
 			title = "[" + t.ID + "] " + t.Title
 		}
 		ghArgs = append(ghArgs, "--body", PRBody(t, planFolder))
-		if branch, err := Output(dir, "git", "branch", "--show-current"); err == nil && !strings.Contains(strings.ToLower(branch), strings.ToLower(t.ID)) {
+		if branch, err := probe(p, dir, "git", "branch", "--show-current"); err == nil && !strings.Contains(strings.ToLower(branch), strings.ToLower(t.ID)) {
 			fmt.Fprintf(Warn, "warning: branch %s doesn't include %s — `daiku status` shows the suggested name\n", branch, t.ID)
 		}
 	}

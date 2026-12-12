@@ -134,10 +134,9 @@ func TestImportsStayInsideTheAllowlist(t *testing.T) {
 // remove an entry when its file gets cleaner, and never raise either.
 var offenders = map[string]int{
 	"internal/core/state/store.go": 1,
-	"internal/build/ship/ship.go":  2,
 }
 
-const ceiling = 3
+const ceiling = 1
 
 func TestOffendersStayWithinTheCeiling(t *testing.T) {
 	total := 0

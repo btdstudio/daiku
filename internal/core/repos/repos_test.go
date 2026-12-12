@@ -3,19 +3,50 @@ package repos
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/btdstudio/daiku/internal/core/env"
+	"github.com/btdstudio/daiku/internal/core/env/envtest"
 )
+
+// realProc runs programs for real, as the CLI's process does.
+type realProc struct{}
+
+func (realProc) Output(c env.Cmd) (env.Output, error) {
+	cmd := exec.Command(c.Program, c.Args...)
+	cmd.Dir = c.Dir
+	var out, errOut bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return env.Output{Code: exit.ExitCode(), Stdout: out.Bytes(), Stderr: errOut.Bytes()}, nil
+	}
+	return env.Output{Stdout: out.Bytes(), Stderr: errOut.Bytes()}, err
+}
+
+func (realProc) RunAttached(c env.Cmd) (int, error) {
+	o, err := realProc{}.Output(c)
+	return o.Code, err
+}
+
+func realEnv() env.Env {
+	home, _ := os.UserHomeDir()
+	return env.Env{Process: realProc{}, Dirs: env.Dirs{Home: home}}
+}
 
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	root := args[0]
 	var out, errOut bytes.Buffer
-	code := Run(root, "sample", args[1:], &out, &errOut)
+	code := Run(root, "sample", args[1:], &out, &errOut, realEnv())
 	return code, out.String(), errOut.String()
 }
 
@@ -78,7 +109,7 @@ func TestAddSplitsCommittedAndLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, err := r.Resolve("actions"); err != nil || p != "/work/actions" {
+	if p, err := r.Resolve("actions", env.Dirs{}); err != nil || p != "/work/actions" {
 		t.Fatalf("Resolve = %q, %v", p, err)
 	}
 }
@@ -140,7 +171,7 @@ func TestSetPathMakesAbsoluteButKeepsTilde(t *testing.T) {
 		t.Fatalf("path = %q", r.Paths["x"])
 	}
 	home, _ := os.UserHomeDir()
-	if p, _ := r.Resolve("x"); p != filepath.Join(home, "code", "x") {
+	if p, _ := r.Resolve("x", env.Dirs{Home: home}); p != filepath.Join(home, "code", "x") {
 		t.Fatalf("Resolve = %q", p)
 	}
 	if err := r.SetPath("x", "relative/x"); err != nil {
@@ -159,10 +190,10 @@ func TestResolveErrors(t *testing.T) {
 	if err := r.Add("x", "https://github.com/org/x", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Resolve("x"); err == nil || !strings.Contains(err.Error(), "no local path") {
+	if _, err := r.Resolve("x", env.Dirs{}); err == nil || !strings.Contains(err.Error(), "no local path") {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := r.Resolve("nope"); err == nil || !strings.Contains(err.Error(), "unknown repo") {
+	if _, err := r.Resolve("nope", env.Dirs{}); err == nil || !strings.Contains(err.Error(), "unknown repo") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -207,7 +238,7 @@ func TestDoctorFindsEachProblem(t *testing.T) {
 	r.Paths["d-notgit"] = t.TempDir()
 	r.Paths["e-mismatch"] = other
 	got := map[string]string{}
-	for _, p := range r.Doctor() {
+	for _, p := range r.Doctor(realEnv().Dirs, realProc{}) {
 		got[p.Repo] = p.Detail
 	}
 	if _, ok := got["a-good"]; ok || len(got) != 4 {
@@ -253,7 +284,7 @@ func TestDoctorCloneFetchesMissingRepos(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, _ = Load(root, "sample")
-	if p, _ := r.Resolve("unmapped"); p != filepath.Join(into, "unmapped") {
+	if p, _ := r.Resolve("unmapped", env.Dirs{}); p != filepath.Join(into, "unmapped") {
 		t.Fatalf("path not recorded: %q", p)
 	}
 }
@@ -264,7 +295,7 @@ func TestCloneRefusesExistingDestination(t *testing.T) {
 	if err := r.Add("x", remoteRepo(t), ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Clone("x", t.TempDir()); err == nil || !strings.Contains(err.Error(), "already exists") {
+	if err := r.Clone("x", t.TempDir(), env.Dirs{}, realProc{}); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -301,7 +332,7 @@ func TestCloneRefusesHostileCommittedRemote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Clone("x", filepath.Join(root, "x")); err == nil || !strings.Contains(err.Error(), "invalid remote") {
+	if err := r.Clone("x", filepath.Join(root, "x"), env.Dirs{}, realProc{}); err == nil || !strings.Contains(err.Error(), "invalid remote") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -325,7 +356,7 @@ func TestEnvFlags(t *testing.T) {
 	r.Paths["plain"] = plain
 	r.Paths["spaced"] = spaced
 	r.Paths["gone"] = filepath.Join(root, "gone")
-	flags, err := r.EnvFlags([]string{"plain", "spaced"})
+	flags, err := r.EnvFlags([]string{"plain", "spaced"}, env.Dirs{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +370,7 @@ func TestEnvFlags(t *testing.T) {
 		t.Fatalf("round trip = %q, %v", out, err)
 	}
 	for _, name := range []string{"unmapped", "gone", "nope"} {
-		if _, err := r.EnvFlags([]string{"plain", name}); err == nil {
+		if _, err := r.EnvFlags([]string{"plain", name}, env.Dirs{}); err == nil {
 			t.Errorf("%s: want an error, not a partial list", name)
 		}
 	}
@@ -347,7 +378,7 @@ func TestEnvFlags(t *testing.T) {
 
 func TestRunEnvPrintsNothingForNoRepos(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := RunEnv(t.TempDir(), "sample", nil, &out, &errOut); code != 0 || out.Len() != 0 {
+	if code := RunEnv(t.TempDir(), "sample", nil, &out, &errOut, realEnv()); code != 0 || out.Len() != 0 {
 		t.Fatalf("code = %d, out = %q", code, out.String())
 	}
 }
@@ -418,5 +449,41 @@ func TestInvalidNameReason(t *testing.T) {
 		if got := InvalidNameReason(name); got != want {
 			t.Errorf("InvalidNameReason(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+// Doctor and Clone go through the Process they are given.
+func TestDoctorAndCloneUseTheProcess(t *testing.T) {
+	e, proc := envtest.New(t)
+	root := t.TempDir()
+	r, _ := Load(root, "sample")
+	if err := r.Add("x", "https://github.com/org/x", ""); err != nil {
+		t.Fatal(err)
+	}
+	checkout := t.TempDir()
+	r.Paths["x"] = checkout
+	proc.Reply(env.Output{Stdout: []byte("https://github.com/org/x.git\n")})
+	if got := r.Doctor(e.Dirs, e.Process); len(got) != 0 {
+		t.Fatalf("problems = %+v", got)
+	}
+	want := env.Cmd{Program: "git", Args: []string{"remote", "get-url", "origin"}, Dir: checkout}
+	if len(proc.Calls) != 1 || !reflect.DeepEqual(proc.Calls[0], want) {
+		t.Fatalf("calls = %+v", proc.Calls)
+	}
+
+	dest := filepath.Join(root, "new", "x")
+	proc.Reply(env.Output{})
+	if err := r.Clone("x", dest, e.Dirs, e.Process); err != nil {
+		t.Fatal(err)
+	}
+	want = env.Cmd{Program: "git", Args: []string{"clone", "--quiet", "--", "https://github.com/org/x", dest}}
+	if len(proc.Calls) != 2 || !reflect.DeepEqual(proc.Calls[1], want) {
+		t.Fatalf("calls = %+v", proc.Calls)
+	}
+
+	// A ~ path expands against the Dirs it is given.
+	r.Paths["x"] = "~/code/x"
+	if p, err := r.Resolve("x", e.Dirs); err != nil || p != filepath.Join(e.Dirs.Home, "code", "x") {
+		t.Fatalf("Resolve = %q, %v", p, err)
 	}
 }
