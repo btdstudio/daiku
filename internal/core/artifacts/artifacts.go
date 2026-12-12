@@ -5,6 +5,7 @@
 package artifacts
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -308,7 +309,15 @@ func ReadTextCapped(root, rel string, limit int64) (Capped, error) {
 	fail := func(err error) (Capped, error) {
 		return Capped{}, errs.New("CannotRead", fmt.Sprintf("daiku: cannot read %s: %v", rel, err))
 	}
-	f, err := os.Open(filepath.Join(root, filepath.FromSlash(rel)))
+	full := filepath.Join(root, filepath.FromSlash(rel))
+	fi, err := os.Lstat(full)
+	if err != nil {
+		return fail(err)
+	}
+	if !fi.Mode().IsRegular() {
+		return fail(errors.New("not a regular file"))
+	}
+	f, err := os.Open(full)
 	if err != nil {
 		return fail(err)
 	}

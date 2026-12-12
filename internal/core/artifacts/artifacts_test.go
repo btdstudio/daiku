@@ -409,3 +409,12 @@ func TestReadTextCappedIgnoresAFoldersSize(t *testing.T) {
 		t.Error("not a kinded error")
 	}
 }
+
+func TestReadTextCappedRefusesDirectory(t *testing.T) {
+	root := ws(t)
+	put(t, root, "docs/x.md", "x")
+	_, err := ReadTextCapped(root, "docs", 1024)
+	if kindOf(err) != "CannotRead" || err.Error() != "daiku: cannot read docs: not a regular file" {
+		t.Error(err)
+	}
+}
