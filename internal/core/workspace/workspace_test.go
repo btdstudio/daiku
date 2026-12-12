@@ -202,3 +202,19 @@ func TestCheckLegacyMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestMessagesShowSlashedPaths(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "a")
+	if err := os.MkdirAll(filepath.Join(root, ".sample", "active"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ReadActive(root, "sample")
+	if want := "cannot read " + filepath.ToSlash(ActivePath(root, "sample")); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("ReadActive err = %v, want it to hold %q", err, want)
+	}
+	out := filepath.Join(filepath.Dir(root), "b", "x.md")
+	err = CheckPath(root, out)
+	if want := "won't write " + filepath.ToSlash(out); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("CheckPath err = %v, want it to hold %q", err, want)
+	}
+}

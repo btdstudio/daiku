@@ -219,3 +219,17 @@ func TestPullRefusesNonUTF8Frontmatter(t *testing.T) {
 		t.Fatalf("a refused pull wrote %d files", len(entries))
 	}
 }
+
+func TestReadParseErrorShowsSlashedPath(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "a")
+	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(Path(root, "N-0001"), []byte("not a ticket"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Read(root, "N-0001")
+	if want := "daiku: " + filepath.ToSlash(Path(root, "N-0001")) + ": "; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want it to hold %q", err, want)
+	}
+}

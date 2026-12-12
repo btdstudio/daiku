@@ -219,7 +219,7 @@ func (s Store) NextID(root, loop string) (int, error) {
 	dir := filepath.Join(root, filepath.FromSlash(l.Dir))
 	entries, err := os.ReadDir(dir)
 	if err != nil && !os.IsNotExist(err) {
-		return 0, errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", s.tool(), dir, err))
+		return 0, errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", s.tool(), filepath.ToSlash(dir), err))
 	}
 	for _, e := range entries {
 		max = maxID(max, e.Name())
@@ -276,14 +276,14 @@ func (s Store) ReadChanges(root string) (map[string]*Change, error) {
 		if os.IsNotExist(err) {
 			return map[string]*Change{}, nil
 		}
-		return nil, errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", s.tool(), p, err))
+		return nil, errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", s.tool(), filepath.ToSlash(p), err))
 	}
 	var sf stateFile
 	if err := json.Unmarshal(data, &sf); err != nil {
-		return nil, errs.New("StateParse", fmt.Sprintf("%s: cannot parse %s: %v", s.tool(), p, err))
+		return nil, errs.New("StateParse", fmt.Sprintf("%s: cannot parse %s: %v", s.tool(), filepath.ToSlash(p), err))
 	}
 	if sf.Schema > Schema {
-		return nil, errs.New("StateSchema", fmt.Sprintf("%s: %s has schema %d, newer than this version supports (%d); upgrade %s", s.tool(), p, sf.Schema, Schema, s.tool()))
+		return nil, errs.New("StateSchema", fmt.Sprintf("%s: %s has schema %d, newer than this version supports (%d); upgrade %s", s.tool(), filepath.ToSlash(p), sf.Schema, Schema, s.tool()))
 	}
 	if sf.Changes == nil {
 		return map[string]*Change{}, nil
@@ -295,12 +295,12 @@ func (s Store) ReadChanges(root string) (map[string]*Change, error) {
 		}
 		c.Name = name
 		if c.Loop == "" {
-			return nil, errs.New("StateNoLoop", fmt.Sprintf("%s: %s: change %q records no loop", s.tool(), p, name))
+			return nil, errs.New("StateNoLoop", fmt.Sprintf("%s: %s: change %q records no loop", s.tool(), filepath.ToSlash(p), name))
 		}
 		// A change in a loop this store doesn't know would be invisible to Known
 		// and unusable everywhere else, so refuse the file instead.
 		if _, ok := s.Loops[c.Loop]; !ok {
-			return nil, errs.New("StateUnknownLoop", fmt.Sprintf("%s: %s: change %q records unknown loop %q", s.tool(), p, name, c.Loop))
+			return nil, errs.New("StateUnknownLoop", fmt.Sprintf("%s: %s: change %q records unknown loop %q", s.tool(), filepath.ToSlash(p), name, c.Loop))
 		}
 		if c.Gates == nil {
 			c.Gates = map[string]string{}
@@ -563,7 +563,7 @@ func (s Store) Seed(root, name, loop string, opts SeedOptions) (Change, error) {
 		return Change{}, err
 	}
 	if _, ok := changes[name]; ok {
-		return Change{}, fmt.Errorf("%s: change %q already exists in %s", s.tool(), name, s.StatePath(root))
+		return Change{}, fmt.Errorf("%s: change %q already exists in %s", s.tool(), name, filepath.ToSlash(s.StatePath(root)))
 	}
 	c := NewChange(name)
 	c.Loop = loop
@@ -805,7 +805,7 @@ func (s Store) Record(root string, lines []string, paths ...string) error {
 // a failed commit is an error, because the state on disk is now ahead of git.
 func (s Store) commit(root, message string, paths []string) error {
 	if _, err := s.git(root, "rev-parse", "--is-inside-work-tree"); err != nil {
-		fmt.Fprintf(s.warn(), "warning: %s is not in a git repo, so this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local\n", root)
+		fmt.Fprintf(s.warn(), "warning: %s is not in a git repo, so this state change was not committed; set \"vcs\": \"none\" if this workspace is meant to be local\n", filepath.ToSlash(root))
 		return nil
 	}
 	failed := func(err error) error {

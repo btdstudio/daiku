@@ -132,7 +132,7 @@ func TestMessagesReadProblemSemicolonRemedy(t *testing.T) {
 		root, s := t.TempDir(), store()
 		write(t, root, "STATE.json", `{"schema":99,"changes":{}}`)
 		_, err := s.ReadChanges(root)
-		want := fmt.Sprintf("sample: %s has schema 99, newer than this version supports (%d); upgrade sample", s.StatePath(root), Schema)
+		want := fmt.Sprintf("sample: %s has schema 99, newer than this version supports (%d); upgrade sample", filepath.ToSlash(s.StatePath(root)), Schema)
 		if err == nil || err.Error() != want {
 			t.Errorf("err = %v, want %q", err, want)
 		}
@@ -146,7 +146,7 @@ func TestMessagesReadProblemSemicolonRemedy(t *testing.T) {
 		if err := s.commit(root, "m", nil); err != nil {
 			t.Fatal(err)
 		}
-		want := "warning: " + root + ` is not in a git repo, so this state change was not committed; set "vcs": "none" if this workspace is meant to be local` + "\n"
+		want := "warning: " + filepath.ToSlash(root) + ` is not in a git repo, so this state change was not committed; set "vcs": "none" if this workspace is meant to be local` + "\n"
 		if warn.String() != want {
 			t.Errorf("warning = %q, want %q", warn.String(), want)
 		}

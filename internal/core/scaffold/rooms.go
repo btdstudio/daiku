@@ -47,7 +47,7 @@ func (e Engine) EnsureRoom(dir, room string) (RoomReport, error) {
 	m, err := e.ReadManifest(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		if info, statErr := os.Stat(filepath.Join(dir, filepath.FromSlash(e.Marker))); statErr != nil || !info.IsDir() {
-			return rep, fmt.Errorf("%s: %s is not a %s workspace (run `%s init`)", e.Tool, dir, e.Tool, e.Tool)
+			return rep, fmt.Errorf("%s: %s is not a %s workspace (run `%s init`)", e.Tool, filepath.ToSlash(dir), e.Tool, e.Tool)
 		}
 		m, err = Manifest{Version: version.String(), Files: map[string]string{}}, nil
 	}
