@@ -13,6 +13,7 @@ import (
 	"github.com/btdstudio/daiku/internal/build/lock"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	kiso "github.com/btdstudio/daiku/internal/core/state"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/icm"
 	"github.com/btdstudio/daiku/internal/plan/adr"
 	"github.com/btdstudio/daiku/internal/plan/reference"
@@ -62,28 +63,8 @@ var handlers = map[string]func(root string, args []string) int{
 	"pr":         runPR,
 }
 
-// warnSkippedExplore warns when a change's intake is a repo but its explore phase
-// is skipped.
-func warnSkippedExplore(root string, st state.State) {
-	for _, src := range st.Sources {
-		dir := filepath.Dir(src)
-		base := filepath.Base(src)
-		id, err := strconv.Atoi(strings.TrimSuffix(base, filepath.Ext(base)))
-		if err != nil {
-			continue
-		}
-		s, err := source.ReadSource(root, dir, id)
-		if err != nil {
-			continue
-		}
-		if s.Source == source.SOURCE_REPO && st.Gates["explore"] == kiso.Skipped {
-			fmt.Fprintf(Stderr, "warning: source #%d is a repo (%s) but the explore phase is skipped\n", id, s.Title)
-		}
-	}
-}
-
 func runSettings(root string) int {
-	loaded, err := settings.LoadSettings(root)
+	loaded, _, err := views.Settings(root, Env)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
@@ -104,7 +85,7 @@ func runSwitch(root string, args []string) int {
 		args = args[1:]
 	}
 	if len(args) == 0 {
-		changes, err := state.KnownChanges(root)
+		changes, _, err := views.KnownChanges(root, Env)
 		if err != nil {
 			fmt.Fprintln(Stderr, err)
 			return 1
@@ -119,10 +100,7 @@ func runSwitch(root string, args []string) int {
 		for _, c := range changes {
 			showLoop = showLoop || c.Loop == state.BuildLoop
 		}
-		for _, c := range changes {
-			if c.Status == kiso.Closed && !all {
-				continue
-			}
+		for _, c := range views.Listed(changes, all) {
 			if showLoop {
 				fmt.Fprintf(Stdout, "%s  %s  %s %s\n", c.Name, c.Loop, c.Phase, c.Status)
 				continue
@@ -337,17 +315,15 @@ func changeRepos(root string, args []string) ([]string, error) {
 }
 
 func runEnv(root string) int {
-	st, err := state.LoadState(root)
+	f, _, err := views.EnvView(root, Env)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	if st.Name == "" {
-		fmt.Fprintln(Stderr, "daiku: no active change — run `daiku switch <change>` first")
-		return 1
+	if f.Flags != "" {
+		fmt.Fprintln(Stdout, f.Flags)
 	}
-	// A plan change's repos, or a build's one repo (spec R21).
-	return runRepoEnv(root, st.Repos)
+	return 0
 }
 
 func runChangeClose(root string, args []string) int {

@@ -202,22 +202,6 @@ func repoDoctor(reg *repos.Registry, args []string) int {
 	return 0
 }
 
-// runRepoEnv prints the harness flags for a change's repos.
-func runRepoEnv(root string, names []string) int {
-	reg, err := repos.Load(root, "daiku")
-	if err != nil {
-		return repoFail(err)
-	}
-	flags, err := reg.EnvFlags(names, Env.Dirs)
-	if err != nil {
-		return repoFail(err)
-	}
-	if flags != "" {
-		fmt.Fprintln(Stdout, flags)
-	}
-	return 0
-}
-
 func dirExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()

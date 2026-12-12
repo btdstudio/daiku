@@ -10,6 +10,7 @@ import (
 
 	"github.com/btdstudio/daiku/internal/core/env/envtest"
 	"github.com/btdstudio/daiku/internal/core/repos"
+	"github.com/btdstudio/daiku/internal/core/views"
 )
 
 // run is `daiku repo <args>` in root, with what it printed.
@@ -180,9 +181,9 @@ func TestFailedCloneRecordsNoPath(t *testing.T) {
 	}
 }
 
-func TestRunEnvPrintsNothingForNoRepos(t *testing.T) {
-	if code, out := captureStdout(t, func() int { return runRepoEnv(t.TempDir(), nil) }); code != 0 || out != "" {
-		t.Fatalf("code = %d, out = %q", code, out)
+func TestEnvFlagsForNoRepos(t *testing.T) {
+	if f, err := views.EnvFlagsFor(t.TempDir(), Env, nil); err != nil || f.Flags != "" {
+		t.Fatalf("flags = %q, err = %v", f.Flags, err)
 	}
 }
 
