@@ -392,14 +392,14 @@ func (e Engine) recordLocal(dir string) (string, error) {
 		dec.UseNumber()
 		var parsed any
 		if err := dec.Decode(&parsed); err != nil {
-			return "", fmt.Errorf("%s init: cannot parse settings %s: %v", e.Tool, file, err)
+			return "", fmt.Errorf("%s init: cannot parse settings %s: %v", e.Tool, filepath.ToSlash(file), err)
 		}
 		if dec.More() {
-			return "", fmt.Errorf("%s init: cannot parse settings %s: trailing data after the object", e.Tool, file)
+			return "", fmt.Errorf("%s init: cannot parse settings %s: trailing data after the object", e.Tool, filepath.ToSlash(file))
 		}
 		obj, ok := parsed.(map[string]any)
 		if !ok || obj == nil {
-			return "", fmt.Errorf("%s init: settings must be a JSON object: %s", e.Tool, file)
+			return "", fmt.Errorf("%s init: settings must be a JSON object: %s", e.Tool, filepath.ToSlash(file))
 		}
 		if obj["vcs"] == settings.VCSNone {
 			return "", nil
