@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,6 +88,8 @@ func schemaFor(args []string) string {
 		return "Success_Version.json"
 	case "settings":
 		return "Success_Loaded.json"
+	case "read":
+		return "Success_Read.json"
 	case "artifacts":
 		return "Success_ArtifactList.json"
 	case "next":
@@ -199,6 +202,141 @@ func TestJSONCasesMatchTheirSchemas(t *testing.T) {
 				t.Errorf("does not validate: %v", err)
 			}
 		})
+	}
+}
+
+// caseStdoutAny is the expected stdout of a go-case: a triple-quoted literal or
+// a basic string (its escapes are JSON's).
+func caseStdoutAny(t *testing.T, toml string) string {
+	t.Helper()
+	if strings.Contains(toml, "stdout = '''\n") {
+		return caseStdout(t, toml)
+	}
+	for _, line := range strings.Split(toml, "\n") {
+		if rest, ok := strings.CutPrefix(line, "stdout = "); ok {
+			var s string
+			if err := json.Unmarshal([]byte(rest), &s); err != nil {
+				t.Fatalf("stdout %q: %v", rest, err)
+			}
+			return s
+		}
+	}
+	t.Fatal("no stdout")
+	return ""
+}
+
+// The Go-only read cases' JSON output validates: successes against
+// Success_Read.json, failures (TooLarge with bytes included) against Failure.json.
+func TestGoReadCasesMatchTheirSchemas(t *testing.T) {
+	files, err := filepath.Glob("../../fixtures/go-cases/read-*/case.toml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no cases: %v", err)
+	}
+	failure, success := compile(t, "Failure.json"), compile(t, "Success_Read.json")
+	checked := 0
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		toml := string(raw)
+		if !slices.Contains(caseArgs(t, toml), "--json") || !strings.Contains(toml, "stdout = ") {
+			continue
+		}
+		name := filepath.Base(filepath.Dir(f))
+		t.Run(name, func(t *testing.T) {
+			out := caseStdoutAny(t, toml)
+			var probe map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(out), &probe); err != nil {
+				t.Fatalf("stdout is not a JSON object: %v", err)
+			}
+			schema := success
+			if _, isError := probe["error"]; isError {
+				schema = failure
+			}
+			if err := validate(t, schema, out); err != nil {
+				t.Errorf("does not validate: %v", err)
+			}
+			if strings.Contains(out, `"TooLarge"`) && !strings.Contains(out, `"bytes": 2097152`) {
+				t.Errorf("TooLarge without bytes: %s", out)
+			}
+		})
+		checked++
+	}
+	if checked < 10 {
+		t.Errorf("only %d read cases checked", checked)
+	}
+}
+
+func TestReadSchemaRejectsMutations(t *testing.T) {
+	good := `{"schema":1,"data":"x","warnings":[]}`
+	s := compile(t, "Success_Read.json")
+	if err := validate(t, s, good); err != nil {
+		t.Fatal(err)
+	}
+	for name, bad := range map[string]string{
+		"data not a string": `{"schema":1,"data":{},"warnings":[]}`,
+		"no warnings":       `{"schema":1,"data":"x"}`,
+		"wrong schema":      `{"schema":2,"data":"x","warnings":[]}`,
+	} {
+		if err := validate(t, s, bad); err == nil {
+			t.Errorf("%s: validated", name)
+		}
+	}
+}
+
+func TestWatchEventSchema(t *testing.T) {
+	s := compile(t, "WatchEvent.json")
+	for _, good := range []string{
+		`{"schema":1,"data":{"changed":[],"reloadAll":true}}`,
+		`{"schema":1,"data":{"changed":[{"kind":"state"},{"kind":"ticket","id":"S-1","change":null},{"kind":"adr"}],"reloadAll":false}}`,
+	} {
+		if err := validate(t, s, good); err != nil {
+			t.Errorf("%s: %v", good, err)
+		}
+	}
+	for name, bad := range map[string]string{
+		"no reloadAll":    `{"schema":1,"data":{"changed":[]}}`,
+		"extra data key":  `{"schema":1,"data":{"changed":[],"reloadAll":true,"x":1}}`,
+		"extra top key":   `{"schema":1,"data":{"changed":[],"reloadAll":true},"warnings":[]}`,
+		"unknown kind":    `{"schema":1,"data":{"changed":[{"kind":"nope"}],"reloadAll":false}}`,
+		"changed missing": `{"schema":1,"data":{"reloadAll":false}}`,
+		"wrong schema":    `{"schema":2,"data":{"changed":[],"reloadAll":false}}`,
+	} {
+		if err := validate(t, s, bad); err == nil {
+			t.Errorf("%s: validated", name)
+		}
+	}
+}
+
+// The watch-json case's line, and the lines of a short live watch, validate.
+func TestWatchLinesMatchWatchEvent(t *testing.T) {
+	s := compile(t, "WatchEvent.json")
+	raw, err := os.ReadFile("../../fixtures/go-cases/watch-json/case.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validate(t, s, caseStdoutAny(t, string(raw))); err != nil {
+		t.Errorf("watch-json case: %v", err)
+	}
+
+	root := newRoot(t)
+	putFile(t, root, "plan/specs/1-x/tickets/S-1.md", []byte("a"))
+	w := startWatch(t, root, "--json")
+	lines := []string{w.next()}
+	putFile(t, root, "plan/specs/1-x/tickets/S-1.md", []byte("b"))
+	lines = append(lines, w.until(`"kind":"ticket"`))
+	putFile(t, root, "STATE.json", []byte("{}"))
+	lines = append(lines, w.until(`"kind":"state"`))
+	if err := os.RemoveAll(filepath.Join(root, "plan", "specs")); err != nil {
+		t.Fatal(err)
+	}
+	lines = append(lines, w.until(`"reloadAll":true`))
+	w.finish()
+	for _, l := range lines {
+		if err := validate(t, s, l); err != nil {
+			t.Errorf("%s: %v", l, err)
+		}
 	}
 }
 
