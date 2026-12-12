@@ -45,11 +45,12 @@ jobs:
           python-version: "3.x"
       - name: Extract this version's CHANGELOG section
         # Fails before goreleaser runs when the section is missing or empty.
-        run: python scripts/changelog-section.py "${TAG#v}" > notes.md
+        # Outside the work tree: goreleaser refuses a release from a dirty tree.
+        run: python scripts/changelog-section.py "${TAG#v}" > "$RUNNER_TEMP/notes.md"
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
-          args: release --clean --release-notes notes.md
+          args: release --clean --release-notes ${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GORELEASER_CURRENT_TAG: ${{ env.TAG }}
