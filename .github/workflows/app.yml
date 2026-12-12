@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "apps/daiku-desktop/**"
+      - "apps/daiku/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
       - "crates/daiku-core/**"
       - "docs/json-schema/**"
       - ".github/workflows/app.yml"
@@ -11,6 +15,10 @@ on:
     branches: [main]
     paths:
       - "apps/daiku-desktop/**"
+      - "apps/daiku/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
       - "crates/daiku-core/**"
       - "docs/json-schema/**"
       - ".github/workflows/app.yml"
@@ -33,6 +41,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       # rustup reads rust-toolchain.toml and installs the pinned toolchain.
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: actions/setup-node@v7
