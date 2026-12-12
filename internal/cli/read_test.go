@@ -196,6 +196,31 @@ func TestReadJSONTicket(t *testing.T) {
 	}
 }
 
+func TestReadJSONTicketAmbiguous(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("control characters are not valid in Windows file names")
+	}
+	root := citeWorkspace(t)
+	newTicket(t, root, "story", "Login", "--repo", "app")
+	body, err := os.ReadFile(ticketPath(root, "S-0001"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.ToSlash(filepath.Dir(strings.TrimPrefix(ticketPath(root, "S-0001"), root+string(filepath.Separator))))
+	esc := dir + "/S-0002\x1b.md"
+	putFile(t, root, esc, body)
+	code, e, _ := readJSON(t, root, "--ticket", shown(esc))
+	if code != 0 || !strings.Contains(dataString(t, e), "Login") {
+		t.Errorf("escaped ticket: code=%d %+v", code, e)
+	}
+	// A ticket named like the escaped form collides with it.
+	putFile(t, root, shown(esc), body)
+	code, e, _ = readJSON(t, root, "--ticket", shown(esc))
+	if code != 1 || e.Error.Kind != "AmbiguousTicket" || e.Error.Message != shown(esc)+" names more than one ticket" {
+		t.Errorf("ambiguous: code=%d %+v", code, e.Error)
+	}
+}
+
 func TestReadJSONEscape(t *testing.T) {
 	root := workspace(t)
 	putFile(t, root, "c.txt", []byte("a\x1bb\n"))
