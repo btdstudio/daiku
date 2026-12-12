@@ -77,10 +77,6 @@ function Invoke-InstallerIn($home1, $local, $base, $extraEnv) {
     foreach ($n in @('DAIKU_INSTALL_DIR', 'DAIKU_NO_MODIFY_PATH', 'DAIKU_VERSION', 'GITHUB_PATH')) {
         if ($envs.ContainsKey($n)) { $envs.Remove($n) }
     }
-    if ($Shell -eq 'powershell') {
-        # Windows PowerShell rebuilds its default module path when this is unset.
-        if ($envs.ContainsKey('PSModulePath')) { $envs.Remove('PSModulePath') }
-    }
     $envs['USERPROFILE'] = $home1
     $envs['LOCALAPPDATA'] = $local
     $envs['DAIKU_DOWNLOAD_BASE'] = $base
@@ -106,6 +102,14 @@ function Invoke-InstallerIn($home1, $local, $base, $extraEnv) {
     }
 }
 
+function Get-Sha256($path) {
+    $stream = [IO.File]::OpenRead($path)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLower() } finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 # A copy of the snapshot with a changed archive and rewritten sha256.sum.
 function New-Dist($name, [scriptblock]$edit, [bool]$keepLine) {
     $d = Join-Path $root $name
@@ -115,7 +119,7 @@ function New-Dist($name, [scriptblock]$edit, [bool]$keepLine) {
     if ($edit) { & $edit (Join-Path $d $archive) }
     $lines = @(Get-Content -LiteralPath (Join-Path $dist 'sha256.sum') | Where-Object { -not $_.EndsWith("  $archive") })
     if ($keepLine) {
-        $h = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $d $archive)).Hash.ToLower()
+        $h = Get-Sha256 (Join-Path $d $archive)
         $lines += "$h  $archive"
     }
     [IO.File]::WriteAllText((Join-Path $d 'sha256.sum'), (($lines -join "`n") + "`n"))
@@ -224,6 +228,10 @@ try {
     if ($r.Code -eq 0 -or $r.Err -notmatch 'DAIKU_DOWNLOAD_BASE') { Fail "http base: $($r.Err)" }
     $r = Invoke-Installer $dist @{ DAIKU_VERSION = '1.0;x' }
     if ($r.Code -eq 0 -or $r.Err -notmatch 'DAIKU_VERSION') { Fail "version: $($r.Err)" }
+    $r = Invoke-Installer $dist @{ DAIKU_VERSION = 'V0.10.0' }
+    if ($r.Code -eq 0 -or $r.Err -notmatch 'DAIKU_VERSION') { Fail "V-prefixed version: $($r.Err)" }
+    $r = Invoke-Installer $dist @{ DAIKU_INSTALL_DIR = 'C:\' }
+    if ($r.Code -eq 0 -or $r.Err -notmatch 'drive root') { Fail "drive root: $($r.Err)" }
     Pass
 
     Write-Host 'all install.ps1 cases passed'
