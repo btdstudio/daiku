@@ -27,6 +27,16 @@ func OneLine(s string) string {
 	return strings.TrimSpace(lineBreakRE.ReplaceAllString(s, " "))
 }
 
+// Lossy returns s with one U+FFFD for each byte that does not start a valid
+// rune. That is Go's decode rule, which Rust's ticket parse copies, so Go and
+// Rust show the same text for a file that is not UTF-8.
+func Lossy(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	return string([]rune(s))
+}
+
 // FoldReason returns reason unchanged when it has no line break, else OneLine of it.
 func FoldReason(reason string) string {
 	if strings.ContainsAny(reason, "\r\n") {

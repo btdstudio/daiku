@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/btdstudio/daiku/internal/core/ticket"
 	"github.com/btdstudio/daiku/internal/plan"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // Input is everything Render needs.
@@ -97,8 +99,9 @@ type renderer struct {
 func newRenderer(in Input) *renderer {
 	r := &renderer{in: in, m: in.Model, byID: map[string]*ticket.Ticket{}, inThis: map[string]bool{},
 		byPath: map[string]*ticket.Ticket{}, changes: map[*ticket.Ticket]string{}}
-	for _, t := range r.m.Tickets {
-		c := plan.TicketChange(t)
+	for _, orig := range r.m.Tickets {
+		t := decoded(orig)
+		c := plan.TicketChange(orig)
 		r.changes[t] = c
 		if _, dup := r.byID[t.ID]; !dup {
 			r.byID[t.ID] = t
@@ -111,6 +114,27 @@ func newRenderer(in Input) *renderer {
 	}
 	sort.SliceStable(r.mine, func(i, j int) bool { return r.mine[i].ID < r.mine[j].ID })
 	return r
+}
+
+// decoded returns t, or a copy whose printed strings are valid UTF-8 (one U+FFFD
+// per bad byte, as Rust shows them). The model's ticket is never changed.
+func decoded(t *ticket.Ticket) *ticket.Ticket {
+	bad := !utf8.ValidString(t.Title) || !utf8.ValidString(t.Repo) || !utf8.ValidString(t.Status)
+	for k, v := range t.External {
+		bad = bad || !utf8.ValidString(k) || !utf8.ValidString(v)
+	}
+	if !bad {
+		return t
+	}
+	c := *t
+	c.Title, c.Repo, c.Status = text.Lossy(t.Title), text.Lossy(t.Repo), text.Lossy(t.Status)
+	if t.External != nil {
+		c.External = map[string]string{}
+		for k, v := range t.External {
+			c.External[text.Lossy(k)] = text.Lossy(v)
+		}
+	}
+	return &c
 }
 
 // cell escapes text for a table cell: "|" is escaped, and line breaks and other
