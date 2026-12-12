@@ -174,3 +174,18 @@ func TestNextNumberCountsMalformedNames(t *testing.T) {
 		t.Fatalf("list = %+v", list)
 	}
 }
+
+// Go lower-cases with strings.ToLower, so a dotted capital I and the Kelvin sign
+// slug differently from Rust v0.9.1 (the case adr-new-dotted-capital-i pins the
+// first). A final sigma lower-cases to a plain sigma here, but a slug keeps only
+// ASCII, so no output shows it and it has no test.
+func TestSlugifyLowerCasesLikeGo(t *testing.T) {
+	for _, c := range [][2]string{
+		{"\u0130stanbul", "istanbul"},
+		{"\u212Aelvin", "kelvin"},
+	} {
+		if got := slugify(c[0]); got != c[1] {
+			t.Errorf("slugify(%q) = %q, want %q", c[0], got, c[1])
+		}
+	}
+}

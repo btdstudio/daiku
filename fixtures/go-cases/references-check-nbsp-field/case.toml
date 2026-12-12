@@ -1,0 +1,11 @@
+args = ["references", "check"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+! a.md: missing purpose
+! a.md: missing from
+! a.md: missing added
+1 of 1 file(s) indexed, 3 warning(s)
+'''

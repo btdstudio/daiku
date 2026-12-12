@@ -332,7 +332,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | `overview-through-symlink` |
 | corrupt | `overview-corrupt-state` |
-| other | `overview`, `overview-check-current`, `overview-check-non-utf8`, `overview-check-stale`, `overview-help-flag`, `overview-keeps-non-utf8`, `overview-manual-setting`, `overview-named-change`, `overview-stdout`, `overview-stdout-non-utf8`, `overview-unknown-change`, `overview-up-to-date` |
+| other | `overview`, `overview-check-current`, `overview-check-non-utf8`, `overview-check-stale`, `overview-help-flag`, `overview-keeps-non-utf8`, `overview-manual-setting`, `overview-named-change`, `overview-stdout`, `overview-stdout-non-utf8`, `overview-ticket-non-utf8`, `overview-unknown-change`, `overview-up-to-date` |
 
 ## daiku idea new
 
@@ -354,7 +354,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `idea-list-corrupt-summary` |
-| other | `idea-list`, `idea-list-control-chars`, `idea-list-empty`, `idea-list-help-flag`, `idea-list-non-utf8` |
+| other | `idea-list`, `idea-list-control-chars`, `idea-list-empty`, `idea-list-help-flag`, `idea-list-non-ascii-digit-folder`, `idea-list-non-utf8` |
 
 ## daiku idea show
 

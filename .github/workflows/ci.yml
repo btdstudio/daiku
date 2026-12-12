@@ -132,6 +132,11 @@ jobs:
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/cases --list fixtures/go-passing.txt
+      - name: check the Go-only cases against the Go daiku
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/go-cases
 
   # Keeps the generated release workflow (.github/workflows/release.yml) in step with
   # dist-workspace.toml, and checks that dist can plan a release (S-0010). The dist
