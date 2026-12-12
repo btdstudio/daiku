@@ -34,6 +34,9 @@ func init() {
 // writeEnvelope writes to the raw stdout file: the envelope escapes control
 // characters itself, so it bypasses the ADR-0008 writer.
 func writeEnvelope(v any, code int) int {
+	if escapeOut {
+		v = jsonout.Escaped(v)
+	}
 	_ = jsonout.Write(os.Stdout, v)
 	return code
 }

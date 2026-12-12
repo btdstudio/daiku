@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -38,13 +40,18 @@ func parse(t *testing.T, s string) envelope {
 	return e
 }
 
-func TestTakeFlag(t *testing.T) {
-	rest, ok := takeFlag([]string{"a", "--json", "b", "--json"})
-	if !ok || strings.Join(rest, " ") != "a b" {
-		t.Errorf("%v %v", rest, ok)
+func TestTakeFlags(t *testing.T) {
+	rest, ok, esc := takeFlags([]string{"a", "--json", "b", "--json"})
+	if !ok || esc || strings.Join(rest, " ") != "a b" {
+		t.Errorf("%v %v %v", rest, ok, esc)
 	}
-	if rest, ok := takeFlag([]string{"a"}); ok || len(rest) != 1 {
-		t.Errorf("%v %v", rest, ok)
+	rest, ok, esc = takeFlags([]string{"--escape", "a", "--json", "--escape"})
+	if !ok || !esc || strings.Join(rest, " ") != "a" {
+		t.Errorf("%v %v %v", rest, ok, esc)
+	}
+	rest, ok, esc = takeFlags([]string{"a", "--escape"})
+	if ok || esc || strings.Join(rest, " ") != "a --escape" {
+		t.Errorf("%v %v %v", rest, ok, esc)
 	}
 }
 
@@ -153,5 +160,54 @@ func TestVersionJSON(t *testing.T) {
 	e := parse(t, out)
 	if code != 0 || !strings.Contains(string(e.Data), `"version"`) {
 		t.Errorf("code=%d out=%q", code, out)
+	}
+}
+
+func TestEscapeFlag(t *testing.T) {
+	root := workspace(t)
+	dir := filepath.Join(root, "plan", "specs", "1-auth-flow")
+	if err := os.WriteFile(filepath.Join(dir, "a\x1bb.md"), []byte("x"), 0o644); err != nil {
+		t.Skip("file name not allowed:", err)
+	}
+	// Success: the escape is on either side of --json.
+	_, plain, _ := runBoth(t, root, "artifacts", "1-auth-flow", "--json")
+	if !strings.Contains(plain, `\u001b`) {
+		t.Fatalf("no ESC in plain output: %q", plain)
+	}
+	for _, args := range [][]string{
+		{"artifacts", "1-auth-flow", "--json", "--escape"},
+		{"artifacts", "--escape", "1-auth-flow", "--json"},
+	} {
+		code, out, errOut := runBoth(t, root, args...)
+		parse(t, out)
+		if code != 0 || errOut != "" || strings.Contains(out, `\u001b`) || !strings.Contains(out, `a\\x1bb.md`) {
+			t.Errorf("%v: code=%d err=%q out=%q", args, code, errOut, out)
+		}
+	}
+	// Failure: the message holds the raw name.
+	for _, args := range [][]string{
+		{"artifacts", "9-\x1b", "--json", "--escape"},
+		{"artifacts", "--escape", "9-\x1b", "--json"},
+	} {
+		code, out, errOut := runBoth(t, root, args...)
+		e := parse(t, out)
+		if code != 1 || errOut != "" || e.Error == nil || e.Error.Kind != "UnknownChange" ||
+			strings.Contains(out, `\u001b`) || !strings.Contains(e.Error.Message, `\x1b`) {
+			t.Errorf("%v: code=%d err=%q out=%q", args, code, errOut, out)
+		}
+	}
+	// The flag does not leak into the next read.
+	_, out, _ := runBoth(t, root, "artifacts", "1-auth-flow", "--json")
+	if out != plain {
+		t.Errorf("escape leaked: %q", out)
+	}
+}
+
+func TestEscapeWithoutJSONIsAnOrdinaryArgument(t *testing.T) {
+	root := workspace(t)
+	c1, o1, e1 := runBoth(t, root, "status", "a", "b")
+	c2, o2, e2 := runBoth(t, root, "status", "a", "b", "--escape")
+	if c1 != 1 || c2 != 1 || o1 != "" || o2 != "" || e1 == "" || e2 == "" {
+		t.Errorf("%d %q %q / %d %q %q", c1, o1, e1, c2, o2, e2)
 	}
 }
