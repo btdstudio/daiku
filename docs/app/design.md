@@ -2,8 +2,8 @@
 
 `daiku-desktop` is a desktop app over a daiku workspace. This page is its technical
 design for the first two phases, a read-only viewer and embedded terminals: the UI
-stack, how the app is put together, what it shows, how the terminal works, and what it
-needs from `daiku-core`. The code is in
+stack, how the app is put together, what it shows, how the terminal works, and how it
+runs `daiku`. The code is in
 [`apps/daiku-desktop/`](../../apps/daiku-desktop/).
 
 The filesystem stays the source of truth. The app is a view over files that agents
@@ -18,7 +18,7 @@ Screens, below, gives the layout and the look of every view.
 2. **Embedded terminals** running the agent CLIs people already use. Built. This
    page covers phases one and two.
 3. Editing: markdown, moving tickets and switching changes, written back through
-   core.
+   the CLI.
 4. Whiteboards.
 5. Chat through the Agent Client Protocol, only if terminals aren't enough.
 
@@ -27,8 +27,9 @@ Screens, below, gives the layout and the look of every view.
 The app is built with **Tauri 2** and a **React + TypeScript** frontend
 (ADR-0007).
 
-- **Core in-process.** Tauri's backend is Rust, so it links `daiku-core` directly,
-  with no sidecar and no subprocess.
+- **The `daiku` sidecar.** The app runs the `daiku` CLI as a subprocess for every read
+  and for live updates, and links no daiku library. `build.rs` builds the CLI from the
+  same commit (see The daiku sidecar).
 - **Terminals.** xterm.js runs in the webview (ADR-0013). The shell runs in
   a PTY the app owns, through `portable-pty` in the app crate (see The terminal).
 - **Later phases.** The webview also reaches the components phases 3 and 4 need:
@@ -52,9 +53,9 @@ Rejected:
 | Option | Why not |
 |---|---|
 | GPUI | Native and fast, but terminals, rich markdown editing and a whiteboard would all be built by hand. Its docs are thin, its API moves with Zed's, and its support outside macOS is younger. |
-| Wails v3 | Its backend is Go, and core is Rust. (The desktop idea preferred Wails when core was Go.) |
+| Wails v3 | Its backend is Go. The app then linked core, which was Rust. (The desktop idea preferred Wails when core was Go.) |
 | Iced, egui, Slint | The same gaps as GPUI, with weaker text and editor widgets. |
-| Electron | A Node backend reaches core only by running `daiku --json`, and it ships its own browser engine. |
+| Electron | It ships its own browser engine and a Node backend. |
 | Dioxus desktop | The same system webview as Tauri, but the UI is written in Rust, so React components can't be used directly. |
 
 The decision is worth reopening if GPUI gains reusable terminal and editor
@@ -81,97 +82,129 @@ apps/daiku-desktop/      the React + TypeScript frontend (Vite)
   src/lib/               the command call, the envelope types and small helpers
   src/generated/         types generated from the JSON schemas
   src-tauri/             the daiku-desktop crate: its own Cargo workspace and lockfile
+    build.rs             builds the daiku sidecar with `go build`
     src/lib.rs           Tauri setup and the command list (main.rs calls it)
     src/commands.rs      the Tauri commands
-    src/envelope.rs      the escaped --json envelope
-    src/env.rs           the app's daiku_core::Env
+    src/sidecar.rs       finds and runs the daiku sidecar (see The daiku sidecar)
+    src/envelope.rs      the envelopes the app makes itself, escaped
+    src/text.rs          ADR-0008 escaping for the app's own strings
     src/view_state.rs    view-state.json
-    src/watch.rs         the file watcher (see Live updates)
+    src/watch.rs         supervises `daiku watch` (see Live updates)
     src/terminal.rs      the PTY sessions and the term_* commands (see The terminal)
     src/terminal/modes.rs  tracks the terminal modes a program sets, for repaints
 ```
 
 The app is outside the root Cargo workspace, which has `exclude = ["apps/daiku-desktop"]`
-(ADR-0010). It depends on `daiku-core` by path. So the CLI's `cargo` commands, CI and
-release don't build the app or its Tauri dependencies, and core's dependency allowlist
-(ADR-0005) covers core and the CLI, not the app.
+(ADR-0010). It doesn't depend on `daiku-core`: it runs the `daiku` binary. So the CLI's
+`cargo` commands, CI and release don't build the app or its Tauri dependencies, and
+core's dependency allowlist (ADR-0005) covers core and the CLI, not the app.
 
 The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml), on
 macOS. It runs on pull requests and pushes to `main` that touch `apps/daiku-desktop/`,
-`crates/daiku-core/`, `docs/json-schema/` or the workflow. It installs the frontend,
+the Go CLI (`apps/daiku/`, `internal/`, `go.mod`, `go.sum`), `crates/daiku-core/`,
+`docs/json-schema/` or the workflow. It sets up Go, installs the frontend,
 regenerates the types and fails if they differ, typechecks, lints, tests and builds
-it, then runs `cargo fmt --check`, clippy, tests and a build in `apps/daiku-desktop/src-tauri`.
+it, then runs `cargo fmt --check`, clippy, tests and a build in `apps/daiku-desktop/src-tauri`
+(the build and the tests use the sidecar that `build.rs` makes).
 
 ### How the UI gets data
 
-The frontend invokes Tauri commands. A command that reads a workspace opens a
-`daiku_core::Workspace` and calls core. The app doesn't run the `daiku` binary.
+The frontend invokes Tauri commands. A command that reads a workspace runs the
+`daiku` sidecar in that workspace's folder and returns the envelope it prints (see
+The daiku sidecar).
 
-| Command | What it does |
+| Command | Runs |
 |---|---|
-| `status`, `tickets_list`, `next`, `idea_list`, `adr_list`, `artifacts` | one core call of the same name |
-| `read_artifact` | lists a change's `artifacts` and `other` files, matches the path shown to one of them, then reads it with `read_text` |
-| `read_ticket` | the same, matching the path against `tickets_list` |
-| `read_text` | core's `read_text`; the frontend doesn't call it |
+| `status` | `daiku status --json --escape` |
+| `tickets_list` | `daiku tickets list --json --escape` |
+| `next` | `daiku next --json --escape` |
+| `artifacts(change)` | `daiku artifacts --json --escape <change>` |
+| `idea_list` | `daiku idea list --json --escape` |
+| `adr_list` | `daiku adr list --json --escape` |
+| `read_text(path)` | `daiku read --json --escape <path>`; the frontend doesn't call it |
+| `read_artifact(change, path)` | `daiku read --json --escape --change <change> <path>` |
+| `read_ticket(path)` | `daiku read --json --escape --ticket <path>` |
 
 The frontend reads files only through `read_artifact` and `read_ticket`, so it can
-name a file only as a listing shows it. The three reading commands refuse a file over
-1 MiB. Every command in the table reads only a workspace the person has opened.
-`probe_workspace`, `view_state_load`, `view_state_save` and `sync_watchers` serve the
-app itself (see Opening a workspace, View state and Live updates).
+name a file only as a listing shows it: the CLI matches the path against its own
+listing. The reading commands refuse a file over 1 MiB. Every command in the table
+reads only a workspace the person has opened. `probe_workspace`, `view_state_load`,
+`view_state_save` and `sync_watchers` serve the app itself (see Opening a workspace,
+View state and Live updates).
 
 Each command in the table returns the `--json` envelope (see
-[`--json` output](../json.md)), with every string and key escaped (see Workspace
-text): a `daiku_core::json::Success<T>` built with `Success::from_outcome`, or a
-`Failure`, from `daiku_core::json::failure(&err)` for a core error or built by the app
-for its own kinds (see Errors). The frontend holds the results in
-TanStack Query, keyed by workspace root, command and arguments.
+[`--json` output](../json.md)), as the CLI printed it with every string and key
+escaped (see Workspace text), or a `Failure` the app builds for its own kinds (see
+Errors). The frontend holds the results in TanStack Query, keyed by workspace root,
+command and arguments.
 
 The frontend's TypeScript types are generated from the published schemas in
 [`docs/json-schema/`](../json-schema/): `npm run gen:types` writes
-`apps/daiku-desktop/src/generated/`, which is committed, and CI checks that it's current. Core gains
-no dependency for this, and a script or a mod that reads `--json` can use the same
-types.
+`apps/daiku-desktop/src/generated/`, which is committed, and CI checks that it's current. A script or a mod
+that reads `--json` can use the same types.
+
+### The daiku sidecar
+
+- **Built with the app.** `build.rs` runs `go build` on `./apps/daiku` and writes
+  `src-tauri/binaries/daiku-<target>`, the file Tauri's `externalBin` expects. Every
+  `cargo` run, including tests and `tauri dev`, therefore has a CLI from the same
+  commit.
+  It needs `go` on the build machine. The binary is git-ignored, and a CLI built this
+  way reports a development version.
+- **Found once.** `DAIKU_BIN` when set and not empty, else the `daiku` beside the
+  app's executable (`Contents/MacOS/daiku` in the bundle). The app never searches
+  `PATH`, so a `daiku` earlier on `PATH` can't stand in for it. A path that doesn't
+  exist is kept, and each command then fails with `Internal`, naming it. Nothing is
+  spawned at startup.
+- **Run with an argument array.** `std::process::Command` with the workspace as the
+  working directory, no stdin, and the environment inherited. Page strings are single
+  elements, never joined into a shell line. Stderr is dropped, and printed in debug
+  builds.
+- **Failures.** The app trusts only a valid envelope: one JSON value, `schema` 1, and
+  `data` or an `error` with a string `kind`. Anything else is `Internal`, naming the
+  cause: a spawn error, a signal or exit status, empty or non-JSON output, more than
+  one value, or the wrong shape. A `Usage` failure is also `Internal`
+  (`bad daiku command: ...`), because the app made the mistake. Any other valid
+  envelope is returned unchanged, whatever the exit code.
+- **Bounded.** A read is killed and reaped after 10 s and answers `Internal`
+  (`daiku <command> timed out after 10 s`). Other roots' reads aren't held up.
+- **No version check.** The binary comes from the same build, so the app and the CLI
+  can't drift. A `DAIKU_BIN` from another version is the person's choice.
 
 ### Threads
 
-Core is synchronous and has no async runtime (ADR-0003). Each command runs its
-core call through `tauri::async_runtime::spawn_blocking`, so a slow disk never
-blocks the UI thread. `Env` holds boxed traits with no `Send` bound, so a
-`Workspace` can't cross threads: each command builds its `Env` and opens its
-`Workspace` inside the closure.
-
-The app's `daiku_core::Env` uses the real clock and `$HOME`, an `Events` that ignores
-events, and a `NoProcess` that refuses to run anything. A core path that would run git
-or another program fails with its usual error, so the app starts no processes through
-core. These implementations are the app's own, in `apps/daiku-desktop/src-tauri/src/env.rs`.
+Each command runs the sidecar through `tauri::async_runtime::spawn_blocking`, so a
+slow disk never blocks the UI thread. Each run reads stdout and stderr on its own
+threads, so a full pipe never stalls the child.
 
 ### Errors
 
 A `Failure` carries a `kind` and a message. The view that asked shows both inline and
 keeps its last good data. The read runs again on the next change that affects it, or
-when the window gets focus. Core's `Warning`s come back in the envelope's `warnings`
-and are shown with the data. The status bar shows the latest `next` failure as
+when the window gets focus. The CLI's `warnings` come back in the envelope and are
+shown with the data. The status bar shows the latest `next` failure as
 `Kind: message` beside the nudge; a failed refetch keeps the last nudge.
 
-Core's kinds are those of `daiku_core::json::error_kind`. The app adds its own:
+The CLI's kinds are listed in [`--json` output](../json.md). The app adds two of its
+own, `NotOpen` and `Internal`. The kinds the page handles for a read are:
 
-| Kind | When |
-|---|---|
-| `NotOpen` | the workspace isn't one the person opened |
-| `TooLarge` | the file is over 1 MiB; the error carries `bytes`, the file's size |
-| `NotText` | the file isn't UTF-8 text |
-| `NotAnArtifact`, `NotATicket` | the path isn't in the listing |
-| `AmbiguousArtifact`, `AmbiguousTicket` | two listed files show as the same path |
-| `Internal` | a failure that isn't a core error |
+| Kind | From | When |
+|---|---|---|
+| `NotOpen` | the app | the workspace isn't one the person opened |
+| `TooLarge` | the CLI | the file is over 1 MiB; the error carries `bytes`, the file's size |
+| `NotText` | the CLI | the file isn't UTF-8 text |
+| `NotAnArtifact`, `NotATicket` | the CLI | the path isn't in the listing; the message starts `daiku:` for a ticket |
+| `AmbiguousArtifact`, `AmbiguousTicket` | the CLI | two listed files show as the same path |
+| `Internal` | the app | the sidecar is missing, failed, timed out or printed no valid envelope |
 
 ### Workspace text
 
-Titles, names, reasons and file bodies are shown through `Text::display`'s rule
-(ADR-0008), the one the CLI applies to its output, so a control character or an
-invalid byte in a workspace file shows as an escape in both clients and can't act
-on the view. The app applies it, in document mode, to every string and key of the
-envelope; newlines and tabs stay.
+Titles, names, reasons and file bodies are shown through the rule of ADR-0008, the
+one the CLI applies to its output, so a control character or an invalid byte in a
+workspace file shows as an escape in both clients and can't act on the view. The
+CLI applies it, in document mode, to every string and key of the envelope with
+`--escape`; newlines and tabs stay. The app applies the same rule (`text.rs`) to the
+envelopes it makes itself.
 
 ### Themes and settings
 
@@ -213,7 +246,7 @@ that key.
 - A font that CoreText can't find, or that is over the size caps, is dropped, and the
   warning names it.
 
-Warnings show in the status bar, before core's, with or without a workspace open. They
+Warnings show in the status bar, before the CLI's, with or without a workspace open. They
 are text, with control characters made visible (ADR-0008), and
 they clear when the file is fixed.
 
@@ -282,7 +315,7 @@ never caches workspace data on disk.
 
 ## What phase one shows
 
-| View | Core call | Shows |
+| View | Read | Shows |
 |---|---|---|
 | Workspaces | none (view state) | the open workspaces and recent ones; open one |
 | Overview | `status()` | no view of its own: the status bar shows the active change and its phase, the Plan list the open plans and their phases, the Build list the builds and their repo locks |
@@ -310,7 +343,7 @@ inbox:
 The rules are checked in that order, so a ticket is in one column at most. A ticket
 with no build and any other status is in none. Drifted, published and frozen are
 badges on the card, not columns. The rule is a view rule, computed in the app from
-`TicketView` and `Status`, not in core.
+`TicketView` and `Status`, not in the CLI.
 
 ## Screens
 
@@ -391,7 +424,7 @@ marked with its reason. Board focus lays plans out by phase (columns of at least
 200px), in the order of `Status.planPhases`: one card per open plan, in its current
 phase.
 
-Listing references needs a core call that doesn't exist yet. That is a follow-up.
+Listing references needs a `daiku` command that doesn't exist yet. That is a follow-up.
 
 ### Where each view lives
 
@@ -438,8 +471,8 @@ holding the next item, and the Ready status (ADR-0014). The next item itself car
 the neutral "Next" badge on one ticket (the first ticket-to-build item) and on one plan
 (the first plan item). Nothing decorative is amber.
 
-**What's next** is a `daiku-core` rule, `Workspace::next()` (ADR-0011). `daiku next`
-prints the same list, so the app and the CLI give the same answer. Its order:
+**What's next** is a rule of the CLI, `daiku next` (ADR-0011). The app runs it, so the
+app and the CLI give the same answer. Its order:
 
 1. an `await-approval` gate in the active change;
 2. the active change's next phase that hasn't started, once every earlier phase is
@@ -634,41 +667,18 @@ The spacing scale is 4, 8, 12, 16 and 24px. Radii are 4, 6 and 8px, and a pill. 
 window keeps macOS's native corners. The app's own surfaces have no shadows. Icons
 are lucide's outlines, at 1.8px stroke.
 
-## What the app needs from core
-
-| Need | In `daiku-core` |
-|---|---|
-| Open a workspace | `Workspace::open` (`workspace.rs`) |
-| The active change, open plans, builds by repo | `Workspace::status()` → `changes::Status` (`changes.rs`) |
-| Closed builds, and the plan phases in order | `Status.closed_builds` and `Status.plan_phases` (`closedBuilds`, `planPhases` in JSON) |
-| Every ticket's fields and body | `Workspace::tickets_list()` → `TicketList` of `TicketView` (`tickets.rs`) |
-| What's waiting on the person | `Workspace::next()` → `NextList` (`next.rs`) |
-| A change's files by phase and its other files, with its gates and skip reasons | `Workspace::artifacts()` → `ArtifactList` (`artifacts.rs`) |
-| One file's text | `Workspace::read_text()` (`artifacts.rs`) |
-| Ideas | `Workspace::idea_list()` (`room.rs`) |
-| ADRs | `Workspace::adr_list()` (`room.rs`) |
-| The envelope and errors | `json::Success`, `json::failure`, `json::error_kind` (`json.rs`) |
-| What to watch | `Workspace::watch_paths()` (`watch.rs`) |
-| What a file event means | `classify()` → `Changed` (`watch.rs`) |
-
-Phase one needs no core events. `daiku_core::Event` reports progress from
-operations such as `repo doctor --clone`, and what changed on disk comes from the
-watcher. The paths are under `crates/daiku-core/src/`.
-
 ## Live updates
 
-The watcher lives in the app, never in core or the CLI. Core stays free of watcher
-and async crates, and gives the app two functions instead: `watch_paths` says what
-to watch, and `classify` says what an event means.
+The watching is done by `daiku watch --json --escape`, one child per open workspace,
+so the app and the CLI agree on what a change means. The app only supervises it.
 
-1. The frontend passes the open workspaces to `sync_watchers`, which keeps one watcher
-   (the `notify` crate, debounced) for each. A watcher covers `watch_paths()`, and the
-   ADR folder when the settings put it elsewhere.
+1. The frontend passes the open workspaces to `sync_watchers`, which keeps one child
+   for each, started in that workspace's folder with its stdin open.
 2. An agent or the CLI changes files. For example, gating a build rewrites
-   `STATE.json` and `LOG.md`. The watcher collects events until 150 ms pass with
-   none, maps each path through `classify`, and drops `None`.
-3. The app emits one `workspace-changed` event to the UI with the workspace's root and
-   the set of `Changed` values. The UI re-queries only what they affect:
+   `STATE.json` and `LOG.md`. The child debounces (150 ms of quiet, at most 1 s) and
+   prints one JSON line per batch: `{"schema":1,"data":{"changed":[...],"reloadAll":false}}`.
+3. The app turns each line into one `workspace-changed` event with the workspace's
+   root and the `changed` values as printed. The UI re-queries only what they affect:
 
    | `Changed` | Queries refreshed |
    |---|---|
@@ -683,11 +693,18 @@ to watch, and `classify` says what an event means.
    | `Reference`, `Scaffold` | none |
 
 4. The event asks for every query of the workspace to be refreshed instead when the
-   watcher starts, registers or loses a watched folder, reports an error or lost
-   events, sees the root, `plan`, `plan/specs`, `build` or `build/tickets` created,
-   removed or renamed, or sees a path it can't place under the root.
-5. Bringing the window to the front also refetches the queries on screen.
-6. Core writes files in place, so a read can see a half-written file. A read that
+   child says so (it starts, registers or loses a watched folder, reports lost
+   events, or sees the root, `plan`, `plan/specs`, `build` or `build/tickets`
+   created, removed or renamed), and when the app can't use a line: it isn't JSON,
+   it is an error envelope, or it has the wrong shape.
+5. A child that ends is started again after a backoff of 1 s, doubling to 30 s, and
+   reset once a child has lived 60 s. Its first line asks for a full refresh. A child
+   that can't start gives one full refresh, then backs off.
+6. Closing a workspace, or quitting, closes the child's stdin, which ends it. A
+   reaper kills it if it hasn't exited after 1 s. The child also ends if the app
+   dies, because its stdin closes.
+7. Bringing the window to the front also refetches the queries on screen.
+8. daiku writes files in place, so a read can see a half-written file. A read that
    fails keeps the view's last data, shows the error, and runs again on the next
    change that affects it, or on focus.
 
@@ -695,17 +712,16 @@ to watch, and `classify` says what an event means.
 sequenceDiagram
     participant Agent
     participant FS as Workspace files
-    participant W as daiku-desktop watcher
-    participant Core as daiku-core
+    participant D as daiku watch
+    participant W as daiku-desktop
     participant UI
     Agent->>FS: write STATE.json and a ticket
-    FS-->>W: file events
-    W->>Core: classify(path) per event (pure)
-    Core-->>W: State, Ticket{id}
+    FS-->>D: file events
+    D-->>W: line: changed State, Ticket{id}
     W-->>UI: workspace-changed {State, Ticket}
     UI->>W: invoke the affected queries, such as status, next, tickets_list
-    W->>Core: status(), next(), tickets_list() on the blocking pool
-    Core-->>UI: Success envelope (or Failure)
+    W->>D: daiku status, next, tickets list (one run each, on the blocking pool)
+    D-->>UI: Success envelope (or Failure)
 ```
 
 ## The terminal
@@ -817,8 +833,10 @@ The table is `SHORTCUTS` in `src/terminal/keys.ts`.
 
 ## Interfaces
 
-These are the core additions made for the app. All of them add no dependency, print
-nothing and stay synchronous.
+These are the additions made to daiku for the app, as the Rust core defines them. The
+Go CLI prints the same JSON. All of them add no dependency, print nothing and stay
+synchronous. The app now gets `watch_paths` and `classify` through `daiku watch`, and
+the rest through the commands in the table above.
 
 ### `watch_paths` and `classify`
 
@@ -1018,7 +1036,7 @@ designed here.
 
 Choices here that later phases rely on:
 
-- Writes (phase 3) go through core, never straight to files from the frontend.
+- Writes (phase 3) go through the CLI, never straight to files from the frontend.
 - Terminals are built with xterm.js and a PTY the app owns (`portable-pty`), with no
   `herdr-core`.
 - Whiteboard files (phase 4) live in the workspace, so agents can read them.
@@ -1029,4 +1047,4 @@ Open questions, left for those phases:
 - Whether starting an agent from a ticket creates a git worktree per ticket, and
   how that works across repos in `REPOS.json`.
 - How early to test WebKitGTK on Linux for xterm.js and canvas performance.
-- Whether core should write files atomically, so a watcher never sees half a file.
+- Whether daiku should write files atomically, so a watcher never sees half a file.
