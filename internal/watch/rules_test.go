@@ -2,6 +2,7 @@ package watch
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -156,7 +157,7 @@ func TestAdrWatches(t *testing.T) {
 		t.Errorf("root: %v", got)
 	}
 	got := adrWatches(root, rooms, "docs/adr")
-	if len(got) != 2 || got[0].Path != root+"/docs" || got[1].Path != root+"/docs/adr" || got[0].Recursive || got[1].Recursive {
+	if len(got) != 2 || got[0].Path != filepath.Join(root, "docs") || got[1].Path != filepath.Join(root, "docs", "adr") || got[0].Recursive || got[1].Recursive {
 		t.Errorf("docs/adr: %v", got)
 	}
 	// A folder in the root watched as a room.

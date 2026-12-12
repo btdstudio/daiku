@@ -227,6 +227,13 @@ func (l *loop) underRecursive(name string) bool {
 
 func (l *loop) onEvent(ev fsnotify.Event) {
 	structural := ev.Op.Has(fsnotify.Create) || ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename)
+	if !structural {
+		// Windows reports a write on a folder when an entry in it changes. The
+		// entry's own event says what changed, so the folder's adds nothing.
+		if fi, err := os.Lstat(ev.Name); err == nil && fi.IsDir() {
+			return
+		}
+	}
 	e := l.rel(ev.Name)
 	e.structural = structural
 	l.pending = append(l.pending, e)
