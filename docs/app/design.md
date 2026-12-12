@@ -53,7 +53,7 @@ Rejected:
 | Option | Why not |
 |---|---|
 | GPUI | Native and fast, but terminals, rich markdown editing and a whiteboard would all be built by hand. Its docs are thin, its API moves with Zed's, and its support outside macOS is younger. |
-| Wails v3 | Its backend is Go. The app then linked core, which was Rust. (The desktop idea preferred Wails when core was Go.) |
+| Wails v3 | Its backend is Go. The app was first built on the Rust core. (The desktop idea preferred Wails when core was Go.) |
 | Iced, egui, Slint | The same gaps as GPUI, with weaker text and editor widgets. |
 | Electron | It ships its own browser engine and a Node backend. |
 | Dioxus desktop | The same system webview as Tauri, but the UI is written in Rust, so React components can't be used directly. |
@@ -833,10 +833,10 @@ The table is `SHORTCUTS` in `src/terminal/keys.ts`.
 
 ## Interfaces
 
-These are the additions made to daiku for the app, as the Rust core defines them. The
-Go CLI prints the same JSON. All of them add no dependency, print nothing and stay
-synchronous. The app now gets `watch_paths` and `classify` through `daiku watch`, and
-the rest through the commands in the table above.
+These are the additions made to daiku's Rust core for the app, kept here for
+reference. The Go CLI mirrors them and prints the same JSON. All of them add no
+dependency, print nothing and stay synchronous. The app doesn't call them: it gets
+every read and every watch event from the `daiku` sidecar.
 
 ### `watch_paths` and `classify`
 
