@@ -2,12 +2,12 @@
 """Smoke-test a release archive: check its checksum, unpack it, run `daiku version`
 and `daiku init`.
 
-    release-smoke.py <folder holding the archive and its .sha256> <tag> <target>
+    release-smoke.py <folder holding the archive and sha256.sum> <tag> <os-arch>
 
-For example `release-smoke.py dl v0.3.0-alpha.3 x86_64-unknown-linux-gnu`. The release
-workflow's smoke job runs it on each target's runner (S-0010); it also runs locally
-against `dist build --artifacts=local` output. It uses only the standard library, so it
-runs the same on Linux, macOS and Windows.
+For example `release-smoke.py dl v0.10.0 linux-amd64`. The os-arch is darwin-arm64,
+darwin-amd64, linux-amd64 or windows-amd64. The release smoke workflow runs it on each
+target's runner; the dry-run workflow runs it on a goreleaser snapshot. It uses only the
+standard library, so it runs the same on Linux, macOS and Windows.
 """
 import hashlib
 import os
@@ -54,22 +54,26 @@ def main():
         print(__doc__)
         sys.exit(2)
     folder, tag, target = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-    windows = "windows" in target
-    name = f"daiku-cli-{target}.{'zip' if windows else 'tar.xz'}"
+    windows = target.startswith("windows")
+    name = f"daiku-{target}.{'zip' if windows else 'tar.gz'}"
     archive = folder / name
     if not archive.is_file():
         fail(f"{archive} isn't there")
 
-    # The checksum: `<sha256> *<archive name>`, as dist writes it.
-    sums = folder / f"{name}.sha256"
+    # sha256.sum holds one `<sha256>  <archive name>` line per archive.
+    sums = folder / "sha256.sum"
     if not sums.is_file():
         fail(f"{sums} isn't there")
-    want, _, listed = sums.read_text().strip().partition(" ")
-    if listed.lstrip("*").strip() != name:
-        fail(f"{sums.name} names {listed.strip()!r}, not {name}")
-    got = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if got != want.lower():
-        fail(f"{name} hashes to {got}, its checksum file says {want}")
+    wants = []
+    for line in sums.read_text().splitlines():
+        digest, _, listed = line.partition("  ")
+        if listed == name:
+            wants.append(digest.lower())
+    if len(wants) != 1:
+        fail(f"{sums.name} has {len(wants)} lines for {name}, want 1")
+    got = hashlib.new("sha256", archive.read_bytes()).hexdigest()
+    if got != wants[0]:
+        fail(f"{name} hashes to {got}, {sums.name} says {wants[0]}")
     print(f"ok   checksum of {name}")
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -78,20 +82,18 @@ def main():
             with zipfile.ZipFile(archive) as z:
                 z.extractall(tmp)
         else:
-            with tarfile.open(archive, "r:xz") as t:
+            with tarfile.open(archive, "r:gz") as t:
                 if hasattr(tarfile, "data_filter"):
                     # The safe filter; Python 3.14 applies it by default, and older
                     # versions warn without it.
                     t.extractall(tmp, filter="data")
                 else:
                     t.extractall(tmp)
-        # The Unix archives unpack into a folder named for the target; the Windows zip
-        # holds its files at the top level.
+        # The archive's files sit at its top level.
         exe = "daiku.exe" if windows else "daiku"
-        found = [p for p in (tmp / f"daiku-cli-{target}" / exe, tmp / exe) if p.is_file()]
-        if not found:
-            fail(f"the archive holds no {exe}, in daiku-cli-{target}/ or at its top level")
-        binary = found[0]
+        binary = tmp / exe
+        if not binary.is_file():
+            fail(f"the archive holds no {exe} at its top level")
         binary.chmod(0o755)
         print(f"ok   unpacked {binary.name}")
 

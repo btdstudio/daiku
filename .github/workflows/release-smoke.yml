@@ -1,17 +1,18 @@
 name: Release smoke
 
 # Checks a published release on each target's own runner:
-#   1. downloads the archive, checks its checksum, and runs `daiku version` and
-#      `daiku init` (scripts/release-smoke.py);
+#   1. downloads the archive and sha256.sum, checks the checksum, and runs
+#      `daiku version` and `daiku init` (scripts/release-smoke.py);
 #   2. verifies the archive's build attestation (`gh attestation verify`);
-#   3. installs through the release's own installer, the way docs/migration.md gives
-#      it, anonymously and into a throwaway CARGO_HOME, and checks the installed
-#      `daiku version`.
+#   3. installs through the release's own installer (install.sh or install.ps1),
+#      anonymously into a throwaway folder, and checks the installed `daiku version`.
 #
-# `workflow_run` starts it when the Release workflow (dist's generated release.yml)
-# finishes. The release job can't start it with `on: release`, because GitHub starts no
-# workflow from an event made with the default token. Run it by hand for any tag with
-# `gh workflow run release-smoke.yml -f tag=v0.3.0`.
+# `workflow_run` starts it when the Release workflow finishes. Until S-0044 renames
+# release-go.yml (`Release (Go)`) to release.yml (`Release`) and adds its tag trigger,
+# no Release run for a Go tag exists, so the first Go tag exercises this chain. The
+# release job can't start it with `on: release`, because GitHub starts no workflow
+# from an event made with the default token. Run it by hand for any tag with
+# `gh workflow run release-smoke.yml -f tag=v0.10.0`.
 
 on:
   workflow_run:
@@ -39,16 +40,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: aarch64-apple-darwin
+          - target: darwin-arm64
             runner: macos-15
-            archive: tar.xz
-          - target: x86_64-apple-darwin
+            archive: tar.gz
+          - target: darwin-amd64
             runner: macos-15-intel
-            archive: tar.xz
-          - target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - target: linux-amd64
             runner: ubuntu-22.04
-            archive: tar.xz
-          - target: x86_64-pc-windows-msvc
+            archive: tar.gz
+          - target: windows-amd64
             runner: windows-2022
             archive: zip
     env:
@@ -72,12 +73,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
-      - name: Download the archive and its checksum
+      - name: Download the archive and its checksums
         env:
           # Only this step gets the token. The step that runs the downloaded binary
           # doesn't, and the script strips credentials from the binary's environment too.
           GH_TOKEN: ${{ github.token }}
-        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dl -p "daiku-cli-${{ matrix.target }}.${{ matrix.archive }}*"
+        run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dl -p "daiku-${{ matrix.target }}.${{ matrix.archive }}" -p sha256.sum
       - name: Check, unpack and run it
         run: python scripts/release-smoke.py dl "$TAG" "${{ matrix.target }}"
       - name: Verify the archive's build attestation
@@ -86,21 +87,23 @@ jobs:
         # Pinned to the release workflow at this tag, so an attestation from any other
         # workflow or ref in the repo doesn't pass.
         run: |
-          gh attestation verify "dl/daiku-cli-${{ matrix.target }}.${{ matrix.archive }}" \
+          gh attestation verify "dl/daiku-${{ matrix.target }}.${{ matrix.archive }}" \
             --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
             --source-ref "refs/tags/$TAG"
       # The installers download without logging in, so these steps get no token. Each
-      # installs into a throwaway CARGO_HOME, leaves PATH and GITHUB_PATH alone, and
-      # checks what it installed.
+      # installs into a throwaway folder, leaves PATH and GITHUB_PATH alone, and checks
+      # what it installed. A prerelease is never "latest", so only a prerelease tag sets
+      # DAIKU_VERSION; otherwise the installer resolves the latest release itself.
       - name: Install with the shell installer
         if: runner.os != 'Windows'
         run: |
-          home="$RUNNER_TEMP/installer-home"
-          rm -rf "$home"
-          curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/daiku-cli-installer.sh" \
-            | env -u GITHUB_PATH CARGO_HOME="$home" DAIKU_CLI_NO_MODIFY_PATH=1 sh
-          got=$("$home/bin/daiku" version)
+          dir="$RUNNER_TEMP/daiku-install"
+          rm -rf "$dir"
+          case "$TAG" in *-*) export DAIKU_VERSION="$TAG" ;; esac
+          curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.sh" \
+            | env -u GITHUB_PATH DAIKU_INSTALL_DIR="$dir" DAIKU_NO_MODIFY_PATH=1 sh
+          got=$("$dir/daiku" version)
           if [ "$got" != "daiku $TAG" ]; then
             echo "::error::the installed daiku printed '$got', not 'daiku $TAG'"
             exit 1
@@ -111,19 +114,26 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $env:CARGO_HOME = Join-Path $env:RUNNER_TEMP 'installer-home'
-          $env:DAIKU_CLI_NO_MODIFY_PATH = '1'
+          $dir = Join-Path $env:RUNNER_TEMP 'daiku-install'
+          $env:DAIKU_INSTALL_DIR = $dir
+          $env:DAIKU_NO_MODIFY_PATH = '1'
+          if ($env:TAG -like '*-*') { $env:DAIKU_VERSION = $env:TAG } else { Remove-Item Env:DAIKU_VERSION -ErrorAction SilentlyContinue }
           Remove-Item Env:GITHUB_PATH -ErrorAction SilentlyContinue
-          if (Test-Path $env:CARGO_HOME) { Remove-Item -Recurse -Force $env:CARGO_HOME }
-          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/daiku-cli-installer.ps1"
+          if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/install.ps1"
           # The installer edits the user Path in the registry unless
-          # DAIKU_CLI_NO_MODIFY_PATH is set, so check it's unchanged.
-          $pathBefore = [Environment]::GetEnvironmentVariable('Path', 'User')
+          # DAIKU_NO_MODIFY_PATH is set, so check it's unchanged. The raw value keeps
+          # %VAR% entries unexpanded.
+          function Get-RawUserPath {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment')
+            try { [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } finally { $key.Close() }
+          }
+          $pathBefore = Get-RawUserPath
           powershell -ExecutionPolicy Bypass -c "irm $url | iex"
           if ($LASTEXITCODE -ne 0) { throw "the installer exited with $LASTEXITCODE" }
-          $pathAfter = [Environment]::GetEnvironmentVariable('Path', 'User')
-          if ($pathAfter -ne $pathBefore) { throw "the installer changed the user Path: before '$pathBefore', after '$pathAfter'" }
+          $pathAfter = Get-RawUserPath
+          if ($pathAfter -cne $pathBefore) { throw "the installer changed the user Path: before '$pathBefore', after '$pathAfter'" }
           Write-Output "user Path unchanged"
-          $got = & (Join-Path $env:CARGO_HOME 'bin\daiku.exe') version
+          $got = & (Join-Path $dir 'daiku.exe') version
           if ($got -ne "daiku $env:TAG") { throw "the installed daiku printed '$got', not 'daiku $env:TAG'" }
           Write-Output "installed: $got"
