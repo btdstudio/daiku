@@ -1,0 +1,6 @@
+args = ["idea", "promote", "1", "--title", "t", "--repo", "api"]
+workspace = "ideas"
+
+[expect]
+exit = 1
+stderr = "daiku: repo \"api\" is archived; run `daiku repo unarchive api` to work on it\n"

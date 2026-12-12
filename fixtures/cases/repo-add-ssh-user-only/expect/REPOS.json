@@ -1,0 +1,8 @@
+{
+  "repos": {
+    "web": {
+      "remote": "ssh://git@host.invalid/x.git",
+      "defaultBranch": "main"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+args = ["repo", "list"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = "web   https://***@h b/x  main  (no local path)\n"
