@@ -62,12 +62,12 @@ func RepoDir(root, repo string, e env.Env) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	unusable := fmt.Errorf("daiku: %s has no usable local path (%s) — run `daiku repo path %s <dir>`", repo, dir, repo)
+	unusable := fmt.Errorf("daiku: %s has no usable local path (%s); run `daiku repo path %s <dir>`", repo, dir, repo)
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return "", unusable
 	}
 	if out, err := probe(e.Process, dir, "git", "rev-parse", "--is-inside-work-tree"); err != nil || out != "true" {
-		return "", fmt.Errorf("daiku: %s's local path %s isn't a git checkout — run `daiku repo path %s <dir>`", repo, dir, repo)
+		return "", fmt.Errorf("daiku: %s's local path %s isn't a git checkout; run `daiku repo path %s <dir>`", repo, dir, repo)
 	}
 	return dir, nil
 }

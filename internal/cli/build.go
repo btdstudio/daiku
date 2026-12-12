@@ -140,7 +140,7 @@ func checkBuildable(root string, t *ticket.Ticket) error {
 		return err
 	}
 	if _, ok := reg.Repos[t.Repo]; !ok {
-		return fmt.Errorf("daiku: %s's repo %q isn't registered — run `daiku repo add %s <remote>`", t.ID, t.Repo, t.Repo)
+		return fmt.Errorf("daiku: %s's repo %q isn't registered; run `daiku repo add %s <remote>`", t.ID, t.Repo, t.Repo)
 	}
 	return nil
 }
