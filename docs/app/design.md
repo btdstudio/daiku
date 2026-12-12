@@ -152,7 +152,8 @@ that reads `--json` can use the same types.
   It needs `go` on the build machine. The binary is git-ignored, and a CLI built this
   way reports a development version.
 - **Found once.** `DAIKU_BIN` when set and not empty, else the `daiku` beside the
-  app's executable (`Contents/MacOS/daiku` in the bundle). The app never searches
+  app's executable (`Contents/MacOS/daiku` in the bundle). `DAIKU_BIN` must be an
+  absolute path, or every command fails with `Internal`. The app never searches
   `PATH`, so a `daiku` earlier on `PATH` can't stand in for it. A path that doesn't
   exist is kept, and each command then fails with `Internal`, naming it. Nothing is
   spawned at startup.
