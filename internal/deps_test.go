@@ -18,6 +18,8 @@ const module = "github.com/btdstudio/daiku"
 const (
 	fsnotify   = "github.com/fsnotify/fsnotify"
 	jsonschema = "github.com/santhosh-tekuri/jsonschema/v6"
+	// xtext is jsonschema's own dependency, so it follows it into CLI tests.
+	xtext = "golang.org/x/text"
 )
 
 // kind is a package's role: core (the library), cli (the CLI and its main) or
@@ -49,7 +51,7 @@ func allowed(pkgKind, dep string, standard, test bool) bool {
 	}
 	switch pkgKind {
 	case "cli":
-		return isPkg(dep, fsnotify) || (test && isPkg(dep, jsonschema))
+		return isPkg(dep, fsnotify) || (test && (isPkg(dep, jsonschema) || isPkg(dep, xtext)))
 	case "watch":
 		return isPkg(dep, fsnotify)
 	}
@@ -71,6 +73,9 @@ func TestAllowedClassifier(t *testing.T) {
 		{"cli", fsnotify, false, false, true},
 		{"cli", jsonschema, false, false, false},
 		{"cli", jsonschema, false, true, true},
+		{"cli", xtext + "/language", false, true, true},
+		{"cli", xtext + "/language", false, false, false},
+		{"core", xtext + "/language", false, true, false},
 		{"cli", module + "/internal/watch", false, false, true},
 		{"cli", "golang.org/x/sys/unix", false, true, false},
 		{"watch", fsnotify, false, false, true},
