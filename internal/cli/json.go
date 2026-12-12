@@ -21,22 +21,44 @@ import (
 // be told apart from a command that writes. A read form writes one envelope to
 // stdout and nothing to stderr; its warnings go in the envelope.
 func RunJSON(command string, args []string) (code int, handled bool) {
-	rest, ok := takeFlag(args)
+	rest, ok, escape := takeFlags(args)
 	if !ok {
 		return 0, false
 	}
+	escapeOut = escape
+	defer func() { escapeOut = false }()
 	return runJSON(".", command, rest)
 }
 
-// takeFlag is args without any --json, and whether there was one.
-func takeFlag(args []string) ([]string, bool) {
-	rest := make([]string, 0, len(args))
+// escapeOut is set while a --json --escape read runs: writeEnvelope then shows
+// control characters as visible escapes (ADR-0008).
+var escapeOut bool
+
+// takeFlags is args without any --json and --escape, whether there was a
+// --json, and whether --escape went with it. Without --json, args come back
+// untouched, so --escape is an ordinary argument of the text path.
+func takeFlags(args []string) (rest []string, json, escape bool) {
+	hasJSON := false
 	for _, a := range args {
-		if a != "--json" {
+		if a == "--json" {
+			hasJSON = true
+			break
+		}
+	}
+	if !hasJSON {
+		return args, false, false
+	}
+	rest = make([]string, 0, len(args))
+	for _, a := range args {
+		switch a {
+		case "--json":
+		case "--escape":
+			escape = true
+		default:
 			rest = append(rest, a)
 		}
 	}
-	return rest, len(rest) != len(args)
+	return rest, true, escape
 }
 
 // builder is a read form's core function, as the views give it.
