@@ -104,7 +104,6 @@ impl Sidecar {
 
     /// `daiku watch --json --escape` in `root`, with stdin open so the caller
     /// can end it by closing the pipe. stderr is dropped.
-    #[allow(dead_code)] // Used by watch.rs from T6.
     pub fn spawn_watch(&self, root: &str) -> std::io::Result<Child> {
         Command::new(&self.path)
             .args(["watch", "--json", "--escape"])

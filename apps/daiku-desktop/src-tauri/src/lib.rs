@@ -1,4 +1,5 @@
 mod commands;
+#[allow(dead_code)] // Nothing calls it now; T7 deletes it.
 mod env;
 mod envelope;
 mod fonts;
@@ -39,11 +40,13 @@ pub fn run() {
             app.manage(store);
             #[cfg(not(feature = "measure"))]
             settings::start_for(app.handle());
-            app.manage(sidecar::Sidecar::resolve());
+            let sidecar = sidecar::Sidecar::resolve();
+            app.manage(sidecar.clone());
             app.manage(SessionRegistry::default());
-            app.manage(WatchRegistry::new(Arc::new(AppEventSink::new(
-                app.handle().clone(),
-            ))));
+            app.manage(WatchRegistry::new(
+                Arc::new(AppEventSink::new(app.handle().clone())),
+                sidecar,
+            ));
             if let Some(window) = app.get_webview_window("main") {
                 if let Some(size) = saved {
                     let _ = window.set_size(LogicalSize::new(size.width, size.height));

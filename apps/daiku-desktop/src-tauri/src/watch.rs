@@ -1,45 +1,44 @@
-//! The per-workspace file watcher (S-0019): one debounced worker per open
-//! root. A worker watches the paths `daiku_core::Workspace::watch_paths`
-//! returns, makes each event path relative to the root, classifies it with
-//! `daiku_core::watch::classify` and emits a `workspace-changed` invalidation
-//! payload through an [`EventSink`]. [`WatchRegistry`] holds one worker per
-//! authorized open root and is reconciled by the `sync_watchers` command.
-//! Nothing is written under a workspace.
+//! The per-workspace watcher: one supervised `daiku watch --json --escape`
+//! child per open root (S-0042). Each stdout line becomes a `workspace-changed`
+//! payload through an [`EventSink`]. A child that ends is started again after a
+//! backoff. [`WatchRegistry`] holds one worker per authorized open root and is
+//! reconciled by the `sync_watchers` command. Nothing is written under a
+//! workspace.
 
-use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Read};
+use std::process::{Child, ChildStdin};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use daiku_core::settings::Settings;
-use daiku_core::watch::classify;
-use daiku_core::{Changed, WatchPath, Workspace, gofmt};
-use notify::event::ModifyKind;
-use notify::{EventKind, RecursiveMode};
-use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, new_debouncer};
 use serde::Serialize;
+use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::env::app_env;
+use crate::sidecar::Sidecar;
 use crate::view_state::ViewStateStore;
 
-/// The debounce window for one root's watcher (design D2).
-const DEBOUNCE: Duration = Duration::from_millis(150);
+/// The first wait before a child that ended is started again.
+const BACKOFF_MIN: Duration = Duration::from_secs(1);
 
-/// How long the worker waits for the next debounced batch before re-checking
-/// whether it should stop.
-const IDLE: Duration = Duration::from_millis(200);
+/// The longest wait between starts.
+const BACKOFF_MAX: Duration = Duration::from_secs(30);
 
-/// The `workspace-changed` invalidation payload (design D4). It names the root
-/// that changed and the deduplicated classified changes. When `reload_all` is
-/// set, it asks the frontend to refresh every query for the root instead.
+/// A child that lived this long starts the backoff over.
+const BACKOFF_RESET: Duration = Duration::from_secs(60);
+
+/// How long a stopped child gets to exit on its own before it is killed.
+const STOP_GRACE: Duration = Duration::from_secs(1);
+
+/// The `workspace-changed` invalidation payload. It names the root that
+/// changed and the changes, as the CLI printed them. When `reload_all` is set,
+/// it asks the frontend to refresh every query for the root instead.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceChanged {
     pub root: String,
-    pub changed: Vec<Changed>,
+    pub changed: Vec<Value>,
     pub reload_all: bool,
 }
 
@@ -55,12 +54,12 @@ impl WorkspaceChanged {
     }
 }
 
-/// The Tauri event a worker's payload is sent on (design D4).
+/// The Tauri event a worker's payload is sent on.
 pub const EVENT: &str = "workspace-changed";
 
-/// Where classified invalidation payloads go (design D4). Production sends
-/// Tauri's [`EVENT`] (see [`AppEventSink`]); tests use a channel-backed sink so
-/// they never need a Tauri window.
+/// Where payloads go. Production sends Tauri's [`EVENT`] (see
+/// [`AppEventSink`]); tests use a channel-backed sink so they never need a
+/// Tauri window.
 pub trait EventSink: Send + Sync {
     fn emit(&self, payload: WorkspaceChanged);
 }
@@ -82,211 +81,6 @@ impl EventSink for AppEventSink {
     }
 }
 
-/// Folders whose own creation, removal or rename can change what the views show
-/// although `classify` names nothing for them.
-const CONTAINERS: [&str; 4] = ["plan", "plan/specs", "build", "build/tickets"];
-
-/// Whether an event creates, removes or renames its path, rather than changing
-/// what's in it.
-fn structural(kind: &EventKind) -> bool {
-    matches!(
-        kind,
-        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
-    )
-}
-
-/// The ADR folder the settings name, relative to the root and empty for the root
-/// itself. `None` when the settings can't be read, as while they're half written.
-fn adr_dir(ws: &Workspace) -> Option<PathBuf> {
-    let dir = ws.settings().ok()?.value.effective.adr_dir;
-    // An empty setting means the default folder.
-    let dir = if dir.is_empty() {
-        Settings::default().adr_dir
-    } else {
-        dir
-    };
-    let dir = gofmt::to_slash(&gofmt::clean(&dir));
-    Some(if dir == "." {
-        PathBuf::new()
-    } else {
-        dir.into()
-    })
-}
-
-/// The watches an ADR folder needs beyond core's: none inside a room, which is
-/// watched whole; otherwise the folder and each folder above it, so that creating
-/// any of them is seen.
-fn adr_watches(ws: &Workspace, dir: &Path) -> Vec<WatchPath> {
-    let root = ws.root();
-    let rooms = ws.watch_paths();
-    let mut above: Vec<&Path> = dir
-        .ancestors()
-        .filter(|p| !p.as_os_str().is_empty())
-        .collect();
-    above.reverse();
-    if above
-        .first()
-        .is_some_and(|top| rooms.iter().any(|w| w.path == root.join(top)))
-    {
-        return Vec::new();
-    }
-    above
-        .into_iter()
-        .map(|p| WatchPath {
-            path: root.join(p),
-            recursive: false,
-        })
-        .collect()
-}
-
-/// Whether an event on `rel` can change the ADRs listed from `dir`: a Markdown
-/// file in it, the folder itself, or a folder above it that was created, removed
-/// or renamed.
-fn touches_adrs(dir: &Path, rel: &Path, kind: &EventKind) -> bool {
-    rel == dir
-        || (rel.parent() == Some(dir) && rel.extension().is_some_and(|e| e == "md"))
-        || (structural(kind) && dir.starts_with(rel))
-}
-
-/// Convert one debounced batch into a payload, or `None` when there is nothing
-/// to emit (design D4).
-///
-/// * `error`: the debouncer reported a watcher error → reload all.
-/// * Any event with `Flag::Rescan` → reload all (events were lost).
-/// * Any event path equal to `root` → reload all (the root itself changed).
-/// * Any event path that can't be made relative to `root` → reload all.
-/// * One of [`CONTAINERS`] created, removed or renamed → reload all (a whole
-///   folder can move with only its own event).
-/// * Otherwise classify each relative path, drop ignored ones and deduplicate
-///   the rest in first-seen order. An all-ignored batch is `None`.
-/// * A path that can change the ADRs listed from `adr`, the folder the settings
-///   name, is also [`Changed::Adr`]: `classify` knows only the default folder.
-fn classify_batch(
-    root: &str,
-    adr: &Path,
-    events: &[DebouncedEvent],
-    error: bool,
-) -> Option<WorkspaceChanged> {
-    if error {
-        return Some(WorkspaceChanged::reload_all(root));
-    }
-    let base = Path::new(root);
-    let mut changed: Vec<Changed> = Vec::new();
-    let mut seen = HashSet::new();
-    for event in events {
-        if event.need_rescan() {
-            return Some(WorkspaceChanged::reload_all(root));
-        }
-        for path in &event.paths {
-            let rel = match path.strip_prefix(base) {
-                Ok(rel) => rel,
-                Err(_) => return Some(WorkspaceChanged::reload_all(root)),
-            };
-            if rel.as_os_str().is_empty() {
-                // The root itself changed (renamed, removed, ...): everything
-                // relative to it is now suspect.
-                return Some(WorkspaceChanged::reload_all(root));
-            }
-            if structural(&event.kind) && CONTAINERS.iter().any(|c| rel == Path::new(c)) {
-                return Some(WorkspaceChanged::reload_all(root));
-            }
-            let adr = touches_adrs(adr, rel, &event.kind).then_some(Changed::Adr);
-            for c in classify(rel).into_iter().chain(adr) {
-                if seen.insert(c.clone()) {
-                    changed.push(c);
-                }
-            }
-        }
-    }
-    if changed.is_empty() {
-        None
-    } else {
-        Some(WorkspaceChanged {
-            root: root.to_string(),
-            changed,
-            reload_all: false,
-        })
-    }
-}
-
-/// Which watch paths a worker has registered and which it still wants to: their
-/// folders don't exist, vanished, or couldn't be watched. It never creates one
-/// (design D3).
-#[derive(Debug, Default)]
-struct WatchPlan {
-    missing: Vec<WatchPath>,
-    registered: Vec<WatchPath>,
-    /// The missing paths whose last registration failed, so a repeated failure
-    /// isn't reported again.
-    failed: HashSet<PathBuf>,
-}
-
-impl WatchPlan {
-    fn new(watch: Vec<WatchPath>) -> WatchPlan {
-        WatchPlan {
-            missing: watch,
-            ..WatchPlan::default()
-        }
-    }
-
-    /// Try to register every missing path that exists, one at a time, so one
-    /// failure doesn't hold back the rest. A failed path stays missing. Returns
-    /// whether the views may now be stale: a path was registered (changes made
-    /// before then went unseen) or failed for the first time.
-    fn register(
-        &mut self,
-        exists: impl Fn(&Path) -> bool,
-        mut watch: impl FnMut(&WatchPath) -> bool,
-    ) -> bool {
-        let mut stale = false;
-        for w in std::mem::take(&mut self.missing) {
-            if !exists(&w.path) {
-                self.failed.remove(&w.path);
-                self.missing.push(w);
-            } else if watch(&w) {
-                self.failed.remove(&w.path);
-                self.registered.push(w);
-                stale = true;
-            } else {
-                stale |= self.failed.insert(w.path.clone());
-                self.missing.push(w);
-            }
-        }
-        stale
-    }
-
-    /// Stop wanting `old` and want `new` instead. Returns the registered paths
-    /// that are no longer wanted.
-    fn replace(&mut self, old: &[WatchPath], new: Vec<WatchPath>) -> Vec<WatchPath> {
-        let dropped = |w: &WatchPath| old.contains(w) && !new.contains(w);
-        self.missing.retain(|w| !dropped(w));
-        self.failed
-            .retain(|p| !old.iter().any(|w| &w.path == p && !new.contains(w)));
-        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.registered)
-            .into_iter()
-            .partition(dropped);
-        self.registered = kept;
-        self.missing
-            .extend(new.into_iter().filter(|w| !old.contains(w)));
-        gone
-    }
-
-    /// Move the registered paths `lost` accepts back to missing and return them.
-    fn take_lost(&mut self, lost: impl Fn(&Path) -> bool) -> Vec<WatchPath> {
-        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.registered)
-            .into_iter()
-            .partition(|w| lost(&w.path));
-        self.registered = kept;
-        self.missing.extend(gone.iter().cloned());
-        gone
-    }
-}
-
-type Debouncer = notify_debouncer_full::Debouncer<
-    notify::RecommendedWatcher,
-    notify_debouncer_full::RecommendedCache,
->;
-
 /// The way out for one worker's payloads, shut when the worker is stopped.
 struct Gate {
     sink: Arc<dyn EventSink>,
@@ -296,10 +90,6 @@ struct Gate {
 impl Gate {
     fn lock(&self) -> MutexGuard<'_, bool> {
         self.shut.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    fn is_shut(&self) -> bool {
-        *self.lock()
     }
 
     fn shut(&self) {
@@ -316,151 +106,178 @@ impl Gate {
     }
 }
 
-/// A running per-root watcher (design D2-D3). Dropping it, or calling
-/// [`Worker::stop`], shuts its gate, so no further event for this root is
-/// emitted afterwards, and its thread then ends by itself. Neither waits for the
-/// thread, which may still be walking a large tree to register it.
+/// What a worker and its supervisor thread share.
+#[derive(Default)]
+struct Slot {
+    state: Mutex<SlotState>,
+    /// Wakes the backoff sleep when the worker is stopped.
+    wake: Condvar,
+}
+
+#[derive(Default)]
+struct SlotState {
+    stopped: bool,
+    stdin: Option<ChildStdin>,
+    child: Option<Child>,
+}
+
+impl Slot {
+    fn lock(&self) -> MutexGuard<'_, SlotState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// A running per-root watcher. Dropping it, or calling [`Worker::stop`], shuts
+/// its gate (so nothing more is emitted for this root), closes the child's
+/// stdin so it exits, and hands the child to a detached reaper. It never waits.
 pub struct Worker {
     gate: Arc<Gate>,
+    slot: Arc<Slot>,
 }
 
 impl Worker {
     /// Stop the worker.
     pub fn stop(self) {}
+
+    /// The running child's pid, for tests.
+    #[cfg(test)]
+    fn child_id(&self) -> Option<u32> {
+        self.slot.lock().child.as_ref().map(Child::id)
+    }
 }
 
 impl Drop for Worker {
     fn drop(&mut self) {
         self.gate.shut();
+        let child = {
+            let mut st = self.slot.lock();
+            st.stopped = true;
+            st.stdin = None;
+            st.child.take()
+        };
+        self.slot.wake.notify_all();
+        if let Some(child) = child {
+            thread::spawn(move || reap(child));
+        }
     }
 }
 
-/// Start a watcher worker for `root`, emitting classified payloads to `sink`
-/// (design D2-D3).
-pub fn spawn_worker(root: String, sink: Arc<dyn EventSink>) -> Worker {
+/// Waits for `child` to end; kills it after [`STOP_GRACE`].
+fn reap(mut child: Child) {
+    let deadline = Instant::now() + STOP_GRACE;
+    while Instant::now() < deadline {
+        if !matches!(child.try_wait(), Ok(None)) {
+            return;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Start a worker for `root`, emitting payloads to `sink`.
+pub fn spawn_worker(root: String, sink: Arc<dyn EventSink>, sidecar: Sidecar) -> Worker {
     let gate = Arc::new(Gate {
         sink,
         shut: Mutex::new(false),
     });
-    let thread_gate = gate.clone();
-    thread::spawn(move || run_worker(root, &thread_gate));
-    Worker { gate }
+    let slot = Arc::new(Slot::default());
+    let (g, s) = (gate.clone(), slot.clone());
+    thread::spawn(move || supervise(&root, &g, &s, &sidecar));
+    Worker { gate, slot }
 }
 
-/// What one worker is watching.
-struct Watched {
-    ws: Workspace,
-    plan: WatchPlan,
-    /// The ADR folder as last read from the settings.
-    adr: PathBuf,
-}
-
-impl Watched {
-    fn new(root: &str) -> Watched {
-        let ws = Workspace::open(root, app_env());
-        let adr = adr_dir(&ws).unwrap_or_else(|| Settings::default().adr_dir.into());
-        let mut watch = ws.watch_paths();
-        watch.extend(adr_watches(&ws, &adr));
-        Watched {
-            plan: WatchPlan::new(watch),
-            adr,
-            ws,
-        }
-    }
-
-    /// Read the ADR folder again and follow it if it moved. Returns the watches to
-    /// drop.
-    fn follow_adr_dir(&mut self) -> Vec<WatchPath> {
-        let Some(dir) = adr_dir(&self.ws).filter(|dir| *dir != self.adr) else {
-            return Vec::new();
-        };
-        let old = adr_watches(&self.ws, &self.adr);
-        let new = adr_watches(&self.ws, &dir);
-        self.adr = dir;
-        self.plan.replace(&old, new)
-    }
-}
-
-fn run_worker(root: String, gate: &Gate) {
-    let mut watched = Watched::new(&root);
-
-    let (tx, rx) = mpsc::channel::<DebounceEventResult>();
-    let mut debouncer = match new_debouncer(DEBOUNCE, None, tx) {
-        Ok(debouncer) => debouncer,
-        Err(_) => {
-            // A debouncer that can't start can't be trusted: reload all.
-            gate.emit(WorkspaceChanged::reload_all(&root));
+/// Runs a child, reads its lines, and starts it again after a backoff until the
+/// worker is stopped.
+fn supervise(root: &str, gate: &Gate, slot: &Slot, sidecar: &Sidecar) {
+    let mut backoff = BACKOFF_MIN;
+    let mut failing = false;
+    loop {
+        if slot.lock().stopped {
             return;
         }
-    };
-
-    watched
-        .plan
-        .register(Path::exists, |w| watch(&mut debouncer, w, gate));
-    // Anything read before the watches were in place may have changed unseen.
-    gate.emit(WorkspaceChanged::reload_all(&root));
-
-    while !gate.is_shut() {
-        match rx.recv_timeout(IDLE) {
-            Ok(result) => {
-                let payload = handle_batch(&root, &mut watched, &mut debouncer, gate, result);
-                if let Some(payload) = payload {
-                    gate.emit(payload);
+        match sidecar.spawn_watch(root) {
+            Err(_) => {
+                // One reload per run of failures.
+                if !failing {
+                    gate.emit(WorkspaceChanged::reload_all(root));
+                    failing = true;
                 }
             }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
+            Ok(mut child) => {
+                failing = false;
+                let stdout = child.stdout.take();
+                {
+                    let mut st = slot.lock();
+                    if st.stopped {
+                        drop(st);
+                        thread::spawn(move || reap(child));
+                        return;
+                    }
+                    st.stdin = child.stdin.take();
+                    st.child = Some(child);
+                }
+                let started = Instant::now();
+                if let Some(out) = stdout {
+                    read_lines(root, gate, out);
+                }
+                let ended = {
+                    let mut st = slot.lock();
+                    st.stdin = None;
+                    st.child.take()
+                };
+                if let Some(child) = ended {
+                    reap(child);
+                }
+                if started.elapsed() >= BACKOFF_RESET {
+                    backoff = BACKOFF_MIN;
+                }
+            }
+        }
+        let st = slot.lock();
+        let (st, _) = slot
+            .wake
+            .wait_timeout_while(st, backoff, |s| !s.stopped)
+            .unwrap_or_else(|e| e.into_inner());
+        if st.stopped {
+            return;
+        }
+        drop(st);
+        backoff = (backoff * 2).min(BACKOFF_MAX);
+    }
+}
+
+/// Emits one payload per line of the child's stdout until EOF.
+fn read_lines(root: &str, gate: &Gate, out: impl Read) {
+    let mut reader = BufReader::new(out);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match reader.read_until(b'\n', &mut line) {
+            Ok(0) | Err(_) => return,
+            Ok(_) => gate.emit(parse_line(root, &line)),
         }
     }
-    // Dropping `debouncer` stops its internal thread.
 }
 
-/// Bring the watches up to date with one batch, then say what to emit for it.
-fn handle_batch(
-    root: &str,
-    watched: &mut Watched,
-    debouncer: &mut Debouncer,
-    gate: &Gate,
-    result: DebounceEventResult,
-) -> Option<WorkspaceChanged> {
-    let events = result.as_deref().unwrap_or_default();
-    for w in watched.follow_adr_dir() {
-        let _ = debouncer.unwatch(&w.path);
-    }
-    let plan = &mut watched.plan;
-    // A room that is gone, or was removed or renamed and is back, has lost its
-    // watch on some platforms: drop it, to be registered afresh.
-    let base = Path::new(root);
-    let lost = plan.take_lost(|room| {
-        room != base
-            && (!room.exists()
-                || events
-                    .iter()
-                    .any(|e| structural(&e.kind) && e.paths.iter().any(|p| p == room)))
+/// `{"schema":1,"data":{"changed":[...],"reloadAll":b}}` as a payload. A line
+/// that isn't that (not JSON, an error envelope, the wrong shape) reloads all.
+fn parse_line(root: &str, line: &[u8]) -> WorkspaceChanged {
+    let parsed = serde_json::from_slice::<Value>(line).ok().and_then(|v| {
+        if v["schema"] != 1 {
+            return None;
+        }
+        let data = v.get("data")?;
+        Some(WorkspaceChanged {
+            root: root.to_string(),
+            changed: data.get("changed")?.as_array()?.clone(),
+            reload_all: data.get("reloadAll")?.as_bool()?,
+        })
     });
-    for w in &lost {
-        // The OS may have dropped it already.
-        let _ = debouncer.unwatch(&w.path);
-    }
-    let registered = plan.register(Path::exists, |w| watch(debouncer, w, gate));
-    if registered || !lost.is_empty() {
-        return Some(WorkspaceChanged::reload_all(root));
-    }
-    // A watcher error reloads every query for this root.
-    classify_batch(root, &watched.adr, events, result.is_err())
+    parsed.unwrap_or_else(|| WorkspaceChanged::reload_all(root))
 }
 
-/// Register one path (design D2). A stopped worker registers nothing more.
-fn watch(debouncer: &mut Debouncer, w: &WatchPath, gate: &Gate) -> bool {
-    let mode = if w.recursive {
-        RecursiveMode::Recursive
-    } else {
-        RecursiveMode::NonRecursive
-    };
-    !gate.is_shut() && debouncer.watch(&w.path, mode).is_ok()
-}
-
-/// One worker per open workspace root (design D1). [`sync`](Self::sync) is the
+/// One worker per open workspace root. [`sync`](Self::sync) is the
 /// only way the set changes: it starts added roots, leaves running ones alone
 /// and stops every root that left the set or lost authorization, so a closed root
 /// cannot emit once it returns. It doesn't wait for worker threads, so it's safe
@@ -468,13 +285,15 @@ fn watch(debouncer: &mut Debouncer, w: &WatchPath, gate: &Gate) -> bool {
 /// application-exit path.
 pub struct WatchRegistry {
     sink: Arc<dyn EventSink>,
+    sidecar: Sidecar,
     workers: Mutex<HashMap<String, Worker>>,
 }
 
 impl WatchRegistry {
-    pub fn new(sink: Arc<dyn EventSink>) -> WatchRegistry {
+    pub fn new(sink: Arc<dyn EventSink>, sidecar: Sidecar) -> WatchRegistry {
         WatchRegistry {
             sink,
+            sidecar,
             workers: Mutex::new(HashMap::new()),
         }
     }
@@ -494,7 +313,7 @@ impl WatchRegistry {
             }
         }
         let mut workers = self.lock();
-        // Stop the removed and disallowed roots first (design D3).
+        // Stop the removed and disallowed roots first.
         let gone: Vec<String> = workers
             .keys()
             .filter(|root| !want.contains(root))
@@ -506,9 +325,9 @@ impl WatchRegistry {
             }
         }
         for root in want {
-            workers
-                .entry(root.clone())
-                .or_insert_with(|| spawn_worker(root.clone(), self.sink.clone()));
+            workers.entry(root.clone()).or_insert_with(|| {
+                spawn_worker(root.clone(), self.sink.clone(), self.sidecar.clone())
+            });
         }
     }
 }
@@ -520,7 +339,7 @@ impl Drop for WatchRegistry {
 }
 
 /// Reconcile the watchers with `roots`, the complete set of open workspaces. A
-/// plain lifecycle command like `view_state_save`, not a core envelope: the
+/// plain lifecycle command like `view_state_save`, not an envelope: the
 /// frontend calls it after load, open and close. Only roots the read commands
 /// accept are watched; watch failures reach the views as `reload_all` events.
 #[tauri::command]
@@ -534,354 +353,18 @@ pub fn sync_watchers(app: AppHandle, registry: State<'_, WatchRegistry>, roots: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
+    use std::path::Path;
+    use std::sync::mpsc::{self, RecvTimeoutError};
 
-    use notify::Event;
-    use notify::event::{CreateKind, Flag, RemoveKind, RenameMode};
+    use crate::test_support::{self, Workspace, stub};
 
-    fn default_adr() -> &'static Path {
-        Path::new("plan/04_architecture/adr")
-    }
-
-    fn modify(root: &Path, rel: &str) -> DebouncedEvent {
-        DebouncedEvent::new(
-            Event::new(EventKind::Modify(ModifyKind::Any)).add_path(root.join(rel)),
-            Instant::now(),
-        )
-    }
-
-    fn rescan() -> DebouncedEvent {
-        DebouncedEvent::new(
-            Event::new(EventKind::Other).set_flag(Flag::Rescan),
-            Instant::now(),
-        )
-    }
-
-    #[test]
-    fn classify_state_and_ticket() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let events = [
-            modify(root, "STATE.json"),
-            modify(root, "plan/specs/4-x/tickets/S-1.md"),
-        ];
-        let payload =
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false).unwrap();
-        assert!(!payload.reload_all);
-        assert_eq!(
-            payload.changed,
-            vec![
-                Changed::State,
-                Changed::Ticket {
-                    id: "S-1".into(),
-                    change: Some("4-x".into()),
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn duplicate_paths_produce_one_changed() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let events = [modify(root, "STATE.json"), modify(root, "STATE.json")];
-        let payload =
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false).unwrap();
-        assert_eq!(payload.changed, vec![Changed::State]);
-    }
-
-    #[test]
-    fn dedup_preserves_first_seen_order() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let events = [
-            modify(root, "STATE.json"),
-            modify(root, "plan/specs/4-x/tickets/S-1.md"),
-            modify(root, "STATE.json"),
-        ];
-        let payload =
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false).unwrap();
-        assert_eq!(
-            payload.changed,
-            vec![
-                Changed::State,
-                Changed::Ticket {
-                    id: "S-1".into(),
-                    change: Some("4-x".into()),
-                },
-            ]
-        );
-    }
-
-    #[test]
-    fn ignored_only_batches_emit_nothing() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let events = [
-            modify(root, "CLAUDE.md"),
-            modify(root, "README.md"),
-            modify(root, ".DS_Store"),
-        ];
-        assert_eq!(
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false),
-            None
-        );
-    }
-
-    #[test]
-    fn rescan_reloads_all() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let events = [modify(root, "STATE.json"), rescan()];
-        let payload =
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false).unwrap();
-        assert_eq!(
-            payload,
-            WorkspaceChanged::reload_all(&root.to_string_lossy())
-        );
-    }
-
-    #[test]
-    fn callback_error_reloads_all() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let payload = classify_batch(&root.to_string_lossy(), default_adr(), &[], true).unwrap();
-        assert_eq!(
-            payload,
-            WorkspaceChanged::reload_all(&root.to_string_lossy())
-        );
-    }
-
-    #[test]
-    fn root_change_reloads_all() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        // A path equal to the root itself: the workspace root changed.
-        let events = [modify(root, "")];
-        let payload =
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false).unwrap();
-        assert_eq!(
-            payload,
-            WorkspaceChanged::reload_all(&root.to_string_lossy())
-        );
-    }
-
-    #[test]
-    fn outside_path_reloads_all() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let other = tempfile::TempDir::new().unwrap();
-        // A path from a different temp dir can't be made relative to `root`.
-        let events = [modify(other.path(), "STATE.json")];
-        let payload =
-            classify_batch(&root.to_string_lossy(), default_adr(), &events, false).unwrap();
-        assert_eq!(
-            payload,
-            WorkspaceChanged::reload_all(&root.to_string_lossy())
-        );
-    }
-
-    #[test]
-    fn workspace_changed_serializes_camel_case() {
-        let payload = WorkspaceChanged {
-            root: "/ws".into(),
-            changed: vec![Changed::State],
-            reload_all: false,
-        };
-        let json = serde_json::to_value(payload).unwrap();
-        assert_eq!(json["root"], "/ws");
-        assert_eq!(json["reloadAll"], false);
-        assert_eq!(json["changed"][0]["kind"], "state");
-        assert!(json.get("reload_all").is_none());
-    }
-
-    #[test]
-    fn register_takes_what_exists_and_retries_the_rest_without_creating() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let ws = Workspace::open(root, app_env());
-        let mut plan = WatchPlan::new(ws.watch_paths());
-
-        // Only the root exists; the five recursive rooms are missing.
-        assert!(plan.register(Path::exists, |_| true));
-        assert_eq!(
-            plan.registered,
-            vec![WatchPath {
-                path: root.to_path_buf(),
-                recursive: false,
-            }]
-        );
-        assert_eq!(plan.missing.len(), 5);
-        assert!(!plan.register(Path::exists, |_| true), "nothing new");
-
-        // A room created later is registered, without creating the others.
-        std::fs::create_dir(root.join("plan")).unwrap();
-        assert!(plan.register(Path::exists, |_| true));
-        assert_eq!(plan.registered.last().unwrap().path, root.join("plan"));
-        assert_eq!(plan.missing.len(), 4);
-        for w in &plan.missing {
-            assert!(
-                !w.path.exists(),
-                "{:?} should not have been created",
-                w.path
-            );
-        }
-
-        // A lost room goes back to missing and can be registered again.
-        let lost = plan.take_lost(|p| p == root.join("plan"));
-        assert_eq!(lost.len(), 1);
-        assert_eq!(plan.missing.len(), 5);
-        assert!(plan.register(Path::exists, |_| true));
-        assert_eq!(plan.missing.len(), 4);
-    }
-
-    #[test]
-    fn a_failed_registration_holds_back_no_other_and_is_retried() {
-        let watch: Vec<WatchPath> = ["a", "b", "c"]
-            .map(|p| WatchPath {
-                path: p.into(),
-                recursive: true,
-            })
-            .into();
-        let mut plan = WatchPlan::new(watch);
-
-        assert!(plan.register(|_| true, |w| w.path != Path::new("a")));
-        assert_eq!(plan.registered.len(), 2);
-        assert_eq!(plan.missing.len(), 1);
-
-        // The same failure again is not news.
-        assert!(!plan.register(|_| true, |_| false));
-        assert_eq!(plan.missing.len(), 1);
-
-        assert!(plan.register(|_| true, |_| true));
-        assert_eq!(plan.registered.len(), 3);
-        assert!(plan.missing.is_empty());
-        assert!(plan.failed.is_empty());
-    }
-
-    #[test]
-    fn a_container_folder_created_removed_or_renamed_reloads_all() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let at = root.to_string_lossy();
-        for rel in CONTAINERS {
-            for kind in [
-                EventKind::Create(CreateKind::Folder),
-                EventKind::Remove(RemoveKind::Folder),
-                EventKind::Modify(ModifyKind::Name(RenameMode::Any)),
-            ] {
-                let event =
-                    DebouncedEvent::new(Event::new(kind).add_path(root.join(rel)), Instant::now());
-                assert_eq!(
-                    classify_batch(&at, default_adr(), &[event], false),
-                    Some(WorkspaceChanged::reload_all(&at)),
-                    "{rel} {kind:?}"
-                );
-            }
-        }
-        // A change to what's in one is left to the paths inside it.
-        assert_eq!(
-            classify_batch(&at, default_adr(), &[modify(root, "build/tickets")], false),
-            None
-        );
-    }
-
-    #[test]
-    fn a_custom_adr_folder_is_classified() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = dir.path();
-        let at = root.to_string_lossy();
-        let adr = Path::new("docs/adr");
-        let changed =
-            |event: DebouncedEvent| classify_batch(&at, adr, &[event], false).map(|p| p.changed);
-        assert_eq!(
-            changed(modify(root, "docs/adr/0001-x.md")),
-            Some(vec![Changed::Adr])
-        );
-        assert_eq!(changed(modify(root, "docs/adr")), Some(vec![Changed::Adr]));
-        assert_eq!(changed(modify(root, "docs/adr/0001-x.md.swp")), None);
-        assert_eq!(changed(modify(root, "docs/other.md")), None);
-        assert_eq!(changed(modify(root, "docs")), None);
-        let renamed = DebouncedEvent::new(
-            Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::Any)))
-                .add_path(root.join("docs")),
-            Instant::now(),
-        );
-        assert_eq!(changed(renamed), Some(vec![Changed::Adr]));
-
-        // A folder inside a room keeps what `classify` says too.
-        let payload = classify_batch(
-            &at,
-            Path::new("plan/decisions/log"),
-            &[modify(root, "plan/decisions/log/0001-x.md")],
-            false,
-        )
-        .unwrap();
-        assert!(payload.changed.contains(&Changed::Adr), "{payload:?}");
-        assert_eq!(payload.changed.len(), 2);
-    }
-
-    #[test]
-    fn the_adr_folder_follows_the_settings() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = workspace(dir.path(), "ws");
-        let at = Path::new(&root);
-        let settings = |text: &str| put(&root, ".daiku/settings.json", text);
-        let paths = |w: &Watched| -> Vec<PathBuf> {
-            w.plan.missing.iter().map(|w| w.path.clone()).collect()
-        };
-
-        let mut watched = Watched::new(&root);
-        assert_eq!(watched.adr, default_adr());
-        assert_eq!(watched.plan.missing.len(), 6, "a room needs no more");
-
-        settings(r#"{"adrDir": "./docs/adr/"}"#);
-        assert!(watched.follow_adr_dir().is_empty());
-        assert_eq!(watched.adr, Path::new("docs/adr"));
-        assert_eq!(paths(&watched)[6..], [at.join("docs"), at.join("docs/adr")]);
-        watched.plan.register(Path::exists, |_| true);
-        std::fs::create_dir_all(at.join("docs/adr")).unwrap();
-        watched.plan.register(Path::exists, |_| true);
-
-        // Half-written settings change nothing.
-        settings("{");
-        assert!(watched.follow_adr_dir().is_empty());
-        assert_eq!(watched.adr, Path::new("docs/adr"));
-
-        // A shared parent stays; the folder no longer named is dropped.
-        settings(r#"{"adrDir": "docs/decisions"}"#);
-        let gone = watched.follow_adr_dir();
-        assert_eq!(gone.len(), 1);
-        assert_eq!(gone[0].path, at.join("docs/adr"));
-        assert!(paths(&watched).contains(&at.join("docs/decisions")));
-
-        settings("{}");
-        let gone = watched.follow_adr_dir();
-        assert_eq!(gone.len(), 1);
-        assert_eq!(gone[0].path, at.join("docs"));
-        assert!(!paths(&watched).contains(&at.join("docs/decisions")));
-    }
-
-    #[test]
-    fn a_stopped_worker_emits_nothing() {
-        let (tx, rx) = mpsc::channel();
-        let gate = Arc::new(Gate {
-            sink: Arc::new(ChannelSink(tx)),
-            shut: Mutex::new(false),
-        });
-        let worker = Worker { gate: gate.clone() };
-        gate.emit(WorkspaceChanged::reload_all("/a"));
-        assert!(rx.try_recv().is_ok());
-        worker.stop();
-        gate.emit(WorkspaceChanged::reload_all("/a"));
-        assert!(rx.try_recv().is_err());
-    }
-
-    /// How long a real-watcher test waits for an expected event.
+    /// How long a test waits for an event it expects.
     const EVENTUAL: Duration = Duration::from_secs(20);
 
     /// How long a test watches for an event that must not arrive.
     const QUIET: Duration = Duration::from_millis(800);
+
+    const RELOAD: &str = r#"{"schema":1,"data":{"changed":[],"reloadAll":true}}"#;
 
     /// The test event sink: payloads go down a channel instead of to Tauri.
     struct ChannelSink(mpsc::Sender<WorkspaceChanged>);
@@ -892,27 +375,20 @@ mod tests {
         }
     }
 
-    /// A workspace root holding only `.daiku/settings.json`: its five rooms stay
-    /// missing until a test creates them. A fixture write by the test itself.
-    fn workspace(dir: &Path, name: &str) -> String {
-        let root = dir.join(name);
-        std::fs::create_dir_all(root.join(".daiku")).unwrap();
-        std::fs::write(root.join(".daiku").join("settings.json"), "{}").unwrap();
-        root.to_string_lossy().into_owned()
+    fn real() -> Sidecar {
+        Sidecar {
+            path: test_support::daiku(),
+        }
     }
 
-    /// A registry whose payloads arrive on the returned channel, plus a view-state
-    /// store in its own config folder (never the workspace) for authorization.
-    fn harness(
-        cfg: &Path,
-    ) -> (
-        WatchRegistry,
-        mpsc::Receiver<WorkspaceChanged>,
-        ViewStateStore,
-    ) {
+    fn registry(sidecar: Sidecar) -> (WatchRegistry, mpsc::Receiver<WorkspaceChanged>) {
         let (tx, rx) = mpsc::channel();
-        let registry = WatchRegistry::new(Arc::new(ChannelSink(tx)));
-        (registry, rx, ViewStateStore::load(cfg))
+        (WatchRegistry::new(Arc::new(ChannelSink(tx)), sidecar), rx)
+    }
+
+    fn open(registry: &WatchRegistry, roots: &[&str]) {
+        let roots: Vec<String> = roots.iter().map(|r| r.to_string()).collect();
+        registry.sync(&roots, |_| true);
     }
 
     /// The next payload for `root` before `deadline`, ignoring other roots'.
@@ -924,27 +400,33 @@ mod tests {
         loop {
             let left = deadline.checked_duration_since(Instant::now())?;
             match rx.recv_timeout(left.min(Duration::from_millis(250))) {
-                Ok(payload) if payload.root == root => return Some(payload),
-                Ok(_) => {}
-                Err(RecvTimeoutError::Timeout) => {}
+                Ok(p) if p.root == root => return Some(p),
+                Ok(_) | Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return None,
             }
         }
     }
 
-    /// The next payload for `root` that carries `want`, before `deadline`.
-    fn next_matching(
-        rx: &mpsc::Receiver<WorkspaceChanged>,
-        root: &str,
-        want: &Changed,
-        deadline: Instant,
-    ) -> Option<WorkspaceChanged> {
-        loop {
-            let payload = next_for(rx, root, deadline)?;
-            if payload.changed.contains(want) {
-                return Some(payload);
+    fn next_reload(rx: &mpsc::Receiver<WorkspaceChanged>, root: &str) -> bool {
+        let deadline = Instant::now() + EVENTUAL;
+        std::iter::from_fn(|| next_for(rx, root, deadline)).any(|p| p.reload_all)
+    }
+
+    /// Waits until every root has sent a reload-all.
+    fn all_reload(rx: &mpsc::Receiver<WorkspaceChanged>, roots: &[&str]) -> bool {
+        let deadline = Instant::now() + EVENTUAL;
+        let mut left: Vec<&str> = roots.to_vec();
+        while !left.is_empty() {
+            let Some(wait) = deadline.checked_duration_since(Instant::now()) else {
+                return false;
+            };
+            match rx.recv_timeout(wait) {
+                Ok(p) if p.reload_all => left.retain(|r| *r != p.root),
+                Ok(_) => {}
+                Err(_) => return false,
             }
         }
+        true
     }
 
     /// Every payload for `root` that arrives within `wait`.
@@ -954,290 +436,335 @@ mod tests {
         wait: Duration,
     ) -> Vec<WorkspaceChanged> {
         let deadline = Instant::now() + wait;
-        let mut got = Vec::new();
-        while let Some(payload) = next_for(rx, root, deadline) {
-            got.push(payload);
-        }
-        got
+        std::iter::from_fn(|| next_for(rx, root, deadline)).collect()
     }
 
-    /// A fixture write under `root`, as the test itself makes it.
-    fn put(root: &str, rel: &str, text: &str) {
-        std::fs::write(Path::new(root).join(rel), text).unwrap();
+    fn state() -> Vec<Value> {
+        vec![serde_json::json!({"kind": "state"})]
     }
 
-    /// Write `rel` under `root` and return the classified payload it produced,
-    /// passing over reload-all ones (a starting worker sends one). The write
-    /// repeats until a payload arrives or `deadline` passes, because the OS misses
-    /// a change that lands before the worker has registered its paths.
-    fn put_until(
-        rx: &mpsc::Receiver<WorkspaceChanged>,
-        root: &str,
-        rel: &str,
-        deadline: Instant,
-    ) -> Option<WorkspaceChanged> {
+    /// Writes `STATE.json` until a payload for `root` carries exactly the state
+    /// change, or fails. A change that lands before the child has registered is
+    /// missed, so the write repeats.
+    fn state_event(rx: &mpsc::Receiver<WorkspaceChanged>, ws: &Workspace, root: &str) {
+        let deadline = Instant::now() + EVENTUAL;
         for attempt in 1.. {
-            put(root, rel, &format!("attempt {attempt}"));
-            let wait_until = (Instant::now() + Duration::from_secs(2)).min(deadline);
-            while let Some(payload) = next_for(rx, root, wait_until) {
-                if !payload.reload_all {
-                    return Some(payload);
+            ws.put("STATE.json", format!("{{\"n\":{attempt}}}").as_bytes());
+            let until = (Instant::now() + Duration::from_secs(2)).min(deadline);
+            while let Some(p) = next_for(rx, root, until) {
+                if !p.reload_all && p.changed == state() {
+                    return;
                 }
             }
-            if Instant::now() >= deadline {
-                return None;
-            }
+            assert!(Instant::now() < deadline, "no state event for {root}");
         }
-        None
     }
 
-    /// Write `STATE.json` until the worker for `root` reports it, then let the
-    /// queue settle. macOS can report the fixture's own `settings.json` write
-    /// late, in the same batch as the first change, so exact payloads are only
-    /// asserted for writes made after this returns.
-    fn wait_live(rx: &mpsc::Receiver<WorkspaceChanged>, root: &str) {
+    /// Whether process `pid` is gone. A zombie counts as alive, so this also
+    /// shows the child was reaped.
+    fn gone(pid: u32) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if unsafe { libc::kill(pid as i32, 0) } == -1 {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        false
+    }
+
+    fn pid_of(registry: &WatchRegistry, root: &str) -> u32 {
         let deadline = Instant::now() + EVENTUAL;
-        while !put_until(rx, root, "STATE.json", deadline)
-            .expect("no State event")
-            .changed
-            .contains(&Changed::State)
-        {}
-        drain_for(rx, root, QUIET);
+        loop {
+            if let Some(pid) = registry.lock().get(root).and_then(Worker::child_id) {
+                return pid;
+            }
+            assert!(Instant::now() < deadline, "no child for {root}");
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[test]
-    fn a_state_json_write_emits_state() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = workspace(dir.path(), "ws");
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (registry, rx, store) = harness(cfg.path());
-        store.allow(&root);
-        registry.sync(std::slice::from_ref(&root), |r| store.allows(r));
-
-        wait_live(&rx, &root);
-        put(&root, "STATE.json", "{}");
-        let payload = next_for(&rx, &root, Instant::now() + EVENTUAL).expect("no State event");
-        assert_eq!(payload.changed, vec![Changed::State]);
-        assert!(!payload.reload_all);
-    }
-
-    #[test]
-    fn syncing_the_same_roots_does_not_duplicate_workers_or_events() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = workspace(dir.path(), "ws");
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (registry, rx, store) = harness(cfg.path());
-        store.allow(&root);
-        let roots = [root.clone()];
-        registry.sync(&roots, |r| store.allows(r));
-        registry.sync(&roots, |r| store.allows(r));
-        assert_eq!(registry.lock().len(), 1);
-
-        wait_live(&rx, &root);
-
-        // One write, one event.
-        put(&root, "STATE.json", "{}");
-        let payload = next_for(&rx, &root, Instant::now() + EVENTUAL).expect("no State event");
-        assert_eq!(payload.changed, vec![Changed::State]);
-        assert!(
-            drain_for(&rx, &root, QUIET).is_empty(),
-            "one write emitted more than once"
+    fn parse_line_maps_data_and_reloads_all_for_anything_else() {
+        let p = parse_line(
+            "/r",
+            br#"{"schema":1,"data":{"changed":[{"kind":"idea","id":2}],"reloadAll":false}}"#,
         );
-    }
-
-    #[test]
-    fn a_closed_root_stops_its_events() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = workspace(dir.path(), "ws");
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (registry, rx, store) = harness(cfg.path());
-        store.allow(&root);
-        registry.sync(std::slice::from_ref(&root), |r| store.allows(r));
-        // Nothing emitted before the close may be left queued.
-        wait_live(&rx, &root);
-
-        registry.sync(&[], |r| store.allows(r));
-        assert!(
-            registry.lock().is_empty(),
-            "the closed root kept its worker"
+        assert_eq!(p.root, "/r");
+        assert!(!p.reload_all);
+        assert_eq!(
+            p.changed,
+            vec![serde_json::json!({"kind": "idea", "id": 2})]
         );
-
-        // Even a repeated write after the close emits nothing.
-        let wait = put_until(
-            &rx,
-            &root,
-            "STATE.json",
-            Instant::now() + Duration::from_secs(3),
-        );
-        assert!(wait.is_none(), "a closed root still emitted {wait:?}");
-    }
-
-    #[test]
-    fn an_unauthorized_root_is_not_started() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = workspace(dir.path(), "ws");
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (registry, rx, store) = harness(cfg.path());
-        // No allow() and no open set: not a workspace the person opened.
-        registry.sync(std::slice::from_ref(&root), |r| store.allows(r));
-        assert!(registry.lock().is_empty(), "an unopened root was watched");
-
-        let wait = put_until(
-            &rx,
-            &root,
-            "STATE.json",
-            Instant::now() + Duration::from_secs(3),
-        );
-        assert!(wait.is_none(), "an unopened root emitted {wait:?}");
-    }
-
-    #[test]
-    fn two_roots_stay_isolated() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let a = workspace(dir.path(), "a");
-        let b = workspace(dir.path(), "b");
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (registry, rx, store) = harness(cfg.path());
-        store.allow(&a);
-        store.allow(&b);
-        registry.sync(&[a.clone(), b.clone()], |r| store.allows(r));
-        assert_eq!(registry.lock().len(), 2);
-
-        wait_live(&rx, &a);
-        wait_live(&rx, &b);
-
-        put(&a, "STATE.json", "{}");
-        let payload = next_for(&rx, &a, Instant::now() + EVENTUAL).expect("no event for a");
-        assert_eq!(payload.changed, vec![Changed::State]);
-        assert!(drain_for(&rx, &b, QUIET).is_empty(), "b saw a's change");
-
-        put(&b, "STATE.json", "{}");
-        let payload = next_for(&rx, &b, Instant::now() + EVENTUAL).expect("no event for b");
-        assert_eq!(payload.changed, vec![Changed::State]);
-        assert!(drain_for(&rx, &a, QUIET).is_empty(), "a saw b's change");
-    }
-
-    #[test]
-    fn a_room_created_after_start_becomes_watched() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let root = workspace(dir.path(), "ws");
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (registry, rx, store) = harness(cfg.path());
-        store.allow(&root);
-        registry.sync(std::slice::from_ref(&root), |r| store.allows(r));
-
-        // The worker is running and registered what exists.
-        put_until(&rx, &root, "STATE.json", Instant::now() + EVENTUAL).expect("no State event");
-        // It created none of the rooms that were missing at start.
-        for name in ["plan", "build", "ideas", "references"] {
-            assert!(
-                !Path::new(&root).join(name).exists(),
-                "the watcher created {name}"
+        assert!(parse_line("/r", RELOAD.as_bytes()).reload_all);
+        for bad in [
+            &b"not json"[..],
+            b"",
+            b"{}",
+            b"[]",
+            br#"{"schema":2,"data":{"changed":[],"reloadAll":false}}"#,
+            br#"{"schema":1,"data":{"changed":[]}}"#,
+            br#"{"schema":1,"data":{"changed":{},"reloadAll":false}}"#,
+            br#"{"schema":1,"error":{"kind":"Internal","message":"x"}}"#,
+            b"\xff\xfe",
+        ] {
+            assert_eq!(
+                parse_line("/r", bad),
+                WorkspaceChanged::reload_all("/r"),
+                "{bad:?}"
             );
         }
+    }
 
-        // Create the missing room and a classified file in it, as the person's
-        // CLI would. Each attempt writes at the root too, so the worker retries
-        // the room it found missing; the room's own write is what must arrive.
-        let file = Path::new(&root).join("plan/specs/1-x/functional-spec.md");
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        let want = Changed::PlanArtifact {
-            change: "1-x".into(),
+    #[test]
+    fn workspace_changed_serializes_camel_case() {
+        let payload = WorkspaceChanged {
+            root: "/ws".into(),
+            changed: state(),
+            reload_all: false,
         };
-        let deadline = Instant::now() + EVENTUAL;
-        for attempt in 1.. {
-            put(&root, "STATE.json", &format!("tick {attempt}"));
-            std::thread::sleep(Duration::from_millis(300));
-            std::fs::write(&file, format!("attempt {attempt}")).unwrap();
-            let wait_until = (Instant::now() + Duration::from_secs(2)).min(deadline);
-            if let Some(payload) = next_matching(&rx, &root, &want, wait_until) {
-                assert!(!payload.reload_all);
-                break;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "a room created after start never became watched"
-            );
-        }
-    }
-    /// The next reload-all payload for `root` before `deadline`.
-    fn next_reload(rx: &mpsc::Receiver<WorkspaceChanged>, root: &str, deadline: Instant) -> bool {
-        std::iter::from_fn(|| next_for(rx, root, deadline)).any(|p| p.reload_all)
+        let json = serde_json::to_value(payload).unwrap();
+        assert_eq!(json["root"], "/ws");
+        assert_eq!(json["reloadAll"], false);
+        assert_eq!(json["changed"][0]["kind"], "state");
+        assert!(json.get("reload_all").is_none());
     }
 
-    /// A started registry for one new workspace, past its worker's ready signal.
-    fn started(
-        dir: &Path,
-        cfg: &Path,
-        rooms: &[&str],
-    ) -> (String, WatchRegistry, mpsc::Receiver<WorkspaceChanged>) {
-        let root = workspace(dir, "ws");
-        for room in rooms {
-            std::fs::create_dir(Path::new(&root).join(room)).unwrap();
-        }
-        let (registry, rx, store) = harness(cfg);
-        store.allow(&root);
-        registry.sync(std::slice::from_ref(&root), |r| store.allows(r));
+    #[test]
+    fn a_stopped_worker_emits_nothing() {
+        let (tx, rx) = mpsc::channel();
+        let gate = Arc::new(Gate {
+            sink: Arc::new(ChannelSink(tx)),
+            shut: Mutex::new(false),
+        });
+        let worker = Worker {
+            gate: gate.clone(),
+            slot: Arc::new(Slot::default()),
+        };
+        gate.emit(WorkspaceChanged::reload_all("/a"));
+        assert!(rx.try_recv().is_ok());
+        worker.stop();
+        gate.emit(WorkspaceChanged::reload_all("/a"));
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_state_write_emits_state_and_one_write_one_event() {
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(real());
+        open(&registry, &[&root]);
+        // Syncing the same root again starts no second worker.
+        open(&registry, &[&root]);
+        assert_eq!(registry.lock().len(), 1);
+        assert!(next_reload(&rx, &root), "no first reload");
+
+        state_event(&rx, &ws, &root);
+        drain_for(&rx, &root, QUIET);
+        ws.put("STATE.json", b"{\"once\":1}");
+        let p = next_for(&rx, &root, Instant::now() + EVENTUAL).expect("no event");
+        assert_eq!(p.changed, state());
+        assert!(!p.reload_all);
+        assert!(drain_for(&rx, &root, QUIET).is_empty(), "emitted twice");
+    }
+
+    /// AC12: one child per root, started in that root, events kept apart.
+    #[test]
+    fn two_roots_get_two_children_and_stay_isolated() {
+        let (a, b) = (Workspace::new(), Workspace::new());
+        let (ra, rb) = (a.root(), b.root());
+        let (registry, rx) = registry(real());
+        open(&registry, &[&ra, &rb]);
+        assert_eq!(registry.lock().len(), 2);
+        assert_ne!(pid_of(&registry, &ra), pid_of(&registry, &rb));
+        assert!(all_reload(&rx, &[&ra, &rb]), "no first reload for both");
+
+        state_event(&rx, &a, &ra);
+        let seen = drain_for(&rx, &rb, QUIET);
         assert!(
-            next_reload(&rx, &root, Instant::now() + EVENTUAL),
-            "no reload once the watches were in place"
+            seen.iter().all(|p| p.changed != state()),
+            "b saw a's change: {seen:?}"
         );
-        (root, registry, rx)
+        state_event(&rx, &b, &rb);
     }
 
+    /// AC12: each child runs with its root as the working directory.
+    #[cfg(unix)]
     #[test]
-    fn a_new_room_reloads_all_for_what_it_already_holds() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (root, _registry, rx) = started(dir.path(), cfg.path(), &[]);
-        drain_for(&rx, &root, QUIET);
-
-        // The room and its file appear at once, as `daiku idea new` makes them.
-        std::fs::create_dir_all(Path::new(&root).join("ideas/1-x")).unwrap();
-        put(&root, "ideas/1-x/summary.md", "x");
-        assert!(next_reload(&rx, &root, Instant::now() + EVENTUAL));
+    fn each_child_starts_in_its_root() {
+        let rec = tempfile::TempDir::new().unwrap();
+        let record = rec.path().join("rec");
+        let (_d, bin) = stub(&format!(
+            "pwd -P >> '{}'\necho '{RELOAD}'\ncat > /dev/null",
+            record.display()
+        ));
+        let (a, b) = (Workspace::new(), Workspace::new());
+        let (ra, rb) = (a.root(), b.root());
+        let (registry, rx) = registry(Sidecar { path: bin });
+        open(&registry, &[&ra, &rb]);
+        assert!(all_reload(&rx, &[&ra, &rb]));
+        let mut got: Vec<String> = std::fs::read_to_string(&record)
+            .unwrap()
+            .lines()
+            .map(String::from)
+            .collect();
+        let canon = |p: &Path| p.canonicalize().unwrap().to_string_lossy().into_owned();
+        let mut want = vec![canon(a.path()), canon(b.path())];
+        got.sort();
+        want.sort();
+        assert_eq!(got, want);
     }
 
+    /// AC13: a removed root emits nothing more and its child ends.
     #[test]
-    fn a_recreated_room_is_watched_again() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (root, _registry, rx) = started(dir.path(), cfg.path(), &["ideas"]);
-        drain_for(&rx, &root, QUIET);
-        let room = Path::new(&root).join("ideas");
+    fn a_closed_root_stops_its_events_and_its_child() {
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(real());
+        open(&registry, &[&root]);
+        assert!(next_reload(&rx, &root));
+        state_event(&rx, &ws, &root);
+        let pid = pid_of(&registry, &root);
 
-        std::fs::remove_dir(&room).unwrap();
-        assert!(next_reload(&rx, &root, Instant::now() + EVENTUAL));
-        std::fs::create_dir(&room).unwrap();
-        assert!(next_reload(&rx, &root, Instant::now() + EVENTUAL));
+        registry.sync(&[], |_| true);
+        assert!(registry.lock().is_empty());
+        assert!(gone(pid), "child {pid} still alive after the root closed");
         drain_for(&rx, &root, QUIET);
+        for i in 0..3 {
+            ws.put("STATE.json", format!("{{\"after\":{i}}}").as_bytes());
+            thread::sleep(Duration::from_millis(300));
+        }
         assert!(
             drain_for(&rx, &root, QUIET).is_empty(),
-            "registering again set off more reloads"
+            "a closed root emitted"
         );
-
-        std::fs::create_dir(room.join("1-x")).unwrap();
-        let want = Changed::Idea { id: 1 };
-        assert!(next_matching(&rx, &root, &want, Instant::now() + EVENTUAL).is_some());
     }
+
+    /// AC13 with a stub that only ends on stdin EOF (the kill path is the
+    /// reaper's, after the grace).
+    #[cfg(unix)]
     #[test]
-    fn a_custom_adr_folder_is_watched_once_the_settings_name_it() {
-        let dir = tempfile::TempDir::new().unwrap();
-        let cfg = tempfile::TempDir::new().unwrap();
-        let (root, _registry, rx) = started(dir.path(), cfg.path(), &[]);
+    fn a_stub_that_reads_stdin_ends_when_the_root_closes() {
+        let rec = tempfile::TempDir::new().unwrap();
+        let pidfile = rec.path().join("pid");
+        let (_d, bin) = stub(&format!(
+            "echo $$ > '{}'\necho '{RELOAD}'\nwhile read l; do :; done",
+            pidfile.display()
+        ));
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(Sidecar { path: bin });
+        open(&registry, &[&root]);
+        assert!(next_reload(&rx, &root));
+        let pid: u32 = std::fs::read_to_string(&pidfile)
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        registry.sync(&[], |_| true);
+        assert!(gone(pid));
+    }
+
+    /// AC13: a child that ignores stdin is killed after the grace.
+    #[cfg(unix)]
+    #[test]
+    fn a_child_that_ignores_stdin_is_killed_after_the_grace() {
+        let (_d, bin) = stub(&format!("echo '{RELOAD}'\nexec sleep 60"));
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(Sidecar { path: bin });
+        open(&registry, &[&root]);
+        assert!(next_reload(&rx, &root));
+        let pid = pid_of(&registry, &root);
+        let at = Instant::now();
+        registry.sync(&[], |_| true);
+        assert!(at.elapsed() < Duration::from_millis(500), "sync blocked");
+        assert!(gone(pid));
+    }
+
+    /// AC14: a child killed from outside is started again with a reload-all.
+    #[test]
+    fn a_killed_child_is_restarted_with_a_reload_all() {
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(real());
+        open(&registry, &[&root]);
+        assert!(next_reload(&rx, &root));
+        let first = pid_of(&registry, &root);
         drain_for(&rx, &root, QUIET);
 
-        put(&root, ".daiku/settings.json", r#"{"adrDir": "docs/adr"}"#);
-        assert!(next_for(&rx, &root, Instant::now() + EVENTUAL).is_some());
-        drain_for(&rx, &root, QUIET);
+        unsafe { libc::kill(first as i32, libc::SIGKILL) };
+        assert!(next_reload(&rx, &root), "no reload from the new child");
+        let second = pid_of(&registry, &root);
+        assert_ne!(first, second);
+        state_event(&rx, &ws, &root);
+    }
 
-        // The folder and the one above it are made after the setting.
-        std::fs::create_dir_all(Path::new(&root).join("docs/adr")).unwrap();
-        assert!(next_reload(&rx, &root, Instant::now() + EVENTUAL));
-        drain_for(&rx, &root, QUIET);
+    /// AC14: a child that exits at once is not restarted faster than the
+    /// backoff: starts at 0 s, 1 s and 3 s, so at most three in 3.5 s.
+    #[cfg(unix)]
+    #[test]
+    fn an_exit_at_once_child_is_retried_no_faster_than_the_backoff() {
+        let rec = tempfile::TempDir::new().unwrap();
+        let count = rec.path().join("count");
+        let (_d, bin) = stub(&format!("echo x >> '{}'\nexit 0", count.display()));
+        let ws = Workspace::new();
+        let (registry, _rx) = registry(Sidecar { path: bin });
+        open(&registry, &[&ws.root()]);
+        thread::sleep(Duration::from_millis(3500));
+        registry.sync(&[], |_| true);
+        let starts = std::fs::read_to_string(&count).unwrap().lines().count();
+        assert!((2..=3).contains(&starts), "{starts} starts in 3.5 s");
+    }
 
-        put(&root, "docs/adr/0001-x.md", "x");
-        let deadline = Instant::now() + EVENTUAL;
-        assert!(next_matching(&rx, &root, &Changed::Adr, deadline).is_some());
+    /// A spawn failure reloads all once, then backs off.
+    #[test]
+    fn a_spawn_failure_reloads_all_once_per_streak() {
+        let ws = Workspace::new();
+        let root = ws.root();
+        let missing = ws.path().join("no/daiku");
+        let (registry, rx) = registry(Sidecar { path: missing });
+        open(&registry, &[&root]);
+        let got = drain_for(&rx, &root, Duration::from_millis(2500));
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].reload_all);
+    }
+
+    /// AC15: bad lines are three reload-alls and nothing else.
+    #[cfg(unix)]
+    #[test]
+    fn bad_lines_give_reload_all_and_no_change() {
+        let (_d, bin) = stub(
+            r#"echo 'not json'
+echo '{"schema":1,"data":{"changed":[{"kind":"state"}]}}'
+echo '{"schema":1,"error":{"kind":"Internal","message":"x"}}'
+cat > /dev/null"#,
+        );
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(Sidecar { path: bin });
+        open(&registry, &[&root]);
+        let got = drain_for(&rx, &root, Duration::from_millis(1500));
+        assert_eq!(got.len(), 3, "{got:?}");
+        assert!(got.iter().all(|p| p.reload_all && p.changed.is_empty()));
+    }
+
+    /// AC9: a root that isn't allowed starts nothing.
+    #[cfg(unix)]
+    #[test]
+    fn an_unopened_root_starts_nothing() {
+        let rec = tempfile::TempDir::new().unwrap();
+        let record = rec.path().join("rec");
+        let (_d, bin) = stub(&format!(
+            "echo x >> '{}'\ncat > /dev/null",
+            record.display()
+        ));
+        let ws = Workspace::new();
+        let root = ws.root();
+        let (registry, rx) = registry(Sidecar { path: bin });
+        registry.sync(std::slice::from_ref(&root), |_| false);
+        assert!(registry.lock().is_empty());
+        assert!(drain_for(&rx, &root, QUIET).is_empty());
+        assert!(!record.exists());
     }
 }
