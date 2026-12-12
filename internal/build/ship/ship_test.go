@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/btdstudio/daiku/internal/core/env"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 )
@@ -217,13 +218,17 @@ func TestRepoDir(t *testing.T) {
 	}
 	file := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(file, nil, 0o644)
-	for name, path := range map[string]string{
-		"missing":   filepath.Join(t.TempDir(), "gone"),
-		"a file":    file,
-		"not a git": t.TempDir(),
+	for name, c := range map[string]struct{ path, kind string }{
+		"missing":   {filepath.Join(t.TempDir(), "gone"), "NoUsablePath"},
+		"a file":    {file, "NoUsablePath"},
+		"not a git": {t.TempDir(), "NotACheckout"},
 	} {
-		if _, err := RepoDir(registered(t, path), "app", realEnv()); err == nil || !strings.Contains(err.Error(), "daiku repo path app") {
+		_, err := RepoDir(registered(t, c.path), "app", realEnv())
+		if err == nil || !strings.Contains(err.Error(), "daiku repo path app") {
 			t.Errorf("%s: err = %v", name, err)
+		}
+		if kind, _ := errs.KindOf(err); kind != c.kind {
+			t.Errorf("%s: kind = %q, want %q", name, kind, c.kind)
 		}
 	}
 	if _, err := RepoDir(registered(t, checkout), "web", realEnv()); err == nil || !strings.Contains(err.Error(), "unknown repo") {

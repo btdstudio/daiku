@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/core/env"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	core "github.com/btdstudio/daiku/internal/core/state"
 	"github.com/btdstudio/daiku/internal/core/ticket"
@@ -58,12 +59,12 @@ func RepoDir(root, repo string, e env.Env) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	unusable := fmt.Errorf("daiku: %s has no usable local path (%s); run `daiku repo path %s <dir>`", repo, dir, repo)
+	unusable := errs.New("NoUsablePath", fmt.Sprintf("daiku: %s has no usable local path (%s); run `daiku repo path %s <dir>`", repo, dir, repo))
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return "", unusable
 	}
 	if out, err := probe(e.Process, dir, "git", "rev-parse", "--is-inside-work-tree"); err != nil || out != "true" {
-		return "", fmt.Errorf("daiku: %s's local path %s isn't a git checkout; run `daiku repo path %s <dir>`", repo, dir, repo)
+		return "", errs.New("NotACheckout", fmt.Sprintf("daiku: %s's local path %s isn't a git checkout; run `daiku repo path %s <dir>`", repo, dir, repo))
 	}
 	return dir, nil
 }

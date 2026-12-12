@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 	"github.com/btdstudio/daiku/internal/scaffold"
 	"github.com/btdstudio/daiku/internal/text"
@@ -136,7 +137,9 @@ func splitBlock(body string) (head, tail string, ok bool) {
 // readRepoTemplate reads a resolved repo template, bounded so an oversized file
 // is never loaded whole. rel names it in errors.
 func readRepoTemplate(path, rel string) (string, error) {
-	fail := func(detail string) error { return fmt.Errorf("daiku: cannot read %s: %s", rel, detail) }
+	fail := func(detail string) error {
+		return errs.New("CannotRead", fmt.Sprintf("daiku: cannot read %s: %s", rel, detail))
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fail(text.PathErrorText(err))
@@ -229,11 +232,11 @@ func TemplateSource(root, repoDir string) (Template, []string, error) {
 	switch {
 	case err == nil:
 		if !utf8.Valid(data) {
-			return Template{}, warnings, fmt.Errorf("daiku: cannot read %s: not valid UTF-8", WorkspaceTemplate)
+			return Template{}, warnings, errs.New("CannotRead", fmt.Sprintf("daiku: cannot read %s: not valid UTF-8", WorkspaceTemplate))
 		}
 		return Template{OriginWorkspace, WorkspaceTemplate, string(data)}, warnings, nil
 	case !errors.Is(err, fs.ErrNotExist):
-		return Template{}, warnings, fmt.Errorf("daiku: cannot read %s: %s", WorkspaceTemplate, text.PathErrorText(err))
+		return Template{}, warnings, errs.New("CannotRead", fmt.Sprintf("daiku: cannot read %s: %s", WorkspaceTemplate, text.PathErrorText(err)))
 	}
 	def, err := fs.ReadFile(scaffold.BuildFS, "05_ship/templates/pull-request.md")
 	if err != nil {
