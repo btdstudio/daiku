@@ -24,6 +24,7 @@ var commands = []command{
 	{path: []string{"update"}, synopsis: "daiku update", summary: "refresh managed files"},
 	{path: []string{"status"}, synopsis: "daiku status [<plan-change>]", summary: "show the active change and the board, or a plan's tickets"},
 	{path: []string{"artifacts"}, synopsis: "daiku artifacts <change>", summary: "list a change's files by phase, then its other files"},
+	{path: []string{"next"}, synopsis: "daiku next", summary: "list what is waiting on you: gates to approve, phases to start, tickets ready to build"},
 	{path: []string{"settings"}, synopsis: "daiku settings", summary: "show effective settings"},
 	{path: []string{"switch"}, synopsis: "daiku switch [--all] [<change>]", summary: "list changes, or switch the active one",
 		notes: "  --all      include closed changes in the list\n"},

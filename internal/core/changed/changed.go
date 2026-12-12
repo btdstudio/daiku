@@ -3,6 +3,7 @@
 package changed
 
 import (
+	"bytes"
 	"encoding/json"
 	"path/filepath"
 	"strconv"
@@ -36,22 +37,28 @@ type Changed struct {
 	Idea   int64   // idea
 }
 
+// enc marshals v without HTML escaping, as the envelope writer does.
+func enc(v any) []byte {
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	_ = e.Encode(v)
+	return bytes.TrimRight(b.Bytes(), "\n")
+}
+
 func kind(k string) Changed { return Changed{Kind: k} }
 
 // MarshalJSON writes "kind" first, then the variant's fields.
 func (c Changed) MarshalJSON() ([]byte, error) {
 	var o []byte
 	add := func(k string, v any) {
-		b, _ := json.Marshal(v)
 		o = append(o, ',')
-		kb, _ := json.Marshal(k)
-		o = append(o, kb...)
+		o = append(o, enc(k)...)
 		o = append(o, ':')
-		o = append(o, b...)
+		o = append(o, enc(v)...)
 	}
-	kb, _ := json.Marshal(c.Kind)
 	o = append(o, `{"kind":`...)
-	o = append(o, kb...)
+	o = append(o, enc(c.Kind)...)
 	switch c.Kind {
 	case "ticket":
 		add("id", c.ID)
