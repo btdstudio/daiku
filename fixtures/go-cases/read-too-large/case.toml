@@ -1,0 +1,15 @@
+args = ["read", "--json", "big.txt"]
+workspace = "init"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "TooLarge",
+    "message": "file too large to show (2.0 MiB)",
+    "bytes": 2097152
+  }
+}
+'''

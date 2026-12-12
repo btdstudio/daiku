@@ -1,0 +1,14 @@
+args = ["read", "--json", "../outside"]
+workspace = "init"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "ReadOutside",
+    "message": "daiku: won't read ../outside: it's outside the workspace"
+  }
+}
+'''

@@ -1,0 +1,14 @@
+args = ["read", "--json", "bad.bin"]
+workspace = "init"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "NotText",
+    "message": "file is not UTF-8 text"
+  }
+}
+'''

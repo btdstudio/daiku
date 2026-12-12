@@ -1,0 +1,12 @@
+args = ["read", "--json", "--change", "1-auth-flow", "plan/specs/1-auth-flow/notes.txt"]
+workspace = "plan-published"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": "Loose notes.\n",
+  "warnings": []
+}
+'''

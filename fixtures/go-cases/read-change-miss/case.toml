@@ -1,0 +1,14 @@
+args = ["read", "--json", "--change", "1-auth-flow", "plan/specs/1-auth-flow/nope.md"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "NotAnArtifact",
+    "message": "plan/specs/1-auth-flow/nope.md isn't a file of 1-auth-flow"
+  }
+}
+'''

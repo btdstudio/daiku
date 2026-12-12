@@ -1,0 +1,14 @@
+args = ["read", "--json"]
+workspace = "init"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "Usage",
+    "message": "usage: daiku read [--change <change> | --ticket] <path>"
+  }
+}
+'''

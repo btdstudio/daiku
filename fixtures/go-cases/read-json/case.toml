@@ -1,0 +1,12 @@
+args = ["read", "--json", "notes.md"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": "# Notes\n\nA line with **bold**.\n",
+  "warnings": []
+}
+'''

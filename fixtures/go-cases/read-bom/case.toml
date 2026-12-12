@@ -1,0 +1,12 @@
+args = ["read", "--json", "bom.txt"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": "﻿hello\n",
+  "warnings": []
+}
+'''

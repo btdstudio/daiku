@@ -1,0 +1,12 @@
+args = ["read", "--json", "--ticket", "plan/specs/1-auth-flow/tickets/S-0002.md"]
+workspace = "plan-published"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": "---\nschema: 1\nid: S-0002\ntype: story\ntitle: Sign in\nparent: E-0001\nrepo: api\ndepends_on: []\nchange: 1-auth-flow\nspec: plan/specs/1-auth-flow/functional-spec.md\nadrs: []\nrequirements: [R1]\nlabels: []\nstatus: published\nexternal:\n  github: \"org/api#12\"\npublished_hash: \"v2:754b5930df1bd951e8ed1b9d51dd2046.0193a06321163621c979db00e477adac\"\n---\n\n## Context\nWhy this exists; links to spec sections and ADRs.\nIf this repo has more than one story in this change, say why:\ntoo large to review as one PR, or ships separately.\n\n## Acceptance criteria\n- [ ] AC1: Given a user, When they sign in, Then they see the home page\n\n## Notes\nConstraints, risks, out of scope.\n",
+  "warnings": []
+}
+'''
