@@ -3,6 +3,7 @@ package errs
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"testing"
 )
 
@@ -40,6 +41,20 @@ func TestWrapMessageAndUnwrap(t *testing.T) {
 
 func TestKindOfPlainError(t *testing.T) {
 	if k, ok := KindOf(errors.New("plain")); k != "" || ok {
+		t.Errorf("KindOf = %q, %v", k, ok)
+	}
+}
+
+func TestWrapMsgKeepsKindMessageAndCause(t *testing.T) {
+	inner := fs.ErrPermission
+	e := WrapMsg("Io", "shown text", inner)
+	if e.Kind() != "Io" || e.Error() != "shown text" {
+		t.Errorf("kind %q, message %q", e.Kind(), e.Error())
+	}
+	if !errors.Is(e, inner) {
+		t.Error("errors.Is does not reach the cause")
+	}
+	if k, ok := KindOf(fmt.Errorf("x: %w", e)); !ok || k != "Io" {
 		t.Errorf("KindOf = %q, %v", k, ok)
 	}
 }

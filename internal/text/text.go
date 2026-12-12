@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -42,10 +43,20 @@ func Lossy(s string) string {
 // PathErrorText is err's text with Unix wording for the common kinds, so a
 // missing file reads the same on every OS, as Rust's does. The path stays as
 // given. Any other error keeps its own text.
-func PathErrorText(err error) string {
+func PathErrorText(err error) string { return pathErrorText(err, false) }
+
+// ShownPathErrorText is PathErrorText with the path shown with forward
+// slashes, as Rust's read_file, read_all and Io errors show it.
+func ShownPathErrorText(err error) string { return pathErrorText(err, true) }
+
+func pathErrorText(err error, slash bool) string {
 	var pe *fs.PathError
 	if !errors.As(err, &pe) {
 		return err.Error()
+	}
+	path := pe.Path
+	if slash {
+		path = filepath.ToSlash(path)
 	}
 	var kind string
 	switch {
@@ -56,9 +67,9 @@ func PathErrorText(err error) string {
 	case errors.Is(pe.Err, fs.ErrExist):
 		kind = "file exists"
 	default:
-		return pe.Error()
+		kind = pe.Err.Error()
 	}
-	return pe.Op + " " + pe.Path + ": " + kind
+	return pe.Op + " " + path + ": " + kind
 }
 
 // FoldReason returns reason unchanged when it has no line break, else OneLine of it.

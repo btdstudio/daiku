@@ -135,9 +135,29 @@ func TestPathErrorText(t *testing.T) {
 	if dir != nil && PathErrorText(dir) != dir.Error() {
 		t.Errorf("another kind should keep its text: %q", PathErrorText(dir))
 	}
-	// The path is kept as given.
+	// PathErrorText keeps the path as given; ShownPathErrorText slashes it.
 	_, nested := os.ReadFile(filepath.Join("a", "b.md"))
 	if got, want := PathErrorText(nested), "open "+filepath.Join("a", "b.md")+": no such file or directory"; got != want {
 		t.Errorf("%q, want %q", got, want)
+	}
+	if got, want := ShownPathErrorText(nested), "open a/b.md: no such file or directory"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	native := filepath.Join("a", "b.md")
+	other := &fs.PathError{Op: "read", Path: native, Err: errors.New("boom")}
+	if got, want := PathErrorText(other), "read "+native+": boom"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got, want := ShownPathErrorText(other), "read a/b.md: boom"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got := ShownPathErrorText(errors.New("boom")); got != "boom" {
+		t.Errorf("%q", got)
+	}
+	if os.PathSeparator == '\\' {
+		win := &fs.PathError{Op: "open", Path: "C:\\Users\\x\\.daiku\\s.json", Err: fs.ErrNotExist}
+		if got, want := ShownPathErrorText(win), "open C:/Users/x/.daiku/s.json: no such file or directory"; got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }
