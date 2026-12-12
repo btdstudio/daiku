@@ -1,6 +1,6 @@
 // Package adr owns the plan room's architecture decision records: one NNNN-<slug>.md
 // file per decision under the settings `adrDir` (default `plan/04_architecture/adr`).
-// Decisions are numbered and immutable — edit by adding a new ADR that
+// Decisions are numbered and immutable: edit by adding a new ADR that
 // supersedes the old one.
 package adr
 

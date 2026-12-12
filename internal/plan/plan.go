@@ -33,7 +33,7 @@ const specsDir = layout.SpecsDir
 // ADRs its checks need.
 type Model struct {
 	Change string
-	Title  string // the spec's H1 after "— ", or the change name
+	Title  string // the spec's H1 after its em-dash separator, or the change name
 
 	HasSpec      bool // functional-spec.md exists
 	Requirements []Requirement
@@ -55,7 +55,7 @@ type Model struct {
 type ChangeSpec struct {
 	Name         string
 	HasSpec      bool
-	Title        string // the H1 after "— ", or "" without an H1
+	Title        string // the H1 after its em-dash separator, or "" without an H1
 	Requirements []Requirement
 	Findings     []Finding // ParseSpec's; Change isn't set
 }
@@ -172,7 +172,7 @@ func readIfExists(path string) (text string, ok bool, err error) {
 	return string(data), true, nil
 }
 
-// title is the text after the first "— " of the document's first H1 outside
+// title is the text after the first em-dash separator of the document's first H1 outside
 // fences and comments, or the whole H1 text without one.
 func title(markdown string) string {
 	for _, l := range scan(markdown) {

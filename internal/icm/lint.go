@@ -15,7 +15,7 @@ import (
 // The docs lint keeps each room learnable: a room's docs use only their own
 // loop's words (spec N2, architecture D15). The lists hold terms only one loop
 // has: its artifacts, personas, room folders and commands. A term on neither
-// list is shared — ticket, requirements, design, review, repo — and allowed.
+// list is shared (ticket, requirements, design, review, repo) and allowed.
 // Bare phase words (intake, breakdown, publish, tasks, ship, …) are left off:
 // they're ordinary English, and both rooms use them as such ("the task
 // breakdown"). To add a loop-only term, add it here; TestLintTermsAreUsed keeps

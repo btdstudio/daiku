@@ -500,7 +500,7 @@ func (e Engine) Update(dir string) (UpdateReport, error) {
 			rep.Updated = append(rep.Updated, rel)
 			continue
 		}
-		// unrecorded (new file) or user-edited — skip to avoid clobbering
+		// unrecorded (new file) or user-edited: skip to avoid clobbering
 		rep.Skipped = append(rep.Skipped, rel)
 	}
 	if err := e.WriteManifest(dir, next); err != nil {
