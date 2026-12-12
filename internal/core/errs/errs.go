@@ -18,6 +18,11 @@ func Wrap(kind string, err error) *Error {
 	return &Error{kind: kind, msg: err.Error(), err: err}
 }
 
+// WrapMsg returns an Error of kind with message msg that unwraps to err.
+func WrapMsg(kind, msg string, err error) *Error {
+	return &Error{kind: kind, msg: msg, err: err}
+}
+
 func (e *Error) Error() string { return e.msg }
 
 // Kind returns the error's kind.
