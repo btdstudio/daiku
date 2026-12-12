@@ -44,6 +44,7 @@ var commands = []command{
 	{path: []string{"tickets", "pull"}, synopsis: "daiku tickets pull <file>", summary: "record a ticket fetched from a PM tool as X-<pm-id> in build/tickets/"},
 	{path: []string{"tickets", "check"}, synopsis: "daiku tickets check", summary: "validate every ticket"},
 	{path: []string{"tickets", "status"}, synopsis: "daiku tickets status", summary: "list tickets by draft, ready, published and drifted"},
+	{path: []string{"tickets", "list"}, synopsis: "daiku tickets list", summary: "list every ticket with its fields, from every plan and the inbox"},
 	{path: []string{"tickets", "order"}, synopsis: "daiku tickets order", summary: "list tickets in publish order"},
 	{path: []string{"tickets", "ready"}, synopsis: "daiku tickets ready <id>... | --all [--force]", summary: "ready draft tickets once breakdown is approved"},
 	{path: []string{"tickets", "mark-published"}, synopsis: "daiku tickets mark-published <id> --external <tool>=<item-id> [--force]", summary: "record a PM tool's id and freeze the ticket",

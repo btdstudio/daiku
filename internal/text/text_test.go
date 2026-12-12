@@ -1,6 +1,12 @@
 package text
 
-import "testing"
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestOneLineFoldsLineBreaks(t *testing.T) {
 	for _, c := range [][2]string{
@@ -106,5 +112,32 @@ func TestLossy(t *testing.T) {
 		if got := Lossy(c[0]); got != c[1] {
 			t.Errorf("Lossy(%q) = %q, want %q", c[0], got, c[1])
 		}
+	}
+}
+
+func TestPathErrorText(t *testing.T) {
+	_, missing := os.ReadFile("nope.md")
+	_, dir := os.ReadFile(t.TempDir())
+	for _, c := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"not exist", missing, "open nope.md: no such file or directory"},
+		{"permission", &fs.PathError{Op: "open", Path: "p.md", Err: fs.ErrPermission}, "open p.md: permission denied"},
+		{"exists", &fs.PathError{Op: "mkdir", Path: "d", Err: fs.ErrExist}, "mkdir d: file exists"},
+		{"other", errors.New("boom"), "boom"},
+	} {
+		if got := PathErrorText(c.err); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if dir != nil && PathErrorText(dir) != dir.Error() {
+		t.Errorf("another kind should keep its text: %q", PathErrorText(dir))
+	}
+	// The path is kept as given.
+	_, nested := os.ReadFile(filepath.Join("a", "b.md"))
+	if got, want := PathErrorText(nested), "open "+filepath.Join("a", "b.md")+": no such file or directory"; got != want {
+		t.Errorf("%q, want %q", got, want)
 	}
 }

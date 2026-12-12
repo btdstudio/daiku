@@ -68,7 +68,7 @@ func Read(root, id string) (*ticket.Ticket, error) {
 	if err != nil {
 		return nil, fmt.Errorf("daiku: %s: %v", path, err)
 	}
-	t.Path = path
+	t.Path = filepath.ToSlash(path)
 	return t, nil
 }
 
@@ -99,7 +99,7 @@ func New(root string, opts NewOptions) (*ticket.Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
-	t.Path = Path(root, id)
+	t.Path = filepath.ToSlash(Path(root, id))
 	if err := workspace.WriteFile(root, t.Path, t.Bytes(), 0o644); err != nil {
 		return nil, err
 	}
@@ -155,9 +155,12 @@ func Pull(root string, draft []byte) (*ticket.Ticket, error) {
 	if err != nil {
 		return nil, fmt.Errorf("daiku: %s: %v", id, err)
 	}
-	t.Path = Path(root, id)
+	t.Path = filepath.ToSlash(Path(root, id))
 	if problems := ticket.ValidateFile(t); len(problems) > 0 {
 		return nil, fmt.Errorf("daiku: invalid ticket: %s", problems[0])
+	}
+	if err := t.CheckWritable(); err != nil {
+		return nil, fmt.Errorf("daiku: %v", err)
 	}
 	if err := workspace.WriteFile(root, t.Path, data, 0o644); err != nil {
 		return nil, err
