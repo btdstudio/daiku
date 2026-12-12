@@ -59,7 +59,7 @@ var engine = scaffold.Engine{
 }
 
 // seeds generates settings, STATE.json, LOG.md and REPOS.json. They are
-// produced by the binary — not copied from the scaffold — so `daiku update`
+// produced by the binary (not copied from the scaffold), so `daiku update`
 // never touches the workspace's own state.
 func seeds() ([]scaffold.Seed, error) {
 	settingsData, err := json.MarshalIndent(settings.DefaultSettings(), "", "  ")

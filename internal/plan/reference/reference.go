@@ -36,7 +36,7 @@ var (
 )
 
 // ParseIndex reads the index's entries: a top-level list item whose first
-// element is a backticked path, then an optional "— title", followed by indented
+// element is a backticked path, then an optional em-dash title, followed by indented
 // `- purpose:`, `- from:`, `- added:` and `- summary:` items. Other lines are
 // ignored, so the user can add headings and prose between entries.
 func ParseIndex(text string) []Entry {
