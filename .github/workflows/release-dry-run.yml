@@ -132,7 +132,9 @@ jobs:
           INSTALLER_SH=/bin/bash sh scripts/tests/install-test.sh snapshot "$VERSION"
       - name: Test install.ps1 under Windows PowerShell
         if: runner.os == 'Windows'
-        shell: pwsh
+        # Run the test itself in 5.1 too: a powershell.exe child of pwsh inherits
+        # pwsh's PSModulePath and can't load built-in cmdlets such as Get-FileHash.
+        shell: powershell
         run: ./scripts/tests/install-test.ps1 -SnapshotDir snapshot -Version $env:VERSION -Shell powershell
       - name: Test install.ps1 under pwsh
         if: runner.os == 'Windows'
