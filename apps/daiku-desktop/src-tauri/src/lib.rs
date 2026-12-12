@@ -5,6 +5,7 @@ mod fonts;
 mod nav_guard;
 mod settings;
 mod terminal;
+mod text;
 mod view_state;
 mod watch;
 

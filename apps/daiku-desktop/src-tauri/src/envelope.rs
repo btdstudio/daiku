@@ -2,7 +2,6 @@
 //! (ADR-0008). Every command ends in [`reply`].
 
 use daiku_core::json::{self, Success};
-use daiku_core::text::{Display, display};
 use daiku_core::{Error, Outcome};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -111,12 +110,10 @@ pub fn not_open(root: &str) -> Value {
 }
 
 pub(crate) fn shown(s: &str) -> String {
-    // `display` only ever writes valid UTF-8 for valid UTF-8 input; the lossy
-    // conversion can't fail and never returns the raw string.
-    String::from_utf8_lossy(&display(s.as_bytes(), Display::Document)).into_owned()
+    crate::text::shown(s).into_owned()
 }
 
-/// Every string and object key through `display(.., Document)`: control and
+/// Every string and object key through `text::shown`: control and
 /// invisible characters become visible escapes; `\n` and `\t` stay.
 pub fn escape(v: Value) -> Value {
     match v {
