@@ -7,13 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
-	"sort"
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/build/inbox"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	"github.com/btdstudio/daiku/internal/core/ticket"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/plan"
 	"github.com/btdstudio/daiku/internal/plan/layout"
 	"github.com/btdstudio/daiku/internal/scaffold"
@@ -66,36 +65,7 @@ func ticketDir(root, change string) string {
 
 // loadTickets reads every ticket in the workspace, across all changes.
 func loadTickets(root string) ([]*ticket.Ticket, []ticket.Problem, error) {
-	changes, err := state.PlanChanges(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	var all []*ticket.Ticket
-	var problems []ticket.Problem
-	for _, c := range changes {
-		tickets, bad, err := ticket.LoadDir(ticketDir(root, c.Name))
-		if err != nil {
-			return nil, nil, err
-		}
-		all = append(all, tickets...)
-		problems = append(problems, bad...)
-	}
-	return all, problems, nil
-}
-
-// gatherTickets reads every ticket of every plan change and the inbox, with the
-// files that couldn't be parsed. A planned ticket in the inbox is listed and
-// also reported.
-func gatherTickets(root string) ([]*ticket.Ticket, []ticket.Problem, error) {
-	all, problems, err := loadTickets(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	inboxed, bad, err := inbox.List(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	return append(all, inboxed...), append(problems, bad...), nil
+	return views.LoadTickets(root)
 }
 
 // ticketsList prints one id, status, repo and title line per ticket, sorted by id
@@ -104,26 +74,20 @@ func ticketsList(root string, args []string) (int, error) {
 	if len(args) > 0 {
 		return 0, errors.New(usageLine("tickets", "list"))
 	}
-	all, problems, err := gatherTickets(root)
+	list, _, err := views.TicketsList(root, Env)
 	if err != nil {
 		return 0, err
 	}
-	sort.SliceStable(all, func(i, j int) bool {
-		if all[i].ID != all[j].ID {
-			return all[i].ID < all[j].ID
-		}
-		return all[i].Path < all[j].Path
-	})
 	orDash := func(s string) string {
 		if s == "" {
 			return "-"
 		}
 		return text.Display(s, text.Field)
 	}
-	for _, t := range all {
+	for _, t := range list.Tickets {
 		fmt.Fprintf(Stdout, "%s  %s  %s  %s\n", text.Display(t.ID, text.Field), orDash(t.Status), orDash(t.Repo), text.Display(t.Title, text.Field))
 	}
-	for _, p := range problems {
+	for _, p := range list.Unreadable {
 		fmt.Fprintf(Stderr, "✗ %s\n", p)
 	}
 	return 0, nil
@@ -289,12 +253,7 @@ func resolveTicketRepo(root string, st state.State, f *ticket.Ticket) error {
 }
 
 // gateStatus is a change's status for phase, or "unset" when it has none.
-func gateStatus(gates map[string]string, phase string) string {
-	if s := gates[phase]; s != "" {
-		return s
-	}
-	return "unset"
-}
+func gateStatus(gates map[string]string, phase string) string { return views.GateStatus(gates, phase) }
 
 // checkGate checks that change has phase at want, for cmd. When it doesn't, the
 // violation goes through gatePolicy: a refusal comes back as problem, and a
@@ -317,120 +276,45 @@ func checkGate(root, cmd, change, phase, want string, force bool) (override stri
 }
 
 func ticketsCheck(root string) (int, error) {
-	all, problems, err := loadTickets(root)
+	r, _, err := views.TicketsCheck(root, Env)
 	if err != nil {
 		return 0, err
 	}
-	// The inbox is checked with the plan tickets, so a repo or schema problem in
-	// an N- or X- ticket is caught too, and an X- ticket outside it is an error.
-	inboxed, located, err := inboxProblems(root, all)
-	if err != nil {
-		return 0, err
-	}
-	problems = append(problems, located...)
-	reg, err := repos.Load(root, "daiku")
-	if err != nil {
-		return 0, err
-	}
-	// An inbox ticket may point at tickets planned in another workspace, which
-	// aren't here: that's a warning, not an error (S-0043 D6). A planned ticket's
-	// missing reference stays an error.
-	inInbox := map[string]bool{}
-	for _, t := range inboxed {
-		inInbox[t.ID] = true
-	}
-	var elsewhere []string
-	for _, p := range ticket.ValidateWorkspace(append(slices.Clone(all), inboxed...), reg.Names()) {
-		if p.Ref != "" && inInbox[p.ID] {
-			elsewhere = append(elsewhere, p.ID+": "+strings.TrimSuffix(p.Message, " doesn't exist")+" isn't in this workspace (planned elsewhere)")
-			continue
-		}
-		problems = append(problems, p)
-	}
-	// A ready ticket whose breakdown was reopened is warned about, not reverted.
-	changes, err := state.ReadChanges(root)
-	if err != nil {
-		return 0, err
-	}
-	warnings := elsewhere
-	for _, t := range all {
-		if t.Status != ticket.StatusReady {
-			continue
-		}
-		var gates map[string]string
-		if c := changes[t.Change]; c != nil {
-			gates = c.Gates
-		}
-		if s := gateStatus(gates, "breakdown"); s != "approved" {
-			warnings = append(warnings, fmt.Sprintf("%s: ready, but breakdown for %s is %q", t.ID, t.Change, s))
-		}
-	}
-	// Requirement, coverage and ADR findings for every change (S-0027).
-	m, err := plan.LoadAll(root)
-	if err != nil {
-		return 0, err
-	}
-	for _, f := range plan.Problems(m) {
-		if f.Severity == plan.Error {
-			problems = append(problems, ticket.Problem{ID: f.ID, Message: f.Message})
-		} else {
-			warnings = append(warnings, f.ID+": "+f.Message)
-		}
-	}
-	for _, p := range problems {
+	for _, p := range r.Errors {
 		fmt.Fprintf(Stdout, "✗ %s\n", p)
 	}
-	for _, w := range warnings {
+	for _, w := range r.Warnings {
 		fmt.Fprintf(Stdout, "! %s\n", w)
 	}
-	if len(problems) > 0 {
+	if len(r.Errors) > 0 {
 		return 1, nil
 	}
-	if len(warnings) > 0 {
-		fmt.Fprintf(Stdout, "%d tickets ok, %d warning(s)\n", len(all)+len(inboxed), len(warnings))
+	if len(r.Warnings) > 0 {
+		fmt.Fprintf(Stdout, "%d tickets ok, %d warning(s)\n", r.Count, len(r.Warnings))
 		return 0, nil
 	}
-	fmt.Fprintf(Stdout, "%d tickets ok\n", len(all)+len(inboxed))
+	fmt.Fprintf(Stdout, "%d tickets ok\n", r.Count)
 	return 0, nil
 }
 
 func ticketsStatus(root string) (int, error) {
-	all, problems, err := loadTickets(root)
+	r, _, err := views.TicketsStatus(root, Env)
 	if err != nil {
 		return 0, err
 	}
-	buckets := map[string][]string{}
-	for _, t := range all {
-		bucket := t.Status
-		if t.Drifted() {
-			bucket = "drifted"
-		} else if t.Status == ticket.StatusPublished && !t.Frozen() {
-			bucket = "unfrozen"
-		}
-		buckets[bucket] = append(buckets[bucket], t.ID)
+	for _, b := range r.Buckets {
+		fmt.Fprintf(Stdout, "%-10s %d  %s\n", b.Name, len(b.IDs), strings.Join(b.IDs, " "))
 	}
-	for _, bucket := range []string{ticket.StatusDraft, ticket.StatusReady, ticket.StatusPublished, "unfrozen", "drifted"} {
-		ids := buckets[bucket]
-		sort.Strings(ids)
-		fmt.Fprintf(Stdout, "%-10s %d  %s\n", bucket, len(ids), strings.Join(ids, " "))
-	}
-	for _, p := range problems {
+	for _, p := range r.Unreadable {
 		fmt.Fprintf(Stderr, "✗ %s\n", p)
 	}
 	return 0, nil
 }
 
 func ticketsOrder(root string) (int, error) {
-	all, problems, err := loadTickets(root)
+	ordered, _, err := views.TicketsOrder(root, Env)
 	if err != nil {
 		return 0, err
-	}
-	if len(problems) > 0 {
-		return 0, fmt.Errorf("daiku: unreadable ticket: %s", problems[0])
-	}
-	ordered, err := ticket.Order(all)
-	if err != nil {
-		return 0, fmt.Errorf("daiku: %v", err)
 	}
 	for _, t := range ordered {
 		fmt.Fprintf(Stdout, "%s  %s\n", t.ID, t.Title)
@@ -852,19 +736,4 @@ func ticketsPull(root string, args []string) (int, error) {
 	}
 	fmt.Fprintf(Stdout, "pulled %s %s\n", t.ID, rel)
 	return 0, nil
-}
-
-// inboxProblems reads the inbox and adds the X- location rule (spec R27): a pulled
-// ticket lives in build/tickets/, so one among the plan tickets is an error.
-func inboxProblems(root string, planned []*ticket.Ticket) ([]*ticket.Ticket, []ticket.Problem, error) {
-	all, problems, err := inbox.List(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, t := range planned {
-		if prefix, _, _ := strings.Cut(t.ID, "-"); prefix == ticket.PulledPrefix {
-			problems = append(problems, ticket.Problem{ID: t.ID, Message: "pulled tickets live in build/tickets/, not " + relTo(root, t.Path)})
-		}
-	}
-	return all, problems, nil
 }

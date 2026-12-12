@@ -9,6 +9,7 @@ import (
 
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/errs"
+	"github.com/btdstudio/daiku/internal/core/ticket"
 	"github.com/btdstudio/daiku/internal/jsonout"
 )
 
@@ -93,5 +94,81 @@ func TestCodePathAndEnvKinds(t *testing.T) {
 	}
 	if BuildVersion().Version == "" {
 		t.Error("version")
+	}
+}
+
+func writeTicket(t *testing.T, root, rel string, tk ticket.Ticket) {
+	t.Helper()
+	n, err := ticket.New(tk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, root, rel, string(n.Bytes()))
+}
+
+func ticketWorkspace(t *testing.T) string {
+	root := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	put(t, root, ".daiku/settings.json", `{"vcs":"none"}`)
+	put(t, root, "STATE.json", `{"schema":1,"changes":{"1-a":{"loop":"plan","phase":"intake","status":"draft","gates":{},"sources":[]}}}`)
+	writeTicket(t, root, "plan/specs/1-a/tickets/S-0002.md", ticket.Ticket{ID: "S-0002", Type: "story", Title: "Second", Repo: "r", Change: "1-a", Body: "\nb<&>\n"})
+	writeTicket(t, root, "plan/specs/1-a/tickets/S-0001.md", ticket.Ticket{ID: "S-0001", Type: "story", Title: "First", Repo: "r", Change: "1-a", DependsOn: []string{"S-0002"}})
+	put(t, root, "plan/specs/1-a/tickets/T-0005.md", "---\nid: [\n---\n")
+	return root
+}
+
+func TestTicketsListShape(t *testing.T) {
+	root := ticketWorkspace(t)
+	l, _, err := TicketsList(root, env.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Tickets) != 2 || l.Tickets[0].ID != "S-0001" || l.Tickets[1].Path != "plan/specs/1-a/tickets/S-0002.md" {
+		t.Fatalf("%+v", l.Tickets)
+	}
+	if len(l.Unreadable) != 1 || l.Unreadable[0].ID != "plan/specs/1-a/tickets/T-0005.md" {
+		t.Fatalf("%+v", l.Unreadable)
+	}
+	got := render(t, l)
+	for _, want := range []string{`"changeClosed": false`, `"external": {}`, `"labels": []`, `"body": "\nb<&>\n"`, `"reference": ""`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+}
+
+func TestTicketsStatusOrderCheck(t *testing.T) {
+	root := ticketWorkspace(t)
+	s, _, err := TicketsStatus(root, env.Env{})
+	if err != nil || len(s.Buckets) != 5 || s.Buckets[0].Name != "draft" || len(s.Buckets[0].IDs) != 2 {
+		t.Fatalf("%+v %v", s, err)
+	}
+	if s.Buckets[1].IDs == nil {
+		t.Error("ids must not be nil")
+	}
+	_, _, err = TicketsOrder(root, env.Env{})
+	if k, _ := errs.KindOf(err); k != "UnreadableTicket" {
+		t.Errorf("kind = %q (%v)", k, err)
+	}
+	if err := os.Remove(filepath.Join(root, "plan/specs/1-a/tickets/T-0005.md")); err != nil {
+		t.Fatal(err)
+	}
+	o, _, err := TicketsOrder(root, env.Env{})
+	if err != nil || len(o) != 2 || o[0].ID != "S-0002" {
+		t.Fatalf("%+v %v", o, err)
+	}
+	c, _, err := TicketsCheck(root, env.Env{})
+	if err != nil || c.Count != 2 || c.Warnings == nil {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
+func TestTicketsOrderCycleKind(t *testing.T) {
+	root := ticketWorkspace(t)
+	os.Remove(filepath.Join(root, "plan/specs/1-a/tickets/T-0005.md"))
+	writeTicket(t, root, "plan/specs/1-a/tickets/S-0002.md", ticket.Ticket{ID: "S-0002", Type: "story", Title: "Second", Repo: "r", Change: "1-a", DependsOn: []string{"S-0001"}})
+	_, _, err := TicketsOrder(root, env.Env{})
+	if k, _ := errs.KindOf(err); k != "TicketOrder" || err.Error() != "daiku: dependency cycle among S-0001, S-0002" {
+		t.Errorf("%v: %v", k, err)
 	}
 }
