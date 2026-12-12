@@ -2,13 +2,9 @@ package cli
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
-	"github.com/btdstudio/daiku/internal/build/lock"
-	"github.com/btdstudio/daiku/internal/build/ship"
-	"github.com/btdstudio/daiku/internal/core/repos"
-	"github.com/btdstudio/daiku/internal/settings"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
 )
@@ -24,117 +20,74 @@ func runStatus(root string, args []string) int {
 		fmt.Fprintln(Stderr, usageLine("status"))
 		return 1
 	}
-	loaded, err := settings.LoadSettings(root)
+	b, warns, err := views.Status(root, Env)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	st, err := state.LoadState(root)
-	if err != nil {
-		fmt.Fprintln(Stderr, err)
-		return 1
-	}
-	changes, err := state.ReadChanges(root)
-	if err != nil {
-		fmt.Fprintln(Stderr, err)
-		return 1
-	}
-	if st.Name == "" {
+	if b.Active == nil {
 		fmt.Fprintln(Stdout, "no active change")
 	} else {
-		printActive(root, st)
+		printActive(b.Active)
 	}
-	fmt.Fprintf(Stdout, "vcs:      %s\n", loaded.VCS)
-	if st.Name != "" {
-		warnSkippedExplore(root, st)
+	fmt.Fprintf(Stdout, "vcs:      %s\n", b.VCS)
+	printWarnings(views.Messages(warns))
+	active := ""
+	if b.Active != nil {
+		active = b.Active.Change.Name
 	}
-	fmt.Fprint(Stdout, board(changes, st.Name))
+	fmt.Fprint(Stdout, renderBoard(b, active))
 	return 0
 }
 
 // printActive is the active change's block, without its vcs line.
-func printActive(root string, st state.State) {
-	fmt.Fprintf(Stdout, "change:   %s\n", st.Name)
-	fmt.Fprintf(Stdout, "room:     %s\n", st.Loop)
-	if len(st.Repos) > 0 {
-		fmt.Fprintf(Stdout, "repo:     %s\n", strings.Join(st.Repos, ", "))
+func printActive(a *views.ActiveStatus) {
+	c := a.Change
+	fmt.Fprintf(Stdout, "change:   %s\n", c.Name)
+	fmt.Fprintf(Stdout, "room:     %s\n", c.Loop)
+	if len(c.Repos) > 0 {
+		fmt.Fprintf(Stdout, "repo:     %s\n", strings.Join(c.Repos, ", "))
 	}
-	fmt.Fprintf(Stdout, "phase:    %s\n", st.Phase)
-	fmt.Fprintf(Stdout, "status:   %s\n", st.Status)
+	fmt.Fprintf(Stdout, "phase:    %s\n", c.Phase)
+	fmt.Fprintf(Stdout, "status:   %s\n", c.Status)
 	var gates []string
-	for _, p := range state.MachineFor(st.Loop).Phases {
-		gates = append(gates, p.Name+"="+st.Gates[p.Name])
+	for _, p := range a.Phases {
+		gates = append(gates, p+"="+c.Gates[p])
 	}
 	fmt.Fprintf(Stdout, "gates:    %s\n", strings.Join(gates, " "))
-	fmt.Fprintf(Stdout, "initiative: %s\n", initiative(root, st))
-	if len(st.Repos) > 0 {
-		fmt.Fprintf(Stdout, "code:     %s\n", codePaths(root, st.Repos))
+	fmt.Fprintf(Stdout, "initiative: %s\n", a.Initiative)
+	if len(c.Repos) > 0 {
+		fmt.Fprintf(Stdout, "code:     %s\n", codePaths(a.Code))
 	}
-	if st.Loop == state.BuildLoop {
+	if c.Loop == state.BuildLoop && a.Ticket != nil {
 		// tomo's ticket and branch lines: the branch ship expects.
-		if t := changeTicket(root, st); t != nil {
-			fmt.Fprintf(Stdout, "ticket:   %s %s\n", t.ID, t.Title)
-			fmt.Fprintf(Stdout, "branch:   %s\n", ship.BranchName(t))
-		}
+		fmt.Fprintf(Stdout, "ticket:   %s %s\n", a.Ticket[0], a.Ticket[1])
+		fmt.Fprintf(Stdout, "branch:   %s\n", a.Ticket[2])
 	}
-}
-
-// initiative is the plan a change belongs to: a plan itself; a build's plan when
-// it's here, or its ticket's change marked as elsewhere; "-" for none (R2).
-func initiative(root string, st state.State) string {
-	if st.Loop != state.BuildLoop {
-		return st.Name
-	}
-	if p := state.PlanOf(root, st); p != "" {
-		return p
-	}
-	if t := changeTicket(root, st); t != nil && t.Change != "" {
-		return t.Change + " (not in this workspace)"
-	}
-	return "-"
 }
 
 // codePaths is each repo's local checkout, "<repo>=<path>", or "(not set)".
-func codePaths(root string, names []string) string {
-	reg, err := repos.Load(root, "daiku")
+func codePaths(code []views.CodePath) string {
 	var parts []string
-	for _, n := range names {
+	for _, c := range code {
 		path := "(not set)"
-		if err == nil {
-			if p, perr := reg.Resolve(n, Env.Dirs); perr == nil {
-				path = text.Display(p, text.Field)
-			}
+		if c.Path != nil {
+			path = text.Display(*c.Path, text.Field)
 		}
-		parts = append(parts, n+"="+path)
+		parts = append(parts, c.Repo+"="+path)
 	}
 	return strings.Join(parts, " ")
 }
 
-// board lists every change that isn't closed: plans by name, then builds grouped
-// by repo with each repo's lock holder. active is marked "* ". It starts with a
-// blank line, and says so when there are no changes at all.
-func board(changes map[string]*state.State, active string) string {
-	var plans []string
-	builds := map[string][]string{}
-	for name, c := range changes {
-		if c == nil || c.IsClosed() {
-			continue
-		}
-		if c.Loop == state.BuildLoop {
-			repo := "(no repo)"
-			if len(c.Repos) > 0 {
-				repo = c.Repos[0]
-			}
-			builds[repo] = append(builds[repo], name)
-			continue
-		}
-		plans = append(plans, name)
-	}
-	var b strings.Builder
-	b.WriteString("\n")
-	if len(changes) == 0 {
-		b.WriteString("no changes yet\n")
-		return b.String()
+// renderBoard lists every change that isn't closed: plans by name, then builds
+// grouped by repo with each repo's lock holder. active is marked "* ". It starts
+// with a blank line, and says so when there are no changes at all.
+func renderBoard(b views.Board, active string) string {
+	var sb strings.Builder
+	sb.WriteString("\n")
+	if b.NoChanges {
+		sb.WriteString("no changes yet\n")
+		return sb.String()
 	}
 	mark := func(name string) string {
 		if name == active {
@@ -142,87 +95,51 @@ func board(changes map[string]*state.State, active string) string {
 		}
 		return "  "
 	}
-	if len(plans) > 0 {
-		sort.Strings(plans)
-		b.WriteString("plans:\n")
-		for _, name := range plans {
-			c := changes[name]
-			fmt.Fprintf(&b, "%s%s  %s %s\n", mark(name), name, c.Phase, c.Status)
+	if len(b.Plans) > 0 {
+		sb.WriteString("plans:\n")
+		for _, c := range b.Plans {
+			fmt.Fprintf(&sb, "%s%s  %s %s\n", mark(c.Name), c.Name, c.Phase, c.Status)
 		}
 	}
-	if len(builds) > 0 {
-		if len(plans) > 0 {
-			b.WriteString("\n")
+	if len(b.Builds) > 0 {
+		if len(b.Plans) > 0 {
+			sb.WriteString("\n")
 		}
-		b.WriteString("builds:\n")
-		var repoNames []string
-		for r := range builds {
-			repoNames = append(repoNames, r)
-		}
-		sort.Strings(repoNames)
-		for _, r := range repoNames {
-			ids := builds[r]
-			sort.Strings(ids)
-			holder := ""
-			for _, id := range ids {
-				if lock.Holds(*changes[id]) {
-					holder = id
-					break
-				}
-			}
-			if holder != "" {
-				fmt.Fprintf(&b, "  %s  held by %s\n", r, holder)
+		sb.WriteString("builds:\n")
+		for _, r := range b.Builds {
+			if r.Holder != nil {
+				fmt.Fprintf(&sb, "  %s  held by %s\n", r.Repo, *r.Holder)
 			} else {
-				fmt.Fprintf(&b, "  %s  free\n", r)
+				fmt.Fprintf(&sb, "  %s  free\n", r.Repo)
 			}
-			for _, id := range ids {
-				c := changes[id]
+			for _, c := range r.Builds {
 				done := ""
 				if c.Phase == "ship" && c.Status == "complete" {
 					done = " (done)"
 				}
-				fmt.Fprintf(&b, "  %s%s  %s %s%s\n", mark(id), id, c.Phase, c.Status, done)
+				fmt.Fprintf(&sb, "  %s%s  %s %s%s\n", mark(c.Name), c.Name, c.Phase, c.Status, done)
 			}
 		}
 	}
-	if len(plans) == 0 && len(builds) == 0 {
-		b.WriteString("no open changes\n")
+	if len(b.Plans) == 0 && len(b.Builds) == 0 {
+		sb.WriteString("no open changes\n")
 	}
-	return b.String()
+	return sb.String()
 }
 
 // runInitiative prints a plan's phase, then one line per ticket: its id, repo and
 // build (R5). Anything but a plan change in this workspace is refused (R6).
 func runInitiative(root, name string) int {
-	changes, err := state.ReadChanges(root)
+	p, _, err := views.StatusPlan(root, Env, name)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	ok, err := state.IsPlan(root, name)
-	if err != nil {
-		fmt.Fprintln(Stderr, err)
-		return 1
-	}
-	if !ok {
-		msg := fmt.Sprintf("daiku: %s isn't a plan change in this workspace", name)
-		if c := changes[name]; c != nil && c.Loop == state.BuildLoop {
-			msg += " (it's a build — bare daiku status lists it)"
-		}
-		fmt.Fprintln(Stderr, msg)
-		return 1
-	}
-	rows, err := state.BuildRows(root, name)
-	if err != nil {
-		fmt.Fprintln(Stderr, err)
-		return 1
-	}
-	c := changes[name]
-	fmt.Fprintf(Stdout, "%s  %s %s\n", name, c.Phase, c.Status)
-	if len(rows) == 0 {
+	fmt.Fprintf(Stdout, "%s  %s %s\n", name, p.Plan.Phase, p.Plan.Status)
+	if len(p.Rows) == 0 {
 		fmt.Fprintln(Stdout, "  no tickets yet")
 	}
-	for _, r := range rows {
+	for _, r := range p.Rows {
 		repo := r.Repo
 		if repo == "" {
 			repo = "-"
