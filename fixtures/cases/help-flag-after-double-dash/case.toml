@@ -76,7 +76,7 @@ daiku <command> [<verb>] --help (or -h) prints one command's page, with its
 notes. Read commands accept --json and print JSON instead of text: version,
 settings, artifacts, next, status, env, repo list, tickets check, status, list
 and order, read, references check, source and adr list and show, and idea list
-and show. switch takes it with --all, and pr with --template. watch takes only
---json. --escape with --json shows control characters in every string as
-visible escapes.
+and show. switch takes it with --all, and pr with --template. watch is JSON
+only. --escape with --json shows control characters in every string as visible
+escapes.
 '''
