@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/core/repos"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/text"
 )
 
@@ -31,7 +32,7 @@ func runRepo(root string, args []string) int {
 	case "add":
 		return repoAdd(&reg, args)
 	case "list":
-		return repoList(reg)
+		return repoList(root)
 	case "path":
 		if len(args) != 2 {
 			return repoUsage()
@@ -126,25 +127,26 @@ func repoArchive(reg *repos.Registry, args []string) int {
 
 // repoList prints one row per repo. Every field is free text from REPOS.json or
 // paths.json, so each goes through Field mode (ADR-0008), and the remote is masked.
-func repoList(reg repos.Registry) int {
+func repoList(root string) int {
+	rows, _, err := views.RepoList(root, Env)
+	if err != nil {
+		return repoFail(err)
+	}
 	field := func(s string) string { return text.Display(s, text.Field) }
-	for _, name := range reg.Names() {
-		repo := reg.Repos[name]
-		path, ok := reg.Paths[name]
-		if ok {
-			path = field(path)
-		} else {
-			path = "(no local path)"
+	for _, r := range rows {
+		path := "(no local path)"
+		if r.Path != nil {
+			path = field(*r.Path)
 		}
 		suffix := ""
 		switch {
-		case !repo.Archived:
-		case repo.ArchivedReason == "":
+		case !r.Archived:
+		case r.ArchivedReason == "":
 			suffix = "  (archived)"
 		default:
-			suffix = "  (archived: " + field(repo.ArchivedReason) + ")"
+			suffix = "  (archived: " + field(r.ArchivedReason) + ")"
 		}
-		fmt.Fprintf(Stdout, "%s  %s  %s  %s%s\n", name, field(repos.RedactRemote(repo.Remote)), field(repo.DefaultBranch), path, suffix)
+		fmt.Fprintf(Stdout, "%s  %s  %s  %s%s\n", r.Name, field(r.Remote), field(r.Branch), path, suffix)
 	}
 	return 0
 }
