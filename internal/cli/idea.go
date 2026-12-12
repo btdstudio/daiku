@@ -2,8 +2,7 @@ package cli
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
+	"github.com/btdstudio/daiku/internal/core/views"
 	"strconv"
 	"strings"
 	"time"
@@ -66,7 +65,7 @@ func ideaNew(root string, args []string) int {
 }
 
 func ideaList(root string) int {
-	ideas, err := idea.List(root)
+	ideas, _, err := views.IdeaList(root, Env)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
@@ -100,17 +99,12 @@ func ideaShow(root string, args []string) int {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	i, err := idea.Load(root, id)
+	sum, _, err := views.IdeaSummaryOf(root, Env, id)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(i.Dir), "summary.md"))
-	if err != nil {
-		fmt.Fprintln(Stderr, err)
-		return 1
-	}
-	fmt.Fprint(Stdout, string(data))
+	fmt.Fprint(Stdout, sum.Summary)
 	return 0
 }
 
