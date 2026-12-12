@@ -16,7 +16,6 @@ import (
 	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/icm"
 	"github.com/btdstudio/daiku/internal/plan/adr"
-	"github.com/btdstudio/daiku/internal/plan/reference"
 	"github.com/btdstudio/daiku/internal/plan/source"
 	"github.com/btdstudio/daiku/internal/settings"
 	"github.com/btdstudio/daiku/internal/state"
@@ -501,7 +500,12 @@ func runSource(root string, args []string) int {
 	}
 	switch args[0] {
 	case "list":
-		for _, s := range source.ListSources(root, dir) {
+		list, _, err := views.SourceList(root, Env)
+		if err != nil {
+			fmt.Fprintln(Stderr, err)
+			return 1
+		}
+		for _, s := range list {
 			label := s.Source
 			if s.Source == source.SOURCE_REPO {
 				label = "repo:" + s.Repo
@@ -519,7 +523,7 @@ func runSource(root string, args []string) int {
 			fmt.Fprintf(Stderr, "invalid id: %s\n", args[1])
 			return 1
 		}
-		s, err := source.ReadSource(root, dir, id)
+		s, _, err := views.SourceShow(root, Env, id)
 		if err != nil {
 			fmt.Fprintln(Stderr, err)
 			return 1
@@ -593,7 +597,12 @@ func runAdr(root string, args []string) int {
 	}
 	switch args[0] {
 	case "list":
-		for _, r := range adr.List(root, dir) {
+		list, _, err := views.AdrList(root, Env)
+		if err != nil {
+			fmt.Fprintln(Stderr, err)
+			return 1
+		}
+		for _, r := range list {
 			fmt.Fprintf(Stdout, "%04d [%s] %s\n", r.Number, r.Status, r.Title)
 		}
 		return 0
@@ -607,7 +616,7 @@ func runAdr(root string, args []string) int {
 			fmt.Fprintf(Stderr, "invalid number: %s\n", args[1])
 			return 1
 		}
-		r, err := adr.Show(root, dir, n)
+		r, _, err := views.AdrShow(root, Env, n)
 		if err != nil {
 			fmt.Fprintln(Stderr, err)
 			return 1
@@ -678,7 +687,7 @@ func runReferences(root string, args []string) int {
 		fmt.Fprint(Stderr, usageText("references"))
 		return 1
 	}
-	res, err := reference.Check(root)
+	res, _, err := views.ReferencesCheck(root, Env)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1

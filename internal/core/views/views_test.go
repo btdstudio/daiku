@@ -172,3 +172,55 @@ func TestTicketsOrderCycleKind(t *testing.T) {
 		t.Errorf("%v: %v", k, err)
 	}
 }
+
+func TestRoomViews(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	put(t, root, "plan/00_intake/2.md", "---\nid: 2\ntitle: Interviews\nsource: issue\n---\nNotes.")
+	put(t, root, "plan/04_architecture/adr/0001-use-pg.md", "# 0001 — Use PG\n\n- Status: proposed\n- Date: 2026-01-15\n- Deciders: team\n\n## Context\n")
+	put(t, root, "ideas/1-a-b/summary.md", "---\nid: 1\ntitle: A b\nstatus: open\nupdated: 2026-01-15\nchanges:\n---\n\n## Problem\n")
+	put(t, root, "references/notes.md", "x")
+	e := env.Env{}
+	srcs, _, err := SourceList(root, e)
+	if err != nil || len(srcs) != 1 || srcs[0].Path != "plan/00_intake/2.md" {
+		t.Fatalf("%+v %v", srcs, err)
+	}
+	_, _, err = SourceShow(root, e, 9)
+	if k, _ := errs.KindOf(err); k != "SourceNotFound" {
+		t.Errorf("kind = %q", k)
+	}
+	r, _, err := AdrShow(root, e, 1)
+	if err != nil || r.File != "0001-use-pg.md" || r.Path != "plan/04_architecture/adr/0001-use-pg.md" {
+		t.Fatalf("%+v %v", r, err)
+	}
+	_, _, err = AdrShow(root, e, 9)
+	if k, _ := errs.KindOf(err); k != "AdrNotFound" {
+		t.Errorf("kind = %q", k)
+	}
+	if got := render(t, r); !strings.Contains(got, "\"path\": \"plan/04_architecture/adr/0001-use-pg.md\",\n    \"file\"") {
+		t.Errorf("field order: %s", got)
+	}
+	ideas, _, err := IdeaList(root, e)
+	if err != nil || len(ideas) != 1 || ideas[0].Changes == nil {
+		t.Fatalf("%+v %v", ideas, err)
+	}
+	sum, _, err := IdeaSummaryOf(root, e, 1)
+	if err != nil || !strings.HasPrefix(sum.Summary, "---\nid: 1") {
+		t.Fatalf("%+v %v", sum, err)
+	}
+	_, _, err = IdeaSummaryOf(root, e, 9)
+	if k, _ := errs.KindOf(err); k != "IdeaNotFound" {
+		t.Errorf("kind = %q", k)
+	}
+	c, _, err := ReferencesCheck(root, e)
+	if err != nil || !c.Present || c.Files != 1 || c.Findings == nil || len(c.Findings) != 1 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if got := render(t, c); !strings.Contains(got, `"message": "notes.md: not in references/index.md"`) {
+		t.Errorf("%s", got)
+	}
+	c, _, _ = ReferencesCheck(t.TempDir(), e)
+	if c.Present || !strings.Contains(render(t, c), `"findings": []`) {
+		t.Errorf("%+v", c)
+	}
+}
