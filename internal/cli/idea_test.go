@@ -89,7 +89,7 @@ func TestIdeaListAndShow(t *testing.T) {
 	mustIdea(t, root, "drop", "3", "--reason", "no appetite")
 	mustIdea(t, root, "promote", "4", "--title", "Four")
 	code, out, _ := ideaRun(t, root, "list")
-	want := "1 [open] Open one\n2 [parked] Parked one — reason: later\n3 [dropped] Dropped one — reason: no appetite\n4 [promoted] Promoted one\n"
+	want := "1 [open] Open one\n2 [parked] Parked one (reason: later)\n3 [dropped] Dropped one (reason: no appetite)\n4 [promoted] Promoted one\n"
 	if code != 0 || out != want {
 		t.Fatalf("list = %d\n%s\nwant\n%s", code, out, want)
 	}
@@ -109,6 +109,26 @@ func TestIdeaListAndShow(t *testing.T) {
 		if code, out, errOut := ideaRun(t, root, tc.args...); code != 1 || out != "" || !strings.Contains(errOut, tc.want) {
 			t.Errorf("%q = %d, %q, %q; want 1 and %q", tc.args, code, out, errOut, tc.want)
 		}
+	}
+}
+
+// A parked idea with an empty reason prints no suffix, and an open one none either.
+func TestIdeaListParkedWithoutReason(t *testing.T) {
+	setToday(t, "2026-11-12")
+	root := workspace(t)
+	mustIdea(t, root, "new", "Dark mode")
+	mustIdea(t, root, "new", "Open one")
+	p := filepath.Join(root, "ideas", "1-dark-mode", "summary.md")
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "status: open", "status: parked", 1)
+	if err := os.WriteFile(p, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, _ := ideaRun(t, root, "list"); code != 0 || out != "1 [parked] Dark mode\n2 [open] Open one\n" {
+		t.Fatalf("list = %d, %q", code, out)
 	}
 }
 
