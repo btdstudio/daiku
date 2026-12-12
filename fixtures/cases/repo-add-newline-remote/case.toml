@@ -1,0 +1,6 @@
+args = ["repo", "add", "web", "https://h/x\n"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: invalid remote \"https://h/x\\n\"\n"

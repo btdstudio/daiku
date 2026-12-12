@@ -1,0 +1,6 @@
+args = ["repo", "add", "web", "https://tok@h\u0001/x"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: remote has credentials in it, and REPOS.json is committed; remove them\n"

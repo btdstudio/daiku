@@ -1,0 +1,8 @@
+{
+  "repos": {
+    "web": {
+      "remote": " https://tok@h b/x",
+      "defaultBranch": "main"
+    }
+  }
+}

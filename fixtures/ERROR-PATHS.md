@@ -409,7 +409,7 @@ The classes:
 | order | `idea-promote-parked` |
 | unsafe | `idea-promote-through-symlink` |
 | corrupt | `idea-promote-corrupt-state`, `idea-promote-corrupt-summary` |
-| other | `idea-promote`, `idea-promote-help-flag`, `idea-promote-non-utf8`, `idea-promote-unknown`, `idea-promote-with-repo` |
+| other | `idea-promote`, `idea-promote-help-flag`, `idea-promote-archived-repo`, `idea-promote-non-utf8`, `idea-promote-unknown`, `idea-promote-with-repo` |
 
 ## daiku references check
 
@@ -431,7 +431,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | `repo-add-through-symlink` |
 | corrupt | `repo-add-corrupt-repos` |
-| other | `repo-add`, `repo-add-control-char`, `repo-add-dash-credentials`, `repo-add-dash-remote`, `repo-add-existing-name`, `repo-add-help-flag`, `repo-add-home-path`, `repo-add-https-token`, `repo-add-invalid-name`, `repo-add-path-branch`, `repo-add-relative-path`, `repo-add-remote-credentials`, `repo-add-remote-helper`, `repo-add-reserved-name`, `repo-add-ssh-password`, `repo-add-trailing-dot` |
+| other | `repo-add`, `repo-add-control-char`, `repo-add-control-char-credentials`, `repo-add-dash-credentials`, `repo-add-dash-remote`, `repo-add-existing-name`, `repo-add-help-flag`, `repo-add-home-path`, `repo-add-https-token`, `repo-add-invalid-name`, `repo-add-leading-space-token`, `repo-add-newline-remote`, `repo-add-path-branch`, `repo-add-query-userinfo`, `repo-add-relative-path`, `repo-add-remote-credentials`, `repo-add-remote-helper`, `repo-add-reserved-name`, `repo-add-ssh-password`, `repo-add-ssh-user-only`, `repo-add-trailing-dot` |
 
 ## daiku repo list
 
@@ -442,7 +442,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `repo-list-corrupt-paths`, `repo-list-corrupt-repos`, `repo-list-invalid-repo-name`, `repo-list-reserved-repo-name` |
-| other | `repo-list`, `repo-list-archived`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-no-path` |
+| other | `repo-list`, `repo-list-archived`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-masks-unparsed-http`, `repo-list-no-path` |
 
 ## daiku repo path
 
@@ -453,7 +453,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | `repo-path-through-symlink` |
 | corrupt | `repo-path-corrupt-paths` |
-| other | `repo-path`, `repo-path-help-flag`, `repo-path-unknown` |
+| other | `repo-archive-keeps-on-path`, `repo-path`, `repo-path-help-flag`, `repo-path-unknown` |
 
 ## daiku repo doctor
 
@@ -464,7 +464,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: --clone's one workspace write is .daiku/paths.json, the writer covered by repo-path-through-symlink |
 | corrupt | `repo-doctor-clone-invalid-repo-name`, `repo-doctor-corrupt-repos` |
-| other | `repo-doctor-clone`, `repo-doctor-clone-no-into`, `repo-doctor-clone-https-token`, `repo-doctor-clone-masked-refusals`, `repo-doctor-clone-nothing-missing`, `repo-doctor-clone-ssh-password`, `repo-doctor-empty`, `repo-doctor-help-flag`, `repo-doctor-mismatch-credentials`, `repo-doctor-no-origin`, `repo-doctor-skips-archived` |
+| other | `repo-doctor-clone`, `repo-doctor-clone-no-into`, `repo-doctor-clone-https-token`, `repo-doctor-clone-masked-refusals`, `repo-doctor-clone-nothing-missing`, `repo-doctor-clone-ssh-password`, `repo-doctor-clone-unparsed-http`, `repo-doctor-empty`, `repo-doctor-help-flag`, `repo-doctor-mismatch-credentials`, `repo-doctor-no-origin`, `repo-doctor-skips-archived` |
 
 ## daiku repo archive
 
@@ -475,7 +475,7 @@ The classes:
 | order | `repo-archive-already` |
 | unsafe | `repo-archive-through-symlink` |
 | corrupt | `repo-archive-corrupt-repos` |
-| other | `repo-archive`, `repo-archive-reason`, `repo-archive-unknown` |
+| other | `repo-archive`, `repo-archive-reason`, `repo-archive-reason-multiline`, `repo-archive-unknown` |
 
 ## daiku repo unarchive
 
