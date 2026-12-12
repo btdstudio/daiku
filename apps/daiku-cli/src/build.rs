@@ -289,7 +289,16 @@ pub fn pr(args: &[String], stdout: &mut impl Write, stderr: &mut impl Write) -> 
         None => None,
         Some(path) => match std::fs::read_to_string(&path) {
             Ok(b) => Some(b),
-            Err(e) => return fail(stderr, &format!("daiku: cannot read {}: {e}", field(&path))),
+            Err(e) => {
+                return fail(
+                    stderr,
+                    &format!(
+                        "daiku: cannot read {}: open {path}: {}",
+                        field(&path),
+                        daiku_core::gofmt::io_error_text(&e)
+                    ),
+                );
+            }
         },
     };
     let outcome = match ws.pr_command(&PrOptions { title, body }) {
