@@ -65,33 +65,44 @@ function Invoke-Installer($base, $extraEnv) {
     return Invoke-InstallerIn $home1 $local $base $extraEnv
 }
 function Invoke-InstallerIn($home1, $local, $base, $extraEnv) {
-    $names = @('USERPROFILE', 'LOCALAPPDATA', 'DAIKU_DOWNLOAD_BASE', 'DAIKU_INSTALL_DIR',
-        'DAIKU_NO_MODIFY_PATH', 'DAIKU_VERSION', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_ARCHITEW6432', 'GITHUB_PATH')
-    $old = @{}
-    foreach ($n in $names) { $old[$n] = [Environment]::GetEnvironmentVariable($n, 'Process') }
-    try {
-        foreach ($n in @('DAIKU_INSTALL_DIR', 'DAIKU_NO_MODIFY_PATH', 'DAIKU_VERSION', 'GITHUB_PATH')) {
-            [Environment]::SetEnvironmentVariable($n, $null, 'Process')
+    # The child gets its own environment block, so this process's environment is
+    # never changed (pwsh lost PROCESSOR_ARCHITECTURE after a set-and-restore).
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Shell
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$installer`""
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $envs = $psi.EnvironmentVariables
+    foreach ($n in @('DAIKU_INSTALL_DIR', 'DAIKU_NO_MODIFY_PATH', 'DAIKU_VERSION', 'GITHUB_PATH')) {
+        if ($envs.ContainsKey($n)) { $envs.Remove($n) }
+    }
+    if ($Shell -eq 'powershell') {
+        # Windows PowerShell rebuilds its default module path when this is unset.
+        if ($envs.ContainsKey('PSModulePath')) { $envs.Remove('PSModulePath') }
+    }
+    $envs['USERPROFILE'] = $home1
+    $envs['LOCALAPPDATA'] = $local
+    $envs['DAIKU_DOWNLOAD_BASE'] = $base
+    if ($extraEnv) {
+        foreach ($k in $extraEnv.Keys) {
+            if ($extraEnv[$k] -eq '') {
+                if ($envs.ContainsKey($k)) { $envs.Remove($k) }
+            } else {
+                $envs[$k] = $extraEnv[$k]
+            }
         }
-        [Environment]::SetEnvironmentVariable('USERPROFILE', $home1, 'Process')
-        [Environment]::SetEnvironmentVariable('LOCALAPPDATA', $local, 'Process')
-        [Environment]::SetEnvironmentVariable('DAIKU_DOWNLOAD_BASE', $base, 'Process')
-        if ($extraEnv) {
-            foreach ($k in $extraEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $extraEnv[$k], 'Process') }
-        }
-        $outFile = Join-Path $root "out$($script:counter).txt"
-        $errFile = Join-Path $root "err$($script:counter).txt"
-        $p = Start-Process -FilePath $Shell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$installer`"") `
-            -Wait -PassThru -NoNewWindow -RedirectStandardOutput $outFile -RedirectStandardError $errFile
-        return [pscustomobject]@{
-            Code = $p.ExitCode
-            Out  = (Get-Content -Raw -LiteralPath $outFile)
-            Err  = (Get-Content -Raw -LiteralPath $errFile)
-            Home = $home1
-            Local = $local
-        }
-    } finally {
-        foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $old[$n], 'Process') }
+    }
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $p.WaitForExit()
+    return [pscustomobject]@{
+        Code  = $p.ExitCode
+        Out   = $outTask.Result
+        Err   = $errTask.Result
+        Home  = $home1
+        Local = $local
     }
 }
 
