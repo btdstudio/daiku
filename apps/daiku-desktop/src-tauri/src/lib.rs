@@ -180,6 +180,9 @@ pub fn run() {
                 if let Some(sessions) = app.try_state::<SessionRegistry>() {
                     sessions.end_all();
                 }
+                if let Some(watchers) = app.try_state::<WatchRegistry>() {
+                    watchers.stop_all();
+                }
             }
             _ => {
                 let _ = app;

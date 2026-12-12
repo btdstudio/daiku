@@ -146,8 +146,9 @@ impl Worker {
     }
 }
 
-impl Drop for Worker {
-    fn drop(&mut self) {
+impl Worker {
+    /// Shuts the gate, closes stdin and returns the child, if one is running.
+    fn shut_down(&mut self) -> Option<Child> {
         self.gate.shut();
         let child = {
             let mut st = self.slot.lock();
@@ -156,7 +157,13 @@ impl Drop for Worker {
             st.child.take()
         };
         self.slot.wake.notify_all();
-        if let Some(child) = child {
+        child
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        if let Some(child) = self.shut_down() {
             thread::spawn(move || reap(child));
         }
     }
@@ -328,6 +335,29 @@ impl WatchRegistry {
             workers.entry(root.clone()).or_insert_with(|| {
                 spawn_worker(root.clone(), self.sink.clone(), self.sidecar.clone())
             });
+        }
+    }
+}
+
+impl WatchRegistry {
+    /// Stops every worker and returns once their children are gone, for the
+    /// exit path, where detached reapers might not get to run. All stdins
+    /// close first, then the children get [`STOP_GRACE`] in total before the
+    /// rest are killed.
+    pub fn stop_all(&self) {
+        let mut workers: Vec<Worker> = self.lock().drain().map(|(_, w)| w).collect();
+        let mut children: Vec<Child> = workers.iter_mut().filter_map(Worker::shut_down).collect();
+        let deadline = Instant::now() + STOP_GRACE;
+        while Instant::now() < deadline {
+            children.retain_mut(|c| matches!(c.try_wait(), Ok(None)));
+            if children.is_empty() {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        for c in &mut children {
+            let _ = c.kill();
+            let _ = c.wait();
         }
     }
 }
@@ -682,6 +712,51 @@ mod tests {
         assert!(gone(pid));
     }
 
+    /// R13: `stop_all` leaves no child behind when it returns, and no events.
+    #[test]
+    fn stop_all_ends_every_child_before_it_returns() {
+        let (a, b) = (Workspace::new(), Workspace::new());
+        let (ra, rb) = (a.root(), b.root());
+        let (registry, rx) = registry(real());
+        open(&registry, &[&ra, &rb]);
+        assert!(all_reload(&rx, &[&ra, &rb]));
+        let pids = [pid_of(&registry, &ra), pid_of(&registry, &rb)];
+
+        registry.stop_all();
+        assert!(registry.lock().is_empty());
+        for pid in pids {
+            assert_eq!(unsafe { libc::kill(pid as i32, 0) }, -1, "{pid} alive");
+        }
+        drain_for(&rx, &ra, QUIET);
+        a.put("STATE.json", b"{\"x\":1}");
+        b.put("STATE.json", b"{\"x\":1}");
+        assert!(drain_for(&rx, &ra, QUIET).is_empty());
+        assert!(drain_for(&rx, &rb, QUIET).is_empty());
+    }
+
+    /// R13: a child that ignores stdin is killed within the one grace.
+    #[cfg(unix)]
+    #[test]
+    fn stop_all_kills_children_that_ignore_stdin_within_one_grace() {
+        let (_d, bin) = stub(&format!("echo '{RELOAD}'\nexec sleep 60"));
+        let (a, b) = (Workspace::new(), Workspace::new());
+        let (ra, rb) = (a.root(), b.root());
+        let (registry, rx) = registry(Sidecar { path: bin });
+        open(&registry, &[&ra, &rb]);
+        assert!(all_reload(&rx, &[&ra, &rb]));
+        let pids = [pid_of(&registry, &ra), pid_of(&registry, &rb)];
+        let at = Instant::now();
+        registry.stop_all();
+        assert!(
+            at.elapsed() < Duration::from_millis(1800),
+            "{:?}",
+            at.elapsed()
+        );
+        for pid in pids {
+            assert_eq!(unsafe { libc::kill(pid as i32, 0) }, -1, "{pid} alive");
+        }
+    }
+
     /// AC14: a child killed from outside is started again with a reload-all.
     #[test]
     fn a_killed_child_is_restarted_with_a_reload_all() {
@@ -715,6 +790,19 @@ mod tests {
         registry.sync(&[], |_| true);
         let starts = std::fs::read_to_string(&count).unwrap().lines().count();
         assert!((2..=3).contains(&starts), "{starts} starts in 3.5 s");
+    }
+
+    /// R14: a relative `DAIKU_BIN` fails to spawn: one reload-all, no child.
+    #[test]
+    fn a_relative_daiku_bin_reloads_all_once() {
+        let ws = Workspace::new();
+        let root = ws.root();
+        let sc = Sidecar::resolve_from(Some("daiku".into()), Path::new("/x"));
+        let (registry, rx) = registry(sc);
+        open(&registry, &[&root]);
+        let got = drain_for(&rx, &root, Duration::from_millis(2500));
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].reload_all);
     }
 
     /// A spawn failure reloads all once, then backs off.
