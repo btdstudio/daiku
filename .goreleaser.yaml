@@ -1,0 +1,71 @@
+# goreleaser config for the Go daiku (S-0043).
+# Not live: release-go.yml only runs by hand until S-0044 switches releases over.
+# Snapshot locally with: goreleaser release --snapshot --clean
+version: 2
+project_name: daiku
+
+builds:
+  - id: daiku
+    main: ./apps/daiku
+    binary: daiku
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+      - -buildvcs=false
+    ldflags:
+      - -s -w -X github.com/btdstudio/daiku/internal/core/version.Version=v{{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    targets:
+      - darwin_arm64
+      - darwin_amd64_v1
+      - linux_amd64_v1
+      - windows_amd64_v1
+  # Plan 6: uncomment to ship the TUI in the same archives. Nothing else changes.
+  # - id: daiku-tui
+  #   main: ./apps/daiku-tui
+  #   binary: daiku-tui
+  #   env:
+  #     - CGO_ENABLED=0
+  #   flags:
+  #     - -trimpath
+  #     - -buildvcs=false
+  #   ldflags:
+  #     - -s -w -X github.com/btdstudio/daiku/internal/core/version.Version=v{{ .Version }}
+  #   mod_timestamp: "{{ .CommitTimestamp }}"
+  #   targets:
+  #     - darwin_arm64
+  #     - darwin_amd64_v1
+  #     - linux_amd64_v1
+  #     - windows_amd64_v1
+
+archives:
+  # No ids: every build goes in. Files sit at the top level.
+  - id: daiku
+    name_template: "daiku-{{ .Os }}-{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    wrap_in_directory: false
+    files:
+      - README.md
+      - LICENSE
+      - CHANGELOG.md
+
+checksum:
+  name_template: sha256.sum
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot.{{ .ShortCommit }}"
+
+# --release-notes replaces the generated changelog on a real release.
+changelog:
+  disable: false
+
+release:
+  prerelease: auto
+  extra_files:
+    - glob: scripts/install.sh
+    - glob: scripts/install.ps1
