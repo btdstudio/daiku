@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/btdstudio/daiku/internal/scaffold"
 )
 
 // chdir moves into dir for the test; Run works on ".". Go 1.22 has no t.Chdir.
@@ -57,11 +55,8 @@ func helpCases() map[string]string {
 		}
 		cases[strings.Join(c.path, " ")] = helpText(c.path)
 	}
-	for _, g := range []string{"source", "adr", "tickets", "change", "references", "idea"} {
+	for _, g := range []string{"source", "adr", "tickets", "change", "references", "idea", "repo"} {
 		cases[g] = helpText([]string{g})
-	}
-	for _, verb := range []string{"add", "list", "path", "doctor"} {
-		cases["repo "+verb] = helpText([]string{"repo"})
 	}
 	return cases
 }
@@ -161,7 +156,7 @@ func TestHelpMatchesListing(t *testing.T) {
 	}
 	// Each command's own --help shows the synopsis the listing shows.
 	for _, c := range commands {
-		if c.raw != "" || c.path[0] == "help" {
+		if c.path[0] == "help" {
 			continue
 		}
 		var help bytes.Buffer
@@ -232,53 +227,17 @@ func TestUsageErrorsGoToStderr(t *testing.T) {
 	}
 }
 
-// commandRows is the backticked first column of each `daiku` row in a
-// Markdown command table, with `\|` unescaped.
-func commandRows(t *testing.T, name string, data []byte) []string {
-	t.Helper()
-	var rows []string
-	for _, line := range strings.Split(string(data), "\n") {
-		if !strings.HasPrefix(line, "| `daiku ") {
-			continue
-		}
-		cell := strings.TrimPrefix(line, "| `")
-		end := strings.Index(cell, "` |")
-		if end < 0 {
-			t.Fatalf("%s: malformed command row: %q", name, line)
-		}
-		rows = append(rows, strings.ReplaceAll(cell[:end], `\|`, "|"))
+// TestPrintUsageMatchesUsageTxt pins `daiku help` to fixtures/usage.txt, the
+// text the fixtures and Rust's listing test also use.
+func TestPrintUsageMatchesUsageTxt(t *testing.T) {
+	want, err := os.ReadFile(filepath.Join("..", "..", "fixtures", "usage.txt"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return rows
-}
-
-// TestCommandTablesMatchUsage pins the AGENTS.md fragments' command tables to
-// the usage table, so they can't drift: the root and room fragments together
-// list every synopsis, each exactly once. (The repo README's table is checked
-// with the README.)
-func TestCommandTablesMatchUsage(t *testing.T) {
-	t.Skip("S-0045: command tables moved into daiku help")
-	seen := map[string]string{}
-	for _, name := range []string{"root.md", "plan.md", "build.md"} {
-		data, err := fs.ReadFile(scaffold.AgentsFS, name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, row := range commandRows(t, name, data) {
-			if prev, dup := seen[row]; dup {
-				t.Errorf("%q is in both %s and %s", row, prev, name)
-			}
-			seen[row] = name
-		}
-	}
-	want := Synopses()
-	for _, w := range want {
-		if _, ok := seen[w]; !ok {
-			t.Errorf("no fragment lists %q", w)
-		}
-		delete(seen, w)
-	}
-	for row, name := range seen {
-		t.Errorf("%s lists %q, which isn't a command", name, row)
+	var got bytes.Buffer
+	PrintUsage(&got)
+	if got.String() != string(want) {
+		t.Errorf("PrintUsage differs from fixtures/usage.txt:\n%s\nwant:\n%s", got.String(), want)
 	}
 }
 
@@ -291,7 +250,7 @@ func TestGroupHelpListsEveryVerb(t *testing.T) {
 		"build":      {"new"},
 		"change":     {"new", "close"},
 		"tickets":    {"new", "check", "status", "order", "ready", "mark-published", "unfreeze", "pull"},
-		"repo":       {"add", "list", "path", "doctor"},
+		"repo":       {"add", "list", "path", "doctor", "archive", "unarchive"},
 		"references": {"check"},
 		"idea":       {"new", "list", "show", "park", "drop", "reopen", "promote"},
 	} {
