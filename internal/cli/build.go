@@ -142,6 +142,9 @@ func checkBuildable(root string, t *ticket.Ticket) error {
 	if _, ok := reg.Repos[t.Repo]; !ok {
 		return fmt.Errorf("daiku: %s's repo %q isn't registered; run `daiku repo add %s <remote>`", t.ID, t.Repo, t.Repo)
 	}
+	if reg.IsArchived(t.Repo) {
+		return archivedRepoError(t.Repo)
+	}
 	return nil
 }
 

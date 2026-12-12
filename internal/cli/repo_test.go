@@ -263,3 +263,61 @@ func TestRepoDoctorCloneSkipsArchived(t *testing.T) {
 		t.Fatalf("ran %+v", proc.Calls)
 	}
 }
+
+const archivedApi = "daiku: repo \"api\" is archived; run `daiku repo unarchive api` to work on it\n"
+
+// build new refuses an archived repo before it creates anything.
+func TestBuildNewRefusesAnArchivedRepo(t *testing.T) {
+	root := inboxRoot(t)
+	if code, _, _ := run(t, root, "archive", "api"); code != 0 {
+		t.Fatal("archive")
+	}
+	code, stderr := captureStderr(t, func() int { return runBuild(root, []string{"new", "1"}) })
+	if code != 1 || stderr != archivedApi {
+		t.Fatalf("build new = %d %q", code, stderr)
+	}
+	if isDir(filepath.Join(root, "build", "api")) || isDir(filepath.Join(root, "build", "01_design")) {
+		t.Error("build new created the room or change")
+	}
+}
+
+// change new --repo and idea promote --repo (shared newChange) refuse it too.
+func TestChangeNewRefusesAnArchivedRepo(t *testing.T) {
+	root := buildRoot(t)
+	run(t, root, "archive", "api")
+	for _, args := range [][]string{{"api"}, {"web", "api"}} {
+		var flags []string
+		for _, a := range args {
+			flags = append(flags, "--repo", a)
+		}
+		code, stderr := captureStderr(t, func() int { return runChange(root, append([]string{"new", "Work"}, flags...)) })
+		if code != 1 || stderr != archivedApi {
+			t.Errorf("change new %v = %d %q", args, code, stderr)
+		}
+	}
+	if isDir(filepath.Join(root, "plan")) {
+		t.Error("change new created plan/")
+	}
+	if code, _ := captureStderr(t, func() int { return runChange(root, []string{"new", "Work", "--repo", "web"}) }); code != 0 {
+		t.Fatalf("live repo refused: %d", code)
+	}
+}
+
+// Status, switch and change close keep working on a build whose repo was archived.
+func TestExistingBuildSurvivesArchivingItsRepo(t *testing.T) {
+	root := buildRoot(t)
+	seedBuild(t, root, "N-0001", "api")
+	run(t, root, "archive", "api", "--reason", "retired")
+	if code, _ := captureStdout(t, func() int { return runStatus(root, nil) }); code != 0 {
+		t.Fatalf("status = %d", code)
+	}
+	if code, _ := captureStdout(t, func() int { return runSwitch(root, []string{"N-0001"}) }); code != 0 {
+		t.Fatalf("switch = %d", code)
+	}
+	if code, stderr := captureStderr(t, func() int {
+		c, _ := captureStdout(t, func() int { return runChangeClose(root, []string{"N-0001", "--reason", "done"}) })
+		return c
+	}); code != 0 {
+		t.Fatalf("change close = %d: %s", code, stderr)
+	}
+}
