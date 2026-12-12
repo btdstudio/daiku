@@ -24,6 +24,8 @@ var commands = []command{
 	{path: []string{"update"}, synopsis: "daiku update", summary: "refresh managed files"},
 	{path: []string{"status"}, synopsis: "daiku status [<plan-change>]", summary: "show the active change and the board, or a plan's tickets"},
 	{path: []string{"artifacts"}, synopsis: "daiku artifacts <change>", summary: "list a change's files by phase, then its other files"},
+	{path: []string{"read"}, synopsis: "daiku read [--change <change> | --ticket] <path>", summary: "print a workspace file, a change's file or a ticket, capped at 1 MiB",
+		notes: "\n  --change   read a file of <change>; <path> is the path `daiku artifacts` shows\n  --ticket   read a ticket; <path> is the path `daiku tickets list` shows\n"},
 	{path: []string{"next"}, synopsis: "daiku next", summary: "list what is waiting on you: gates to approve, phases to start, tickets ready to build"},
 	{path: []string{"settings"}, synopsis: "daiku settings", summary: "show effective settings"},
 	{path: []string{"switch"}, synopsis: "daiku switch [--all] [<change>]", summary: "list changes, or switch the active one",

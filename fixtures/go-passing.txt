@@ -176,6 +176,7 @@ help-idea-park
 help-idea-reopen
 help-idea-show
 help-pr
+help-read
 help-references
 help-repo
 help-repo-archive

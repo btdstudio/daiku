@@ -1,0 +1,12 @@
+args = ["help", "read"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku read [--change <change> | --ticket] <path>
+
+print a workspace file, a change's file or a ticket, capped at 1 MiB
+
+  --change   read a file of <change>; <path> is the path `daiku artifacts` shows
+  --ticket   read a ticket; <path> is the path `daiku tickets list` shows
+'''

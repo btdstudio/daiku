@@ -72,7 +72,7 @@ jobs:
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases --cases fixtures/go-cases
 
   # The Go port (plan 7): lints and tests the Go packages, then checks the Go daiku
   # against only the cases in fixtures/go-passing.txt and fixtures/go-json-passing.txt
