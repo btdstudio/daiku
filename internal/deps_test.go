@@ -20,6 +20,8 @@ const (
 	jsonschema = "github.com/santhosh-tekuri/jsonschema/v6"
 	// xtext is jsonschema's own dependency, so it follows it into CLI tests.
 	xtext = "golang.org/x/text"
+	// xsys is fsnotify's own dependency, so it follows it wherever fsnotify goes.
+	xsys = "golang.org/x/sys"
 )
 
 // kind is a package's role: core (the library), cli (the CLI and its main) or
@@ -51,9 +53,9 @@ func allowed(pkgKind, dep string, standard, test bool) bool {
 	}
 	switch pkgKind {
 	case "cli":
-		return isPkg(dep, fsnotify) || (test && (isPkg(dep, jsonschema) || isPkg(dep, xtext)))
+		return isPkg(dep, fsnotify) || isPkg(dep, xsys) || (test && (isPkg(dep, jsonschema) || isPkg(dep, xtext)))
 	case "watch":
-		return isPkg(dep, fsnotify)
+		return isPkg(dep, fsnotify) || isPkg(dep, xsys)
 	}
 	return false
 }
@@ -77,7 +79,8 @@ func TestAllowedClassifier(t *testing.T) {
 		{"cli", xtext + "/language", false, false, false},
 		{"core", xtext + "/language", false, true, false},
 		{"cli", module + "/internal/watch", false, false, true},
-		{"cli", "golang.org/x/sys/unix", false, true, false},
+		{"cli", xsys + "/unix", false, false, true},
+		{"watch", xsys + "/unix", false, false, true},
 		{"watch", fsnotify, false, false, true},
 		{"watch", jsonschema, false, true, false},
 		{"watch", module + "/internal/cli", false, false, true},
