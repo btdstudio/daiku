@@ -57,7 +57,7 @@ var handlers = map[string]func(root string, args []string) int{
 	"idea":       runIdea,
 	"references": runReferences,
 	"repo": func(root string, args []string) int {
-		return repos.Run(root, "daiku", args, Stdout, Stderr)
+		return repos.Run(root, "daiku", args, Stdout, Stderr, Env)
 	},
 	"env":    func(root string, _ []string) int { return runEnv(root) },
 	"commit": runCommit,
@@ -346,7 +346,7 @@ func runEnv(root string) int {
 		return 1
 	}
 	// A plan change's repos, or a build's one repo (spec R21).
-	return repos.RunEnv(root, "daiku", st.Repos, Stdout, Stderr)
+	return repos.RunEnv(root, "daiku", st.Repos, Stdout, Stderr, Env)
 }
 
 func runChangeClose(root string, args []string) int {

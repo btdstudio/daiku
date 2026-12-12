@@ -4,10 +4,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/btdstudio/daiku/internal/build/ship"
+	"github.com/btdstudio/daiku/internal/core/env"
+	"github.com/btdstudio/daiku/internal/core/env/envtest"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 	"github.com/btdstudio/daiku/internal/state"
 )
@@ -88,23 +90,51 @@ type call struct {
 	args      []string
 }
 
-// record swaps ship.Runner for a recorder for the test, and answers the probes
-// RepoDir and PRArgs make (rev-parse, the current branch) with branch.
+// recorder is an env.Process that answers the probes RepoDir and PRArgs make
+// (rev-parse, the current branch) with branch, and records attached runs.
+type recorder struct {
+	branch string
+	calls  *[]call
+}
+
+func (r recorder) Output(c env.Cmd) (env.Output, error) {
+	if len(c.Args) > 0 && c.Args[0] == "rev-parse" {
+		return env.Output{Stdout: []byte("true\n")}, nil
+	}
+	return env.Output{Stdout: []byte(r.branch + "\n")}, nil
+}
+
+func (r recorder) RunAttached(c env.Cmd) (int, error) {
+	*r.calls = append(*r.calls, call{c.Dir, c.Program, c.Args})
+	return 0, nil
+}
+
+// attachedRecorder keeps the real probes and records attached runs.
+type attachedRecorder struct {
+	env.Process
+	calls *[]call
+}
+
+func (r attachedRecorder) RunAttached(c env.Cmd) (int, error) {
+	*r.calls = append(*r.calls, call{c.Dir, c.Program, c.Args})
+	return 0, nil
+}
+
+// swapEnv puts e in cli.Env for the test.
+func swapEnv(t *testing.T, e env.Env) {
+	t.Helper()
+	old := Env
+	Env = e
+	t.Cleanup(func() { Env = old })
+}
+
+// record swaps in a recorder for the test and returns what it ran attached.
 func record(t *testing.T, branch string) *[]call {
 	t.Helper()
-	runner, output := ship.Runner, ship.Output
-	t.Cleanup(func() { ship.Runner, ship.Output = runner, output })
+	e := Env
 	var calls []call
-	ship.Runner = func(dir, name string, args ...string) error {
-		calls = append(calls, call{dir, name, args})
-		return nil
-	}
-	ship.Output = func(dir, name string, args ...string) (string, error) {
-		if len(args) > 0 && args[0] == "rev-parse" {
-			return "true", nil
-		}
-		return branch, nil
-	}
+	e.Process = recorder{branch, &calls}
+	swapEnv(t, e)
 	return &calls
 }
 
@@ -179,14 +209,46 @@ func TestPRRefusesARepoPathThatIsNotACheckout(t *testing.T) {
 		t.Fatal("repo add")
 	}
 	seedBuild(t, root, "N-0001", "api")
-	runner := ship.Runner
-	t.Cleanup(func() { ship.Runner = runner })
-	ran := false
-	ship.Runner = func(string, string, ...string) error { ran = true; return nil }
+	var calls []call
+	e := Env
+	e.Process = attachedRecorder{e.Process, &calls}
+	swapEnv(t, e)
 	if code, stderr := captureStderr(t, func() int { return runPR(root, nil) }); code != 1 || !strings.Contains(stderr, "isn't a git checkout") {
 		t.Fatalf("pr = %d: %s", code, stderr)
 	}
-	if ran {
+	if len(calls) != 0 {
 		t.Fatal("gh ran outside a checkout")
+	}
+}
+
+// repo doctor and doctor --clone run git through Env.Process.
+func TestRepoDoctorRunsGitThroughTheEnv(t *testing.T) {
+	root := rootOnly(t)
+	checkout := t.TempDir()
+	if code := repoCmd(root, "add", "api", "https://github.com/org/api", "--path", checkout); code != 0 {
+		t.Fatal("repo add")
+	}
+	e, proc := envtest.New(t)
+	swapEnv(t, e)
+	proc.Reply(env.Output{Stdout: []byte("https://github.com/org/api.git\n")})
+	if code := repoCmd(root, "doctor"); code != 0 {
+		t.Fatalf("doctor = %d", code)
+	}
+	want := env.Cmd{Program: "git", Args: []string{"remote", "get-url", "origin"}, Dir: checkout}
+	if len(proc.Calls) != 1 || !reflect.DeepEqual(proc.Calls[0], want) {
+		t.Fatalf("calls = %+v", proc.Calls)
+	}
+
+	dest := filepath.Join(t.TempDir(), "web")
+	if code := repoCmd(root, "add", "web", "https://github.com/org/web", "--path", dest); code != 0 {
+		t.Fatal("repo add web")
+	}
+	proc.Reply(env.Output{})                                                   // git clone
+	proc.Reply(env.Output{Stdout: []byte("https://github.com/org/api.git\n")}) // doctor, api
+	proc.Reply(env.Output{Stdout: []byte("https://github.com/org/web.git\n")}) // doctor, web
+	repoCmd(root, "doctor", "--clone")
+	clone := env.Cmd{Program: "git", Args: []string{"clone", "--quiet", "--", "https://github.com/org/web", dest}}
+	if len(proc.Calls) < 2 || !reflect.DeepEqual(proc.Calls[1], clone) {
+		t.Fatalf("calls = %+v", proc.Calls)
 	}
 }

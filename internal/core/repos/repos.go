@@ -10,12 +10,12 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/workspace"
 )
 
@@ -205,20 +205,19 @@ func (r Registry) unknown(name string) error {
 	return fmt.Errorf("%s: unknown repo %q — run `%s repo add`", r.tool, name, r.tool)
 }
 
-func expand(path string) (string, error) {
+func expand(path string, dirs env.Dirs) (string, error) {
 	if path == "~" || strings.HasPrefix(path, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
+		if dirs.Home == "" {
+			return "", errors.New("home folder unknown")
 		}
-		return filepath.Join(home, strings.TrimPrefix(path, "~")), nil
+		return filepath.Join(dirs.Home, strings.TrimPrefix(path, "~")), nil
 	}
 	return path, nil
 }
 
 // Resolve returns a repo's path on this machine. It doesn't check the path exists;
 // Doctor and EnvFlags do.
-func (r Registry) Resolve(name string) (string, error) {
+func (r Registry) Resolve(name string, dirs env.Dirs) (string, error) {
 	if _, ok := r.Repos[name]; !ok {
 		return "", r.unknown(name)
 	}
@@ -226,7 +225,7 @@ func (r Registry) Resolve(name string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("%s: repo %q has no local path — run `%s repo path %s <path>`", r.tool, name, r.tool, name)
 	}
-	return expand(p)
+	return expand(p, dirs)
 }
 
 func isDir(path string) bool {
@@ -236,10 +235,10 @@ func isDir(path string) bool {
 
 // Doctor reports repos with no local path, a path missing on disk, or a checkout
 // whose origin doesn't match the registered remote.
-func (r Registry) Doctor() []Problem {
+func (r Registry) Doctor(dirs env.Dirs, p env.Process) []Problem {
 	var problems []Problem
 	for _, name := range r.Names() {
-		path, err := r.Resolve(name)
+		path, err := r.Resolve(name, dirs)
 		if err != nil {
 			problems = append(problems, Problem{name, "no local path"})
 			continue
@@ -248,14 +247,12 @@ func (r Registry) Doctor() []Problem {
 			problems = append(problems, Problem{name, "missing on disk: " + path})
 			continue
 		}
-		cmd := exec.Command("git", "remote", "get-url", "origin")
-		cmd.Dir = path
-		out, err := cmd.Output()
-		if err != nil {
+		out, err := p.Output(env.Cmd{Program: "git", Args: []string{"remote", "get-url", "origin"}, Dir: path})
+		if err != nil || out.Code != 0 {
 			problems = append(problems, Problem{name, "not a git checkout with an origin: " + path})
 			continue
 		}
-		origin := strings.TrimSpace(string(out))
+		origin := strings.TrimSpace(string(out.Stdout))
 		if normalizeRemote(origin) != normalizeRemote(r.Repos[name].Remote) {
 			problems = append(problems, Problem{name, fmt.Sprintf("remote mismatch: %s has origin %s, registered as %s", path, origin, r.Repos[name].Remote)})
 		}
@@ -279,7 +276,7 @@ func normalizeRemote(remote string) string {
 
 // Clone clones a repo from its registered remote and, once that succeeds, records
 // its path. It refuses an existing destination.
-func (r *Registry) Clone(name, dest string) error {
+func (r *Registry) Clone(name, dest string, dirs env.Dirs, p env.Process) error {
 	repo, ok := r.Repos[name]
 	if !ok {
 		return r.unknown(name)
@@ -291,7 +288,7 @@ func (r *Registry) Clone(name, dest string) error {
 	if err != nil {
 		return err
 	}
-	path, err := expand(stored)
+	path, err := expand(stored, dirs)
 	if err != nil {
 		return err
 	}
@@ -301,9 +298,13 @@ func (r *Registry) Clone(name, dest string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	out, err := exec.Command("git", "clone", "--quiet", "--", repo.Remote, path).CombinedOutput()
+	out, err := p.Output(env.Cmd{Program: "git", Args: []string{"clone", "--quiet", "--", repo.Remote, path}})
 	if err != nil {
-		return fmt.Errorf("%s: cloning %s: %v: %s", r.tool, name, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("%s: cloning %s: %v", r.tool, name, err)
+	}
+	if out.Code != 0 {
+		msg := strings.TrimSpace(string(out.Stdout) + string(out.Stderr))
+		return fmt.Errorf("%s: cloning %s: exit status %d: %s", r.tool, name, out.Code, msg)
 	}
 	r.Paths[name] = stored
 	return nil
@@ -312,10 +313,10 @@ func (r *Registry) Clone(name, dest string) error {
 // EnvFlags returns harness flags that give an agent access to the named repos, one
 // `--add-dir <path>` per repo, shell-quoted. Every repo must exist on this machine:
 // quietly leaving one out would leave an agent working without it.
-func (r Registry) EnvFlags(names []string) (string, error) {
+func (r Registry) EnvFlags(names []string, dirs env.Dirs) (string, error) {
 	var flags []string
 	for _, name := range names {
-		path, err := r.Resolve(name)
+		path, err := r.Resolve(name, dirs)
 		if err != nil {
 			return "", err
 		}

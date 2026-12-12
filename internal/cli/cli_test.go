@@ -689,7 +689,7 @@ func TestEnvNeedsAnActiveChange(t *testing.T) {
 }
 
 func repoCmd(root string, args ...string) int {
-	return repos.Run(root, "daiku", args, os.Stdout, os.Stderr)
+	return repos.Run(root, "daiku", args, os.Stdout, os.Stderr, Env)
 }
 
 func ticketRepo(t *testing.T, root string) {

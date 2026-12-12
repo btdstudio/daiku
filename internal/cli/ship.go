@@ -21,7 +21,7 @@ func activeBuild(root string) (state.State, string, error) {
 	if st.Name == "" || st.Loop != state.BuildLoop || len(st.Repos) == 0 {
 		return state.State{}, "", errors.New("daiku: commit and pr need an active build — run `daiku build new <ticket-id>`")
 	}
-	dir, err := ship.RepoDir(root, st.Repos[0])
+	dir, err := ship.RepoDir(root, st.Repos[0], Env)
 	if err != nil {
 		return state.State{}, "", err
 	}
@@ -37,11 +37,11 @@ func runCommit(root string, args []string) int {
 		return 1
 	}
 	// `git diff --cached --quiet` exits 0 when nothing is staged.
-	if _, err := ship.Output(dir, "git", "diff", "--cached", "--quiet"); err == nil {
+	if !ship.Staged(Env.Process, dir) {
 		fmt.Fprintln(Stderr, "daiku commit: nothing staged — stage one logical change with `git add`, then commit it")
 		return 1
 	}
-	if err := ship.Runner(dir, "git", append([]string{"commit"}, args...)...); err != nil {
+	if err := ship.Run(Env.Process, dir, "git", append([]string{"commit"}, args...)...); err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
@@ -56,7 +56,7 @@ func runPR(root string, args []string) int {
 		return 1
 	}
 	t := changeTicket(root, st)
-	if err := ship.Runner(dir, "gh", ship.PRArgs(dir, t, planFolder(st), args)...); err != nil {
+	if err := ship.Run(Env.Process, dir, "gh", ship.PRArgs(Env.Process, dir, t, planFolder(st), args)...); err != nil {
 		fmt.Fprintln(Stderr, err)
 		return 1
 	}
