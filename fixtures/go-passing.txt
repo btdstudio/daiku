@@ -165,7 +165,13 @@ idea-drop-extra-argument
 idea-drop-help-flag
 idea-drop-outside-workspace
 idea-drop-through-symlink
+idea-list
+idea-list-control-chars
+idea-list-corrupt-summary
 idea-list-empty
+idea-list-extra-argument
+idea-list-non-ascii-digit-folder
+idea-list-non-utf8
 idea-list-outside-workspace
 idea-new
 idea-new-corrupt-summary
@@ -233,6 +239,7 @@ overview-named-change
 overview-stdout
 overview-stdout-non-utf8
 overview-through-symlink
+overview-ticket-non-utf8
 overview-two-changes
 overview-unknown-change
 overview-unknown-flag
