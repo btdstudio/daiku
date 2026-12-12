@@ -1,6 +1,4 @@
 mod commands;
-#[allow(dead_code)] // Nothing calls it now; T7 deletes it.
-mod env;
 mod envelope;
 mod fonts;
 mod nav_guard;

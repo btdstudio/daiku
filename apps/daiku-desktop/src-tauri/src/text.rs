@@ -53,25 +53,6 @@ pub fn shown(s: &str) -> Cow<'_, str> {
 mod tests {
     use super::*;
 
-    const CASES: &[&str] = &[
-        "Fix \u{1b}[2J login",
-        "\u{7}\u{8}\u{c}\u{b}\u{0}\u{1f}\u{7f}",
-        "a\tb",
-        "a\nb",
-        "a\r\nb",
-        "a\rb",
-        "a\r",
-        "\r\r\n",
-        "x\u{85}y\u{9b}z",
-        "\u{2028}\u{2029}",
-        "ab\u{202e}cd\u{2066}\u{200f}\u{61c}",
-        "a\u{200b}b\u{feff}",
-        "x\u{e0041}\u{e007f}",
-        "C:\\x \"q\"",
-        "\u{1f468}\u{200d}\u{1f469} caf\u{e9} \u{6f22}\u{a0}",
-        "",
-    ];
-
     /// ADR-0008: what the Document mode escapes and keeps.
     #[test]
     fn escapes_what_a_terminal_acts_on() {
@@ -109,27 +90,5 @@ mod tests {
     fn borrows_clean_text() {
         assert!(matches!(shown("plain\ttext\n"), Cow::Borrowed(_)));
         assert!(matches!(shown("a\u{1b}"), Cow::Owned(_)));
-    }
-
-    /// Agrees with core's `display`. Delete with the core dependency (T7).
-    #[test]
-    fn matches_core_display() {
-        use daiku_core::text::{Display, display};
-        for input in CASES {
-            let core = String::from_utf8(display(input.as_bytes(), Display::Document).into_owned())
-                .unwrap();
-            assert_eq!(shown(input), core, "{input:?}");
-        }
-        // Every char, alone and before a newline.
-        for cp in 0..=0x10FFFFu32 {
-            let Some(c) = char::from_u32(cp) else {
-                continue;
-            };
-            for s in [format!("a{c}b"), format!("{c}\nz")] {
-                let core = String::from_utf8(display(s.as_bytes(), Display::Document).into_owned())
-                    .unwrap();
-                assert_eq!(shown(&s), core, "{s:?}");
-            }
-        }
     }
 }
