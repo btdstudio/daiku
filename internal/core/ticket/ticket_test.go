@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // The example from the design doc, comments included.
@@ -1184,6 +1185,131 @@ func TestMissingReferencesCarryRef(t *testing.T) {
 	for msg, ref := range want {
 		if refs[msg] != ref {
 			t.Errorf("%q: Ref = %q, want %q", msg, refs[msg], ref)
+		}
+	}
+}
+
+// nonUTF8 returns a ready ticket's bytes with the given title.
+func nonUTF8(t *testing.T, title string) []byte {
+	t.Helper()
+	tk := mk(t, Ticket{ID: "S-0002", Title: "TITLE", Status: StatusReady, Body: readyBody})
+	return []byte(strings.Replace(string(tk.Bytes()), "TITLE", title, 1))
+}
+
+func TestParseDecodesNonUTF8Fields(t *testing.T) {
+	tk, err := Parse(nonUTF8(t, "Sign\xe9 in"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.Title != "Sign\uFFFD in" {
+		t.Errorf("Title = %q", tk.Title)
+	}
+	if !tk.lossyFrontmatter {
+		t.Error("lossyFrontmatter not set")
+	}
+	var found bool
+	for _, p := range ValidateFile(tk) {
+		if strings.Contains(p.Message, "title isn't valid UTF-8") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("ValidateFile = %v", ValidateFile(tk))
+	}
+}
+
+func TestParseLossyFrontmatterFromComment(t *testing.T) {
+	data := nonUTF8(t, "Fine")
+	data = []byte(strings.Replace(string(data), "\nid: S-0002", "\n# note \xe9\nid: S-0002", 1))
+	tk, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tk.lossyFrontmatter {
+		t.Error("a bad byte in a comment should set lossyFrontmatter")
+	}
+	if tk.Title != "Fine" {
+		t.Errorf("Title = %q", tk.Title)
+	}
+}
+
+func TestParseKeepsBodyBytesAndValidRoundTrip(t *testing.T) {
+	valid := mk(t, Ticket{ID: "S-0002", Status: StatusReady, Body: readyBody}).Bytes()
+	tk, err := Parse(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.lossyFrontmatter || string(tk.Bytes()) != string(valid) {
+		t.Error("a valid ticket changed")
+	}
+	if err := tk.CheckWritable(); err != nil {
+		t.Error(err)
+	}
+	// A body byte alone doesn't make the frontmatter lossy and is kept.
+	withBody := append(append([]byte{}, valid...), 0xe9, '\n')
+	tk, err = Parse(withBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.lossyFrontmatter || utf8.Valid(tk.Bytes()) || string(tk.Bytes()) != string(withBody) {
+		t.Error("body bytes were not kept as read")
+	}
+}
+
+// The hash reads the raw document, not the decoded fields, so decoding a bad
+// byte doesn't change it. (Go's JSON writes a bad byte as the text \ufffd, so it
+// differs from a ticket holding a real U+FFFD; validation refuses such a ticket.)
+func TestContentHashIgnoresDecodedFields(t *testing.T) {
+	tk, err := Parse(nonUTF8(t, "Sign\xe9 in"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := ContentHash(tk)
+	tk.Title = "changed"
+	if ContentHash(tk) != before {
+		t.Error("the hash follows the decoded field")
+	}
+}
+
+func TestUnfreezeRefusesNonUTF8Frontmatter(t *testing.T) {
+	tk := mk(t, Ticket{ID: "S-0002", Title: "TITLE", Status: StatusReady, Body: readyBody})
+	if err := tk.MarkPublished("ado", "1"); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte(strings.Replace(string(tk.Bytes()), "TITLE", "Sign\xe9 in", 1))
+	bad, err := Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = bad.Unfreeze()
+	want := "ticket S-0002: its frontmatter isn't valid UTF-8; fix the file first"
+	if err == nil || err.Error() != want {
+		t.Fatalf("Unfreeze = %v, want %q", err, want)
+	}
+	if string(bad.Bytes()) != string(data) {
+		t.Error("the refused ticket changed")
+	}
+}
+
+func TestLoadDirPathsUseSlashes(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "plan", "tickets")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tk := mk(t, Ticket{ID: "S-0001", Body: readyBody})
+	if err := os.WriteFile(filepath.Join(dir, "S-0001.md"), tk.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bad.md"), []byte("no frontmatter"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	all, problems, err := LoadDir(dir)
+	if err != nil || len(all) != 1 || len(problems) != 1 {
+		t.Fatalf("LoadDir = %v, %v, %v", all, problems, err)
+	}
+	for _, p := range []string{all[0].Path, problems[0].ID} {
+		if strings.Contains(p, `\`) || !strings.HasSuffix(p, "/tickets/"+filepath.Base(p)) {
+			t.Errorf("path %q isn't in slash form", p)
 		}
 	}
 }

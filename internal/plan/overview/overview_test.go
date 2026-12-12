@@ -341,7 +341,8 @@ func TestCellEscapes(t *testing.T) {
 }
 
 // A ticket title that is not UTF-8 shows U+FFFD in the work map and the Mermaid
-// label, and the model keeps its bytes. An ADR title already did.
+// label. Parse decodes it (S-0038), so the model holds U+FFFD too. An ADR title
+// already did.
 func TestRenderNonUTF8TicketTitle(t *testing.T) {
 	// tk quotes the title with %q, which would escape the byte, so patch it in after.
 	bad := strings.Replace(tk("S-0001", "story", "cafX", "1-auth", "draft", ""), "cafX", "caf\xe9", 1)
@@ -358,8 +359,8 @@ func TestRenderNonUTF8TicketTitle(t *testing.T) {
 		t.Errorf("caf\\uFFFD appears %d times, want the work map line, the Mermaid label and the ADR row", n)
 	}
 	for _, tk := range m.Tickets {
-		if tk.ID == "S-0001" && tk.Title != "caf\xe9" {
-			t.Errorf("the model's title = %q, want the raw bytes", tk.Title)
+		if tk.ID == "S-0001" && tk.Title != "caf\uFFFD" {
+			t.Errorf("the model's title = %q, want U+FFFD", tk.Title)
 		}
 	}
 	if out2 := render(load(t, map[string]string{"plan/specs/1-auth/tickets/S-0001.md": tk("S-0001", "story", "Cafe", "1-auth", "draft", "")}), nil, false); !strings.Contains(out2, "Cafe") {

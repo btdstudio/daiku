@@ -3,7 +3,9 @@
 package text
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -35,6 +37,28 @@ func Lossy(s string) string {
 		return s
 	}
 	return string([]rune(s))
+}
+
+// PathErrorText is err's text with Unix wording for the common kinds, so a
+// missing file reads the same on every OS, as Rust's does. The path stays as
+// given. Any other error keeps its own text.
+func PathErrorText(err error) string {
+	var pe *fs.PathError
+	if !errors.As(err, &pe) {
+		return err.Error()
+	}
+	var kind string
+	switch {
+	case errors.Is(pe.Err, fs.ErrNotExist):
+		kind = "no such file or directory"
+	case errors.Is(pe.Err, fs.ErrPermission):
+		kind = "permission denied"
+	case errors.Is(pe.Err, fs.ErrExist):
+		kind = "file exists"
+	default:
+		return pe.Error()
+	}
+	return pe.Op + " " + pe.Path + ": " + kind
 }
 
 // FoldReason returns reason unchanged when it has no line break, else OneLine of it.

@@ -204,3 +204,18 @@ func TestInboxRefusesSymlinks(t *testing.T) {
 		t.Fatalf("wrote %d entries outside the workspace", len(entries))
 	}
 }
+
+// A bad byte outside any field passes validation, so only the write check
+// refuses it, before any file is written.
+func TestPullRefusesNonUTF8Frontmatter(t *testing.T) {
+	root := t.TempDir()
+	data := []byte(strings.Replace(string(draft("external:\n  github: \"#1\"\n", "x")), "---\n", "---\n# \xe9\n", 1))
+	_, err := Pull(root, data)
+	want := "daiku: ticket X-1: its frontmatter isn't valid UTF-8; fix the file first"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	if entries, _ := os.ReadDir(Dir(root)); len(entries) != 0 {
+		t.Fatalf("a refused pull wrote %d files", len(entries))
+	}
+}

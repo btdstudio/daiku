@@ -18,6 +18,7 @@ import (
 	"github.com/btdstudio/daiku/internal/plan/layout"
 	"github.com/btdstudio/daiku/internal/scaffold"
 	"github.com/btdstudio/daiku/internal/state"
+	"github.com/btdstudio/daiku/internal/text"
 
 	coreworkspace "github.com/btdstudio/daiku/internal/core/workspace"
 )
@@ -38,6 +39,8 @@ func runTickets(root string, args []string) int {
 		code, err = ticketsStatus(root)
 	case "order":
 		code, err = ticketsOrder(root)
+	case "list":
+		code, err = ticketsList(root, args[1:])
 	case "ready":
 		code, err = ticketsReady(root, args[1:])
 	case "mark-published":
@@ -78,6 +81,52 @@ func loadTickets(root string) ([]*ticket.Ticket, []ticket.Problem, error) {
 		problems = append(problems, bad...)
 	}
 	return all, problems, nil
+}
+
+// gatherTickets reads every ticket of every plan change and the inbox, with the
+// files that couldn't be parsed. A planned ticket in the inbox is listed and
+// also reported.
+func gatherTickets(root string) ([]*ticket.Ticket, []ticket.Problem, error) {
+	all, problems, err := loadTickets(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	inboxed, bad, err := inbox.List(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(all, inboxed...), append(problems, bad...), nil
+}
+
+// ticketsList prints one id, status, repo and title line per ticket, sorted by id
+// then path. Unreadable files go to stderr; they don't change the exit code.
+func ticketsList(root string, args []string) (int, error) {
+	if len(args) > 0 {
+		return 0, errors.New(usageLine("tickets", "list"))
+	}
+	all, problems, err := gatherTickets(root)
+	if err != nil {
+		return 0, err
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].ID != all[j].ID {
+			return all[i].ID < all[j].ID
+		}
+		return all[i].Path < all[j].Path
+	})
+	orDash := func(s string) string {
+		if s == "" {
+			return "-"
+		}
+		return text.Display(s, text.Field)
+	}
+	for _, t := range all {
+		fmt.Fprintf(Stdout, "%s  %s  %s  %s\n", text.Display(t.ID, text.Field), orDash(t.Status), orDash(t.Repo), text.Display(t.Title, text.Field))
+	}
+	for _, p := range problems {
+		fmt.Fprintf(Stderr, "✗ %s\n", p)
+	}
+	return 0, nil
 }
 
 // templateBody is the ticket body from the embedded template, the one source of the
@@ -165,7 +214,7 @@ func ticketsNew(root string, args []string) (int, error) {
 	}
 	// Regenerated, but not recorded: the next recorded transition commits it.
 	refreshOverviews(root, st.Name)
-	fmt.Fprintf(Stdout, "created %s %s\n", f.ID, path)
+	fmt.Fprintf(Stdout, "created %s %s\n", f.ID, filepath.ToSlash(path))
 	return 0, nil
 }
 
@@ -572,6 +621,9 @@ func ticketsReady(root string, args []string) (int, error) {
 		return 0, err
 	}
 	for _, c := range copies {
+		if err := c.CheckWritable(); err != nil {
+			return 0, fmt.Errorf("daiku: %v", err)
+		}
 		if err := coreworkspace.CheckPath(root, c.Path); err != nil {
 			return 0, err
 		}
@@ -666,6 +718,9 @@ func ticketsMarkPublished(root string, args []string) (int, error) {
 	if err := t.MarkPublished(tool, itemID); err != nil {
 		return 0, fmt.Errorf("daiku: %v", err)
 	}
+	if err := t.CheckWritable(); err != nil {
+		return 0, fmt.Errorf("daiku: %v", err)
+	}
 	lines = append(lines, fmt.Sprintf("%s published to %s (%s)", id, tool, itemID))
 	if err := saveTicket(root, t, lines...); err != nil {
 		return 0, err
@@ -719,6 +774,9 @@ func ticketsUnfreeze(root string, args []string) (int, error) {
 	pos, reason, _, err := parseTransition(args)
 	if err != nil || len(pos) != 1 || reason == "" {
 		return 0, errors.New(usageLine("tickets", "unfreeze"))
+	}
+	if reason = text.FoldReason(reason); reason == "" {
+		return 0, errors.New("daiku: a reason is required")
 	}
 	t, err := findTicket(root, pos[0])
 	if err != nil {
@@ -775,7 +833,7 @@ func ticketsPull(root string, args []string) (int, error) {
 	}
 	draft, err := os.ReadFile(args[0])
 	if err != nil {
-		return 0, fmt.Errorf("daiku: cannot read %s: %v", args[0], err)
+		return 0, fmt.Errorf("daiku: cannot read %s: %s", args[0], text.PathErrorText(err))
 	}
 	if err := state.CheckStateFiles(root); err != nil {
 		return 0, err

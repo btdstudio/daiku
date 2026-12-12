@@ -187,3 +187,114 @@ func TestGateBreakdownRefusesUnknownCitation(t *testing.T) {
 		t.Fatalf("with only warnings = %d:\n%s", code, stderr)
 	}
 }
+
+// badComment adds a frontmatter comment with a byte that isn't UTF-8. No field
+// is invalid, so validation passes and only the write check refuses.
+func badComment(t *testing.T, root, id string) {
+	t.Helper()
+	editTicket(t, root, id, "---\n", "---\n# note \xe9\n")
+}
+
+const notUTF8 = "daiku: ticket S-0001: its frontmatter isn't valid UTF-8; fix the file first"
+
+func publishedTicket(t *testing.T) string {
+	t.Helper()
+	root := workspace(t)
+	ticketRepo(t, root)
+	newTicket(t, root, "story", "A", "--repo", "app")
+	fillCriteria(t, root, "S-0001")
+	startPublish(t, root)
+	if code := runTickets(root, []string{"ready", "S-0001"}); code != 0 {
+		t.Fatal("ready")
+	}
+	return root
+}
+
+func TestTicketsUnfreezeRefusesNonUTF8(t *testing.T) {
+	root := publishedTicket(t)
+	if code := runTickets(root, []string{"mark-published", "S-0001", "--external", "ado=1"}); code != 0 {
+		t.Fatal("publish")
+	}
+	badComment(t, root, "S-0001")
+	file, log := readFile(t, ticketPath(root, "S-0001")), readLog(t, root)
+	code, out := captureStderr(t, func() int { return runTickets(root, []string{"unfreeze", "S-0001", "--reason", "x"}) })
+	if code != 1 || !strings.Contains(out, notUTF8) {
+		t.Fatalf("unfreeze = %d: %s", code, out)
+	}
+	if readFile(t, ticketPath(root, "S-0001")) != file || readLog(t, root) != log {
+		t.Error("a refused unfreeze wrote")
+	}
+}
+
+func TestTicketsMarkPublishedRefusesNonUTF8(t *testing.T) {
+	root := publishedTicket(t)
+	badComment(t, root, "S-0001")
+	file, log := readFile(t, ticketPath(root, "S-0001")), readLog(t, root)
+	code, out := captureStderr(t, func() int {
+		return runTickets(root, []string{"mark-published", "S-0001", "--external", "ado=1"})
+	})
+	if code != 1 || !strings.Contains(out, notUTF8) {
+		t.Fatalf("mark-published = %d: %s", code, out)
+	}
+	if readFile(t, ticketPath(root, "S-0001")) != file || readLog(t, root) != log {
+		t.Error("a refused mark-published wrote")
+	}
+}
+
+func TestTicketsReadyRefusesNonUTF8(t *testing.T) {
+	root := workspace(t)
+	ticketRepo(t, root)
+	newTicket(t, root, "story", "A", "--repo", "app")
+	fillCriteria(t, root, "S-0001")
+	startPublish(t, root)
+	badComment(t, root, "S-0001")
+	file, log := readFile(t, ticketPath(root, "S-0001")), readLog(t, root)
+	code, out := captureStderr(t, func() int { return runTickets(root, []string{"ready", "S-0001"}) })
+	if code != 1 || !strings.Contains(out, notUTF8) {
+		t.Fatalf("ready = %d: %s", code, out)
+	}
+	if readFile(t, ticketPath(root, "S-0001")) != file || readLog(t, root) != log {
+		t.Error("a refused ready wrote")
+	}
+}
+
+func TestTicketsUnfreezeFoldsReason(t *testing.T) {
+	root := publishedTicket(t)
+	if code := runTickets(root, []string{"mark-published", "S-0001", "--external", "ado=1"}); code != 0 {
+		t.Fatal("publish")
+	}
+	file, log := readFile(t, ticketPath(root, "S-0001")), readLog(t, root)
+	code, out := captureStderr(t, func() int { return runTickets(root, []string{"unfreeze", "S-0001", "--reason", " \r\n "}) })
+	if code != 1 || !strings.Contains(out, "daiku: a reason is required") {
+		t.Fatalf("blank reason = %d: %s", code, out)
+	}
+	if readFile(t, ticketPath(root, "S-0001")) != file || readLog(t, root) != log {
+		t.Error("a refused unfreeze wrote")
+	}
+	if code := runTickets(root, []string{"unfreeze", "S-0001", "--reason", "a\nb"}); code != 0 {
+		t.Fatalf("unfreeze = %d", code)
+	}
+	if got := readLog(t, root); !strings.Contains(got, "S-0001 unfrozen (a b)") {
+		t.Fatalf("log = %s", got)
+	}
+}
+
+func TestTicketsListUsage(t *testing.T) {
+	root := workspace(t)
+	code, out := captureStderr(t, func() int { return runTickets(root, []string{"list", "x"}) })
+	if code != 1 || out != "usage: daiku tickets list\n" {
+		t.Fatalf("list x = %d: %q", code, out)
+	}
+}
+
+func TestTicketsListRows(t *testing.T) {
+	root := workspace(t)
+	ticketRepo(t, root)
+	newTicket(t, root, "story", "Sign\u202e in", "--repo", "app")
+	newTicket(t, root, "task", "Inbox one", "--repo", "app", "--inbox")
+	code, out := captureStdout(t, func() int { return runTickets(root, []string{"list"}) })
+	want := "N-0001  draft  app  Inbox one\nS-0001  draft  app  Sign\\u202e in\n"
+	if code != 0 || out != want {
+		t.Fatalf("list = %d: %q, want %q", code, out, want)
+	}
+}

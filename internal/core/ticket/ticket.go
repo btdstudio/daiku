@@ -19,6 +19,7 @@ import (
 
 	"github.com/btdstudio/daiku/internal/core/frontmatter"
 	"github.com/btdstudio/daiku/internal/core/placeholder"
+	"github.com/btdstudio/daiku/internal/text"
 )
 
 // Schema is the ticket format version.
@@ -81,6 +82,9 @@ type Ticket struct {
 	Path          string // where it was loaded from, if anywhere
 
 	doc *frontmatter.Document
+	// lossyFrontmatter: the frontmatter held bytes that aren't UTF-8. The
+	// exported fields show them as U+FFFD, so a write would change them.
+	lossyFrontmatter bool
 }
 
 // Parse reads a ticket. It checks only that the file is readable; Validate checks
@@ -119,7 +123,41 @@ func Parse(data []byte) (*Ticket, error) {
 	if origin := doc.Map("origin"); origin != nil {
 		t.Origin = Origin{Workspace: origin["workspace"], Path: origin["path"]}
 	}
+	// doc.Body is the raw tail of data, so what precedes it is the frontmatter.
+	t.lossyFrontmatter = !utf8.Valid(data[:len(data)-len(doc.Body)])
+	t.decode()
 	return t, nil
+}
+
+// decode shows each byte that isn't UTF-8 as U+FFFD in the exported fields, as
+// Rust's parse does. doc and Body keep the raw bytes.
+func (t *Ticket) decode() {
+	for _, p := range []*string{&t.ID, &t.Type, &t.Title, &t.Parent, &t.Repo, &t.Supersedes,
+		&t.Change, &t.Spec, &t.Estimate, &t.Status, &t.PublishedHash, &t.ReadyHash,
+		&t.Origin.Workspace, &t.Origin.Path} {
+		*p = text.Lossy(*p)
+	}
+	for _, list := range [][]string{t.DependsOn, t.ADRs, t.Requirements, t.Labels} {
+		for i := range list {
+			list[i] = text.Lossy(list[i])
+		}
+	}
+	if t.External != nil {
+		external := make(map[string]string, len(t.External))
+		for k, v := range t.External {
+			external[text.Lossy(k)] = text.Lossy(v)
+		}
+		t.External = external
+	}
+}
+
+// CheckWritable refuses a write that would change a frontmatter byte that
+// isn't valid UTF-8.
+func (t *Ticket) CheckWritable() error {
+	if t.lossyFrontmatter {
+		return fmt.Errorf("ticket %s: its frontmatter isn't valid UTF-8; fix the file first", t.ID)
+	}
+	return nil
 }
 
 // New builds a draft ticket from the fields set on t, in schema order.
@@ -435,6 +473,9 @@ func (t *Ticket) MarkPublished(tool, itemID string) error {
 func (t *Ticket) Unfreeze() error {
 	if !t.Frozen() {
 		return fmt.Errorf("ticket %s: isn't frozen", t.ID)
+	}
+	if err := t.CheckWritable(); err != nil {
+		return err
 	}
 	t.doc.Delete("published_hash")
 	t.PublishedHash = ""
@@ -841,10 +882,10 @@ func LoadDir(dir string) ([]*Ticket, []Problem, error) {
 		}
 		t, err := Parse(data)
 		if err != nil {
-			problems = append(problems, Problem{ID: path, Message: err.Error()})
+			problems = append(problems, Problem{ID: filepath.ToSlash(path), Message: err.Error()})
 			continue
 		}
-		t.Path = path
+		t.Path = filepath.ToSlash(path)
 		tickets = append(tickets, t)
 	}
 	return tickets, problems, nil
