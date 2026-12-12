@@ -216,6 +216,12 @@ func PlanChanges(root string) ([]KnownChange, error) {
 // SwitchTo points the workspace at a different change folder.
 func SwitchTo(root, name string) (State, error) { return store.Switch(root, name) }
 
+// FindChange returns the named change without writing anything.
+func FindChange(root, name string) (State, error) { return store.Find(root, name) }
+
+// ChangeRel is a change's folder relative to the root, slash-separated.
+func ChangeRel(c State) (string, error) { return store.RelDir(c) }
+
 // MachineFor is the machine a loop runs: the build machine for build, and the
 // plan machine otherwise, so a change recorded without a loop is a plan change.
 func MachineFor(loop string) core.Machine {

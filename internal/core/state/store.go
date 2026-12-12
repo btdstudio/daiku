@@ -475,6 +475,29 @@ func (s Store) checkFolder(root string, c Change) error {
 	return nil
 }
 
+// Find returns a recorded change, or an unrecorded one found as a folder, without
+// writing anything. A name that isn't a real change folder is UnknownChange.
+func (s Store) Find(root, name string) (Change, error) {
+	changes, err := s.ReadChanges(root)
+	if err != nil {
+		return Change{}, err
+	}
+	c := s.resolve(root, name, changes)
+	if err := s.checkFolder(root, c); err != nil {
+		return Change{}, err
+	}
+	return c, nil
+}
+
+// RelDir is a change's folder relative to the workspace root, slash-separated.
+func (s Store) RelDir(c Change) (string, error) {
+	l, err := s.loopOf(c)
+	if err != nil {
+		return "", err
+	}
+	return s.relDir(c, l)
+}
+
 // Switch points the workspace at a change and resumes its machine. The change's
 // folder must exist and its name must match its loop's grammar. An unrecorded
 // folder under a loop's Dir is recorded in that loop. Switching to a recorded

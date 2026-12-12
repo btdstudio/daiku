@@ -70,3 +70,19 @@ func strs(s []string) []string {
 	copy(out, s)
 	return out
 }
+
+// Artifact is one existing file a change produced, and the phase it belongs to.
+type Artifact struct {
+	Phase string `json:"phase"`
+	// Path is workspace-relative and slash-separated.
+	Path string `json:"path"`
+}
+
+// ArtifactList is a change's files in phase order, with the phases of its
+// machine, and then the files no phase lists.
+type ArtifactList struct {
+	Change    Change     `json:"change"`
+	Phases    []string   `json:"phases"`
+	Artifacts []Artifact `json:"artifacts"`
+	Other     []string   `json:"other"`
+}
