@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -70,7 +71,7 @@ func Load(root, tool string) (Registry, error) {
 	// does before anything uses it as a folder name.
 	for _, name := range r.Names() {
 		if reason := InvalidNameReason(name); reason != "" {
-			return Registry{}, fmt.Errorf("%s: %s: invalid repo name %q (%s)", tool, filepath.ToSlash(registryPath(root)), name, reason)
+			return Registry{}, errs.New("InvalidRepoName", fmt.Sprintf("%s: %s: invalid repo name %q (%s)", tool, filepath.ToSlash(registryPath(root)), name, reason))
 		}
 	}
 	if err := readJSON(tool, pathsPath(root, tool), &r.Paths); err != nil {
@@ -88,10 +89,10 @@ func readJSON(tool, path string, into any) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("%s: cannot read %s: %v", tool, filepath.ToSlash(path), err)
+		return errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", tool, filepath.ToSlash(path), err))
 	}
 	if err := json.Unmarshal(data, into); err != nil {
-		return fmt.Errorf("%s: cannot parse %s: %v", tool, filepath.ToSlash(path), err)
+		return errs.New("StateParse", fmt.Sprintf("%s: cannot parse %s: %v", tool, filepath.ToSlash(path), err))
 	}
 	return nil
 }
@@ -162,10 +163,10 @@ func InvalidNameReason(name string) string {
 // Add registers a repo. An empty branch means DefaultBranch.
 func (r *Registry) Add(name, remote, branch string) error {
 	if reason := InvalidNameReason(name); reason != "" {
-		return fmt.Errorf("%s: invalid repo name %q (%s)", r.tool, name, reason)
+		return errs.New("InvalidRepoName", fmt.Sprintf("%s: invalid repo name %q (%s)", r.tool, name, reason))
 	}
 	if _, exists := r.Repos[name]; exists {
-		return fmt.Errorf("%s: repo %q is already registered", r.tool, name)
+		return errs.New("RepoExists", fmt.Sprintf("%s: repo %q is already registered", r.tool, name))
 	}
 	if err := checkRemote(r.tool, remote); err != nil {
 		return err
@@ -204,13 +205,13 @@ func storedPath(path string) (string, error) {
 }
 
 func (r Registry) unknown(name string) error {
-	return fmt.Errorf("%s: unknown repo %q; run `%s repo add`", r.tool, name, r.tool)
+	return errs.New("UnknownRepo", fmt.Sprintf("%s: unknown repo %q; run `%s repo add`", r.tool, name, r.tool))
 }
 
 func expand(path string, dirs env.Dirs) (string, error) {
 	if path == "~" || strings.HasPrefix(path, "~/") {
 		if dirs.Home == "" {
-			return "", errors.New("$HOME is not defined")
+			return "", errs.New("NoHome", "$HOME is not defined")
 		}
 		return filepath.Join(dirs.Home, strings.TrimPrefix(path, "~")), nil
 	}
@@ -225,7 +226,7 @@ func (r Registry) Resolve(name string, dirs env.Dirs) (string, error) {
 	}
 	p, ok := r.Paths[name]
 	if !ok {
-		return "", fmt.Errorf("%s: repo %q has no local path; run `%s repo path %s <path>`", r.tool, name, r.tool, name)
+		return "", errs.New("RepoNoPath", fmt.Sprintf("%s: repo %q has no local path; run `%s repo path %s <path>`", r.tool, name, r.tool, name))
 	}
 	return expand(p, dirs)
 }
@@ -278,7 +279,7 @@ func (r *Registry) Archive(name, reason string) error {
 		return r.unknown(name)
 	}
 	if repo.Archived {
-		return fmt.Errorf("%s: repo %q is already archived", r.tool, name)
+		return errs.New("RepoAlreadyArchived", fmt.Sprintf("%s: repo %q is already archived", r.tool, name))
 	}
 	repo.Archived = true
 	repo.ArchivedReason = strings.TrimSpace(text.FoldReason(reason))
@@ -293,7 +294,7 @@ func (r *Registry) Unarchive(name string) error {
 		return r.unknown(name)
 	}
 	if !repo.Archived {
-		return fmt.Errorf("%s: repo %q isn't archived", r.tool, name)
+		return errs.New("RepoNotArchived", fmt.Sprintf("%s: repo %q isn't archived", r.tool, name))
 	}
 	repo.Archived = false
 	repo.ArchivedReason = ""
@@ -376,7 +377,7 @@ func (r Registry) EnvFlags(names []string, dirs env.Dirs) (string, error) {
 			return "", err
 		}
 		if !isDir(path) {
-			return "", fmt.Errorf("%s: repo %q is missing on disk: %s; run `%s repo doctor`", r.tool, name, path, r.tool)
+			return "", errs.New("RepoMissingOnDisk", fmt.Sprintf("%s: repo %q is missing on disk: %s; run `%s repo doctor`", r.tool, name, path, r.tool))
 		}
 		flags = append(flags, "--add-dir", shellQuote(path))
 	}

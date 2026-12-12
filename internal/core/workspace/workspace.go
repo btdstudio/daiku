@@ -4,6 +4,7 @@ package workspace
 
 import (
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"os"
 	"path"
 	"path/filepath"
@@ -27,7 +28,7 @@ func ReadActive(root, tool string) (string, error) {
 		if os.IsNotExist(err) {
 			return "", nil
 		}
-		return "", fmt.Errorf("%s: cannot read %s: %v", tool, p, err)
+		return "", errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", tool, p, err))
 	}
 	return strings.TrimSpace(string(data)), nil
 }
@@ -47,7 +48,7 @@ func CheckLegacy(root string) error {
 	for _, tool := range legacyTools {
 		info, err := os.Stat(filepath.Join(root, DirName(tool)))
 		if err == nil && info.IsDir() {
-			return fmt.Errorf("daiku: this is a %s workspace (found %s/) — use %s, or start a new daiku workspace", tool, DirName(tool), tool)
+			return errs.New("LegacyWorkspace", fmt.Sprintf("daiku: this is a %s workspace (found %s/) — use %s, or start a new daiku workspace", tool, DirName(tool), tool))
 		}
 	}
 	return nil

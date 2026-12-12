@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -828,7 +829,7 @@ func Order(tickets []*Ticket) ([]*Ticket, error) {
 			}
 		}
 		sort.Strings(stuck)
-		return nil, fmt.Errorf("dependency cycle among %s", strings.Join(stuck, ", "))
+		return nil, errs.New("TicketOrder", fmt.Sprintf("dependency cycle among %s", strings.Join(stuck, ", ")))
 	}
 	return out, nil
 }
@@ -867,7 +868,7 @@ func LoadDir(dir string) ([]*Ticket, []Problem, error) {
 		if os.IsNotExist(err) {
 			return nil, nil, nil
 		}
-		return nil, nil, err
+		return nil, nil, errs.Wrap("Io", err)
 	}
 	var tickets []*Ticket
 	var problems []Problem
@@ -878,7 +879,7 @@ func LoadDir(dir string) ([]*Ticket, []Problem, error) {
 		path := filepath.Join(dir, e.Name())
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, errs.Wrap("Io", err)
 		}
 		t, err := Parse(data)
 		if err != nil {

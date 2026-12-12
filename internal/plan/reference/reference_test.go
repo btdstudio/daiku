@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -158,5 +159,17 @@ func TestAFieldLineIndentedWithANonBreakingSpaceIsNotAField(t *testing.T) {
 	got := ParseIndex(text)
 	if len(got) != 1 || len(got[0].Fields) != 0 {
 		t.Fatalf("entries = %+v", got)
+	}
+}
+
+func TestCheckIoKind(t *testing.T) {
+	root := t.TempDir()
+	// references is a directory whose index.md is a directory: unreadable.
+	if err := os.MkdirAll(filepath.Join(root, Dir, "index.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Check(root)
+	if k, ok := errs.KindOf(err); !ok || k != "Io" {
+		t.Errorf("kind = %q, %v (%v)", k, ok, err)
 	}
 }

@@ -5,6 +5,7 @@ package settings
 
 import (
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"path/filepath"
 
 	core "github.com/btdstudio/daiku/internal/core/settings"
@@ -34,7 +35,7 @@ var spec = core.Spec[Settings]{
 		// A committed settings file must not point a store outside the workspace.
 		for name, dir := range map[string]string{"sourceDir": s.SourceDir, "adrDir": s.AdrDir, "syncFile": s.SyncFile} {
 			if dir != "" && !filepath.IsLocal(dir) {
-				return fmt.Errorf("daiku: %s %q must be a path inside the workspace", name, dir)
+				return errs.New("DirOutsideWorkspace", fmt.Sprintf("daiku: %s %q must be a path inside the workspace", name, dir))
 			}
 		}
 		return checkOverview(s.Overview)
@@ -52,7 +53,7 @@ func checkOverview(v string) error {
 	if v == OverviewAuto || v == OverviewManual {
 		return nil
 	}
-	return fmt.Errorf("daiku: invalid overview %q (expected auto|manual)", v)
+	return errs.New("InvalidOverview", fmt.Sprintf("daiku: invalid overview %q (expected auto|manual)", v))
 }
 
 func DefaultSettings() Settings {

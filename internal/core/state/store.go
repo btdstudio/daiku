@@ -3,6 +3,7 @@ package state
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/btdstudio/daiku/internal/core/errs"
 	"io"
 	"os"
 	"os/exec"
@@ -99,7 +100,7 @@ func (s Store) loop(name string) (Loop, error) {
 func (s Store) loopOf(c Change) (Loop, error) {
 	l, err := s.loop(c.Loop)
 	if err != nil {
-		return Loop{}, fmt.Errorf("%s: unknown loop %q for change %q", s.tool(), c.Loop, c.Name)
+		return Loop{}, errs.New("UnknownLoopFor", fmt.Sprintf("%s: unknown loop %q for change %q", s.tool(), c.Loop, c.Name))
 	}
 	return l, nil
 }
@@ -156,7 +157,7 @@ func (s Store) LogPath(root string) string { return filepath.Join(root, "LOG.md"
 // the folder must stay inside the workspace.
 func (s Store) relDir(c Change, l Loop) (string, error) {
 	if !l.Name.MatchString(c.Name) {
-		return "", fmt.Errorf("%s: invalid change name %q", s.tool(), c.Name)
+		return "", errs.New("InvalidChangeName", fmt.Sprintf("%s: invalid change name %q", s.tool(), c.Name))
 	}
 	rel := path.Join(filepath.ToSlash(l.Dir), c.Name)
 	if l.Folder != nil {
@@ -167,7 +168,7 @@ func (s Store) relDir(c Change, l Loop) (string, error) {
 		rel = filepath.ToSlash(got)
 	}
 	if !filepath.IsLocal(filepath.FromSlash(rel)) {
-		return "", fmt.Errorf("%s: change %q has a folder outside the workspace: %s", s.tool(), c.Name, rel)
+		return "", errs.New("ChangeFolderOutside", fmt.Sprintf("%s: change %q has a folder outside the workspace: %s", s.tool(), c.Name, rel))
 	}
 	return path.Clean(rel), nil
 }
@@ -218,7 +219,7 @@ func (s Store) NextID(root, loop string) (int, error) {
 	dir := filepath.Join(root, filepath.FromSlash(l.Dir))
 	entries, err := os.ReadDir(dir)
 	if err != nil && !os.IsNotExist(err) {
-		return 0, fmt.Errorf("%s: cannot read %s: %v", s.tool(), dir, err)
+		return 0, errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", s.tool(), dir, err))
 	}
 	for _, e := range entries {
 		max = maxID(max, e.Name())
@@ -275,14 +276,14 @@ func (s Store) ReadChanges(root string) (map[string]*Change, error) {
 		if os.IsNotExist(err) {
 			return map[string]*Change{}, nil
 		}
-		return nil, fmt.Errorf("%s: cannot read %s: %v", s.tool(), p, err)
+		return nil, errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", s.tool(), p, err))
 	}
 	var sf stateFile
 	if err := json.Unmarshal(data, &sf); err != nil {
-		return nil, fmt.Errorf("%s: cannot parse %s: %v", s.tool(), p, err)
+		return nil, errs.New("StateParse", fmt.Sprintf("%s: cannot parse %s: %v", s.tool(), p, err))
 	}
 	if sf.Schema > Schema {
-		return nil, fmt.Errorf("%s: %s has schema %d, newer than this version supports (%d) — upgrade %s", s.tool(), p, sf.Schema, Schema, s.tool())
+		return nil, errs.New("StateSchema", fmt.Sprintf("%s: %s has schema %d, newer than this version supports (%d) — upgrade %s", s.tool(), p, sf.Schema, Schema, s.tool()))
 	}
 	if sf.Changes == nil {
 		return map[string]*Change{}, nil
@@ -294,12 +295,12 @@ func (s Store) ReadChanges(root string) (map[string]*Change, error) {
 		}
 		c.Name = name
 		if c.Loop == "" {
-			return nil, fmt.Errorf("%s: %s: change %q records no loop", s.tool(), p, name)
+			return nil, errs.New("StateNoLoop", fmt.Sprintf("%s: %s: change %q records no loop", s.tool(), p, name))
 		}
 		// A change in a loop this store doesn't know would be invisible to Known
 		// and unusable everywhere else, so refuse the file instead.
 		if _, ok := s.Loops[c.Loop]; !ok {
-			return nil, fmt.Errorf("%s: %s: change %q records unknown loop %q", s.tool(), p, name, c.Loop)
+			return nil, errs.New("StateUnknownLoop", fmt.Sprintf("%s: %s: change %q records unknown loop %q", s.tool(), p, name, c.Loop))
 		}
 		if c.Gates == nil {
 			c.Gates = map[string]string{}
@@ -459,7 +460,7 @@ func (s Store) Known(root string) ([]KnownChange, error) {
 // checkFolder holds a change to its loop's rules: a name that can't escape its
 // folder, and a real folder reached without passing through a symlink.
 func (s Store) checkFolder(root string, c Change) error {
-	unknown := fmt.Errorf(`%s: unknown change "%s"`, s.tool(), c.Name)
+	unknown := errs.New("UnknownChange", fmt.Sprintf(`%s: unknown change "%s"`, s.tool(), c.Name))
 	l, err := s.loopOf(c)
 	if err != nil {
 		return unknown
@@ -605,7 +606,7 @@ func (s Store) active(root string) (Change, Loop, error) {
 		return Change{}, Loop{}, err
 	}
 	if c.Name == "" {
-		return Change{}, Loop{}, fmt.Errorf("%s: no active change — run `%s switch <change>` first", s.tool(), s.tool())
+		return Change{}, Loop{}, errs.New("NoActiveChange", fmt.Sprintf("%s: no active change — run `%s switch <change>` first", s.tool(), s.tool()))
 	}
 	// The pointer is local, so a branch switch can leave it naming a change that
 	// doesn't exist here.
@@ -615,11 +616,11 @@ func (s Store) active(root string) (Change, Loop, error) {
 		for _, loop := range s.loopNames() {
 			if l, _ := s.loop(loop); l.Dir != "" {
 				if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(l.Dir), c.Name)); err == nil {
-					return Change{}, Loop{}, fmt.Errorf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool())
+					return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 				}
 			}
 		}
-		return Change{}, Loop{}, fmt.Errorf("%s: active change %q has no folder — run `%s switch <change>`", s.tool(), c.Name, s.tool())
+		return Change{}, Loop{}, errs.New("ActiveNoFolder", fmt.Sprintf("%s: active change %q has no folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 	}
 	l, err := s.loopOf(c)
 	if err != nil {
@@ -629,13 +630,13 @@ func (s Store) active(root string) (Change, Loop, error) {
 	// that can't escape its folder, and a real folder, not a symlink.
 	rel, err := s.relDir(c, l)
 	if err != nil {
-		return Change{}, Loop{}, fmt.Errorf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool())
+		return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 	}
 	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
-		return Change{}, Loop{}, fmt.Errorf("%s: active change %q has no folder %s/ — run `%s switch <change>`", s.tool(), c.Name, rel, s.tool())
+		return Change{}, Loop{}, errs.New("ActiveNoFolderAt", fmt.Sprintf("%s: active change %q has no folder %s/ — run `%s switch <change>`", s.tool(), c.Name, rel, s.tool()))
 	}
 	if err := s.checkFolder(root, c); err != nil {
-		return Change{}, Loop{}, fmt.Errorf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool())
+		return Change{}, Loop{}, errs.New("ActiveInvalid", fmt.Sprintf("%s: active change %q isn't a valid change folder — run `%s switch <change>`", s.tool(), c.Name, s.tool()))
 	}
 	return c, l, nil
 }
