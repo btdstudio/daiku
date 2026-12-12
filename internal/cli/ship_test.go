@@ -157,20 +157,65 @@ func TestPROpensFromTheBuildsRepo(t *testing.T) {
 	if _, out := captureStdout(t, func() int { return runStatus(root, nil) }); !strings.Contains(out, "branch:   x-1234-fix-login") {
 		t.Fatalf("status doesn't suggest the branch:\n%s", out)
 	}
-	calls := record(t, "x-1234-fix-login")
+	e, proc := envtest.New(t)
+	swapEnv(t, e)
+	proc.Reply(env.Output{Stdout: []byte("true\n")})             // git rev-parse
+	proc.Reply(env.Output{Stdout: []byte("x-1234-fix-login\n")}) // git branch --show-current
+	proc.Reply(env.Output{})                                     // gh pr create
 	if code := runPR(root, nil); code != 0 {
 		t.Fatalf("pr = %d", code)
 	}
-	if len(*calls) != 1 {
-		t.Fatalf("calls = %+v", *calls)
+	if len(proc.Calls) != 3 || !reflect.DeepEqual(proc.Attached, []int{2}) {
+		t.Fatalf("calls = %+v, attached = %v", proc.Calls, proc.Attached)
 	}
-	c := (*calls)[0]
-	joined := strings.Join(c.args, " ")
-	if c.dir != checkout || c.name != "gh" || !strings.HasPrefix(joined, "pr create") || !strings.Contains(joined, "--title [X-1234] Fix login") {
+	wantProbes := []env.Cmd{
+		{Program: "git", Args: []string{"rev-parse", "--is-inside-work-tree"}, Dir: checkout},
+		{Program: "git", Args: []string{"branch", "--show-current"}, Dir: checkout},
+	}
+	if !reflect.DeepEqual(proc.Calls[:2], wantProbes) {
+		t.Fatalf("probes = %+v", proc.Calls[:2])
+	}
+	c := proc.Calls[2]
+	joined := strings.Join(c.Args, " ")
+	if c.Dir != checkout || c.Program != "gh" || !strings.HasPrefix(joined, "pr create") || !strings.Contains(joined, "--title [X-1234] Fix login") {
 		t.Fatalf("call = %+v", c)
 	}
 	if !strings.Contains(joined, "Implements X-1234: Fix login") || !strings.Contains(joined, "**github:** org/api#1234") {
 		t.Fatalf("body doesn't link the ticket and its external item: %s", joined)
+	}
+}
+
+// AC5: commit records every git call in order, the probes captured and the
+// commit attached, all in the build's repo.
+func TestCommitRunsGitThroughTheEnv(t *testing.T) {
+	root, checkout := shipRoot(t)
+	seedBuild(t, root, "N-0001", "api")
+	revParse := env.Cmd{Program: "git", Args: []string{"rev-parse", "--is-inside-work-tree"}, Dir: checkout}
+	staged := env.Cmd{Program: "git", Args: []string{"diff", "--cached", "--quiet"}, Dir: checkout}
+
+	e, proc := envtest.New(t)
+	swapEnv(t, e)
+	proc.Reply(env.Output{Stdout: []byte("true\n")})
+	proc.Reply(env.Output{Code: 1}) // something is staged
+	proc.Reply(env.Output{})
+	if code := runCommit(root, []string{"-m", "feat: a"}); code != 0 {
+		t.Fatalf("commit = %d", code)
+	}
+	want := []env.Cmd{revParse, staged, {Program: "git", Args: []string{"commit", "-m", "feat: a"}, Dir: checkout}}
+	if !reflect.DeepEqual(proc.Calls, want) || !reflect.DeepEqual(proc.Attached, []int{2}) {
+		t.Fatalf("calls = %+v, attached = %v", proc.Calls, proc.Attached)
+	}
+
+	e, proc = envtest.New(t)
+	swapEnv(t, e)
+	proc.Reply(env.Output{Stdout: []byte("true\n")})
+	proc.Reply(env.Output{Code: 0}) // nothing staged
+	code, stderr := captureStderr(t, func() int { return runCommit(root, []string{"-m", "x"}) })
+	if code != 1 || !strings.Contains(stderr, "nothing staged") {
+		t.Fatalf("commit = %d: %s", code, stderr)
+	}
+	if !reflect.DeepEqual(proc.Calls, []env.Cmd{revParse, staged}) || len(proc.Attached) != 0 {
+		t.Fatalf("calls = %+v, attached = %v", proc.Calls, proc.Attached)
 	}
 }
 
