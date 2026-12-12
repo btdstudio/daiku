@@ -21,7 +21,7 @@ func TestNewCreatesValidNativeTicket(t *testing.T) {
 	if created.ID != "N-0001" || created.Status != ticket.StatusDraft || created.Type != ticket.Task {
 		t.Fatalf("created = %+v", created)
 	}
-	if !strings.HasSuffix(created.Path, filepath.Join("build", "tickets", "N-0001.md")) {
+	if !strings.HasSuffix(created.Path, "build/tickets/N-0001.md") {
 		t.Fatalf("path = %q", created.Path)
 	}
 	read, err := Read(root, "N-0001")
@@ -146,7 +146,7 @@ func TestPullWritesAndReplaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != "X-1234" || got.Path != Path(root, "X-1234") || got.Origin != (ticket.Origin{}) || got.Change != "" {
+	if got.ID != "X-1234" || got.Path != filepath.ToSlash(Path(root, "X-1234")) || got.Origin != (ticket.Origin{}) || got.Change != "" {
 		t.Fatalf("got = %+v", got)
 	}
 	if !reflect.DeepEqual(got.Labels, []string{"bug"}) || got.External["github"] != "#1234" {
