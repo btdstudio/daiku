@@ -1,7 +1,5 @@
 //! The `daiku` sidecar: found once, run with an argument array in the
 //! workspace folder, and trusted only for the envelope it prints.
-// Wired into commands and watch by the next tasks.
-#![allow(dead_code)]
 
 use std::ffi::OsString;
 use std::io::Read;
@@ -106,6 +104,7 @@ impl Sidecar {
 
     /// `daiku watch --json --escape` in `root`, with stdin open so the caller
     /// can end it by closing the pipe. stderr is dropped.
+    #[allow(dead_code)] // Used by watch.rs from T6.
     pub fn spawn_watch(&self, root: &str) -> std::io::Result<Child> {
         Command::new(&self.path)
             .args(["watch", "--json", "--escape"])
