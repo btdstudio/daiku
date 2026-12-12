@@ -1,0 +1,6 @@
+args = ["watch", "--json"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = "{\"schema\":1,\"data\":{\"changed\":[],\"reloadAll\":true}}\n"

@@ -1,0 +1,6 @@
+args = ["watch"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "usage: daiku watch --json\n"

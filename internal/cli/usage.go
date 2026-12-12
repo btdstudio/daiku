@@ -27,6 +27,8 @@ var commands = []command{
 	{path: []string{"read"}, synopsis: "daiku read [--change <change> | --ticket] <path>", summary: "print a workspace file, a change's file or a ticket, capped at 1 MiB",
 		notes: "\n  --change   read a file of <change>; <path> is the path `daiku artifacts` shows\n  --ticket   read a ticket; <path> is the path `daiku tickets list` shows\n"},
 	{path: []string{"next"}, synopsis: "daiku next", summary: "list what is waiting on you: gates to approve, phases to start, tickets ready to build"},
+	{path: []string{"watch"}, synopsis: "daiku watch --json", summary: "stream workspace changes as JSON lines until stdin closes",
+		notes: "\n  --json     required: watch writes JSON lines only\n  --escape   show control characters in every string as visible escapes\n\nIt stops when stdin reaches end of file.\n"},
 	{path: []string{"settings"}, synopsis: "daiku settings", summary: "show effective settings"},
 	{path: []string{"switch"}, synopsis: "daiku switch [--all] [<change>]", summary: "list changes, or switch the active one",
 		notes: "  --all      include closed changes in the list\n"},
