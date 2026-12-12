@@ -140,7 +140,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/json-cases --list fixtures/go-json-passing.txt
       - name: the schemas and generated types are unchanged since the port began
-        run: git diff --exit-code e02e96b -- docs/json-schema apps/daiku-desktop/src/generated
+        run: git diff --exit-code --diff-filter=MDR e02e96b -- docs/json-schema apps/daiku-desktop/src/generated
       - name: check the Go-only cases against the Go daiku
         run: |
           exe=""

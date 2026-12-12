@@ -21,6 +21,9 @@ use daiku_core::tickets::{Bucket, CheckReport, Ordered, StatusReport};
 use daiku_core::{Artifact, ArtifactList, Changed, NextItem, NextList, TicketList, TicketView};
 use schemars::schema_for;
 
+/// Go-only schemas, written by hand (S-0041). Skipped here until S-0044.
+const GO_ONLY: [&str; 2] = ["Success_Read", "WatchEvent"];
+
 fn dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -114,7 +117,7 @@ fn json_schemas_match_docs() {
                 let p = e.path();
                 if p.extension().and_then(|s| s.to_str()) == Some("json") {
                     let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-                    if !schemas.contains_key(name) {
+                    if !schemas.contains_key(name) && !GO_ONLY.contains(&name) {
                         let _ = std::fs::remove_file(p);
                     }
                 }
@@ -147,7 +150,7 @@ fn json_schemas_match_docs() {
                     .and_then(|s| s.to_str())
                     .unwrap_or("")
                     .to_string();
-                if !schemas.contains_key(&name) {
+                if !schemas.contains_key(&name) && !GO_ONLY.contains(&name.as_str()) {
                     stale.push(name);
                 }
             }

@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "WatchEvent",
+  "description": "One line of `daiku watch --json`: a debounced batch of changes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "data",
+    "schema"
+  ],
+  "properties": {
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "changed",
+        "reloadAll"
+      ],
+      "properties": {
+        "changed": {
+          "description": "The deduplicated changes of the batch, in first-seen order.",
+          "type": "array",
+          "items": {
+            "$ref": "Changed.json"
+          }
+        },
+        "reloadAll": {
+          "description": "True when the views should reload everything: the first line, or events were lost.",
+          "type": "boolean"
+        }
+      }
+    },
+    "schema": {
+      "type": "integer",
+      "const": 1
+    }
+  }
+}
