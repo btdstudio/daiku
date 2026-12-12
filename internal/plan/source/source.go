@@ -205,7 +205,7 @@ func ReadSource(root, sourceDir string, id int) (Source, error) {
 	p := SourcePath(SourceDir(root, sourceDir), id)
 	raw, err := os.ReadFile(p)
 	if err != nil {
-		return Source{}, errs.New("SourceNotFound", fmt.Sprintf("daiku: source %d not found at %s", id, p))
+		return Source{}, errs.New("SourceNotFound", fmt.Sprintf("daiku: source %d not found at %s", id, filepath.ToSlash(p)))
 	}
 	s := ParseSource(string(raw), id)
 	s.Path = p
@@ -226,7 +226,7 @@ func WriteSource(root, sourceDir string, s Source) (Source, error) {
 	p := SourcePath(dir, s.ID)
 	f, err := workspace.OpenFile(root, p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, fs.ErrExist) {
-		return Source{}, errs.New("SourceExists", fmt.Sprintf("daiku: source %d already exists at %s; not overwriting", s.ID, p))
+		return Source{}, errs.New("SourceExists", fmt.Sprintf("daiku: source %d already exists at %s; not overwriting", s.ID, filepath.ToSlash(p)))
 	}
 	if err != nil {
 		return Source{}, err

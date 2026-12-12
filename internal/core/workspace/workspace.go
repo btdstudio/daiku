@@ -28,7 +28,7 @@ func ReadActive(root, tool string) (string, error) {
 		if os.IsNotExist(err) {
 			return "", nil
 		}
-		return "", errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", tool, p, err))
+		return "", errs.New("CannotRead", fmt.Sprintf("%s: cannot read %s: %v", tool, filepath.ToSlash(p), err))
 	}
 	return strings.TrimSpace(string(data)), nil
 }

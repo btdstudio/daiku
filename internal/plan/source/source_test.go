@@ -305,3 +305,20 @@ func TestIdeaKeyIsWrittenOnlyWhenSet(t *testing.T) {
 		t.Fatalf("WriteNewSource = %+v, %v; want idea 5", created, err)
 	}
 }
+
+func TestSourceMessagesShowSlashedPaths(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "a")
+	_, err := ReadSource(root, DEFAULT_SOURCE_DIR, 9)
+	want := "not found at " + filepath.ToSlash(SourcePath(SourceDir(root, DEFAULT_SOURCE_DIR), 9))
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("ReadSource err = %v, want it to hold %q", err, want)
+	}
+	if _, err := WriteSource(root, DEFAULT_SOURCE_DIR, Source{ID: 9}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = WriteSource(root, DEFAULT_SOURCE_DIR, Source{ID: 9})
+	want = "already exists at " + filepath.ToSlash(SourcePath(SourceDir(root, DEFAULT_SOURCE_DIR), 9))
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("WriteSource err = %v, want it to hold %q", err, want)
+	}
+}

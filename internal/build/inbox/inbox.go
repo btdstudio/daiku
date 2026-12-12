@@ -66,7 +66,7 @@ func Read(root, id string) (*ticket.Ticket, error) {
 	}
 	t, err := ticket.Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("daiku: %s: %v", path, err)
+		return nil, fmt.Errorf("daiku: %s: %v", filepath.ToSlash(path), err)
 	}
 	t.Path = filepath.ToSlash(path)
 	return t, nil

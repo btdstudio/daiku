@@ -14,7 +14,7 @@ import (
 func CheckPath(root, path string) error {
 	rel, err := filepath.Rel(root, path)
 	if err != nil || !filepath.IsLocal(rel) {
-		return fmt.Errorf("daiku: won't write %s: it's outside the workspace", path)
+		return fmt.Errorf("daiku: won't write %s: it's outside the workspace", filepath.ToSlash(path))
 	}
 	if link := ThroughSymlink(root, filepath.ToSlash(rel)); link != "" {
 		return fmt.Errorf("daiku: won't write %s: %s is a symlink, which could lead outside the workspace", filepath.ToSlash(rel), link)

@@ -361,3 +361,17 @@ func TestRoomMarker(t *testing.T) {
 		t.Fatal("plan/ without a marker isn't the plan room")
 	}
 }
+
+func TestNotAWorkspaceShowsSlashedDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want := " " + filepath.ToSlash(dir) + " is not a "
+	if _, err := roomEngine().EnsureRoom(dir, "build"); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("EnsureRoom err = %v, want it to hold %q", err, want)
+	}
+	if _, err := engine().Update(dir); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("Update err = %v, want it to hold %q", err, want)
+	}
+}

@@ -465,7 +465,7 @@ func (e Engine) Update(dir string) (UpdateReport, error) {
 	cur, err := e.ReadManifest(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		if info, statErr := os.Stat(filepath.Join(dir, filepath.FromSlash(e.Marker))); statErr != nil || !info.IsDir() {
-			return rep, fmt.Errorf("%s update: %s is not a %s workspace (run `%s init`)", e.Tool, dir, e.Tool, e.Tool)
+			return rep, fmt.Errorf("%s update: %s is not a %s workspace (run `%s init`)", e.Tool, filepath.ToSlash(dir), e.Tool, e.Tool)
 		}
 		cur, err = Manifest{Files: map[string]string{}}, nil
 	}
