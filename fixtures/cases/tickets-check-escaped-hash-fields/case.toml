@@ -1,0 +1,8 @@
+# A published ticket whose title holds <, & and U+2028 shows no drift: the freeze
+# hashes them as Go's JSON writes them (S-0038 R7). before/ holds Rust's own freeze.
+args = ["tickets", "check"]
+workspace = "plan-published"
+
+[expect]
+exit = 0
+stdout = "2 tickets ok\n"

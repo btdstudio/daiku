@@ -1,0 +1,8 @@
+# A bad byte outside any field passes validation, so the write check refuses it
+# (S-0038).
+args = ["tickets", "pull", "pulled.md"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: ticket X-1234: its frontmatter isn't valid UTF-8; fix the file first\n"

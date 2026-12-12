@@ -1,0 +1,10 @@
+# A ticket title that isn't UTF-8 shows each bad byte as U+FFFD (S-0038).
+args = ["tickets", "order"]
+workspace = "plan-published"
+
+[expect]
+exit = 0
+stdout = '''
+E-0001  Accounts
+S-0002  Sign� in
+'''

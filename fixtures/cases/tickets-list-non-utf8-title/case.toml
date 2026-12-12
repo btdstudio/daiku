@@ -1,0 +1,10 @@
+# Same ticket: tickets list shows U+FFFD in the title (S-0038).
+args = ["tickets", "list"]
+workspace = "plan-published"
+
+[expect]
+exit = 0
+stdout = '''
+E-0001  published  -  Accounts
+S-0002  published  api  Sign� in
+'''

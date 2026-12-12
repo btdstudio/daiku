@@ -1,0 +1,8 @@
+# A bad byte outside any field passes validation, so the write check refuses it
+# (S-0038). E-0001 has a github id so no link blocks the run.
+args = ["tickets", "mark-published", "S-0002", "--external", "github=org/api#12"]
+workspace = "plan-publish-in-progress"
+
+[expect]
+exit = 1
+stderr = "daiku: ticket S-0002: its frontmatter isn't valid UTF-8; fix the file first\n"

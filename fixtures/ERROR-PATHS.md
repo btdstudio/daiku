@@ -243,7 +243,7 @@ The classes:
 | context | `tickets-pull-in-build`, `tickets-pull-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `tickets-pull-through-symlink` |
-| corrupt | `tickets-pull-bad-front-matter`, `tickets-pull-corrupt-state` |
+| corrupt | `tickets-pull-bad-front-matter`, `tickets-pull-corrupt-state`, `tickets-pull-non-utf8`, `tickets-pull-non-utf8-comment` |
 | other | `tickets-pull`, `tickets-pull-help-flag`, `tickets-pull-no-external`, `tickets-pull-twice` |
 
 ## daiku tickets check
@@ -255,7 +255,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `tickets-check-corrupt-front-matter` |
-| other | `tickets-check-clean`, `tickets-check-drafts`, `tickets-check-go-published-html`, `tickets-check-help-flag`, `tickets-check-no-tickets`, `tickets-check-problems` |
+| other | `tickets-check-clean`, `tickets-check-drafts`, `tickets-check-escaped-hash-fields`, `tickets-check-go-published-html`, `tickets-check-help-flag`, `tickets-check-no-tickets`, `tickets-check-problems` |
 
 ## daiku tickets status
 
@@ -277,7 +277,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `tickets-list` (a broken file goes under unreadable) |
-| other | `tickets-list-change-mismatch`, `tickets-list-control-chars`, `tickets-list-empty`, `tickets-list-help-flag`, `tickets-list-id-mismatch`, `tickets-list-planned-in-inbox` |
+| other | `tickets-list-change-mismatch`, `tickets-list-control-chars`, `tickets-list-empty`, `tickets-list-help-flag`, `tickets-list-id-mismatch`, `tickets-list-non-utf8-title`, `tickets-list-planned-in-inbox` |
 
 ## daiku tickets order
 
@@ -288,7 +288,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `tickets-order-corrupt-front-matter` |
-| other | `tickets-order`, `tickets-order-control-chars`, `tickets-order-cycle`, `tickets-order-help-flag` |
+| other | `tickets-order`, `tickets-order-control-chars`, `tickets-order-cycle`, `tickets-order-help-flag`, `tickets-order-non-utf8-title` |
 
 ## daiku tickets ready
 
@@ -309,7 +309,7 @@ The classes:
 | context | `tickets-mark-published-outside-workspace` |
 | order | `tickets-mark-published-before-publish`, `tickets-mark-published-draft`, `tickets-mark-published-draft-forced`, `tickets-mark-published-parent-unpublished` |
 | unsafe | `tickets-mark-published-through-symlink` |
-| corrupt | `tickets-mark-published-corrupt-front-matter`, `tickets-mark-published-corrupt-state` |
+| corrupt | `tickets-mark-published-corrupt-front-matter`, `tickets-mark-published-corrupt-state`, `tickets-mark-published-non-utf8`, `tickets-mark-published-non-utf8-comment` |
 | other | `tickets-mark-published`, `tickets-mark-published-again`, `tickets-mark-published-help-flag`, `tickets-mark-published-html-same-id`, `tickets-mark-published-unknown` |
 
 ## daiku tickets unfreeze
@@ -320,7 +320,7 @@ The classes:
 | context | `tickets-unfreeze-outside-workspace` |
 | order | `tickets-unfreeze-not-frozen` |
 | unsafe | `tickets-unfreeze-through-symlink` |
-| corrupt | `tickets-unfreeze-corrupt-front-matter` |
+| corrupt | `tickets-unfreeze-corrupt-front-matter`, `tickets-unfreeze-non-utf8` |
 | other | `tickets-unfreeze`, `tickets-unfreeze-help-flag`, `tickets-unfreeze-unknown` |
 
 ## daiku overview

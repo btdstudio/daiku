@@ -1,0 +1,11 @@
+# mark-published on a ticket with a bad byte in its title (S-0038).
+args = ["tickets", "mark-published", "S-0002", "--external", "github=org/api#12"]
+workspace = "plan-publish-in-progress"
+
+[expect]
+exit = 1
+stdout = '''
+✗ S-0002: frontmatter changed since readied
+✗ S-0002: frontmatter field title isn't valid UTF-8
+✗ S-0002: parent E-0001 has no github id; publish it first
+'''

@@ -1,0 +1,7 @@
+# unfreeze refuses a ticket whose frontmatter isn't UTF-8 and writes nothing (S-0038).
+args = ["tickets", "unfreeze", "S-0002", "--reason", "x"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stderr = "daiku: ticket S-0002: its frontmatter isn't valid UTF-8; fix the file first\n"
