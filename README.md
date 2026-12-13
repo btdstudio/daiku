@@ -224,12 +224,11 @@ daiku is a Go module, with a desktop app beside it:
 | `apps/daiku-desktop` | The desktop app (Tauri). Its Rust crate is its own Cargo workspace; see its README. |
 
 ```sh
-GO_PKGS='./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...'
 go build ./apps/daiku
 gofmt -l apps/daiku apps/daiku-fixtures internal
-go vet $GO_PKGS
-go tool staticcheck $GO_PKGS
-go test $GO_PKGS
+go vet ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+go tool staticcheck ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+go test ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
 ```
 
 `git config core.hooksPath .githooks` turns on a pre-commit check that fails a commit when

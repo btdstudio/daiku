@@ -225,9 +225,9 @@ func caseStdoutAny(t *testing.T, toml string) string {
 	return ""
 }
 
-// The Go-only read cases' JSON output validates: successes against
+// The read cases' JSON output validates: successes against
 // Success_Read.json, failures (TooLarge with bytes included) against Failure.json.
-func TestGoReadCasesMatchTheirSchemas(t *testing.T) {
+func TestReadCasesMatchTheirSchemas(t *testing.T) {
 	files, err := filepath.Glob("../../fixtures/cases/read-*/case.toml")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no cases: %v", err)
