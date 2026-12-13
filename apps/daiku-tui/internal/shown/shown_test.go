@@ -162,3 +162,17 @@ func TestFprintln(t *testing.T) {
 		t.Errorf("got %q", b.String())
 	}
 }
+
+func TestPanicEscapes(t *testing.T) {
+	err := Panic("boom " + "\x1b[31m " + "\u202e")
+	want := "boom " + `\x1b[31m \u202e`
+	if err.Error() != want {
+		t.Errorf("got %q, want %q", err.Error(), want)
+	}
+	if Panic(err).Error() != want {
+		t.Errorf("escaping twice changed the text: %q", Panic(err).Error())
+	}
+	if got := Panic(42).Error(); got != "42" {
+		t.Errorf("non-string value: %q", got)
+	}
+}
