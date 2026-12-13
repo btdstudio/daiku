@@ -841,6 +841,8 @@ every read and every watch event from the `daiku` sidecar.
 
 ### `watch_paths` and `classify`
 
+The core sketches below name the old Rust crate. The code now lives in the Go packages under `internal/`.
+
 ```rust
 // crates/daiku-core/src/watch.rs, re-exported from the crate root.
 pub struct WatchPath { pub path: PathBuf, pub recursive: bool }

@@ -47,7 +47,7 @@ On failure, the exit code is 1, and stdout is:
 ```
 
 - **`kind`** is a stable name for the error. It is either the name of a daiku error
-  (the full list is `error_kind` in `crates/daiku-core/src/json.rs`), or **`Usage`**
+  (each area names its own kinds in its `errs.New` calls under `internal/`, see `internal/core/errs/errs.go`), or **`Usage`**
   when the arguments were wrong: a missing or extra argument, an id that doesn't
   parse, or a group with no verb.
 - **`message`** is exactly what the command prints to stderr without `--json`,

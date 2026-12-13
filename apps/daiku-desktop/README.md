@@ -4,12 +4,12 @@
 > Build from source only to work on the app.
 
 The daiku app is a desktop window onto a daiku workspace. It reads the same folders
-the CLI does, through `daiku-core`, and shows what the CLI's `--json` shows. See
+the CLI does, through the `daiku` sidecar, and shows what the CLI's `--json` shows. See
 [docs/app/design.md](../../docs/app/design.md) for what the app is meant to become.
 
 The app is a Tauri 2 shell around a Vite, React and TypeScript frontend. Its Rust
-crate, `src-tauri/`, is its own Cargo workspace, so the root `cargo` commands, CI and
-releases don't build it.
+crate, `src-tauri/`, is its own Cargo workspace. The CLI's Go build, CI and releases
+don't build it.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ releases don't build it.
 - node 26 and npm 11, as `.nvmrc` says. Vite needs node 20.19 or 22.12 at least; an
   older node fails at `npm run dev` with an error about `styleText`. With nvm, run
   `nvm use` here (or `nvm install` first).
-- Rust, at the version the repo's `rust-toolchain.toml` pins. `rustup` installs it.
+- Rust, at the version `src-tauri/rust-toolchain.toml` pins. `rustup` installs it.
 
 ## Build and run
 

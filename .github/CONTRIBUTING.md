@@ -20,9 +20,12 @@ Thank you for your interest in contributing to daiku!
 
 ## How daiku is developed
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
-- Split work into small, reviewed commits, each of which passes `cargo fmt --check`,
-  `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`.
-  A change to the CLI's behaviour also passes the fixture checks in
+- Split work into small, reviewed commits, each of which passes `gofmt -l`, `go vet`,
+  `go tool staticcheck` and `go test` on `./apps/daiku/... ./apps/daiku-fixtures/...
+  ./internal/...`. A change to the CLI's behaviour also passes the fixture checks in
   [`AGENTS.md`](../AGENTS.md).
+- A change to the desktop app's Rust code (`apps/daiku-desktop/src-tauri`) also passes
+  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
+  there.
 - Pull Requests are merged by rebase, so each commit lands on `main` as it was
   reviewed.
