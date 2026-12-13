@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-// goldenPath is Rust's golden file: one copy, so the two languages can't drift.
-var goldenPath = filepath.Join("..", "..", "crates", "daiku-core", "tests", "data", "golden-manifest.json")
+// goldenPath is the golden manifest of the scaffold files.
+var goldenPath = filepath.Join("testdata", "golden-manifest.json")
 
-// goldenFiles is the files map of Rust's golden manifest.
+// goldenFiles is the files map of the golden manifest.
 func goldenFiles(t *testing.T) map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(goldenPath)

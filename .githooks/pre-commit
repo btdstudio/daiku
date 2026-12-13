@@ -6,7 +6,6 @@ if ! command -v cargo >/dev/null 2>&1; then
 fi
 
 ok=1
-cargo fmt --all --check -- -l 2>/dev/null || ok=0
 if [ -d "apps/daiku-desktop/src-tauri" ]; then
   (cd apps/daiku-desktop/src-tauri && cargo fmt --check -- -l 2>/dev/null) || ok=0
 fi

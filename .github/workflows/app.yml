@@ -8,7 +8,6 @@ on:
       - "internal/**"
       - "go.mod"
       - "go.sum"
-      - "crates/daiku-core/**"
       - "docs/json-schema/**"
       - ".github/workflows/app.yml"
   push:
@@ -19,7 +18,6 @@ on:
       - "internal/**"
       - "go.mod"
       - "go.sum"
-      - "crates/daiku-core/**"
       - "docs/json-schema/**"
       - ".github/workflows/app.yml"
 
@@ -45,8 +43,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      # rustup reads rust-toolchain.toml and installs the pinned toolchain.
-      - run: rustup show active-toolchain || rustup toolchain install
+      # rustup reads src-tauri/rust-toolchain.toml and installs the pinned toolchain.
+      - working-directory: apps/daiku-desktop/src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/daiku-desktop/.nvmrc
