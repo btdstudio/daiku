@@ -16,8 +16,9 @@ concurrency:
 
 jobs:
   # Lints and tests the Go packages, then checks the Go daiku against every case
-  # with the Go fixtures runner. npm ci runs because node_modules holds a Go
-  # package; GO_PKGS keeps vet and staticcheck off it.
+  # with the Go fixtures runner. On Linux, npm ci puts node_modules (which holds a Go
+  # package) in place, so vet and staticcheck prove GO_PKGS stays off it. The rule
+  # doesn't depend on the OS, so one OS is enough.
   go:
     name: go (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -39,11 +40,13 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - uses: actions/setup-node@v7
+        if: runner.os == 'Linux'
         with:
           node-version-file: apps/daiku-desktop/.nvmrc
           cache: npm
           cache-dependency-path: apps/daiku-desktop/package-lock.json
       - name: npm ci
+        if: runner.os == 'Linux'
         working-directory: apps/daiku-desktop
         run: npm ci
       - name: gofmt
