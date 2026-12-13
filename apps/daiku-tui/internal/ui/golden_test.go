@@ -97,7 +97,7 @@ func checkWidths(t *testing.T, name, s string, w, h int) {
 		t.Errorf("%s: %d lines, want %d", name, len(lines), h)
 	}
 	for i, l := range lines {
-		if n := shown.Width(shown.Lit(l)); n > w {
+		if n := shown.Width(shown.Show(l)); n > w {
 			t.Errorf("%s line %d: width %d > %d: %q", name, i, n, w, l)
 		}
 		if !utf8.ValidString(l) {
@@ -188,7 +188,7 @@ func TestBuildRowsFollowView(t *testing.T) {
 		m := open(t, copyFixture(t, ws), 120, 40)
 		var want []key
 		for _, g := range m.view.Build.ListOrder {
-			for _, r := range columnRows(m.view.Build.Columns, g) {
+			for _, r := range columnRows(m.view.Build.Columns, group(g)) {
 				want = append(want, key(r.Ticket))
 			}
 		}
