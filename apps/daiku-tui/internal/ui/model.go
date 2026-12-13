@@ -28,11 +28,15 @@ type loaded struct {
 	err  error
 }
 
-// tabState is one tab's lines and where the person is in them.
+// tabState is one tab's list lines and board, and where the person is in each.
 type tabState struct {
 	lines  []line
 	sel    key
 	scroll int
+
+	mode viewMode
+	brd  board
+	bd   boardState
 }
 
 // Model is the viewer: two list tabs over one read of the workspace.
@@ -79,13 +83,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.w, m.h = msg.Width, msg.Height
 		for i := range m.tabs {
 			m.reveal(&m.tabs[i])
+			m.relayout(&m.tabs[i])
 		}
 	case loaded:
 		m.done, m.view, m.err = true, msg.view, msg.err
-		m.tabs[tabBuild] = tabState{lines: buildLines(m.view, m.err)}
-		m.tabs[tabPlan] = tabState{lines: planLines(m.view, m.err)}
+		m.tabs[tabBuild] = tabState{lines: buildLines(m.view, m.err), brd: buildBoard(m.view, m.err)}
+		m.tabs[tabPlan] = tabState{lines: planLines(m.view, m.err), brd: planBoard(m.view, m.err)}
 		for i := range m.tabs {
-			m.tabs[i].sel = firstKey(m.tabs[i].lines)
+			ts := &m.tabs[i]
+			ts.sel = firstKey(ts.lines)
+			ts.bd.cols = make([]colState, len(ts.brd.cols))
+			m.relayout(ts)
 		}
 	case tea.KeyPressMsg:
 		return m, m.press(key(msg.String()))
@@ -111,25 +119,47 @@ func (m *Model) press(k key) tea.Cmd {
 		return nil
 	}
 	ts := &m.tabs[m.tab]
+	board := ts.mode == modeBoard
 	switch a {
 	case actTab:
 		m.tab = 1 - m.tab
 	case actHelp:
 		m.help = true
+	case actView:
+		if m.done {
+			m.flip(ts)
+		}
+	case actLeft:
+		if board {
+			m.focusStep(ts, -1)
+		}
+	case actRight:
+		if board {
+			m.focusStep(ts, 1)
+		}
 	case actDown:
-		m.move(ts, 1)
+		m.step(ts, 1, 1)
 	case actUp:
-		m.move(ts, -1)
+		m.step(ts, -1, -1)
 	case actPageDown:
-		m.move(ts, m.bodyH())
+		m.step(ts, m.bodyH(), m.pageStep(ts))
 	case actPageUp:
-		m.move(ts, -m.bodyH())
+		m.step(ts, -m.bodyH(), -m.pageStep(ts))
 	case actTop:
-		m.move(ts, -len(ts.lines))
+		m.step(ts, -len(ts.lines), -ts.brd.colCards(ts.bd.focus))
 	case actBottom:
-		m.move(ts, len(ts.lines))
+		m.step(ts, len(ts.lines), ts.brd.colCards(ts.bd.focus))
 	}
 	return nil
+}
+
+// step moves the list selection by rows, or the board's by cards.
+func (m *Model) step(ts *tabState, rows, cards int) {
+	if ts.mode == modeBoard {
+		m.cardStep(ts, cards)
+		return
+	}
+	m.move(ts, rows)
 }
 
 // selectable lists the indexes of the lines a move can land on.
