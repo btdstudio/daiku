@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -180,11 +179,6 @@ func TestRoomCreatedRemovedRenamedReloadsAll(t *testing.T) {
 	put(t, root, "plan/specs/1-x/tickets/S-1.md", "x")
 	r.until("a ticket in the new room", func(e Event) bool { return has(e, ticketLine) })
 
-	if runtime.GOOS == "windows" {
-		// Known limitation: each watched subfolder holds a handle, and Windows
-		// won't rename or remove a folder while one inside it is open. See N-0074.
-		return
-	}
 	if err := os.Rename(filepath.Join(root, "plan"), filepath.Join(root, "plan2")); err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +195,43 @@ func TestRoomCreatedRemovedRenamedReloadsAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.until("plan removed", reload)
+}
+
+func TestNestedFolderRenamedWhileWatching(t *testing.T) {
+	root := workspace(t, "{}")
+	put(t, root, "plan/specs/1-x/tickets/S-1.md", "x")
+	r := start(t, root)
+	r.first()
+	anyLine := func(Event) bool { return true }
+	specs := filepath.Join(root, "plan", "specs")
+
+	if err := os.Rename(filepath.Join(specs, "1-x"), filepath.Join(specs, "1-y")); err != nil {
+		t.Fatal(err)
+	}
+	r.until("any line", anyLine)
+	if err := os.Rename(filepath.Join(specs, "1-y"), filepath.Join(specs, "1-x")); err != nil {
+		t.Fatal(err)
+	}
+	// Wait for a line here: a write sent too early can fold into a reloadAll.
+	r.until("any line", anyLine)
+	put(t, root, "plan/specs/1-x/tickets/S-1.md", "y")
+	r.until("the ticket", func(e Event) bool { return has(e, ticketLine) })
+}
+
+func TestStopReleasesFolders(t *testing.T) {
+	root := workspace(t, "{}")
+	mkdir(t, root, "plan/specs/1-x/tickets")
+	r := start(t, root)
+	r.first()
+	if err := r.close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, "plan"), filepath.Join(root, "plan2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "plan2")); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestAllIgnoredBatchSaysNothing(t *testing.T) {
