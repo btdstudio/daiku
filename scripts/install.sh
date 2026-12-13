@@ -1,7 +1,7 @@
 #!/bin/sh
 # daiku installer for macOS and Linux.
 #
-#   curl -fsSL https://github.com/btdstudio/daiku/releases/latest/download/install.sh | sh
+#   curl --proto '=https' --tlsv1.2 -fsSL https://github.com/btdstudio/daiku/releases/latest/download/install.sh | sh
 #
 # Supported: darwin arm64, darwin amd64 (Rosetta gets the arm64 build), linux amd64.
 #
