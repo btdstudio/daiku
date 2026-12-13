@@ -150,43 +150,72 @@ class Run:
 
 
 def has_first_frame(out):
-    low = out.lower()
-    return ALT_ON in out and b"build" in low and re.search(rb"in ?build", low) is not None
+    return ALT_ON in out and b"Build" in out and b"In build" in out
 
 
 def check(report, name, ok, detail=""):
     report.append((name, ok, detail))
 
 
-def common_checks(run, report):
+def common_checks(run, report, early=False):
     """Checks every drawing scenario shares."""
     check(report, "no OSC 11 query", OSC11_QUERY not in run.out)
     for label, rx in QUERY_RES:
         for m in sorted(set(rx.findall(run.out))):
             print("    info: %s: %r" % (label, m))
-    check(report, "alt screen left", ALT_OFF in run.out)
-    check(report, "cursor shown", CURSOR_ON in run.out)
+    if early:
+        # Died before the first frame: nothing may be left on, but nothing
+        # need have been turned on.
+        check(report, "alt screen balanced", (ALT_ON in run.out) == (ALT_OFF in run.out))
+        check(report, "cursor balanced", b"\x1b[?25l" not in run.out or CURSOR_ON in run.out)
+    else:
+        check(report, "alt screen left", ALT_OFF in run.out)
+        check(report, "cursor shown", CURSOR_ON in run.out)
     lf = run.lflags()
     check(report, "ICANON restored", bool(lf & termios.ICANON))
     check(report, "ECHO restored", bool(lf & termios.ECHO))
 
 
-def drawing(keys, code):
-    """A scenario: wait for the first frame, send keys, expect exit code."""
+def drawing(code, keys=None, sig=None, panic=None, binary="bin", at_start=False):
+    """A scenario: wait for the first frame, then send keys or a signal, and
+    expect the exit code. panic names a DAIKU_TUI_PANIC mode and needs the
+    panic binary. at_start: the program dies on its own at start, so wait for
+    the exit, not for a frame."""
 
     def scenario(a, ws):
         report = []
-        run = Run(a.bin, ws)
+        path = getattr(a, binary)
+        if path is None:
+            print("skip: needs --%s" % binary.replace("_", "-"))
+            return report, b""
+        extra = {"DAIKU_TUI_PANIC": panic} if panic else None
+        run = Run(path, ws, extra)
         try:
-            ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
-            check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+            if at_start:
+                ok = True
+            else:
+                ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+                check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
             if ok:
-                run.send(keys)
+                if at_start:
+                    pass
+                elif sig is not None:
+                    os.kill(run.pid, sig)
+                else:
+                    run.send(keys)
                 run.wait_exit(EXIT_S)
             check(report, "exited", run.status is not None)
             check(report, "exit code %d" % code, run.exit_code() == code, "got %r" % run.exit_code())
             if run.status is not None:
-                common_checks(run, report)
+                common_checks(run, report, early=at_start)
+                if panic:
+                    # Bubble Tea writes its panic report, then ours, after the
+                    # terminal is restored: no raw ESC may follow.
+                    check(report, "stderr says internal error", b"internal error" in run.out)
+                    i = run.out.rfind(b"Caught panic")
+                    tail = run.out[i:] if i >= 0 else b""
+                    check(report, "panic text found", i >= 0)
+                    check(report, "no raw ESC in panic text", b"\x1b" not in tail)
             return report, run.out
         finally:
             run.close()
@@ -211,10 +240,15 @@ def not_workspace(a, ws):
         shutil.rmtree(empty, ignore_errors=True)
 
 
-# name: (function, retries). T12 adds sigterm, sighup, panic-update, panic-cmd.
+# name: (function, retries).
 SCENARIOS = {
-    "start-q": (drawing(b"q", 0), 1),
-    "ctrl-c": (drawing(b"\x03", 0), 0),
+    "start-q": (drawing(0, keys=b"q"), 1),
+    "ctrl-c": (drawing(0, keys=b"\x03"), 0),
+    "sigterm": (drawing(143, sig=signal.SIGTERM), 0),
+    "sighup": (drawing(129, sig=signal.SIGHUP), 0),
+    "sigint": (drawing(130, sig=signal.SIGINT), 0),
+    "panic-update": (drawing(2, keys=b"!", panic="update", binary="panic_bin"), 0),
+    "panic-cmd": (drawing(2, panic="cmd", binary="panic_bin", at_start=True), 0),
     "not-workspace": (not_workspace, 0),
 }
 
@@ -245,7 +279,7 @@ def run_scenario(a, name):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--bin", required=True)
-    p.add_argument("--panic-bin")
+    p.add_argument("--panic-bin", dest="panic_bin")
     p.add_argument("--workspace", required=True)
     p.add_argument("scenarios", nargs="*")
     a = p.parse_args()
@@ -254,6 +288,8 @@ def main():
         if n not in SCENARIOS:
             p.error("unknown scenario %s" % n)
     a.bin = os.path.abspath(a.bin)
+    if a.panic_bin:
+        a.panic_bin = os.path.abspath(a.panic_bin)
     a.workspace = os.path.abspath(a.workspace)
     ok = True
     for n in names:
