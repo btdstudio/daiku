@@ -56,3 +56,50 @@ func TestBoardAtSplitWidth(t *testing.T) {
 		t.Errorf("focus %d first %d, want 2 2", ts.bd.focus, ts.bd.first)
 	}
 }
+
+// AC11: with a detail open over the Build board at 80x24, h, l, left and right
+// leave the board's focus and window alone; Esc gives them back, and the board
+// keeps one column, never under minColW.
+func TestBoardDetailKeysInert(t *testing.T) {
+	m := synthetic(boardView(2, 3, 2, 1, 1), 80, 24)
+	ts := &m.tabs[tabBuild]
+	ts.sel = tk("D", 0)
+	press(m, "v")
+	feed(m, enter(m))
+	if len(m.stack) == 0 {
+		t.Fatal("no detail opened")
+	}
+	focus, first := ts.bd.focus, ts.bd.first
+	checkBoard := func(when string) {
+		t.Helper()
+		if n := visible(len(ts.brd.cols), m.leftW()); n != 1 {
+			t.Errorf("%s: visible columns %d, want 1", when, n)
+		}
+		if m.leftW() < minColW {
+			t.Errorf("%s: left pane %d under minColW %d", when, m.leftW(), minColW)
+		}
+		if ts.bd.focus != focus || ts.bd.first != first {
+			t.Errorf("%s: focus %d first %d, want %d %d", when, ts.bd.focus, ts.bd.first, focus, first)
+		}
+	}
+	checkBoard("detail open")
+	for _, k := range []key{"h", "l", "left", "right"} {
+		press(m, k)
+		checkBoard("after " + string(k))
+		if len(m.stack) == 0 {
+			t.Fatalf("%s closed the detail", k)
+		}
+	}
+	press(m, "esc")
+	if len(m.stack) != 0 {
+		t.Fatalf("esc left %d levels", len(m.stack))
+	}
+	checkBoard("after esc")
+	press(m, "l")
+	if ts.bd.focus != focus+1 || ts.bd.first != first+1 {
+		t.Errorf("l after esc: focus %d first %d, want %d %d", ts.bd.focus, ts.bd.first, focus+1, first+1)
+	}
+	if n := visible(len(ts.brd.cols), m.leftW()); n != 1 {
+		t.Errorf("visible columns %d after l", n)
+	}
+}

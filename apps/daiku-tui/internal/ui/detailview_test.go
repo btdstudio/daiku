@@ -357,3 +357,96 @@ func TestStripCurrentMarked(t *testing.T) {
 		t.Errorf("no (current) in\n%s", got)
 	}
 }
+
+// AC23: with colour stripped, a strip shows every gate status as its own word,
+// marks the current phase and the selected row, and colour sits on the icon,
+// gate text and header of a phase line only.
+func TestStripGateWordsAndColour(t *testing.T) {
+	root := copyFixture(t, "build-implement")
+	editState(t, root, func(ch map[string]map[string]any) {
+		c := ch["S-0002"]
+		c["phase"] = "design"
+		c["gates"] = map[string]any{
+			"ticket": "approved", "requirements": "draft", "design": "await-approval",
+			"tasks": "skipped", "implement": "complete", "ship": "in-progress",
+		}
+		c["reasons"] = map[string]any{"tasks": "too small to split"}
+	})
+	writeFile(t, root, "build/api/changes/S-0002/requirements.md", "# req\n")
+	m := open(t, root, 120, 40)
+	openList(m, keyWith(t, m, tabBuild, "plan/specs/1-auth-flow/tickets/S-0002"))
+	l := m.top()
+	if l == nil || l.kind != lvStrip {
+		t.Fatalf("kind %v, want strip", l.kind)
+	}
+	want := map[string]string{
+		"ticket": "approved", "requirements": "draft", "design": "await-approval", "tasks": "skipped",
+		"implement": "complete", "test": "not started", "review": "not started", "security": "not started",
+		"ship": "in-progress",
+	}
+	rows := detailLines(l, m.detailW(), 60)
+	header := map[string]bool{}
+	var sawFile, sawReason, sawSel bool
+	seen := map[string]bool{}
+	for _, s := range rows {
+		raw := shown.Frame([]shown.Shown{s}, m.detailW(), 1)
+		pl := strings.TrimSpace(shown.Plain(raw))
+		fields := strings.Fields(pl)
+		var phase string
+		if len(fields) >= 2 {
+			phase = fields[1]
+		}
+		if gate, ok := want[phase]; ok && !strings.HasPrefix(pl, ">") && !strings.Contains(pl, "/") {
+			header[phase] = true
+			if !strings.HasSuffix(pl, gate) {
+				t.Errorf("%s: want gate %q at the end: %q", phase, gate, pl)
+			}
+			if (phase == "design") != strings.Contains(pl, "(current)") {
+				t.Errorf("%s: (current) wrong: %q", phase, pl)
+			}
+			if !strings.Contains(raw, "\x1b[") {
+				t.Errorf("%s: header has no colour: %q", phase, raw)
+			}
+			seen[gate] = true
+			continue
+		}
+		switch {
+		case strings.Contains(pl, "too small to split"):
+			sawReason = true
+			for _, g := range sgrParams.FindAllStringSubmatch(raw, -1) {
+				if g[1] != "2" && g[1] != "" && g[1] != "0" {
+					t.Errorf("reason line SGR %q: %q", g[0], raw)
+				}
+			}
+		case strings.Contains(pl, "S-0002.md") || strings.Contains(pl, "requirements.md"):
+			if strings.HasPrefix(pl, ">") {
+				// The selected row is reverse video, and nothing else.
+				sawSel = true
+				for _, g := range sgrParams.FindAllStringSubmatch(raw, -1) {
+					if g[1] != "7" && g[1] != "" {
+						t.Errorf("selected file row SGR %q: %q", g[0], raw)
+					}
+				}
+			} else {
+				sawFile = true
+				if strings.Contains(raw, "\x1b") {
+					t.Errorf("file row has colour: %q", raw)
+				}
+			}
+		}
+	}
+	for p := range want {
+		if !header[p] {
+			t.Errorf("no header line for %s", p)
+		}
+	}
+	if len(seen) != len(want)-2 {
+		t.Errorf("distinct gate words %d: %v", len(seen), seen)
+	}
+	if !sawFile || !sawReason || !sawSel {
+		t.Errorf("file %v reason %v selected %v\n%s", sawFile, sawReason, sawSel, plain(m))
+	}
+	if !strings.Contains(plain(m), "skipped") {
+		t.Error("no skipped in frame")
+	}
+}
