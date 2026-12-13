@@ -151,7 +151,7 @@ func (l *loop) rel(name string) event {
 	return event{rel: filepath.ToSlash(r)}
 }
 
-// watchDir gives one folder to fsnotify.
+// watchDir gives one folder to the backend.
 func (l *loop) watchDir(dir string) error {
 	if err := l.b.add(dir, false); err != nil {
 		return err
@@ -162,7 +162,13 @@ func (l *loop) watchDir(dir string) error {
 
 // addTree watches dir and every folder under it, without following links and
 // skipping .git. found, when set, is called for each entry under dir.
+// A subtree backend already covers the folders under dir (see add), so there
+// the walk only reports entries, and only when found is set.
 func (l *loop) addTree(dir string, found func(path string)) error {
+	subtree := l.b.subtree()
+	if subtree && found == nil {
+		return nil
+	}
 	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -176,7 +182,7 @@ func (l *loop) addTree(dir string, found func(path string)) error {
 		if p != dir && found != nil {
 			found(p)
 		}
-		if !d.IsDir() {
+		if !d.IsDir() || subtree {
 			return nil
 		}
 		if err := l.watchDir(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -186,16 +192,25 @@ func (l *loop) addTree(dir string, found func(path string)) error {
 	})
 }
 
-// add registers one watch path.
+// add registers one watch path. On a subtree backend a recursive path is one
+// watch on the path; otherwise it is one watch per folder.
 func (l *loop) add(wp changed.WatchPath) bool {
+	if wp.Recursive && l.b.subtree() {
+		if l.b.add(wp.Path, true) != nil {
+			return false
+		}
+		l.dirs[wp.Path] = true
+		return true
+	}
 	if !wp.Recursive {
 		return l.watchDir(wp.Path) == nil
 	}
 	return l.addTree(wp.Path, nil) == nil
 }
 
-// removeTree drops the watches at and under name. Errors are ignored: the
-// system may have dropped them already.
+// removeTree drops the watches at and under name. On a subtree backend only
+// the room's own watch is recorded, so folders inside a room match nothing.
+// Errors are ignored: the system may have dropped them already.
 func (l *loop) removeTree(name string) {
 	for d := range l.dirs {
 		if d == name || strings.HasPrefix(d, name+string(filepath.Separator)) {
