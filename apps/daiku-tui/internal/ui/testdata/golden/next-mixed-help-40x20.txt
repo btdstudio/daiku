@@ -1,0 +1,20 @@
+[Build]  Plan                           
+ Keys                                   
+                                        
+  Tab             switch Build and Plan 
+  j, Down         move down             
+  k, Up           move up               
+  PgDn, Space     page down             
+  PgUp            page up               
+  g, Home         first row             
+  G, End          last row              
+  ?               show or close help    
+  Esc             close help            
+  q, Ctrl-C       quit                  
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start research for 3-billing · 5d

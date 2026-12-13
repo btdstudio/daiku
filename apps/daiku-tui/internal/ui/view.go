@@ -1,0 +1,64 @@
+package ui
+
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+)
+
+const tooSmallMsg = "window too small (need 40x20)"
+
+// View draws the whole screen. It is the one caller of shown.Frame.
+func (m *Model) View() tea.View {
+	var lines []shown.Shown
+	if m.tooSmall() {
+		lines = []shown.Shown{shown.Lit(tooSmallMsg)}
+	} else {
+		lines = append(lines, m.tabBar())
+		lines = append(lines, m.body()...)
+		lines = append(lines, status(m.view, m.tabName(), m.err, m.w))
+	}
+	v := tea.NewView(shown.Frame(lines, m.w, m.h))
+	v.AltScreen = true
+	return v
+}
+
+func (m *Model) tabBar() shown.Shown {
+	b, p := shown.Lit(" Build "), shown.Lit(" Plan ")
+	if m.tab == tabBuild {
+		b = shown.Paint(shown.Header, shown.Lit("[Build]"))
+	} else {
+		p = shown.Paint(shown.Header, shown.Lit("[Plan]"))
+	}
+	return shown.Join(shown.Lit(" "), b, p)
+}
+
+// body is exactly bodyH lines: help, Loading, or the tab's visible slice.
+func (m *Model) body() []shown.Shown {
+	bh := m.bodyH()
+	var out []shown.Shown
+	switch {
+	case m.help:
+		out = helpLines()
+	case !m.done:
+		out = []shown.Shown{shown.Lit(" Loading")}
+	default:
+		ts := &m.tabs[m.tab]
+		for i := ts.scroll; i < len(ts.lines) && len(out) < bh; i++ {
+			l := ts.lines[i]
+			out = append(out, fit(l, m.w, l.selectable && l.key == ts.sel))
+		}
+	}
+	for len(out) < bh {
+		out = append(out, shown.Lit(""))
+	}
+	return out[:bh]
+}
+
+func helpLines() []shown.Shown {
+	out := []shown.Shown{shown.Paint(shown.Header, shown.Lit(" Keys")), shown.Lit("")}
+	for _, b := range bindings {
+		out = append(out, shown.Join(shown.Lit("  "), shown.Lit(""), shown.Pad(b.label, 14), b.help))
+	}
+	return out
+}

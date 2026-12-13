@@ -13,3 +13,5 @@ internal/**/testdata/** -text
 *.sh text eol=lf
 # Windows PowerShell 5.1 and Windows editors expect CRLF.
 *.ps1 text eol=crlf
+# TUI goldens are compared byte for byte.
+apps/daiku-tui/**/testdata/golden/* -text

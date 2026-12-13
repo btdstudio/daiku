@@ -1,0 +1,20 @@
+ Build  [Plan]                          
+  Plans (0)                             
+  Ideas (3)                             
+> 1 Faster sync                     open
+  2 Dark mode                     parked
+  3 Offline edits                dropped
+  ADRs (0)                              
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Nothing is waiting on you              

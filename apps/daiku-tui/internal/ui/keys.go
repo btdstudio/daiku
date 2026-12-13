@@ -1,0 +1,57 @@
+package ui
+
+import "github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+
+// key is a raw key name as Bubble Tea's KeyPressMsg.String() gives it.
+type key string
+
+type action int
+
+const (
+	actQuit action = iota
+	actTab
+	actHelp
+	actClose
+	actUp
+	actDown
+	actPageUp
+	actPageDown
+	actTop
+	actBottom
+)
+
+// binding is one row of the key table: the key names it matches, what it does,
+// and its help text.
+type binding struct {
+	keys   []key
+	action action
+	label  shown.Shown
+	help   shown.Shown
+}
+
+// bindings is the one key table. The help screen and the key handler both read
+// it. Enter, v, h, l, e and s are unbound here (later stories).
+var bindings = []binding{
+	{[]key{"tab"}, actTab, shown.Lit("Tab"), shown.Lit("switch Build and Plan")},
+	{[]key{"j", "down"}, actDown, shown.Lit("j, Down"), shown.Lit("move down")},
+	{[]key{"k", "up"}, actUp, shown.Lit("k, Up"), shown.Lit("move up")},
+	{[]key{"pgdown", " ", "space"}, actPageDown, shown.Lit("PgDn, Space"), shown.Lit("page down")},
+	{[]key{"pgup"}, actPageUp, shown.Lit("PgUp"), shown.Lit("page up")},
+	{[]key{"g", "home"}, actTop, shown.Lit("g, Home"), shown.Lit("first row")},
+	{[]key{"G", "shift+g", "end"}, actBottom, shown.Lit("G, End"), shown.Lit("last row")},
+	{[]key{"?"}, actHelp, shown.Lit("?"), shown.Lit("show or close help")},
+	{[]key{"esc"}, actClose, shown.Lit("Esc"), shown.Lit("close help")},
+	{[]key{"q", "ctrl+c"}, actQuit, shown.Lit("q, Ctrl-C"), shown.Lit("quit")},
+}
+
+// lookup returns the action bound to k.
+func lookup(k key) (action, bool) {
+	for _, b := range bindings {
+		for _, n := range b.keys {
+			if n == k {
+				return b.action, true
+			}
+		}
+	}
+	return 0, false
+}

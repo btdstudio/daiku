@@ -1,0 +1,20 @@
+[Build]  Plan                           
+  ◐ In build (2)                        
+> ◐ N-0001 Fix typo            tasks api
+  ◐ S-0002 Sign in        implement lock
+  ○ Ready (1)                           
+  ○ E-0001 Accounts     published frozen
+  ◌ Draft (0)                           
+  ● Done (0)                            
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start implement for N-0001 · 5d  
