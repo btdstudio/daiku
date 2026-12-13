@@ -226,11 +226,10 @@ named `<command>[-<verb>]-<situation>`; add each new case to `fixtures/ERROR-PAT
 Before handing work back, from the repo root:
 
 ```sh
-GO_PKGS='./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...'
 gofmt -l apps/daiku apps/daiku-fixtures internal     # prints nothing
-go vet $GO_PKGS
-go tool staticcheck $GO_PKGS
-go test $GO_PKGS
+go vet ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+go tool staticcheck ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+go test ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
 ```
 
 and the fixture checks, with the binary built outside the tree or ignored (the
