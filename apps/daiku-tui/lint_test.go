@@ -20,18 +20,30 @@ import (
 // Rules, each with a planted violation in TestLintPlanted:
 //  1. shown.Lit gets a string literal or a const.
 //  2. In internal/ui non-test files, no func param or result has type string.
-//  3. lipgloss, x/ansi and internal/text are imported only by internal/shown.
+//  3. lipgloss, x/ansi, glamour, chroma and internal/text are imported only by
+//     internal/shown.
 //  4. Outside main.go, no os.Stdout, os.Stderr, fmt.Print* or println.
 //  5. shown.Frame is called only in internal/ui/view.go.
 //  6. How a string leaves shown: Plain only in test files, Fprintln only in
 //     main.go, Panic only inside ui's rethrow.
+//  7. No selector named WithImageProtocol, WithRemoteImages or
+//     WithEnvironmentConfig in any file, tests and build-tagged ones included.
 
 const (
 	shownPath  = "github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 	textPath   = "github.com/btdstudio/daiku/internal/text"
 	lipglossPf = "charm.land/lipgloss/"
 	ansiPath   = "github.com/charmbracelet/x/ansi"
+	glamourPf  = "charm.land/glamour/"
+	chromaPf   = "github.com/alecthomas/chroma/"
 )
+
+// bannedOptions are Glamour options that read the environment or the network.
+var bannedOptions = map[string]bool{
+	"WithImageProtocol":     true,
+	"WithRemoteImages":      true,
+	"WithEnvironmentConfig": true,
+}
 
 // stringAllow lists func signatures in internal/ui that may use a plain
 // string, as "file:func". Each entry needs a reason.
@@ -100,7 +112,7 @@ func lintFile(fset *token.FileSet, name string, f *ast.File, pkgConsts map[strin
 			n = imp.Name.Name
 		}
 		local[n] = p
-		if !inShown && (strings.HasPrefix(p, lipglossPf) || p == ansiPath || strings.HasPrefix(p, ansiPath+"/") || p == textPath) {
+		if !inShown && (strings.HasPrefix(p, lipglossPf) || p == ansiPath || strings.HasPrefix(p, ansiPath+"/") || p == textPath || strings.HasPrefix(p, glamourPf) || strings.HasPrefix(p, chromaPf)) {
 			bad(imp, 3, "imports "+p+" outside internal/shown")
 		}
 	}
@@ -136,6 +148,9 @@ func lintFile(fset *token.FileSet, name string, f *ast.File, pkgConsts map[strin
 				checkStrings("func literal", n.Type, name, stringAllow, func(m string) { bad(n, 2, m) })
 			}
 		case *ast.SelectorExpr:
+			if bannedOptions[n.Sel.Name] {
+				bad(n, 7, "names "+n.Sel.Name)
+			}
 			if isTest {
 				return true
 			}
@@ -290,6 +305,13 @@ func TestLintPlanted(t *testing.T) {
 		{"x/ansi import", "main.go", "package main\nimport _ \"github.com/charmbracelet/x/ansi\"\n", "rule 3"},
 		{"internal/text import", "internal/ui/a.go", "package ui\nimport _ \"" + textPath + "\"\n", "rule 3"},
 		{"lipgloss in shown", "internal/shown/a.go", "package shown\nimport _ \"charm.land/lipgloss/v2\"\n", ""},
+		{"glamour import in ui", "internal/ui/a.go", "package ui\nimport _ \"charm.land/glamour/v2\"\n", "rule 3"},
+		{"chroma import in main", "main.go", "package main\nimport _ \"github.com/alecthomas/chroma/v2\"\n", "rule 3"},
+		{"glamour import in shown", "internal/shown/a.go", "package shown\nimport _ \"charm.land/glamour/v2\"\n", ""},
+		{"WithImageProtocol in shown", "internal/shown/a.go", "package shown\nfunc f() { _ = g.WithImageProtocol }", "rule 7"},
+		{"WithRemoteImages in ui", "internal/ui/a.go", "package ui\nfunc f() { _ = g.WithRemoteImages }", "rule 7"},
+		{"WithEnvironmentConfig in a test", "internal/shown/a_test.go", "package shown\nfunc f() { _ = g.WithEnvironmentConfig() }", "rule 7"},
+		{"WithEnvironmentConfig in a tagged file", "main.go", "//go:build x\npackage main\nfunc f() { _ = g.WithEnvironmentConfig() }", "rule 7"},
 		{"os.Stdout", "internal/ui/a.go", hdr + "func f() { os.Stdout.WriteString(\"x\") }", "rule 4"},
 		{"os.Stderr", "internal/shown/a.go", hdr + "func f() { _ = os.Stderr }", "rule 4"},
 		{"fmt.Println", "internal/ui/a.go", hdr + "func f() { fmt.Println(\"x\") }", "rule 4"},
