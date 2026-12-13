@@ -39,6 +39,9 @@ changing code.
 - `apps/daiku-desktop`: the desktop app, a Tauri crate that runs the `daiku` binary as
   a sidecar. Building it with `DAIKU_SIDECAR_VERSION=vX.Y.Z` stamps the sidecar's
   version; it is unset by default.
+- `apps/daiku-tui`: the read-only terminal viewer (Bubble Tea v2, Lip Gloss v2). See
+  The terminal viewer below.
+- `scripts/tui-pty-check.py`: the pty harness for `daiku-tui` (stdlib Python).
 
 ## Rules for the core packages
 
@@ -65,6 +68,38 @@ changing code.
   change code, not the CLI.
 - The fixtures runner imports only the standard library and `github.com/BurntSushi/toml`,
   so the library never depends on it.
+
+## The terminal viewer
+
+`apps/daiku-tui` draws `viewrules.Compute` in a terminal. It only reads the workspace.
+Its packages are `internal/shown` (terminal text and the theme), `internal/ui` (the
+model) and `main`.
+
+- **Import rule (ADR-0020, amended by S-0048).** `internal/deps_test.go` has a `tui`
+  kind. A `tui` package may import, directly, the standard library, `internal/core/{viewrules,
+  views,next,artifacts,workspace,env,version,outcome,errs}`, `internal/text`,
+  `internal/watch` and itself. Never `internal/cli`, `internal/state` or another package
+  that writes. The third-party modules it reaches are a named allowlist in the test.
+  Core, cli and watch may not import Charm modules. A new module needs an ADR.
+- **Escaping by type.** Every piece of terminal text is a `shown.Shown`. Workspace data
+  goes through `shown.Show` (escaped); chrome goes through `shown.Lit`, with a string
+  literal or a const only. `ui` never formats terminal text with `string`s.
+- **`apps/daiku-tui/lint_test.go`** enforces this on the sources, build tags ignored:
+  `Lit` gets literals or consts; `ui` funcs take no plain `string` (allowlist entries
+  need a reason); lipgloss, `x/ansi` and `internal/text` are imported only in
+  `internal/shown`; no `os.Stdout`, `os.Stderr` or `fmt.Print*` outside `main.go`;
+  `Frame` is called only in `ui/view.go`; `Plain` only in tests, `Fprintln` only in
+  `main.go`, `Panic` only in `ui`'s `rethrow`. Each rule has a planted-violation case.
+- **Goldens** are in `internal/ui/testdata/golden/`, ANSI stripped, over copies of
+  `fixtures/workspaces` and a fixed clock. `go test ./apps/daiku-tui/internal/ui -update`
+  rewrites them; read the diff before committing. `.gitattributes` keeps them `-text`.
+- **Pty harness.** `python3 scripts/tui-pty-check.py --bin daiku-tui --panic-bin
+  daiku-tui-panic --workspace <next-mixed tree>` runs start, quit, signals, panics and
+  not-a-workspace in a pty and checks the terminal is restored. Build the panic binary
+  with `-tags panictest`; only that tag compiles the `DAIKU_TUI_PANIC` trigger. macOS and
+  Linux only; Windows runs the unit tests and goldens.
+- Build the workspace for the harness from a copy of `fixtures/workspaces`
+  (`daiku-fixtures workspaces --workspaces <copy> next-mixed`), never in the tree.
 
 ## The scaffold
 
@@ -226,10 +261,11 @@ named `<command>[-<verb>]-<situation>`; add each new case to `fixtures/ERROR-PAT
 Before handing work back, from the repo root:
 
 ```sh
-gofmt -l apps/daiku apps/daiku-fixtures internal     # prints nothing
-go vet ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
-go tool staticcheck ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
-go test ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal     # prints nothing
+go vet ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+go tool staticcheck ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+go vet -tags panictest ./apps/daiku-tui/... && go tool staticcheck -tags panictest ./apps/daiku-tui/...
+go test ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
 ```
 
 and the fixture checks, with the binary built outside the tree or ignored (the
@@ -245,7 +281,10 @@ go run ./apps/daiku-fixtures coverage
 Changes to `apps/daiku-desktop/src-tauri` also run `cargo fmt --check`, `cargo clippy
 --all-targets -- -D warnings` and `cargo test` there.
 
-CI's `go` job runs the same checks on macOS, Linux and Windows, one job per OS. A case
+Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
+
+CI's `go` job runs the same checks on macOS, Linux and Windows, one job per OS, and the
+pty harness on macOS and Linux. A case
 added to `fixtures/cases/` is checked from then on; there's no list to add it to.
 `app.yml` builds and tests the desktop app on macOS.
 

@@ -27,7 +27,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     env:
-      GO_PKGS: ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+      GO_PKGS: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
     defaults:
       run:
         shell: bash
@@ -50,11 +50,15 @@ jobs:
         working-directory: apps/daiku-desktop
         run: npm ci
       - name: gofmt
-        run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures internal)"
+        run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal)"
       - name: go vet
         run: go vet $GO_PKGS
       - name: staticcheck
         run: go tool staticcheck $GO_PKGS
+      - name: vet and staticcheck with the panictest tag
+        run: |
+          go vet -tags panictest ./apps/daiku-tui/...
+          go tool staticcheck -tags panictest ./apps/daiku-tui/...
       - name: go test
         run: |
           race=""
@@ -87,3 +91,23 @@ jobs:
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases
+      - name: build daiku-tui
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
+          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/bin/daiku-tui$exe" ./apps/daiku-tui
+      - name: build daiku-tui with the panictest tag
+        if: runner.os != 'Windows'
+        run: CGO_ENABLED=0 go build -buildvcs=false -tags panictest -o "$RUNNER_TEMP/bin/daiku-tui-panic" ./apps/daiku-tui
+      # The pty harness has no Windows form: goldens and unit tests cover it there.
+      - name: daiku-tui pty harness
+        if: runner.os != 'Windows'
+        run: |
+          # Build the workspace in a copy: the runner writes next to its recipes.
+          cp -R fixtures/workspaces "$RUNNER_TEMP/workspaces"
+          rm -rf "$RUNNER_TEMP/workspaces/next-mixed/tree"
+          "$RUNNER_TEMP/bin/daiku-fixtures" workspaces --bin "$RUNNER_TEMP/bin/daiku" --workspaces "$RUNNER_TEMP/workspaces" next-mixed
+          python3 scripts/tui-pty-check.py \
+            --bin "$RUNNER_TEMP/bin/daiku-tui" \
+            --panic-bin "$RUNNER_TEMP/bin/daiku-tui-panic" \
+            --workspace "$RUNNER_TEMP/workspaces/next-mixed/tree"
