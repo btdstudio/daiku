@@ -24,9 +24,12 @@ func (m *Model) leftW() int {
 	return l
 }
 
-// rightLines is the right pane's h lines at width w. It is the one seam the
-// detail pane fills.
+// rightLines is the right pane's h lines at width w: the top level of the
+// detail stack, or the placeholder when the stack is empty.
 func (m *Model) rightLines(w, h int) []shown.Shown {
+	if l := m.top(); l != nil {
+		return detailLines(l, w, h)
+	}
 	out := []shown.Shown{shown.Paint(shown.Dim, shown.Lit(placeholder))}
 	for len(out) < h {
 		out = append(out, shown.Lit(""))

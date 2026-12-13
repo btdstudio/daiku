@@ -1,0 +1,379 @@
+package ui
+
+import (
+	"math"
+	"strconv"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+	"github.com/btdstudio/daiku/internal/core/artifacts"
+	"github.com/btdstudio/daiku/internal/core/outcome"
+	"github.com/btdstudio/daiku/internal/core/viewrules"
+	"github.com/btdstudio/daiku/internal/core/views"
+)
+
+// readCap is the most a file read returns (a file over it is TooLarge).
+const readCap = 1 << 20
+
+type levelKind int
+
+const (
+	lvReading levelKind = iota // a read is in flight
+	lvStrip
+	lvFile
+	lvNote // no preview, or a read error
+)
+
+// level is one layer of the detail stack.
+type level struct {
+	kind  levelKind
+	tok   int
+	title shown.Shown
+
+	// Raw keys, for reads and notes.
+	path, ticket key
+
+	strip rows // lvStrip
+
+	text    shown.Text    // lvFile
+	wrapped []shown.Shown // lvFile
+	wrapW   int
+	off     int
+
+	msg      shown.Text // lvNote
+	errFirst bool       // the first line of msg is an error
+}
+
+// target is what Enter opens for an item. Keys are raw.
+type target struct {
+	strip                bool
+	change, path, ticket key
+}
+
+type stripRead struct {
+	tok   int
+	list  views.ArtifactList
+	warns []outcome.Warning
+	err   error
+}
+
+type fileRead struct {
+	tok    int
+	capped artifacts.Capped
+	err    error
+}
+
+// buildTargets resolves Enter for every Build row, Closed rows included.
+func buildTargets(v viewrules.View) map[key]target {
+	out := map[key]target{}
+	for _, g := range []group{viewrules.ColDraft, viewrules.ColReady, viewrules.ColInBuild, viewrules.ColDone, viewrules.ColClosed} {
+		for _, r := range columnRows(v.Build.Columns, g) {
+			if r.Phase != "" || r.Column == viewrules.ColClosed {
+				out[key(r.Ticket)] = target{strip: true, change: key(r.ID), ticket: key(r.Ticket)}
+			} else {
+				out[key(r.Ticket)] = target{path: key(r.Ticket)}
+			}
+		}
+	}
+	return out
+}
+
+// planTargets resolves Enter for every Plan row.
+func planTargets(v viewrules.View) map[key]target {
+	out := map[key]target{}
+	for _, p := range v.Plan.Plans {
+		out[key(p.Name)] = target{strip: true, change: key(p.Name)}
+	}
+	for _, i := range v.Plan.Ideas {
+		out[key("idea:"+strconv.Itoa(i.ID))] = target{path: key(i.Path)}
+	}
+	for _, a := range v.Plan.Adrs {
+		out[key("adr:"+strconv.Itoa(a.Number))] = target{path: key(a.Path)}
+	}
+	return out
+}
+
+func (m *Model) top() *level {
+	if len(m.stack) == 0 {
+		return nil
+	}
+	return &m.stack[len(m.stack)-1]
+}
+
+// detailW is the width the detail pane draws at.
+func (m *Model) detailW() int {
+	_, r, _ := panes(m.w)
+	return r
+}
+
+// fileH is the lines a file shows under its path line.
+func (m *Model) fileH() int { return max(m.bodyH()-1, 1) }
+
+// selectedKey is the key Enter acts on in the current tab, if any.
+func (m *Model) selectedKey(ts *tabState) (key, bool) {
+	if ts.mode == modeBoard {
+		return ts.bd.toList(&ts.brd)
+	}
+	if ts.index() < 0 {
+		return "", false
+	}
+	return ts.sel, true
+}
+
+// openTarget starts a fresh stack on the selected item.
+func (m *Model) openTarget(ts *tabState) tea.Cmd {
+	k, ok := m.selectedKey(ts)
+	if !ok {
+		return nil
+	}
+	t, ok := ts.targets[k]
+	if !ok {
+		return nil
+	}
+	m.stack = nil
+	if t.strip {
+		m.seq++
+		m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Show(string(t.change)), ticket: t.ticket})
+		return m.readStrip(t.change, m.seq)
+	}
+	return m.pushFile(t.path)
+}
+
+// pushFile pushes a reading level for path and starts its read.
+func (m *Model) pushFile(path key) tea.Cmd {
+	m.seq++
+	m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Show(string(path)), path: path})
+	return m.readFile(path, m.seq)
+}
+
+func (m *Model) readStrip(change key, tok int) tea.Cmd {
+	root, e, c := m.root, m.env, string(change)
+	return func() tea.Msg {
+		defer rethrow()
+		list, warns, err := artifacts.List(root, e, c)
+		return stripRead{tok: tok, list: list, warns: warns, err: err}
+	}
+}
+
+func (m *Model) readFile(path key, tok int) tea.Cmd {
+	root, p := m.root, string(path)
+	return func() tea.Msg {
+		defer rethrow()
+		c, err := artifacts.ReadTextCapped(root, p, readCap)
+		return fileRead{tok: tok, capped: c, err: err}
+	}
+}
+
+// reading is the top level when it still waits for token tok.
+func (m *Model) reading(tok int) *level {
+	if l := m.top(); l != nil && l.kind == lvReading && l.tok == tok {
+		return l
+	}
+	return nil
+}
+
+func errNote(l *level, err error) {
+	l.kind, l.msg, l.errFirst = lvNote, shown.Doc([]byte(err.Error())), true
+}
+
+func (m *Model) fillStrip(r stripRead) {
+	l := m.reading(r.tok)
+	if l == nil {
+		return
+	}
+	if r.err != nil {
+		errNote(l, r.err)
+		return
+	}
+	l.kind = lvStrip
+	l.strip = rows{lines: stripLines(r.list, r.warns, l.ticket)}
+	l.strip.sel = firstKey(l.strip.lines)
+}
+
+func (m *Model) fillFile(r fileRead) {
+	l := m.reading(r.tok)
+	if l == nil {
+		return
+	}
+	switch {
+	case r.err != nil:
+		errNote(l, r.err)
+	case r.capped.TooLarge:
+		l.kind, l.msg = lvNote, noPreview(l.path, r.capped.Size, true)
+	case r.capped.NotText:
+		l.kind, l.msg = lvNote, noPreview(l.path, 0, false)
+	default:
+		l.kind, l.text = lvFile, shown.Doc(r.capped.Text)
+		l.rewrap(m.detailW(), m.fileH())
+	}
+}
+
+// noPreview is the note for a file that can't be shown: its path, and for a
+// file over the cap its size in MiB. A newline in the path is shown as \n.
+func noPreview(path key, size int64, withSize bool) shown.Text {
+	p := []byte("No preview\n")
+	for _, b := range []byte(path) {
+		if b == '\n' {
+			p = append(p, '\\', 'n')
+			continue
+		}
+		p = append(p, b)
+	}
+	if withSize {
+		p = append(p, '\n')
+		p = strconv.AppendFloat(p, math.Round(float64(size)*10/1048576)/10, 'f', 1, 64)
+		p = append(p, " MiB"...)
+	}
+	return shown.Doc(p)
+}
+
+// rewrap wraps a file level at w and keeps its offset in range for h lines.
+func (l *level) rewrap(w, h int) {
+	l.wrapped, l.wrapW = l.text.Wrap(w), w
+	l.clamp(h)
+}
+
+func (l *level) clamp(h int) {
+	l.off = min(max(l.off, 0), max(len(l.wrapped)-h, 0))
+}
+
+// refit re-wraps the file levels and re-reveals the strip levels, after a
+// resize.
+func (m *Model) refit() {
+	for i := range m.stack {
+		l := &m.stack[i]
+		switch l.kind {
+		case lvStrip:
+			l.strip.reveal(m.bodyH())
+		case lvFile:
+			if l.wrapW != m.detailW() {
+				l.rewrap(m.detailW(), m.fileH())
+			} else {
+				l.clamp(m.fileH())
+			}
+		}
+	}
+}
+
+// pressDetail handles a key while the stack is not empty.
+func (m *Model) pressDetail(a action) tea.Cmd {
+	l := m.top()
+	switch a {
+	case actHelp:
+		m.help = true
+	case actClose:
+		m.stack = m.stack[:len(m.stack)-1]
+	case actOpen:
+		if l.kind == lvStrip && l.strip.index() >= 0 {
+			return m.pushFile(l.strip.sel)
+		}
+	case actDown:
+		m.detailMove(l, 1, false)
+	case actUp:
+		m.detailMove(l, -1, false)
+	case actPageDown:
+		m.detailMove(l, 1, true)
+	case actPageUp:
+		m.detailMove(l, -1, true)
+	case actTop:
+		m.detailEnd(l, false)
+	case actBottom:
+		m.detailEnd(l, true)
+	}
+	return nil
+}
+
+// detailMove moves the top level by a line, or a page.
+func (m *Model) detailMove(l *level, dir int, page bool) {
+	switch l.kind {
+	case lvStrip:
+		n := dir
+		if page {
+			n *= m.bodyH()
+		}
+		l.strip.move(n, m.bodyH())
+	case lvFile:
+		n := dir
+		if page {
+			n *= m.fileH()
+		}
+		l.off += n
+		l.clamp(m.fileH())
+	}
+}
+
+// detailEnd goes to the first or last row, or line.
+func (m *Model) detailEnd(l *level, last bool) {
+	switch l.kind {
+	case lvStrip:
+		n := -len(l.strip.lines)
+		if last {
+			n = len(l.strip.lines)
+		}
+		l.strip.move(n, m.bodyH())
+	case lvFile:
+		l.off = 0
+		if last {
+			l.off = len(l.wrapped)
+		}
+		l.clamp(m.fileH())
+	}
+}
+
+// stripLines builds the strip's lines: a header per phase with its files, the
+// other files, then one line per warning. ticket (a build's own ticket file)
+// is listed under the ticket phase when no source lists it.
+func stripLines(list views.ArtifactList, warns []outcome.Warning, ticket key) []line {
+	listed := map[string]bool{}
+	for _, s := range list.Strip {
+		for _, f := range s.Files {
+			listed[f] = true
+		}
+	}
+	for _, f := range list.Other {
+		listed[f] = true
+	}
+	var out []line
+	for _, s := range list.Strip {
+		role := roleOf(statusKind(s.Kind))
+		gate := shown.Show(s.Gate)
+		if s.Skipped {
+			gate = shown.Lit("skipped")
+		}
+		parts := []shown.Shown{shown.Paint(role, shown.Icon(s.Icon)), shown.Paint(shown.Header, shown.Show(s.Phase))}
+		if s.Current {
+			parts = append(parts, shown.Lit("(current)"))
+		}
+		parts = append(parts, shown.Paint(role, gate))
+		out = append(out, line{kind: kindHeader, head: shown.Join(shown.Lit(""), shown.Lit("  "), shown.Join(shown.Lit(" "), parts...))})
+		if s.Reason != "" {
+			out = append(out, line{kind: kindBlock, head: shown.Join(shown.Lit(""), shown.Lit("    "), shown.Paint(shown.Dim, shown.Show(s.Reason)))})
+		}
+		files := s.Files
+		if ticket != "" && s.Phase == "ticket" && !listed[string(ticket)] {
+			files = append([]string{string(ticket)}, files...)
+		}
+		for _, f := range files {
+			out = append(out, fileRow(key(f)))
+		}
+	}
+	if len(list.Other) > 0 {
+		out = append(out, header(shown.Lit(""), 0, shown.Lit("Other files"), len(list.Other)))
+		for _, f := range list.Other {
+			out = append(out, fileRow(key(f)))
+		}
+	}
+	for _, w := range warns {
+		out = append(out, warnLine(w))
+	}
+	return out
+}
+
+func fileRow(path key) line {
+	return line{kind: kindRow, key: path, selectable: true, title: shown.Show(string(path))}
+}
+
+func warnLine(w outcome.Warning) line {
+	return line{kind: kindBlock, head: shown.Join(shown.Lit(""), shown.Lit("  "), shown.Paint(shown.Dim, shown.Show(w.Message)))}
+}

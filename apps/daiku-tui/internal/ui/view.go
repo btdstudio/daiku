@@ -46,6 +46,9 @@ func (m *Model) body() []shown.Shown {
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
 		list = true
+		if _, _, split := panes(m.w); !split && m.top() != nil {
+			return detailLines(m.top(), m.w, bh)
+		}
 		ts := &m.tabs[m.tab]
 		if ts.mode == modeBoard && m.err == nil {
 			out = boardLines(&ts.brd, &ts.bd, m.leftW(), bh)

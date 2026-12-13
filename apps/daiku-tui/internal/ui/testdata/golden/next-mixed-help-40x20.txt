@@ -11,10 +11,10 @@
   PgUp            page up               
   g, Home         first row             
   G, End          last row              
+  Enter           open                  
   ?               show or close help    
-  Esc             close help            
+  Esc             go back or close help 
   q, Ctrl-C       quit                  
-                                        
                                         
                                         
  Next: start research for 3-billing · 5d
