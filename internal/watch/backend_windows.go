@@ -40,7 +40,11 @@ type winWatch struct {
 	buf       []byte
 	quit      chan struct{}
 	done      chan struct{}
+	ready     chan struct{} // closed once the first read is issued, or run exits
+	readyOnce sync.Once
 }
+
+func (w *winWatch) signal() { w.readyOnce.Do(func() { close(w.ready) }) }
 
 // newBackend returns an unbuffered backend: sends block until the loop reads
 // or the watch is removed.
@@ -54,16 +58,29 @@ func newBackend() (backend, error) {
 
 func (b *winBackend) add(dir string, recursive bool) error {
 	b.mu.Lock()
-	defer b.mu.Unlock()
+	w, err := b.addLocked(dir, recursive)
+	b.mu.Unlock()
+	if err != nil || w == nil {
+		return err
+	}
+	// Windows records changes only after the first read is issued, so wait
+	// for it. Done after unlocking: run takes b.mu when it stops itself.
+	<-w.ready
+	return nil
+}
+
+// addLocked registers and starts a watch. It returns nil, nil if dir is
+// already watched. The caller holds b.mu.
+func (b *winBackend) addLocked(dir string, recursive bool) (*winWatch, error) {
 	if b.closed {
-		return errors.New("watch: backend closed")
+		return nil, errors.New("watch: backend closed")
 	}
 	if _, ok := b.watches[dir]; ok {
-		return nil
+		return nil, nil
 	}
 	p, err := windows.UTF16PtrFromString(dir)
 	if err != nil {
-		return &fs.PathError{Op: "watch", Path: dir, Err: err}
+		return nil, &fs.PathError{Op: "watch", Path: dir, Err: err}
 	}
 	h, err := windows.CreateFile(p, windows.FILE_LIST_DIRECTORY,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
@@ -71,12 +88,12 @@ func (b *winBackend) add(dir string, recursive bool) error {
 		windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OVERLAPPED, 0)
 	if err != nil {
 		// Errno.Is maps file and path not found to fs.ErrNotExist.
-		return &fs.PathError{Op: "watch", Path: dir, Err: err}
+		return nil, &fs.PathError{Op: "watch", Path: dir, Err: err}
 	}
 	ev, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
 		windows.CloseHandle(h)
-		return &fs.PathError{Op: "watch", Path: dir, Err: err}
+		return nil, &fs.PathError{Op: "watch", Path: dir, Err: err}
 	}
 	w := &winWatch{
 		dir:       dir,
@@ -86,16 +103,18 @@ func (b *winBackend) add(dir string, recursive bool) error {
 		buf:       make([]byte, winBufSize),
 		quit:      make(chan struct{}),
 		done:      make(chan struct{}),
+		ready:     make(chan struct{}),
 	}
 	b.watches[dir] = w
 	go b.run(w)
-	return nil
+	return w, nil
 }
 
 // run reads changes until quit or a fatal error, then closes the handle.
 func (b *winBackend) run(w *winWatch) {
 	ev := w.ov.HEvent
 	defer func() {
+		w.signal()
 		windows.CloseHandle(ev)
 		w.hmu.Lock()
 		windows.CloseHandle(w.h)
@@ -114,6 +133,7 @@ func (b *winBackend) run(w *winWatch) {
 		var n uint32
 		err := windows.ReadDirectoryChanges(w.h, &w.buf[0], uint32(len(w.buf)),
 			w.recursive, winFilter, nil, &w.ov, 0)
+		w.signal() // the first read is issued: changes are recorded from here
 		if err == nil {
 			err = windows.GetOverlappedResult(w.h, &w.ov, &n, true)
 		}
