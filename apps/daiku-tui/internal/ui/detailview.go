@@ -19,7 +19,7 @@ func detailLines(l *level, w, h int) []shown.Shown {
 	case lvFile:
 		out = append(out, shown.Paint(shown.Header, shown.Cut(l.title, w)))
 		for i := l.off; i < len(l.wrapped) && len(out) < h; i++ {
-			out = append(out, l.wrapped[i])
+			out = append(out, shown.Cut(l.wrapped[i], w))
 		}
 	case lvNote:
 		if l.errFirst {

@@ -590,6 +590,13 @@ func TestSecondFileStartsAtTop(t *testing.T) {
 }
 
 // AC20: resize re-wraps and clamps, and keeps the stack.
+// resize sends a size and delivers the command it returns (a markdown
+// re-render), as the program would.
+func resize(m *Model, w, h int) {
+	_, c := m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+	feed(m, c)
+}
+
 func TestResizeKeepsStack(t *testing.T) {
 	root := copyFixture(t, "next-mixed")
 	m := open(t, root, 100, 30)
@@ -604,22 +611,22 @@ func TestResizeKeepsStack(t *testing.T) {
 	if l.off != n100-m.fileH() {
 		t.Fatalf("off %d", l.off)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+	resize(m, 70, 30)
 	if len(m.stack) != 1 || l.wrapW != 70 || len(l.wrapped) >= n100 {
 		t.Errorf("70 wide: %d levels, wrapW %d, %d lines (was %d)", len(m.stack), l.wrapW, len(l.wrapped), n100)
 	}
 	if l.off > max(len(l.wrapped)-m.fileH(), 0) {
 		t.Errorf("off %d not clamped", l.off)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	resize(m, 100, 30)
 	if l.wrapW != 59 || len(l.wrapped) != n100 || len(m.stack) != 1 {
 		t.Errorf("back at 100: wrapW %d, %d lines", l.wrapW, len(l.wrapped))
 	}
-	m.Update(tea.WindowSizeMsg{Width: 30, Height: 10})
+	resize(m, 30, 10)
 	if len(m.stack) != 1 {
 		t.Error("too small dropped the stack")
 	}
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	resize(m, 100, 30)
 	if len(m.stack) != 1 || l.wrapW != 59 || l.off > max(len(l.wrapped)-m.fileH(), 0) {
 		t.Errorf("after 30x10: %d levels, wrapW %d, off %d", len(m.stack), l.wrapW, l.off)
 	}

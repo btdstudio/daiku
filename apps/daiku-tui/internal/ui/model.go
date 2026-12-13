@@ -87,7 +87,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.reveal(&m.tabs[i])
 			m.relayout(&m.tabs[i])
 		}
-		m.refit()
+		return m, m.refit()
 	case loaded:
 		m.done, m.view, m.err = true, msg.view, msg.err
 		m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err)}, brd: buildBoard(m.view, m.err), targets: buildTargets(m.view)}
@@ -101,7 +101,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case stripRead:
 		m.fillStrip(msg)
 	case fileRead:
-		m.fillFile(msg)
+		return m, m.fillFile(msg)
+	case mdRendered:
+		m.fillRendered(msg)
 	case tea.KeyPressMsg:
 		return m, m.press(key(msg.String()))
 	}

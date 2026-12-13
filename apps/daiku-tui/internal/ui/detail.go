@@ -2,7 +2,9 @@ package ui
 
 import (
 	"math"
+	"path"
 	"strconv"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -38,6 +40,8 @@ type level struct {
 
 	text    shown.Text    // lvFile
 	wrapped []shown.Shown // lvFile
+	raw     []byte        // lvFile, markdown: the file bytes, for a re-render
+	md      bool          // lvFile: shown as markdown
 	wrapW   int
 	off     int
 
@@ -62,6 +66,66 @@ type fileRead struct {
 	tok    int
 	capped artifacts.Capped
 	err    error
+
+	md    bool
+	lines []shown.Shown // markdown: the rendered lines, or the plain view on a fallback
+	fb    shown.Fallback
+	w     int // the width the markdown was rendered at
+}
+
+// mdRendered is a markdown re-render's result.
+type mdRendered struct {
+	tok, w int
+	lines  []shown.Shown
+	fb     shown.Fallback
+}
+
+// renderMarkdown is the render, a var so a test can swap it.
+var renderMarkdown = shown.Markdown
+
+// Notes for a markdown file shown as plain text (R21, R22).
+const (
+	noteNested   = "Shown as plain text: nested more than 32 levels."
+	noteTooLarge = "Shown as plain text: rendered output is too large."
+	noteFailed   = "Shown as plain text: could not render."
+)
+
+func fallbackNote(fb shown.Fallback) shown.Shown {
+	switch fb {
+	case shown.FbNested:
+		return shown.Lit(noteNested)
+	case shown.FbTooLarge:
+		return shown.Lit(noteTooLarge)
+	}
+	return shown.Lit(noteFailed)
+}
+
+// renderMd renders raw at w. On a fallback the lines are a Dim note, an empty
+// line and the plain text (D9). It runs in a command.
+func renderMd(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
+	lines, fb := renderMarkdown(raw, w)
+	if fb == shown.FbNone {
+		return lines, fb
+	}
+	out := []shown.Shown{shown.Paint(shown.Dim, fallbackNote(fb)), shown.Lit("")}
+	return append(out, shown.Doc(raw).Wrap(w)...), fb
+}
+
+// isMarkdown is true for a path whose last segment ends in .md or .markdown,
+// any case. A name with a leading dot and no other dot has no extension (D1).
+func isMarkdown(p key) bool {
+	name := string(p)
+	if i := strings.LastIndex(name, "/"); i >= 0 {
+		name = name[i+1:]
+	}
+	if strings.HasPrefix(name, ".") && !strings.Contains(name[1:], ".") {
+		return false
+	}
+	switch strings.ToLower(path.Ext(name)) {
+	case ".md", ".markdown":
+		return true
+	}
+	return false
 }
 
 // buildTargets resolves Enter for every Build row, Closed rows included.
@@ -156,12 +220,17 @@ func (m *Model) readStrip(change key, tok int) tea.Cmd {
 	}
 }
 
-func (m *Model) readFile(path key, tok int) tea.Cmd {
-	root, p := m.root, string(path)
+func (m *Model) readFile(fp key, tok int) tea.Cmd {
+	root, p, md, w := m.root, string(fp), isMarkdown(fp), m.detailW()
 	return func() tea.Msg {
 		defer rethrow()
 		c, err := artifacts.ReadTextCapped(root, p, readCap)
-		return fileRead{tok: tok, capped: c, err: err}
+		r := fileRead{tok: tok, capped: c, err: err}
+		if md && err == nil && !c.TooLarge && !c.NotText {
+			r.md, r.w = true, w
+			r.lines, r.fb = renderMd(c.Text, w)
+		}
+		return r
 	}
 }
 
@@ -191,10 +260,10 @@ func (m *Model) fillStrip(r stripRead) {
 	l.strip.sel = firstKey(l.strip.lines)
 }
 
-func (m *Model) fillFile(r fileRead) {
+func (m *Model) fillFile(r fileRead) tea.Cmd {
 	l := m.reading(r.tok)
 	if l == nil {
-		return
+		return nil
 	}
 	switch {
 	case r.err != nil:
@@ -203,10 +272,41 @@ func (m *Model) fillFile(r fileRead) {
 		l.kind, l.msg = lvNote, noPreview(l.path, r.capped.Size, true)
 	case r.capped.NotText:
 		l.kind, l.msg = lvNote, noPreview(l.path, 0, false)
+	case r.md:
+		l.kind, l.md, l.raw = lvFile, true, r.capped.Text
+		l.wrapped, l.wrapW = r.lines, r.w
+		l.clamp(m.fileH())
+		if r.w != m.detailW() {
+			return m.reRender(l)
+		}
 	default:
 		l.kind, l.text = lvFile, shown.Doc(r.capped.Text)
 		l.rewrap(m.detailW(), m.fileH())
 	}
+	return nil
+}
+
+// reRender renders the markdown level again at the current width, in a
+// command with a new token.
+func (m *Model) reRender(l *level) tea.Cmd {
+	m.seq++
+	l.tok = m.seq
+	tok, raw, w := m.seq, l.raw, m.detailW()
+	return func() tea.Msg {
+		defer rethrow()
+		lines, fb := renderMd(raw, w)
+		return mdRendered{tok: tok, w: w, lines: lines, fb: fb}
+	}
+}
+
+// fillRendered applies a re-render to the top level when it is still current.
+func (m *Model) fillRendered(r mdRendered) {
+	l := m.top()
+	if l == nil || l.kind != lvFile || !l.md || l.tok != r.tok || r.w != m.detailW() {
+		return
+	}
+	l.wrapped, l.wrapW = r.lines, r.w
+	l.clamp(m.fileH())
 }
 
 // noPreview is the note for a file that can't be shown: its path, and for a
@@ -239,14 +339,25 @@ func (l *level) clamp(h int) {
 }
 
 // refit re-wraps the file levels and re-reveals the strip levels, after a
-// resize.
-func (m *Model) refit() {
+// resize. A markdown level at a new width re-renders in the returned command.
+// Only the top level can be a file (pushFile runs from a strip or a list), so
+// only the top is re-rendered.
+func (m *Model) refit() tea.Cmd {
+	var cmd tea.Cmd
 	for i := range m.stack {
 		l := &m.stack[i]
 		switch l.kind {
 		case lvStrip:
 			l.strip.reveal(m.bodyH())
 		case lvFile:
+			if l.md {
+				if l.wrapW != m.detailW() && !m.tooSmall() && i == len(m.stack)-1 {
+					cmd = m.reRender(l)
+				} else {
+					l.clamp(m.fileH())
+				}
+				continue
+			}
 			if l.wrapW != m.detailW() {
 				l.rewrap(m.detailW(), m.fileH())
 			} else {
@@ -254,6 +365,7 @@ func (m *Model) refit() {
 			}
 		}
 	}
+	return cmd
 }
 
 // pressDetail handles a key while the stack is not empty.
