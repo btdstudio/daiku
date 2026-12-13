@@ -24,11 +24,49 @@ const (
 	xsys = "golang.org/x/sys"
 )
 
-// kind is a package's role: core (the library), cli (the CLI and its main) or
-// watch (the file watcher).
+// tuiModules are the third-party modules the TUI's packages may reach, the
+// module set of `go list -deps ./apps/daiku-tui/...` (both build tags, three
+// OSs, tests included). A module not named here fails the scan (ADR-0020 as
+// amended by S-0048).
+var tuiModules = []string{
+	"charm.land/bubbletea/v2",               // the program loop
+	"charm.land/lipgloss/v2",                // styles, in internal/shown only
+	"github.com/charmbracelet/x/ansi",       // width and truncation, in internal/shown only
+	"github.com/charmbracelet/ultraviolet",  // bubbletea's terminal layer
+	"github.com/charmbracelet/colorprofile", // bubbletea and lipgloss colour detection
+	"github.com/charmbracelet/x/term",       // bubbletea: terminal state
+	"github.com/charmbracelet/x/termios",    // bubbletea: unix terminal modes
+	"github.com/charmbracelet/x/windows",    // bubbletea: Windows console
+	"github.com/bits-and-blooms/bitset",     // ultraviolet
+	"github.com/clipperhouse/displaywidth",  // x/ansi width
+	"github.com/clipperhouse/uax29/v2",      // x/ansi graphemes
+	"github.com/lucasb-eyer/go-colorful",    // lipgloss colours
+	"github.com/mattn/go-runewidth",         // ultraviolet width
+	"github.com/muesli/cancelreader",        // bubbletea input
+	"github.com/rivo/uniseg",                // runewidth graphemes
+	"github.com/xo/terminfo",                // ultraviolet capabilities
+	"golang.org/x/sys",                      // terminals and signals
+	"golang.org/x/sync",                     // ultraviolet
+}
+
+// tuiInternal are the packages of this module a TUI package may import
+// directly. views, next and artifacts import internal/state themselves, so the
+// rule is on direct imports only (D-3).
+var tuiInternal = []string{
+	"internal/core/viewrules", "internal/core/views", "internal/core/next",
+	"internal/core/artifacts", "internal/core/workspace", "internal/core/env",
+	"internal/core/version", "internal/core/outcome", "internal/core/errs",
+	"internal/text", "internal/watch",
+	"apps/daiku-tui",
+}
+
+// kind is a package's role: core (the library), cli (the CLI and its main),
+// watch (the file watcher) or tui (the terminal viewer).
 func kind(pkg string) string {
 	rel := strings.TrimPrefix(pkg, module+"/")
 	switch {
+	case rel == "apps/daiku-tui", strings.HasPrefix(rel, "apps/daiku-tui/"):
+		return "tui"
 	case rel == "apps/daiku", rel == "internal/cli", strings.HasPrefix(rel, "internal/cli/"):
 		return "cli"
 	case rel == "internal/watch", strings.HasPrefix(rel, "internal/watch/"):
@@ -44,6 +82,22 @@ func isPkg(dep, pkg string) bool { return dep == pkg || strings.HasPrefix(dep, p
 func allowed(pkgKind, dep string, standard, test bool) bool {
 	if standard {
 		return true
+	}
+	if pkgKind == "tui" {
+		if strings.HasPrefix(dep, module+"/") {
+			for _, p := range tuiInternal {
+				if isPkg(dep, module+"/"+p) {
+					return true
+				}
+			}
+			return false
+		}
+		for _, m := range tuiModules {
+			if isPkg(dep, m) {
+				return true
+			}
+		}
+		return false
 	}
 	if strings.HasPrefix(dep, module+"/") {
 		if pkgKind == "core" {
@@ -84,13 +138,33 @@ func TestAllowedClassifier(t *testing.T) {
 		{"watch", fsnotify, false, false, true},
 		{"watch", jsonschema, false, true, false},
 		{"watch", module + "/internal/cli", false, false, true},
+		{"tui", "strings", true, false, true},
+		{"tui", module + "/internal/core/viewrules", false, false, true},
+		{"tui", module + "/internal/text", false, false, true},
+		{"tui", module + "/apps/daiku-tui/internal/shown", false, false, true},
+		{"tui", "charm.land/bubbletea/v2", false, false, true},
+		{"tui", "github.com/charmbracelet/x/ansi/parser", false, false, true},
+		{"tui", "golang.org/x/sys/unix", false, false, true},
+		{"tui", module + "/internal/cli", false, false, false},
+		{"tui", module + "/internal/state", false, false, false},
+		{"tui", module + "/apps/daiku", false, false, false},
+		{"tui", module + "/apps/daiku-fixtures", false, false, false},
+		{"tui", module + "/internal/core/state", false, false, false},
+		{"tui", "github.com/evil/module", false, false, false},
+		{"tui", "github.com/charmbracelet/glamour", false, false, false},
+		{"core", "charm.land/bubbletea/v2", false, false, false},
+		{"core", "github.com/charmbracelet/x/ansi", false, true, false},
+		{"cli", "charm.land/lipgloss/v2", false, true, false},
+		{"watch", "github.com/rivo/uniseg", false, false, false},
 	} {
 		if got := allowed(c.kind, c.dep, c.std, c.test); got != c.ok {
 			t.Errorf("allowed(%s, %s, std=%v, test=%v) = %v", c.kind, c.dep, c.std, c.test, got)
 		}
 	}
 	if kind(module+"/apps/daiku") != "cli" || kind(module+"/internal/cli") != "cli" ||
-		kind(module+"/internal/watch") != "watch" || kind(module+"/internal/text") != "core" {
+		kind(module+"/internal/watch") != "watch" || kind(module+"/internal/text") != "core" ||
+		kind(module+"/apps/daiku-tui") != "tui" || kind(module+"/apps/daiku-tui/internal/ui") != "tui" ||
+		kind(module+"/apps/daiku-fixtures") != "core" {
 		t.Error("kind")
 	}
 }
@@ -110,14 +184,27 @@ func TestImportsStayInsideTheAllowlist(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not on PATH")
 	}
-	pkgs := goList(t, "-f", "{{.ImportPath}}", module+"/internal/...", module+"/apps/daiku")
+	pkgs := goList(t, "-f", "{{.ImportPath}}", module+"/internal/...", module+"/apps/daiku", module+"/apps/daiku-tui/...")
 	if len(pkgs) < 20 {
 		t.Fatalf("found only %d packages: %v", len(pkgs), pkgs)
 	}
 	for _, pkg := range pkgs {
 		k := kind(pkg)
+		// A tui package is checked on its direct imports in this module, and on
+		// every third-party package it reaches (the module allowlist).
+		direct := map[string]bool{}
+		if k == "tui" {
+			for _, tags := range []string{"", "panictest"} {
+				for _, imp := range goList(t, "-tags", tags, "-f", `{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}{{"\n"}}{{join .XTestImports "\n"}}`, pkg) {
+					direct[imp] = true
+				}
+			}
+		}
 		for _, test := range []bool{false, true} {
 			args := []string{"-deps", "-f", "{{.ImportPath}} {{.Standard}}"}
+			if k == "tui" {
+				args = append(args, "-tags", "panictest")
+			}
 			if test {
 				args = append(args, "-test")
 			}
@@ -129,6 +216,9 @@ func TestImportsStayInsideTheAllowlist(t *testing.T) {
 				}
 				dep := strings.TrimSuffix(fields[0], ".test")
 				std := fields[len(fields)-1] == "true"
+				if k == "tui" && strings.HasPrefix(dep, module+"/") && !direct[dep] {
+					continue // reached through a package it may import
+				}
 				if !allowed(k, dep, std, test) {
 					t.Errorf("%s (%s, test=%v) imports %s", pkg, k, test, dep)
 				}
