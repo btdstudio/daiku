@@ -47,3 +47,18 @@ func hostileWorkspace(t *testing.T) string {
 	}
 	return root
 }
+
+// hostileBoardWorkspace is hostileWorkspace plus a ticket whose type, repo and
+// depends_on hold ESC and RLO.
+func hostileBoardWorkspace(t *testing.T) string {
+	t.Helper()
+	root := hostileWorkspace(t)
+	const esc, rlo = "\x1b", "\u202e"
+	body := "---\nschema: 1\nid: N-0103\ntype: \"ta" + esc + "[31msk" + rlo + "x\"\ntitle: board card\nrepo: \"re" + esc + "[2Jpo" + rlo + "\"\n" +
+		"depends_on: [\"S-" + esc + "[7m1" + rlo + "\", \"\xff\"]\nadrs: []\nlabels: []\nstatus: ready\n---\n\nbody\n"
+	p := filepath.Join(root, "build", "tickets", "N-0103.md")
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}

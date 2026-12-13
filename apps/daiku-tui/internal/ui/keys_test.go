@@ -21,9 +21,26 @@ func TestKeyTableNoModifiers(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range []key{"enter", "v", "h", "l", "e", "s"} {
+	for _, k := range []key{"enter", "e", "s"} {
 		if _, ok := lookup(k); ok {
 			t.Errorf("%q should be unbound", k)
+		}
+	}
+}
+
+func TestBoardKeysBound(t *testing.T) {
+	for _, k := range []key{"v", "h", "l", "left", "right"} {
+		if _, ok := lookup(k); !ok {
+			t.Errorf("%q should be bound", k)
+		}
+	}
+	var all string
+	for _, l := range helpLines() {
+		all += text(l, 80) + "\n"
+	}
+	for _, want := range []string{"board: previous column", "board: next column", "list or board"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("help lacks %q", want)
 		}
 	}
 }

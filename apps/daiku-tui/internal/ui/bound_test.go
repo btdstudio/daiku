@@ -130,4 +130,23 @@ func TestBound(t *testing.T) {
 	if sm >= 100*time.Millisecond {
 		t.Errorf("step median %v, want under 100ms", sm)
 	}
+
+	// Board steps: alternate l and j on the Build board.
+	press(m, "v")
+	steps = steps[:0]
+	for i := 0; i < 200; i++ {
+		k := key("l")
+		if i%2 == 1 {
+			k = "j"
+		}
+		start := time.Now()
+		press(m, k)
+		_ = m.View()
+		steps = append(steps, time.Since(start))
+	}
+	bm := median(steps)
+	t.Logf("board step: median %v of %d steps", bm, len(steps))
+	if bm >= 100*time.Millisecond {
+		t.Errorf("board step median %v, want under 100ms", bm)
+	}
 }
