@@ -3,6 +3,7 @@ package ui
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"sync/atomic"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 	"github.com/btdstudio/daiku/internal/core/env"
@@ -55,7 +56,9 @@ func New(root string, e env.Env) *Model {
 
 // Init starts the one read of the workspace.
 func (m *Model) Init() tea.Cmd {
+	defer rethrow()
 	read := func() tea.Msg {
+		defer rethrow()
 		v, _, err := viewrules.Compute(m.root, m.env)
 		return loaded{view: v, err: err}
 	}
@@ -69,6 +72,7 @@ func (m *Model) bodyH() int { return max(m.h-2, 1) }
 
 // Update handles size, the read result and keys.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	defer rethrow()
 	updateHook(msg)
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -196,4 +200,25 @@ func (m *Model) tabName() shown.Shown {
 		return shown.Lit("Plan")
 	}
 	return shown.Lit("Build")
+}
+
+var lastPanic atomic.Pointer[error]
+
+// rethrow, deferred, raises a panic again with an escaped value, since Bubble
+// Tea prints a panic value raw. It records the value for LastPanic.
+func rethrow() {
+	if r := recover(); r != nil {
+		err := shown.Panic(r)
+		lastPanic.Store(&err)
+		panic(err)
+	}
+}
+
+// LastPanic is the escaped value of the last panic seen by Init, Update,
+// View or a command, or nil.
+func LastPanic() error {
+	if p := lastPanic.Load(); p != nil {
+		return *p
+	}
+	return nil
 }

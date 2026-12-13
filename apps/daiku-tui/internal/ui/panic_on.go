@@ -14,7 +14,7 @@ var panicMode = os.Getenv("DAIKU_TUI_PANIC")
 
 func updateHook(msg tea.Msg) {
 	if k, ok := msg.(tea.KeyPressMsg); ok && panicMode == "update" && k.String() == "!" {
-		panic("panictest: update")
+		panic("panictest: update boom \x1b[31m")
 	}
 }
 
@@ -22,5 +22,8 @@ func initHook() tea.Cmd {
 	if panicMode != "cmd" {
 		return nil
 	}
-	return func() tea.Msg { panic("panictest: cmd") }
+	return func() tea.Msg {
+		defer rethrow()
+		panic("panictest: cmd boom \x1b[31m")
+	}
 }

@@ -216,6 +216,7 @@ def drawing(code, keys=None, sig=None, panic=None, binary="bin", at_start=False)
                     tail = run.out[i:] if i >= 0 else b""
                     check(report, "panic text found", i >= 0)
                     check(report, "no raw ESC in panic text", b"\x1b" not in tail)
+                    check(report, "panic value shown escaped", b"\\x1b[31m" in tail)
             return report, run.out
         finally:
             run.close()

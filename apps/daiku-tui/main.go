@@ -105,8 +105,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case errors.Is(err, tea.ErrProgramPanic):
+		why := err
+		if v := ui.LastPanic(); v != nil {
+			why = v
+		}
 		_ = shown.Fprintln(stderr, shown.Join(shown.Lit(""),
-			shown.Lit("daiku-tui: internal error: "), shown.Show(err.Error())))
+			shown.Lit("daiku-tui: internal error: "), shown.Show(why.Error())))
 		return 2
 	case err != nil:
 		_ = shown.Fprintln(stderr, shown.Join(shown.Lit(""), shown.Lit("daiku-tui: "), shown.Show(err.Error())))

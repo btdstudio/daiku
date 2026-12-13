@@ -5,6 +5,7 @@
 package shown
 
 import (
+	"fmt"
 	"io"
 	"strings"
 
@@ -82,4 +83,14 @@ func Plain(frame string) string { return ansi.Strip(frame) }
 func Fprintln(w io.Writer, s Shown) error {
 	_, err := io.WriteString(w, s.s+"\n")
 	return err
+}
+
+type panicError struct{ s string }
+
+func (e panicError) Error() string { return e.s }
+
+// Panic wraps a recovered panic value as an error whose text is escaped, so a
+// panic can be raised again without a raw control character in its message.
+func Panic(r any) error {
+	return panicError{Show(fmt.Sprint(r)).s}
 }

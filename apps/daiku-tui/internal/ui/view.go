@@ -10,6 +10,7 @@ const tooSmallMsg = "window too small (need 40x20)"
 
 // View draws the whole screen. It is the one caller of shown.Frame.
 func (m *Model) View() tea.View {
+	defer rethrow()
 	var lines []shown.Shown
 	if m.tooSmall() {
 		lines = []shown.Shown{shown.Lit(tooSmallMsg)}
