@@ -1,0 +1,74 @@
+args = ["view", "--json"]
+workspace = "git-plan-spec-ready"
+env = { DAIKU_NOW = "2026-01-15T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "build": {
+      "listOrder": [
+        "inBuild",
+        "ready",
+        "draft",
+        "done"
+      ],
+      "boardOrder": [
+        "draft",
+        "ready",
+        "inBuild",
+        "done",
+        "closed"
+      ],
+      "columns": {
+        "draft": [],
+        "ready": [],
+        "inBuild": [],
+        "done": [],
+        "closed": []
+      },
+      "unreadable": []
+    },
+    "plan": {
+      "plans": [
+        {
+          "name": "1-auth-flow",
+          "phase": "research",
+          "gate": "skipped",
+          "gateKind": "done",
+          "icon": "slashed",
+          "column": "research"
+        }
+      ],
+      "ideas": [],
+      "adrs": [],
+      "phases": [
+        "intake",
+        "research",
+        "explore",
+        "synthesis",
+        "spec",
+        "architecture",
+        "breakdown",
+        "publish"
+      ]
+    },
+    "next": {
+      "plan": "1-auth-flow",
+      "nudge": {
+        "long": "Next: start spec for 1-auth-flow",
+        "short": "Next: 1-auth-flow · start spec",
+        "since": "{TIMESTAMP}",
+        "target": {
+          "kind": "plan",
+          "name": "1-auth-flow",
+          "phase": "spec"
+        }
+      }
+    }
+  },
+  "warnings": []
+}
+'''

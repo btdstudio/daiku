@@ -1,0 +1,469 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "View",
+  "description": "`view`: the Build and Plan views and the nudge, with every view rule applied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "build",
+    "next",
+    "plan"
+  ],
+  "properties": {
+    "build": {
+      "$ref": "#/definitions/BuildView"
+    },
+    "next": {
+      "$ref": "#/definitions/NextView"
+    },
+    "plan": {
+      "$ref": "#/definitions/PlanView"
+    }
+  },
+  "definitions": {
+    "AdrRow": {
+      "description": "One ADR.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "path",
+        "status",
+        "title"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "BuildView": {
+      "description": "The Build tab: tickets placed in columns.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "boardOrder",
+        "columns",
+        "listOrder",
+        "unreadable"
+      ],
+      "properties": {
+        "boardOrder": {
+          "description": "The board's columns, left to right.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "ready",
+              "inBuild",
+              "done",
+              "closed"
+            ]
+          }
+        },
+        "columns": {
+          "$ref": "#/definitions/Columns"
+        },
+        "listOrder": {
+          "description": "The list's groups, in order. `closed` is not one.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "ready",
+              "inBuild",
+              "done"
+            ]
+          }
+        },
+        "unreadable": {
+          "description": "Ticket files that couldn't be read, as `tickets list` gives them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Problem"
+          }
+        }
+      }
+    },
+    "Columns": {
+      "description": "All five columns, always present, each in its own order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "closed",
+        "done",
+        "draft",
+        "inBuild",
+        "ready"
+      ],
+      "properties": {
+        "closed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Row"
+          }
+        },
+        "done": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Row"
+          }
+        },
+        "draft": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Row"
+          }
+        },
+        "inBuild": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Row"
+          }
+        },
+        "ready": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Row"
+          }
+        }
+      }
+    },
+    "IdeaRow": {
+      "description": "One idea.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "status",
+        "title"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "path": {
+          "description": "The idea's summary file.",
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "NextView": {
+      "description": "The marks and the nudge.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nudge"
+      ],
+      "properties": {
+        "nudge": {
+          "$ref": "#/definitions/Nudge"
+        },
+        "plan": {
+          "description": "The name of the plan marked as next.",
+          "type": "string"
+        },
+        "ticket": {
+          "description": "The path of the ticket row marked as next.",
+          "type": "string"
+        }
+      }
+    },
+    "Nudge": {
+      "description": "The status-bar text in both forms, the first item's stamp and the click target.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "long",
+        "short"
+      ],
+      "properties": {
+        "long": {
+          "description": "The wide form.",
+          "type": "string"
+        },
+        "short": {
+          "description": "The narrow form.",
+          "type": "string"
+        },
+        "since": {
+          "description": "The first item's stamp, as `next` gives it.",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/definitions/Target"
+        }
+      }
+    },
+    "PlanRow": {
+      "description": "An open plan at its current phase.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "column",
+        "gate",
+        "gateKind",
+        "icon",
+        "name",
+        "phase"
+      ],
+      "properties": {
+        "column": {
+          "description": "The board column: the same as `phase`.",
+          "type": "string"
+        },
+        "gate": {
+          "description": "The gate of `phase`, or `not started`.",
+          "type": "string"
+        },
+        "gateKind": {
+          "description": "`gate` as a status kind.",
+          "type": "string",
+          "enum": [
+            "inBuild",
+            "ready",
+            "draft",
+            "done"
+          ]
+        },
+        "icon": {
+          "type": "string",
+          "enum": [
+            "half",
+            "open",
+            "dashed",
+            "check",
+            "slashed"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "phase": {
+          "description": "The plan's phase, or the first phase when it has none.",
+          "type": "string"
+        }
+      }
+    },
+    "PlanView": {
+      "description": "The Plan tab.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adrs",
+        "ideas",
+        "phases",
+        "plans"
+      ],
+      "properties": {
+        "adrs": {
+          "description": "Every ADR, newest number first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AdrRow"
+          }
+        },
+        "ideas": {
+          "description": "Every idea, by id.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/IdeaRow"
+          }
+        },
+        "phases": {
+          "description": "The plan machine's phase names, in order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "plans": {
+          "description": "Open plans, by name.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PlanRow"
+          }
+        }
+      }
+    },
+    "Problem": {
+      "description": "One thing wrong with a ticket.",
+      "type": "object",
+      "required": [
+        "id",
+        "message",
+        "reference"
+      ],
+      "properties": {
+        "id": {
+          "description": "The ticket, or its path if the id isn't usable.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "reference": {
+          "description": "For a missing reference, the id it names.",
+          "type": "string"
+        }
+      }
+    },
+    "Row": {
+      "description": "One ticket placed in a column, with what a row or card draws. `phase`, `gate`, `gateKind` and `buildRepo` are present only when the ticket has an open build.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "column",
+        "dependsOn",
+        "drifted",
+        "frozen",
+        "holdsLock",
+        "icon",
+        "id",
+        "kind",
+        "published",
+        "repo",
+        "ticket",
+        "title",
+        "type"
+      ],
+      "properties": {
+        "buildRepo": {
+          "description": "The repo group the build is in (`(no repo)` when it has none).",
+          "type": "string"
+        },
+        "column": {
+          "description": "Where the ticket sits.",
+          "type": "string",
+          "enum": [
+            "draft",
+            "ready",
+            "inBuild",
+            "done",
+            "closed"
+          ]
+        },
+        "dependsOn": {
+          "description": "Ticket ids; empty when none.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "drifted": {
+          "type": "boolean"
+        },
+        "frozen": {
+          "type": "boolean"
+        },
+        "gate": {
+          "description": "The open build's status.",
+          "type": "string"
+        },
+        "gateKind": {
+          "description": "`gate` as a status kind.",
+          "type": "string",
+          "enum": [
+            "inBuild",
+            "ready",
+            "draft",
+            "done"
+          ]
+        },
+        "holdsLock": {
+          "description": "The ticket's build holds its repo's lock.",
+          "type": "boolean"
+        },
+        "icon": {
+          "description": "A neutral icon name; each client maps it to its own symbol.",
+          "type": "string",
+          "enum": [
+            "half",
+            "open",
+            "dashed",
+            "check",
+            "slashed"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "description": "The column as a status kind; `closed` reads as `done`.",
+          "type": "string",
+          "enum": [
+            "inBuild",
+            "ready",
+            "draft",
+            "done"
+          ]
+        },
+        "phase": {
+          "description": "The open build's phase.",
+          "type": "string"
+        },
+        "published": {
+          "description": "The ticket's status is `published`.",
+          "type": "boolean"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "ticket": {
+          "description": "The ticket's path, as `tickets list` gives it.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "Target": {
+      "description": "Where a nudge click goes: a `ticket` by `path`, or a `plan` by `name` and `phase`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ticket",
+            "plan"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -59,8 +59,9 @@ workspace.
 ## Commands
 
 The schema files are generated from the code, and a test keeps them current.
-`Success_Read.json` and `WatchEvent.json` are written by hand, and the Go
-tests validate the output against them.
+`Success_Read.json`, `WatchEvent.json`, `Success_View.json` and the `strip`
+part of `ArtifactList.json` are written by hand, and the Go tests validate the
+output against them.
 
 | Command | `data` | Schema |
 |---|---|---|
@@ -82,6 +83,8 @@ tests validate the output against them.
 | `env` | `{"flags": <the harness flags>}` | [`Success_EnvFlags.json`](json-schema/Success_EnvFlags.json) |
 | `version` (or `--version`, `-v`) | `{"version": "v<version>"}` for a release, or `"dev"` for a build from source | [`Success_Version.json`](json-schema/Success_Version.json) |
 | `read [--change <change> \| --ticket] <path>` | the file's text, a string (see [`daiku read`](#daiku-read)) | [`Success_Read.json`](json-schema/Success_Read.json) |
+| `artifacts <change>` | the change's files by phase, and its `strip` (see [The strip](#the-strip)) | [`Success_ArtifactList.json`](json-schema/Success_ArtifactList.json) |
+| `view` | the Build and Plan views and the nudge (see [`daiku view`](#daiku-view)) | [`Success_View.json`](json-schema/Success_View.json) |
 | `watch` | none: a stream of lines (see [`daiku watch`](#daiku-watch)) | [`WatchEvent.json`](json-schema/WatchEvent.json) |
 | any failure | none | [`Failure.json`](json-schema/Failure.json) |
 
@@ -166,6 +169,53 @@ An unknown change, or an unreadable state, is that command's own error.
   watched like any other, as the other read forms treat it.
 - When stdin closes, the process writes nothing more and exits 0. It also ends
   when stdout is closed. SIGINT and SIGTERM end the process.
+
+## The strip
+
+- `artifacts <change> --json` adds `data.strip`: one step per phase, in `phases`
+  order. Other members are unchanged. `daiku artifacts` (text) is unchanged.
+- A step is `{phase, gate, kind, icon, skipped, reason, current, files}`:
+  - `gate` is the change's gate for the phase, or `not started`.
+  - `kind` is `inBuild`, `ready`, `draft` or `done`, and `icon` is `half`, `open`,
+    `dashed`, `check` or `slashed`. They are neutral names, which a client maps to
+    its own symbols (`draft` and `in-progress` read as `inBuild`, `await-approval`
+    as `ready`, `approved` and `complete` as `done`, `skipped` as `done` with
+    `slashed`, anything else as `draft`).
+  - `skipped` is true when `gate` is `skipped`, and `reason` says why (`""` when
+    there is none).
+  - `current` is true for the change's phase, or the first phase when it has
+    none. Exactly one step is current.
+  - `files` are the paths of the phase's `artifacts` entries, in order.
+
+## `daiku view`
+
+- `daiku view --json` is JSON only. Without `--json` it is a `Usage` error, as
+  for `watch`; any extra argument is a `Usage` envelope.
+- It reads the workspace and applies the view rules the desktop app and the TUI
+  share. Its `data` has three parts:
+  - `build`: `listOrder`, `boardOrder`, `columns` and `unreadable`. `columns` holds
+    `draft`, `ready`, `inBuild`, `done` and `closed`, each an ordered array of
+    rows (empty when none). A row holds `ticket` (its path), `id`, `column`,
+    `kind`, `icon`, `holdsLock`, `title`, `type`, `repo`, `dependsOn`, `drifted`,
+    `published` and `frozen`. A ticket with an open build adds `phase`, `gate`,
+    `gateKind` and `buildRepo`. A ticket in no column is left out.
+  - `plan`: `plans` (open plans by name, each with `phase`, `gate`, `gateKind`,
+    `icon` and `column`), `ideas` (by id), `adrs` (newest first) and `phases`.
+  - `next`: `ticket` (the path of the row marked as next) and `plan` (the plan
+    marked as next), each omitted when none, and `nudge`: `long`, `short`,
+    `since` and `target` (`{kind: "ticket", path}` or `{kind: "plan", name,
+    phase}`), the last two omitted when none.
+- `warnings` holds the sub-reads' warnings, in the order status, tickets, next,
+  ideas, ADRs. A failing `status`, `tickets list` or `next` fails `view` with that
+  read's error. A failing ideas or ADRs read is a warning, and its list is empty.
+- The nudge's age (` · 25h`, ` · 3d`) is computed at read time, so it can
+  go stale. Clients reload on a change and on their own timer.
+- In a folder that is not a workspace, `view --json` returns empty columns and
+  lists, no marks and the nudge `Nothing is waiting on you`, as `status` and
+  `next` do.
+- With `--escape`, every string in `data` and `warnings` is escaped.
+- `DAIKU_NOW`, an RFC 3339 time, fixes the clock the nudge's age uses, and every
+  other time the CLI reads. It is for tests only. An unparsable value is ignored.
 
 ## Exit codes
 

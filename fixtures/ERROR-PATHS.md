@@ -103,6 +103,17 @@ The classes:
 | corrupt | n/a: watches file changes, reads no state or settings |
 | other | `watch-json` |
 
+## daiku view
+
+| Class | Cases |
+| --- | --- |
+| args | `view-no-json`, `view-escape-no-json` |
+| context | n/a: JSON only; the json-view-outside-workspace JSON case covers it |
+| order | n/a: no phase order: works in any phase |
+| unsafe | n/a: writes nothing |
+| corrupt | n/a: the JSON cases cover it (an unreadable idea is a warning) |
+| other | n/a: the data cases are JSON cases |
+
 ## daiku settings
 
 | Class | Cases |
@@ -574,7 +585,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | n/a: reads no workspace state |
-| other | `help`, `help-adr`, `help-adr-list`, `help-adr-new`, `help-adr-show`, `help-build`, `help-build-new`, `help-change`, `help-change-close`, `help-change-new`, `help-check`, `help-commit`, `help-env`, `help-flag`, `help-flag-after-arguments`, `help-flag-after-double-dash`, `help-gate`, `help-help`, `help-help-flag`, `help-idea`, `help-idea-drop`, `help-idea-list`, `help-idea-new`, `help-idea-park`, `help-idea-promote`, `help-idea-reopen`, `help-idea-show`, `help-init`, `help-overview`, `help-pr`, `help-read`, `help-references`, `help-references-check`, `help-reopen`, `help-repo`, `help-repo-add`, `help-repo-archive`, `help-repo-doctor`, `help-repo-list`, `help-repo-path`, `help-repo-unarchive`, `help-settings`, `help-short-flag`, `help-source`, `help-source-list`, `help-source-new`, `help-source-show`, `help-status`, `help-switch`, `help-tickets`, `help-tickets-check`, `help-tickets-mark-published`, `help-tickets-new`, `help-tickets-order`, `help-tickets-pull`, `help-tickets-ready`, `help-tickets-status`, `help-tickets-unfreeze`, `help-update`, `help-verb-flag`, `help-version`, `help-watch` |
+| other | `help`, `help-adr`, `help-adr-list`, `help-adr-new`, `help-adr-show`, `help-build`, `help-build-new`, `help-change`, `help-change-close`, `help-change-new`, `help-check`, `help-commit`, `help-env`, `help-flag`, `help-flag-after-arguments`, `help-flag-after-double-dash`, `help-gate`, `help-help`, `help-help-flag`, `help-idea`, `help-idea-drop`, `help-idea-list`, `help-idea-new`, `help-idea-park`, `help-idea-promote`, `help-idea-reopen`, `help-idea-show`, `help-init`, `help-overview`, `help-pr`, `help-read`, `help-references`, `help-references-check`, `help-reopen`, `help-repo`, `help-repo-add`, `help-repo-archive`, `help-repo-doctor`, `help-repo-list`, `help-repo-path`, `help-repo-unarchive`, `help-settings`, `help-short-flag`, `help-source`, `help-source-list`, `help-source-new`, `help-source-show`, `help-status`, `help-switch`, `help-tickets`, `help-tickets-check`, `help-tickets-mark-published`, `help-tickets-new`, `help-tickets-order`, `help-tickets-pull`, `help-tickets-ready`, `help-tickets-status`, `help-tickets-unfreeze`, `help-update`, `help-verb-flag`, `help-version`, `help-view`, `help-watch` |
 
 ## daiku adr (no verb, or an unknown one)
 

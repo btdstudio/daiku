@@ -14,8 +14,20 @@ import (
 // swap it for envtest and restore it with t.Cleanup.
 var Env = func() env.Env {
 	home, _ := os.UserHomeDir()
-	return env.Env{Now: time.Now, Process: realProcess{}, Dirs: env.Dirs{Home: home}}
+	return env.Env{Now: clock(), Process: realProcess{}, Dirs: env.Dirs{Home: home}}
 }()
+
+// clock is the real clock, or the fixed one DAIKU_NOW names.
+func clock() func() time.Time { return clockFor(os.Getenv("DAIKU_NOW")) }
+
+// clockFor is the real clock, unless v is an RFC 3339 time, which fixes it. That
+// is for tests, so goldens don't age. An empty or unparsable v is ignored.
+func clockFor(v string) func() time.Time {
+	if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+		return func() time.Time { return t }
+	}
+	return time.Now
+}
 
 // realProcess runs programs over os/exec, never through a shell.
 type realProcess struct{}

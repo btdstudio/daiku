@@ -94,6 +94,8 @@ func schemaFor(args []string) string {
 		return "Success_ArtifactList.json"
 	case "next":
 		return "Success_NextList.json"
+	case "view":
+		return "Success_View.json"
 	case "status":
 		if len(a) == 2 {
 			return "Success_PlanStatus.json"
