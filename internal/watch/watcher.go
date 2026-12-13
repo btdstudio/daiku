@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -97,6 +98,9 @@ func run(root string, emit func(Event) error, stop <-chan struct{}, inject <-cha
 	}
 }
 
+// probeRecursive is the N-0074 probe: Windows uses fsnotify's recursive watch.
+var probeRecursive = runtime.GOOS == "windows"
+
 func exists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
@@ -178,7 +182,7 @@ func (l *loop) addTree(dir string, found func(path string)) error {
 		if p != dir && found != nil {
 			found(p)
 		}
-		if !d.IsDir() {
+		if !d.IsDir() || probeRecursive {
 			return nil
 		}
 		if err := l.watchDir(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -192,6 +196,14 @@ func (l *loop) addTree(dir string, found func(path string)) error {
 func (l *loop) add(wp changed.WatchPath) bool {
 	if !wp.Recursive {
 		return l.watchDir(wp.Path) == nil
+	}
+	if probeRecursive {
+		// Probe (N-0074): one recursive fsnotify watch per room on Windows.
+		if err := l.w.Add(wp.Path + `\...`); err != nil {
+			return false
+		}
+		l.dirs[wp.Path] = true
+		return true
 	}
 	return l.addTree(wp.Path, nil) == nil
 }
