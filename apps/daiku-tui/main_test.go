@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+	"github.com/btdstudio/daiku/internal/core/version"
 )
 
 // The tests re-run the test binary as daiku-tui: with DAIKU_TUI_TEST_MAIN set,
@@ -46,8 +49,12 @@ func noAltScreen(t *testing.T, outs ...string) {
 func TestVersionAndHelp(t *testing.T) {
 	dir := t.TempDir() // not a workspace: neither flag reads one
 	o, e, code := runIn(t, dir, "--version")
-	if code != 0 || strings.TrimSpace(o) == "" || e != "" {
-		t.Errorf("--version: code %d out %q err %q", code, o, e)
+	var want strings.Builder
+	if err := shown.Fprintln(&want, shown.Show(version.String())); err != nil {
+		t.Fatal(err)
+	}
+	if code != 0 || o != want.String() || e != "" {
+		t.Errorf("--version: code %d out %q (want %q) err %q", code, o, want.String(), e)
 	}
 	o, e, code = runIn(t, dir, "--help")
 	if code != 0 || !strings.Contains(o, "usage: daiku-tui") || e != "" {
