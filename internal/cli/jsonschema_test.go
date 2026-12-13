@@ -19,8 +19,8 @@ var placeholders = strings.NewReplacer(
 	"{ROOT}", "/tmp/daiku-root",
 )
 
-// prTemplateSchema stands in for a schema docs/json-schema/ doesn't have: Rust
-// exports none for `pr --template`.
+// prTemplateSchema stands in for a schema docs/json-schema/ doesn't have: none was
+// ever exported for `pr --template`.
 const prTemplateSchema = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
@@ -228,7 +228,7 @@ func caseStdoutAny(t *testing.T, toml string) string {
 // The Go-only read cases' JSON output validates: successes against
 // Success_Read.json, failures (TooLarge with bytes included) against Failure.json.
 func TestGoReadCasesMatchTheirSchemas(t *testing.T) {
-	files, err := filepath.Glob("../../fixtures/go-cases/read-*/case.toml")
+	files, err := filepath.Glob("../../fixtures/cases/read-*/case.toml")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no cases: %v", err)
 	}
@@ -312,7 +312,7 @@ func TestWatchEventSchema(t *testing.T) {
 // The watch-json case's line, and the lines of a short live watch, validate.
 func TestWatchLinesMatchWatchEvent(t *testing.T) {
 	s := compile(t, "WatchEvent.json")
-	raw, err := os.ReadFile("../../fixtures/go-cases/watch-json/case.toml")
+	raw, err := os.ReadFile("../../fixtures/cases/watch-json/case.toml")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -146,19 +146,17 @@ func TestEscapeGuardEveryJSONCase(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("control characters are not valid in Windows names")
 	}
-	list, err := os.ReadFile("../../fixtures/go-json-passing.txt")
+	entries, err := os.ReadDir("../../fixtures/json-cases")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ok, errs := 0, 0
-	for _, name := range strings.Fields(string(list)) {
-		if strings.HasPrefix(name, "#") || !strings.Contains(name, "-") {
-			continue
-		}
+	for _, e := range entries {
+		name := e.Name()
 		dir := filepath.Join("../../fixtures/json-cases", name)
 		raw, err := os.ReadFile(filepath.Join(dir, "case.toml"))
 		if err != nil {
-			continue // a comment word
+			continue // not a case folder
 		}
 		ws, cargs := guardWorkspace(string(raw)), caseArgs(t, string(raw))
 		t.Run(name, func(t *testing.T) {
