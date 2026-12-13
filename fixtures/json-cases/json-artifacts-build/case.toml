@@ -63,6 +63,108 @@ stdout = '''
     ],
     "other": [
       "build/api/changes/S-0002/make-tile.py"
+    ],
+    "strip": [
+      {
+        "phase": "ticket",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "plan/specs/1-auth-flow/tickets/S-0002.md"
+        ]
+      },
+      {
+        "phase": "requirements",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "build/api/changes/S-0002/requirements.md"
+        ]
+      },
+      {
+        "phase": "design",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "build/api/changes/S-0002/design.md"
+        ]
+      },
+      {
+        "phase": "tasks",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "build/api/changes/S-0002/tasks.json"
+        ]
+      },
+      {
+        "phase": "implement",
+        "gate": "in-progress",
+        "kind": "inBuild",
+        "icon": "half",
+        "skipped": false,
+        "reason": "",
+        "current": true,
+        "files": []
+      },
+      {
+        "phase": "test",
+        "gate": "not started",
+        "kind": "draft",
+        "icon": "dashed",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "build/api/changes/S-0002/test-results.md"
+        ]
+      },
+      {
+        "phase": "review",
+        "gate": "not started",
+        "kind": "draft",
+        "icon": "dashed",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": []
+      },
+      {
+        "phase": "security",
+        "gate": "not started",
+        "kind": "draft",
+        "icon": "dashed",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": []
+      },
+      {
+        "phase": "ship",
+        "gate": "not started",
+        "kind": "draft",
+        "icon": "dashed",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": []
+      }
     ]
   },
   "warnings": []

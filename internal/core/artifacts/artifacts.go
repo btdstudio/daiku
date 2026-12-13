@@ -18,6 +18,7 @@ import (
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/outcome"
+	"github.com/btdstudio/daiku/internal/core/viewrules"
 	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/state"
@@ -231,6 +232,7 @@ func List(root string, _ env.Env, change string) (views.ArtifactList, []outcome.
 		Phases:    []string{},
 		Artifacts: []views.Artifact{},
 		Other:     []string{},
+		Strip:     []views.PhaseStep{},
 	}
 	claimed := map[string]bool{}
 	for _, ph := range machine.Phases {
@@ -259,6 +261,7 @@ func List(root string, _ env.Env, change string) (views.ArtifactList, []outcome.
 	}
 	sort.Strings(w.found)
 	list.Other = append(list.Other, w.found...)
+	list.Strip = viewrules.Strip(list)
 	var warns []outcome.Warning
 	if w.stopped {
 		warns = append(warns, capWarning(c.Name, len(w.found)))

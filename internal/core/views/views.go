@@ -85,6 +85,22 @@ type ArtifactList struct {
 	Phases    []string   `json:"phases"`
 	Artifacts []Artifact `json:"artifacts"`
 	Other     []string   `json:"other"`
+	// Strip is one step per phase, in phases order. It is never nil.
+	Strip []PhaseStep `json:"strip"`
+}
+
+// PhaseStep is one phase of a change as a strip shows it: its gate and the kind
+// and icon the gate reads as, whether it was skipped and why, whether it is the
+// current phase, and its files. Reason is "" when none; Files is never nil.
+type PhaseStep struct {
+	Phase   string   `json:"phase"`
+	Gate    string   `json:"gate"`
+	Kind    string   `json:"kind"`
+	Icon    string   `json:"icon"`
+	Skipped bool     `json:"skipped"`
+	Reason  string   `json:"reason"`
+	Current bool     `json:"current"`
+	Files   []string `json:"files"`
 }
 
 // NextItem is one thing waiting on the person. It marshals as the tagged object

@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PhaseStep",
+  "description": "One phase of a change as a strip shows it: its gate, what the gate reads as, the skip reason, whether it is the current phase, and its files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "current",
+    "files",
+    "gate",
+    "icon",
+    "kind",
+    "phase",
+    "reason",
+    "skipped"
+  ],
+  "properties": {
+    "current": {
+      "description": "The change's phase, or the first phase when it has none. Exactly one step is current.",
+      "type": "boolean"
+    },
+    "files": {
+      "description": "The paths of the phase's artifacts, in `artifacts` order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gate": {
+      "description": "The change's gate for the phase, or `not started` when it has none.",
+      "type": "string"
+    },
+    "icon": {
+      "description": "A neutral icon name; each client maps it to its own symbol.",
+      "type": "string",
+      "enum": [
+        "half",
+        "open",
+        "dashed",
+        "check",
+        "slashed"
+      ]
+    },
+    "kind": {
+      "description": "What the gate reads as.",
+      "type": "string",
+      "enum": [
+        "inBuild",
+        "ready",
+        "draft",
+        "done"
+      ]
+    },
+    "phase": {
+      "description": "The phase name.",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Why the phase was skipped; empty when there is no reason.",
+      "type": "string"
+    },
+    "skipped": {
+      "description": "True when the gate is `skipped`.",
+      "type": "boolean"
+    }
+  }
+}
