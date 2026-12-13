@@ -269,8 +269,62 @@ func TestReadErrorShown(t *testing.T) {
 	if m.tab != tabPlan {
 		t.Error("Tab does not work after an error")
 	}
+	press(m, "tab", "v")
+	if m.tabs[tabBuild].mode != modeBoard {
+		t.Error("v does not toggle after an error")
+	}
+	got = plain(m)
+	if !strings.Contains(got, "Cannot read the workspace") {
+		t.Errorf("no error block on the board:\n%s", got)
+	}
+	if strings.Contains(m.View().Content, "\x1b[31m broken") {
+		t.Error("raw ESC from the error reached the board")
+	}
+	press(m, "h", "l", "j", "?")
+	if !m.help {
+		t.Error("? does not work on an error board")
+	}
+	press(m, "?", "tab")
+	if m.tab != tabPlan {
+		t.Error("Tab does not work on an error board")
+	}
 	if _, c := m.Update(keyMsg("q")); !isQuit(c) {
 		t.Error("q does not quit after an error")
+	}
+}
+
+// TestHostileBoardBytes is TestHostileBytes for the boards (AC20).
+func TestHostileBoardBytes(t *testing.T) {
+	m := open(t, hostileBoardWorkspace(t), 120, 40)
+	var all string
+	for _, tab := range []string{"build", "plan"} {
+		if tab == "plan" {
+			press(m, "tab")
+		}
+		press(m, "v")
+		for i := 0; i < 16; i++ {
+			raw := m.View().Content
+			rest := sgr.ReplaceAllString(raw, "")
+			if strings.ContainsRune(rest, 0x1b) || strings.ContainsRune(rest, 0x202e) || !utf8.ValidString(rest) {
+				t.Fatalf("%s: raw ESC, U+202E or invalid UTF-8 in %q", tab, rest)
+			}
+			for _, r := range rest {
+				if r < 0x20 && r != '\n' {
+					t.Fatalf("%s: control %U in the render", tab, r)
+				}
+			}
+			all += plain(m)
+			if i < 8 {
+				press(m, "h")
+			} else {
+				press(m, "l")
+			}
+		}
+	}
+	for _, want := range []string{`\x1b[31mred`, `ap\x1b[2Ji`, `9-evil\x1b[2J`} {
+		if !strings.Contains(all, want) {
+			t.Errorf("hostile text %q not shown escaped on a board", want)
+		}
 	}
 }
 

@@ -44,6 +44,10 @@ func keyMsg(k key) tea.KeyPressMsg {
 		return tea.KeyPressMsg{Code: tea.KeyUp}
 	case "down":
 		return tea.KeyPressMsg{Code: tea.KeyDown}
+	case "left":
+		return tea.KeyPressMsg{Code: tea.KeyLeft}
+	case "right":
+		return tea.KeyPressMsg{Code: tea.KeyRight}
 	case "pgup":
 		return tea.KeyPressMsg{Code: tea.KeyPgUp}
 	case "pgdown":
@@ -153,6 +157,62 @@ func TestGoldens(t *testing.T) {
 	}
 }
 
+// boardCases are the workspaces whose boards have goldens.
+func boardCases() []goldenCase {
+	var out []goldenCase
+	for _, c := range goldenCases() {
+		if strings.HasPrefix(c.ws, "plan-") {
+			out = append(out, c)
+		}
+	}
+	return append([]goldenCase{
+		{"next-mixed", []string{"build", "plan"}},
+		{"build-implement", []string{"build"}},
+		{"build-two-in-repo", []string{"build"}},
+		{"build-ticket-draft", []string{"build"}},
+		{"build-ship", []string{"build"}},
+	}, out...)
+}
+
+func TestBoardGoldens(t *testing.T) {
+	for _, c := range boardCases() {
+		for _, tab := range c.tabs {
+			for _, sz := range sizes {
+				name := fmt.Sprintf("%s-%s-board-%dx%d", c.ws, tab, sz.w, sz.h)
+				t.Run(name, func(t *testing.T) {
+					m := open(t, copyFixture(t, c.ws), sz.w, sz.h)
+					if tab == "plan" {
+						press(m, "tab")
+					}
+					press(m, "v")
+					got := plain(m)
+					checkWidths(t, name, got, sz.w, sz.h)
+					checkGolden(t, name, got)
+				})
+			}
+		}
+	}
+}
+
+// TestBoardGoldenFocusAndWindow covers a focused column at 40 wide (AC16) and
+// the Plan window sliding past the fifth column (AC15).
+func TestBoardGoldenFocusAndWindow(t *testing.T) {
+	m := open(t, copyFixture(t, "next-mixed"), 40, 20)
+	press(m, "v", "l")
+	got := plain(m)
+	checkWidths(t, "focus", got, 40, 20)
+	checkGolden(t, "next-mixed-build-board-focus-40x20", got)
+
+	m = open(t, copyFixture(t, "next-mixed"), 120, 40)
+	press(m, "tab", "v", "h", "h", "h", "h", "h", "h", "h", "l", "l", "l", "l", "l", "l")
+	got = plain(m)
+	checkWidths(t, "window", got, 120, 40)
+	if !strings.Contains(got, "< ") || !strings.Contains(got, "/8") {
+		t.Errorf("no nav line after sliding:\n%s", got)
+	}
+	checkGolden(t, "next-mixed-plan-board-window-120x40", got)
+}
+
 func TestGoldenHelp(t *testing.T) {
 	m := open(t, copyFixture(t, "next-mixed"), 40, 20)
 	press(m, "?")
@@ -178,6 +238,21 @@ func TestGoldenHostile(t *testing.T) {
 		got := plain(m)
 		checkWidths(t, name, got, 120, 40)
 		checkGolden(t, name, got)
+	}
+}
+
+func TestGoldenHostileBoard(t *testing.T) {
+	m := open(t, hostileBoardWorkspace(t), 120, 40)
+	for _, tab := range []string{"build", "plan"} {
+		if tab == "plan" {
+			press(m, "tab")
+		}
+		press(m, "v", "h", "h", "h", "h", "h", "h", "h", "h")
+		name := "hostile-" + tab + "-board-120x40"
+		got := plain(m)
+		checkWidths(t, name, got, 120, 40)
+		checkGolden(t, name, got)
+		press(m, "v")
 	}
 }
 

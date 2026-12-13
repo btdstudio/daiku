@@ -66,7 +66,11 @@ func TestColourStaysInTheAnsiSet(t *testing.T) {
 			frames := map[string]string{"build": m.View().Content}
 			press(m, "tab")
 			frames["plan"] = m.View().Content
-			press(m, "tab", "?")
+			press(m, "v")
+			frames["plan-board"] = m.View().Content
+			press(m, "v", "tab", "v")
+			frames["build-board"] = m.View().Content
+			press(m, "v", "?")
 			frames["help"] = m.View().Content
 			press(m, "?")
 			for tab, out := range frames {
