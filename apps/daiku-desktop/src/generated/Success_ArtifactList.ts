@@ -29,6 +29,10 @@ export interface ArtifactList {
    * The machine's phase names in order (plan: eight, build: nine).
    */
   phases: string[];
+  /**
+   * One step per phase, in `phases` order: its gate, kind, icon, skip reason, whether it is current, and its files. Always present in the output.
+   */
+  strip?: PhaseStep[];
   [k: string]: unknown;
 }
 /**
@@ -69,4 +73,41 @@ export interface Change {
   status: string;
   updatedAt: string;
   [k: string]: unknown;
+}
+/**
+ * One phase of a change as a strip shows it: its gate, what the gate reads as, the skip reason, whether it is the current phase, and its files.
+ */
+export interface PhaseStep {
+  /**
+   * The change's phase, or the first phase when it has none. Exactly one step is current.
+   */
+  current: boolean;
+  /**
+   * The paths of the phase's artifacts, in `artifacts` order.
+   */
+  files: string[];
+  /**
+   * The change's gate for the phase, or `not started` when it has none.
+   */
+  gate: string;
+  /**
+   * A neutral icon name; each client maps it to its own symbol.
+   */
+  icon: "half" | "open" | "dashed" | "check" | "slashed";
+  /**
+   * What the gate reads as.
+   */
+  kind: "inBuild" | "ready" | "draft" | "done";
+  /**
+   * The phase name.
+   */
+  phase: string;
+  /**
+   * Why the phase was skipped; empty when there is no reason.
+   */
+  reason: string;
+  /**
+   * True when the gate is `skipped`.
+   */
+  skipped: boolean;
 }

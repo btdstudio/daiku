@@ -71,6 +71,99 @@ stdout = '''
     ],
     "other": [
       "plan/specs/1-auth-flow/README.md"
+    ],
+    "strip": [
+      {
+        "phase": "intake",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "plan/00_intake/1.md"
+        ]
+      },
+      {
+        "phase": "research",
+        "gate": "skipped",
+        "kind": "done",
+        "icon": "slashed",
+        "skipped": true,
+        "reason": "known domain",
+        "current": false,
+        "files": [
+          "plan/01_research/1-auth-flow/a‮b.md"
+        ]
+      },
+      {
+        "phase": "explore",
+        "gate": "skipped",
+        "kind": "done",
+        "icon": "slashed",
+        "skipped": true,
+        "reason": "no repo in the intake",
+        "current": false,
+        "files": []
+      },
+      {
+        "phase": "synthesis",
+        "gate": "skipped",
+        "kind": "done",
+        "icon": "slashed",
+        "skipped": true,
+        "reason": "fewer than two repos in scope",
+        "current": false,
+        "files": []
+      },
+      {
+        "phase": "spec",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "plan/specs/1-auth-flow/functional-spec.md"
+        ]
+      },
+      {
+        "phase": "architecture",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "plan/specs/1-auth-flow/architecture.md"
+        ]
+      },
+      {
+        "phase": "breakdown",
+        "gate": "approved",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": false,
+        "files": [
+          "plan/specs/1-auth-flow/tickets/E-0001.md",
+          "plan/specs/1-auth-flow/tickets/S-0002.md"
+        ]
+      },
+      {
+        "phase": "publish",
+        "gate": "complete",
+        "kind": "done",
+        "icon": "check",
+        "skipped": false,
+        "reason": "",
+        "current": true,
+        "files": []
+      }
     ]
   },
   "warnings": []

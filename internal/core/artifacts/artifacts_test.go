@@ -112,6 +112,31 @@ func TestPlanListsByPhaseInOrder(t *testing.T) {
 	}
 }
 
+func TestListFillsTheStrip(t *testing.T) {
+	root := ws(t)
+	seedPlan(t, root, "1-x", "plan/00_intake/1.md")
+	put(t, root, "plan/00_intake/1.md", "i")
+	put(t, root, "plan/specs/1-x/functional-spec.md", "f")
+	l, _, err := List(root, env.Env{}, "1-x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Strip) != len(l.Phases) || l.Strip == nil {
+		t.Fatalf("strip %+v for phases %v", l.Strip, l.Phases)
+	}
+	for i, p := range l.Strip {
+		if p.Phase != l.Phases[i] || p.Files == nil {
+			t.Errorf("step %d: %+v", i, p)
+		}
+	}
+	if !reflect.DeepEqual(l.Strip[0].Files, []string{"plan/00_intake/1.md"}) || !l.Strip[0].Current {
+		t.Errorf("intake %+v", l.Strip[0])
+	}
+	if !reflect.DeepEqual(l.Strip[4].Files, []string{"plan/specs/1-x/functional-spec.md"}) || l.Strip[4].Phase != "spec" {
+		t.Errorf("spec %+v", l.Strip[4])
+	}
+}
+
 func TestTwoIntakeSourcesListBytewise(t *testing.T) {
 	root := ws(t)
 	seedPlan(t, root, "1-x", "plan/00_intake/2.md", "plan/00_intake/10.md")
