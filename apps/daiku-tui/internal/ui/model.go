@@ -32,9 +32,10 @@ type loaded struct {
 type tabState struct {
 	rows
 
-	mode viewMode
-	brd  board
-	bd   boardState
+	targets map[key]target
+	mode    viewMode
+	brd     board
+	bd      boardState
 }
 
 // Model is the viewer: two list tabs over one read of the workspace.
@@ -49,6 +50,9 @@ type Model struct {
 	view viewrules.View
 	err  error
 	tabs [2]tabState
+
+	stack []level // the detail, at most two levels
+	seq   int     // the last read token
 }
 
 // New returns the model for the workspace at root.
@@ -83,16 +87,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.reveal(&m.tabs[i])
 			m.relayout(&m.tabs[i])
 		}
+		m.refit()
 	case loaded:
 		m.done, m.view, m.err = true, msg.view, msg.err
-		m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err)}, brd: buildBoard(m.view, m.err)}
-		m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, brd: planBoard(m.view, m.err)}
+		m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err)}, brd: buildBoard(m.view, m.err), targets: buildTargets(m.view)}
+		m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, brd: planBoard(m.view, m.err), targets: planTargets(m.view)}
 		for i := range m.tabs {
 			ts := &m.tabs[i]
 			ts.sel = firstKey(ts.lines)
 			ts.bd.cols = make([]colState, len(ts.brd.cols))
 			m.relayout(ts)
 		}
+	case stripRead:
+		m.fillStrip(msg)
+	case fileRead:
+		m.fillFile(msg)
 	case tea.KeyPressMsg:
 		return m, m.press(key(msg.String()))
 	}
@@ -116,6 +125,9 @@ func (m *Model) press(k key) tea.Cmd {
 		}
 		return nil
 	}
+	if len(m.stack) > 0 {
+		return m.pressDetail(a)
+	}
 	ts := &m.tabs[m.tab]
 	board := ts.mode == modeBoard
 	switch a {
@@ -123,6 +135,8 @@ func (m *Model) press(k key) tea.Cmd {
 		m.tab = 1 - m.tab
 	case actHelp:
 		m.help = true
+	case actOpen:
+		return m.openTarget(ts)
 	case actView:
 		if m.done {
 			m.flip(ts)

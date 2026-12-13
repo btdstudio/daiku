@@ -43,9 +43,6 @@ func TestTabsHelpAndQuit(t *testing.T) {
 	if !m.help {
 		t.Fatal("? did not open help")
 	}
-	if strings.Contains(strings.ToLower(plain(m)), "enter") {
-		t.Error("help lists Enter")
-	}
 	// Keys other than ?, Esc, q and Ctrl-C do nothing in help.
 	sel := m.tabs[tabBuild].sel
 	press(m, "tab", "j", "G", "pgdown")

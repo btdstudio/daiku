@@ -6,7 +6,7 @@ import (
 )
 
 // TestKeyTableNoModifiers reads the table (AC15): no key but Ctrl-C needs
-// Ctrl, Alt or Cmd, and Enter and the later stories' keys are unbound.
+// Ctrl, Alt or Cmd, and Enter is bound, and the later stories' keys are not.
 func TestKeyTableNoModifiers(t *testing.T) {
 	for _, b := range bindings {
 		for _, k := range b.keys {
@@ -21,9 +21,24 @@ func TestKeyTableNoModifiers(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range []key{"enter", "e", "s"} {
+	for _, k := range []key{"e", "s"} {
 		if _, ok := lookup(k); ok {
 			t.Errorf("%q should be unbound", k)
+		}
+	}
+}
+
+func TestEnterBound(t *testing.T) {
+	if a, ok := lookup("enter"); !ok || a != actOpen {
+		t.Errorf("enter = %v, %v", a, ok)
+	}
+	var all string
+	for _, l := range helpLines() {
+		all += text(l, 80) + "\n"
+	}
+	for _, want := range []string{"Enter", "open", "go back or close help"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("help lacks %q", want)
 		}
 	}
 }
@@ -62,9 +77,6 @@ func TestHelpListsTheTable(t *testing.T) {
 	var all string
 	for _, l := range helpLines() {
 		all += text(l, 80) + "\n"
-	}
-	if strings.Contains(strings.ToLower(all), "enter") {
-		t.Errorf("help lists Enter:\n%s", all)
 	}
 	for _, b := range bindings {
 		if !strings.Contains(all, text(b.label, 80)) || !strings.Contains(all, text(b.help, 80)) {
