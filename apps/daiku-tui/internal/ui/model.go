@@ -55,10 +55,11 @@ func New(root string, e env.Env) *Model {
 
 // Init starts the one read of the workspace.
 func (m *Model) Init() tea.Cmd {
-	return func() tea.Msg {
+	read := func() tea.Msg {
 		v, _, err := viewrules.Compute(m.root, m.env)
 		return loaded{view: v, err: err}
 	}
+	return tea.Batch(read, initHook())
 }
 
 func (m *Model) tooSmall() bool { return m.w < minW || m.h < minH }
@@ -68,6 +69,7 @@ func (m *Model) bodyH() int { return max(m.h-2, 1) }
 
 // Update handles size, the read result and keys.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	updateHook(msg)
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
