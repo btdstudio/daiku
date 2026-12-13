@@ -5,6 +5,7 @@
 package shown
 
 import (
+	"io"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -75,3 +76,10 @@ func Frame(lines []Shown, w, h int) string {
 // Plain strips the styling from a frame. It is for tests that compare screens
 // as text (goldens in internal/ui), so they need not import x/ansi.
 func Plain(frame string) string { return ansi.Strip(frame) }
+
+// Fprintln writes s and a newline to w. It is for stderr and stdout text
+// outside the screen (messages, usage), so no string leaves the package.
+func Fprintln(w io.Writer, s Shown) error {
+	_, err := io.WriteString(w, s.s+"\n")
+	return err
+}

@@ -1,6 +1,7 @@
 package shown
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -150,4 +151,14 @@ func splitLines(s string) []string {
 		}
 	}
 	return append(out, s[start:])
+}
+
+func TestFprintln(t *testing.T) {
+	var b strings.Builder
+	if err := Fprintln(&b, Show("a\x1bb")); err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != "a"+`\x1b`+"b\n" {
+		t.Errorf("got %q", b.String())
+	}
 }
