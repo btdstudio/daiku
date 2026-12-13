@@ -167,7 +167,8 @@ func capFile() string {
 
 // TestBoundDetail times Enter on a file of 1 MiB minus 1 byte to a drawn frame
 // (under 1 s), then 200 j steps in it (each under 100 ms at the median, as in
-// TestBound) (N2).
+// TestBound) (N2). Under -race the times are only logged: the detector slows
+// this about 15 times, and the runs without it hold the bound.
 func TestBoundDetail(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds a 1 MiB file")
@@ -192,7 +193,7 @@ func TestBoundDetail(t *testing.T) {
 	}
 	med := median(first)
 	t.Logf("open: median %v of %v", med, first)
-	if med >= time.Second {
+	if med >= time.Second && !raceOn {
 		t.Errorf("open median %v, want under 1s", med)
 	}
 	var steps []time.Duration
@@ -204,10 +205,10 @@ func TestBoundDetail(t *testing.T) {
 	}
 	sm := median(steps)
 	t.Logf("file step: median %v of %d steps, max %v", sm, len(steps), slices.Max(steps))
-	if sm >= 100*time.Millisecond {
+	if sm >= 100*time.Millisecond && !raceOn {
 		t.Errorf("file step median %v, want under 100ms", sm)
 	}
-	if mx := slices.Max(steps); mx >= 100*time.Millisecond {
+	if mx := slices.Max(steps); mx >= 100*time.Millisecond && !raceOn {
 		t.Errorf("slowest file step %v, want under 100ms", mx)
 	}
 	if m.top().off == 0 {
