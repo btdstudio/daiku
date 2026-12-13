@@ -69,6 +69,12 @@ pub async fn next(app: AppHandle, root: String) -> Value {
     on_sidecar(app, root, |sc, root| read(sc, root, &["next"], &[])).await
 }
 
+/// `daiku view`: the Build and Plan views and the nudge, with every view rule applied.
+#[tauri::command]
+pub async fn view(app: AppHandle, root: String) -> Value {
+    on_sidecar(app, root, |sc, root| read(sc, root, &["view"], &[])).await
+}
+
 /// `daiku artifacts <change>`: a change's existing files by phase.
 #[tauri::command]
 pub async fn artifacts(app: AppHandle, root: String, change: String) -> Value {
@@ -466,6 +472,18 @@ mod tests {
         assert_eq!(v["data"].as_array().map(Vec::len), Some(0), "{v}");
         let v = cmd(&ws, &["adr", "list"], &[]);
         assert_eq!(v["data"].as_array().map(Vec::len), Some(0), "{v}");
+    }
+
+    #[test]
+    fn view_answers_with_the_columns_and_the_nudge() {
+        let ws = Workspace::new();
+        let v = cmd(&ws, &["view"], &[]);
+        assert!(v["data"]["build"]["columns"].is_object(), "{v}");
+        assert!(v["data"]["next"]["nudge"].is_object(), "{v}");
+        assert_eq!(
+            v["data"]["build"]["columnKinds"]["closed"]["kind"], "done",
+            "{v}"
+        );
     }
 
     #[test]
