@@ -75,3 +75,10 @@ func ThroughSymlink(root, rel string) string {
 	}
 	return ""
 }
+
+// Is reports whether root holds a workspace: <root>/.<tool>/settings.json is a
+// regular file. A symlink to one counts. It reads no content.
+func Is(root, tool string) bool {
+	info, err := os.Stat(filepath.Join(Dir(root, tool), "settings.json"))
+	return err == nil && info.Mode().IsRegular()
+}

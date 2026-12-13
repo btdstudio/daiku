@@ -218,3 +218,78 @@ func TestMessagesShowSlashedPaths(t *testing.T) {
 		t.Errorf("CheckPath err = %v, want it to hold %q", err, want)
 	}
 }
+
+func TestIs(t *testing.T) {
+	write := func(t *testing.T, root, rel string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Run("a regular file", func(t *testing.T) {
+		root := t.TempDir()
+		write(t, root, ".daiku/settings.json")
+		if !Is(root, "daiku") {
+			t.Error("Is = false, want true")
+		}
+	})
+	t.Run("another tool's folder", func(t *testing.T) {
+		root := t.TempDir()
+		write(t, root, ".daiku/settings.json")
+		if Is(root, "zumen") {
+			t.Error("Is(zumen) = true, want false")
+		}
+	})
+	t.Run("no .daiku", func(t *testing.T) {
+		if Is(t.TempDir(), "daiku") {
+			t.Error("Is = true, want false")
+		}
+	})
+	t.Run("no settings.json", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.Mkdir(filepath.Join(root, ".daiku"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if Is(root, "daiku") {
+			t.Error("Is = true, want false")
+		}
+	})
+	t.Run("settings.json is a directory", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, ".daiku", "settings.json"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if Is(root, "daiku") {
+			t.Error("Is = true, want false")
+		}
+	})
+	t.Run("symlink to a regular file", func(t *testing.T) {
+		root := t.TempDir()
+		write(t, root, "real.json")
+		if err := os.Mkdir(filepath.Join(root, ".daiku"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(root, "real.json"), filepath.Join(root, ".daiku", "settings.json")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		if !Is(root, "daiku") {
+			t.Error("Is = false, want true")
+		}
+	})
+	t.Run("dangling symlink", func(t *testing.T) {
+		root := t.TempDir()
+		if err := os.Mkdir(filepath.Join(root, ".daiku"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(root, "gone.json"), filepath.Join(root, ".daiku", "settings.json")); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		if Is(root, "daiku") {
+			t.Error("Is = true, want false")
+		}
+	})
+}
