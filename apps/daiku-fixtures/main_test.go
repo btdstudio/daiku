@@ -216,21 +216,24 @@ func TestCoverageListsUncoveredEntries(t *testing.T) {
 	}
 }
 
+func TestCoverageReadsEveryCasesFolder(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "usage.txt"), "  daiku init [dir]\n  daiku tickets check\n")
+	writeCase(t, filepath.Join(dir, "a"), "init", "args = [\"init\"]\n")
+	writeCase(t, filepath.Join(dir, "b"), "check", "args = [\"tickets\", \"check\"]\n")
+	out := fixturesCmd(t, dir, "coverage", "--cases", "a", "--cases", "b", "--usage", "usage.txt")
+	if out.code != 0 || out.stdout != "2 of 2 covered\n" {
+		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
+	}
+}
+
 func TestCheckedInCasesCoverEveryUsageEntry(t *testing.T) {
-	// Go-only commands have their cases in fixtures/go-cases until S-0044.
-	out := fixturesCmd(t, "../..", "coverage", "--cases", "fixtures/cases", "--cases", "fixtures/go-cases")
+	out := fixturesCmd(t, "../..", "coverage", "--cases", "fixtures/cases")
 	if out.code != 0 {
 		t.Errorf("exit %d: %s", out.code, out.stdout)
 	}
 	if out.stdout != "50 of 50 covered\n" {
 		t.Errorf("stdout %q", out.stdout)
-	}
-}
-
-func TestCoverageReadsEveryCasesFolder(t *testing.T) {
-	out := fixturesCmd(t, "../..", "coverage", "--cases", "fixtures/cases")
-	if out.code != 1 || out.stdout != "uncovered: read\nuncovered: watch\n48 of 50 covered\n" {
-		t.Errorf("exit %d, stdout %q", out.code, out.stdout)
 	}
 }
 

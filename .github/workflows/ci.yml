@@ -15,10 +15,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The Go port (plan 7): lints and tests the Go packages, then checks the Go daiku
-  # against only the cases in fixtures/go-passing.txt and fixtures/go-json-passing.txt
-  # (the ratchets), using the Go fixtures runner. No Rust is needed here. npm ci runs
-  # because node_modules holds a Go package; GO_PKGS keeps vet and staticcheck off it.
+  # Lints and tests the Go packages, then checks the Go daiku against every case
+  # with the Go fixtures runner. npm ci runs because node_modules holds a Go
+  # package; GO_PKGS keeps vet and staticcheck off it.
   go:
     name: go (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -70,25 +69,18 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           mkdir -p "$RUNNER_TEMP/bin"
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures$exe" ./apps/daiku-fixtures
-      - name: check the listed cases against the Go daiku
+      - name: check the cases
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/cases --list fixtures/go-passing.txt
-      - name: check the listed JSON cases against the Go daiku
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/cases
+      - name: check the --json cases
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/json-cases --list fixtures/go-json-passing.txt
-      - name: the schemas and generated types are unchanged since the port began
-        run: git diff --exit-code --diff-filter=MDR e02e96b -- docs/json-schema apps/daiku-desktop/src/generated
-      - name: check the Go-only cases against the Go daiku
-        run: |
-          exe=""
-          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/go-cases
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/json-cases
       - name: every command and verb has a case
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases --cases fixtures/go-cases
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases

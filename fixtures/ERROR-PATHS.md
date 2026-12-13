@@ -70,6 +70,17 @@ The classes:
 | corrupt | `artifacts-corrupt-state` |
 | other | `artifacts-build`, `artifacts-control-chars`, `artifacts-plan` |
 
+## daiku read
+
+| Class | Cases |
+| --- | --- |
+| args | `read-usage-change-and-ticket`, `read-usage-no-path` |
+| context | `read-change-unknown` |
+| order | n/a: no phase order: works in any phase |
+| unsafe | `read-outside`, `read-text-failure`, `read-through-symlink` |
+| corrupt | n/a: reads the file the caller names, never state or settings; a bad file is an other outcome |
+| other | `read-bom`, `read-change-artifact`, `read-change-miss`, `read-change-other`, `read-empty`, `read-json`, `read-json-escape`, `read-not-text`, `read-text`, `read-text-escapes`, `read-ticket-hit`, `read-ticket-miss`, `read-too-large` |
+
 ## daiku next
 
 | Class | Cases |
@@ -80,6 +91,17 @@ The classes:
 | unsafe | n/a: writes nothing |
 | corrupt | `next-warning` (a bad ticket file is a warning; a bad state file is the error every state read gives) |
 | other | `next`, `next-empty`, `next-help-flag` |
+
+## daiku watch
+
+| Class | Cases |
+| --- | --- |
+| args | `watch-text` |
+| context | n/a: no case outside a workspace yet |
+| order | n/a: no phase order: works in any phase |
+| unsafe | n/a: writes nothing |
+| corrupt | n/a: watches file changes, reads no state or settings |
+| other | `watch-json` |
 
 ## daiku settings
 
@@ -145,7 +167,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | `adr-new-dir-absolute`, `adr-new-dir-outside-workspace`, `adr-new-through-symlink` |
 | corrupt | `adr-new-invalid-settings` |
-| other | `adr-new`, `adr-new-file-missing`, `adr-new-file-non-utf8`, `adr-new-from-file`, `adr-new-help-flag`, `adr-new-title-only` |
+| other | `adr-new`, `adr-new-dotted-capital-i`, `adr-new-file-missing`, `adr-new-file-non-utf8`, `adr-new-from-file`, `adr-new-help-flag`, `adr-new-title-only` |
 
 ## daiku adr list
 
@@ -420,7 +442,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | n/a: reads only references/, never state or settings |
-| other | `references-check-clean`, `references-check-findings`, `references-check-help-flag`, `references-check-no-index` |
+| other | `references-check-clean`, `references-check-findings`, `references-check-help-flag`, `references-check-nbsp-field`, `references-check-no-index` |
 
 ## daiku repo add
 
