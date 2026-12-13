@@ -4,6 +4,55 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.10.0
+
+daiku is a Go program again. The Rust CLI is gone. Workspaces need no change; see
+`docs/migration.md` to move a machine off `~/.cargo/bin`.
+
+### Install
+
+- **Two new installers.** `install.sh` (macOS, Linux) and `install.ps1` (Windows)
+  are release assets, and both check the archive's sha256 first.
+- **Install folders.** `~/.local/bin` on macOS and Linux, `%LOCALAPPDATA%\daiku\bin`
+  on Windows. The installer adds the folder to your `PATH`.
+- **Variables.** `DAIKU_INSTALL_DIR` picks another folder, `DAIKU_VERSION` a tag,
+  `DAIKU_NO_MODIFY_PATH=1` leaves `PATH` alone, and `DAIKU_DOWNLOAD_BASE` names a
+  mirror.
+- **Release assets.** Archives are `daiku-<os>-<arch>`, with one `sha256.sum`.
+
+### Commands
+
+- **`daiku read [--change <change> | --ticket] <path>`** prints a workspace file, a
+  change's file or a ticket. It reads at most 1 MiB and refuses a file that is not
+  text, a path outside the workspace and a path through a symlink.
+- **`daiku watch --json`** prints a line when workspace files change, until stdin
+  closes. It batches changes after 150 ms of quiet (at most 1 s). Without `--json`
+  it is a usage error.
+- **`--escape`** goes with any `--json` read form. It escapes control, bidi and
+  separator characters in every string, as text output already does.
+- **`daiku read` and `daiku watch` have help pages** and appear in `daiku help`.
+  `--json` output for both has schemas in `docs/json-schema`.
+
+### Behaviour
+
+Two Unicode decisions differ from the Rust CLI:
+
+- **A dotted capital I lower-cases to `i`.** `daiku adr new --title "İstanbul"`
+  writes `0001-istanbul.md`.
+- **A no-break space is not whitespace.** `daiku references check` reports an index
+  field indented with one as missing.
+
+### Breaking
+
+- **The cargo-dist installer is gone.** `daiku-cli-installer.sh`,
+  `daiku-cli-installer.ps1` and the `daiku-cli-<target>` archives are no longer
+  published.
+- **`DAIKU_CLI_NO_MODIFY_PATH` and `DAIKU_CLI_UNMANAGED_INSTALL` are gone.** Use
+  `DAIKU_NO_MODIFY_PATH=1`, or `DAIKU_INSTALL_DIR` with it.
+- **`~/.cargo/bin` is no longer used**, and the installer ignores `CARGO_HOME`.
+  The old `daiku` there shadows the new one until you delete it.
+- **The `daiku-core` Rust crate and the Rust CLI are removed** from the repo.
+
 ## 0.9.2
 
 The last Rust release before the Go port. It ships two changes from `main`.
