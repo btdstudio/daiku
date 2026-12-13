@@ -305,7 +305,7 @@ func TestHostileBytes(t *testing.T) {
 	got := plain(m)
 	press(m, "tab")
 	got += plain(m)
-	for _, want := range []string{`\x1b[31mred`, `\u202egnp.exe`, `ap\x1b[2Ji`, `\x1b[2J\u202eplan`, `\x1b[41m\u202ex`, `\x1b[7m\u202ex`, "N-0102\\x1b[1m.md"} {
+	for _, want := range []string{`\x1b[31mred`, `\u202egnp.exe`, `ap\x1b[2Ji`, `\x1b[2J\u202eplan`, `\x1b[41m\u202ex`, `\x1b[7m\u202ex`, "N-0102\\u202e.md"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("hostile text %q not shown escaped", want)
 		}
