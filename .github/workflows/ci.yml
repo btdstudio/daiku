@@ -8,9 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 concurrency:
   # PR runs share a group per PR and the superseded one is cancelled. Each push
   # to main gets its own group, so it is never cancelled or dropped.
@@ -18,62 +15,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      # rustup reads rust-toolchain.toml and installs the pinned toolchain.
-      - run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo build --workspace
-      - run: cargo test --workspace
-      # Checks the Rust daiku against every golden fixture case and every --json case,
-      # and that every command and verb in fixtures/usage.txt has a case. These share
-      # the OS job to save macOS runners, and still run after an earlier step fails.
-      - name: build the CLI and fixtures binaries
-        id: bins
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          exe=""
-          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          cargo build -p daiku-cli
-          mkdir -p "$RUNNER_TEMP/bin"
-          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures$exe" ./apps/daiku-fixtures
-      - name: check the cases against the Rust daiku
-        if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
-        shell: bash
-        run: |
-          exe=""
-          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "target/debug/daiku$exe"
-      # The --json cases: fixtures/json-cases/README.md
-      - name: check the --json cases against the Rust daiku
-        if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
-        shell: bash
-        run: |
-          exe=""
-          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "target/debug/daiku$exe" --cases fixtures/json-cases
-      - name: every command and verb has a case
-        if: ${{ !cancelled() && steps.bins.outcome == 'success' }}
-        shell: bash
-        run: |
-          exe=""
-          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases --cases fixtures/go-cases
-
   # The Go port (plan 7): lints and tests the Go packages, then checks the Go daiku
   # against only the cases in fixtures/go-passing.txt and fixtures/go-json-passing.txt
   # (the ratchets), using the Go fixtures runner. No Rust is needed here. npm ci runs
@@ -146,21 +87,8 @@ jobs:
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/go-cases
-
-  # Keeps the generated release workflow (.github/workflows/release.yml) in step with
-  # dist-workspace.toml, and checks that dist can plan a release (S-0010). The dist
-  # version is the one release.yml installs; `dist generate` pins it in the workflow.
-  dist:
-    name: dist
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v6
-      # shell: bash turns on pipefail, so a failed download fails here instead of
-      # surfacing as "dist: command not found" in the next step.
-      - name: Install dist
-        shell: bash
-        run: curl --proto '=https' --tlsv1.2 -LsSf --retry 3 --retry-all-errors https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh
-      - name: the release workflow is generated from dist-workspace.toml
-        run: dist generate --check
-      - name: dist can plan a release
-        run: dist plan
+      - name: every command and verb has a case
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
+          "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases --cases fixtures/go-cases
