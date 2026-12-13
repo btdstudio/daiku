@@ -47,6 +47,22 @@ var tuiModules = []string{
 	"github.com/xo/terminfo",                // ultraviolet capabilities
 	"golang.org/x/sys",                      // terminals and signals
 	"golang.org/x/sync",                     // ultraviolet
+
+	// The markdown viewer (S-0058), in internal/shown only.
+	"charm.land/glamour/v2",                // markdown to styled terminal text
+	"github.com/alecthomas/chroma/v2",      // glamour: code highlighting
+	"github.com/yuin/goldmark",             // glamour: markdown parser
+	"github.com/yuin/goldmark-emoji",       // glamour: emoji extension
+	"github.com/microcosm-cc/bluemonday",   // glamour: HTML sanitiser
+	"github.com/aymerick/douceur",          // bluemonday: CSS parser
+	"github.com/gorilla/css",               // douceur: CSS scanner
+	"github.com/dlclark/regexp2",           // chroma: regex engine
+	"github.com/srwiley/oksvg",             // glamour: SVG
+	"github.com/srwiley/rasterx",           // oksvg: rasteriser
+	"golang.org/x/image",                   // glamour: image decoding
+	"golang.org/x/net",                     // bluemonday: HTML
+	"github.com/charmbracelet/x/exp/slice", // glamour: slice helpers
+	"golang.org/x/text",                    // glamour: text, bumped
 }
 
 // tuiInternal are the packages of this module a TUI package may import
@@ -151,7 +167,8 @@ func TestAllowedClassifier(t *testing.T) {
 		{"tui", module + "/apps/daiku-fixtures", false, false, false},
 		{"tui", module + "/internal/core/state", false, false, false},
 		{"tui", "github.com/evil/module", false, false, false},
-		{"tui", "github.com/charmbracelet/glamour", false, false, false},
+		{"tui", "github.com/charmbracelet/bubbles", false, false, false},
+		{"tui", "charm.land/glamour/v2", false, false, true},
 		{"core", "charm.land/bubbletea/v2", false, false, false},
 		{"core", "github.com/charmbracelet/x/ansi", false, true, false},
 		{"cli", "charm.land/lipgloss/v2", false, true, false},
@@ -166,6 +183,26 @@ func TestAllowedClassifier(t *testing.T) {
 		kind(module+"/apps/daiku-tui") != "tui" || kind(module+"/apps/daiku-tui/internal/ui") != "tui" ||
 		kind(module+"/apps/daiku-fixtures") != "core" {
 		t.Error("kind")
+	}
+}
+
+// markdownModules are the markdown viewer's modules. The CLI must not link them.
+var markdownModules = []string{
+	"charm.land/glamour", "github.com/alecthomas/chroma", "github.com/yuin/goldmark",
+	"github.com/microcosm-cc/bluemonday", "github.com/aymerick/douceur", "github.com/gorilla/css",
+	"github.com/dlclark/regexp2", "github.com/srwiley", "golang.org/x/image", "golang.org/x/net",
+}
+
+func TestCLIDoesNotLinkMarkdownModules(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not on PATH")
+	}
+	for _, dep := range goList(t, "-deps", module+"/apps/daiku") {
+		for _, m := range markdownModules {
+			if dep == m || strings.HasPrefix(dep, m+"/") {
+				t.Errorf("apps/daiku links %s", dep)
+			}
+		}
 	}
 }
 

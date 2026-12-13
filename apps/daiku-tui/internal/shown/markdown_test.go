@@ -1,0 +1,385 @@
+package shown
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+// allElements has one of each element AC1 names.
+const allElements = "---\ntitle: T\n---\n" +
+	"# H1\n\n## H2\n\n### H3\n\n#### H4\n\n##### H5\n\n###### H6\n\n" +
+	"A paragraph with *emphasis*, **strong** and a `span`.\n\n" +
+	"- one\n  - nested\n    - deeper\n\n1. first\n2. second\n\n" +
+	"- [x] done\n- [ ] todo\n\n" +
+	"| name | value |\n|------|-------|\n| a | 1 |\n| b | 2 |\n\n" +
+	"> quoted text\n\n```\nplain fence\n```\n\n---\n\n[a](https://x.test)\n"
+
+func lines(t *testing.T, src string, w int) ([]Shown, string) {
+	t.Helper()
+	l, fb := Markdown([]byte(src), w)
+	if fb != FbNone {
+		t.Fatalf("fallback %d for %q", fb, src)
+	}
+	return l, joinAll(l)
+}
+
+func joinAll(l []Shown) string {
+	var b strings.Builder
+	for _, s := range l {
+		b.WriteString(s.s)
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+func plain(l []Shown) []string {
+	out := make([]string, len(l))
+	for i, s := range l {
+		out[i] = ansi.Strip(s.s)
+	}
+	return out
+}
+
+func TestMarkdownEveryElement(t *testing.T) {
+	for _, w := range []int{40, 100} {
+		l, _ := lines(t, allElements, w)
+		for i, s := range l {
+			if Width(s) > w {
+				t.Errorf("w=%d line %d is %d wide: %q", w, i, Width(s), s.s)
+			}
+		}
+		p := plain(l)
+		text := strings.Join(p, "\n")
+		for _, line := range p {
+			if strings.HasPrefix(line, "#") {
+				t.Errorf("w=%d: line starts with #: %q", w, line)
+			}
+		}
+		for _, bar := range []string{"▌ H1", "▌▌ H2", "▌▌▌ H3",
+			"▌▌▌▌ H4", "▌▌▌▌▌ H5",
+			"▌▌▌▌▌▌ H6"} {
+			if !strings.Contains(text, bar) {
+				t.Errorf("w=%d: missing heading %q", w, bar)
+			}
+		}
+		for _, want := range []string{
+			"[x] done", "[ ] todo", "• one", "  • nested", "    • deeper",
+			"1. first", "2. second", "│quoted text", "────────",
+			"`span`", "│ value", "┼", "a https://x.test", "│ title: T",
+		} {
+			if !strings.Contains(text, want) {
+				t.Errorf("w=%d: missing %q in\n%s", w, want, text)
+			}
+		}
+		if !strings.Contains(text, "─┼─") {
+			t.Errorf("w=%d: table has no row separator", w)
+		}
+		if strings.Contains(text, "---") {
+			t.Errorf("w=%d: front matter marker shown", w)
+		}
+		// Leading and trailing empty lines are trimmed.
+		if l[0] == (Shown{}) || l[len(l)-1] == (Shown{}) {
+			t.Errorf("w=%d: body has an empty edge line", w)
+		}
+	}
+}
+
+func TestMarkdownLinksAndImages(t *testing.T) {
+	cases := []struct {
+		name, src string
+		want      []string
+		not       []string
+	}{
+		{"link", "[a](https://x.test)", []string{"a https://x.test"}, nil},
+		{"autolink", "<https://x.test>", []string{"https://x.test"}, []string{"https://x.test https://x.test"}},
+		{"same label", "[https://x.test](https://x.test)", []string{"https://x.test https://x.test"}, nil},
+		{"bad url", "[a](%zz)", []string{"a"}, []string{"%zz"}},
+		{"image", "![alt](http://127.0.0.1:1/i.png)", []string{"alt"}, []string{"127.0.0.1", "→"}},
+		{"image no alt", "x\n\n![](u)\n\ny", []string{"x", "y"}, []string{"u"}},
+		{"html", "<b>x</b>", []string{"x"}, []string{"<b>", "</b>"}},
+		{"mermaid", "```mermaid\ngraph TD\n  A-->B\n```", []string{"graph TD", "A-->B"}, nil},
+	}
+	for _, c := range cases {
+		l, raw := lines(t, c.src, 80)
+		if strings.Contains(raw, "\x1b]") {
+			t.Errorf("%s: OSC in %q", c.name, raw)
+		}
+		text := strings.Join(plain(l), "\n")
+		for _, w := range c.want {
+			if !strings.Contains(text, w) {
+				t.Errorf("%s: missing %q in %q", c.name, w, text)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(text, n) {
+				t.Errorf("%s: has %q in %q", c.name, n, text)
+			}
+		}
+	}
+	// A link that wraps keeps label and url on the plain text.
+	l, _ := lines(t, "[label](https://example.test/a/long/path)", 20)
+	if got := strings.Join(plain(l), " "); !strings.Contains(got, "label") || !strings.Contains(got, "https://example.test") {
+		t.Errorf("wrapped link: %q", got)
+	}
+}
+
+var fgSGR = regexp.MustCompile(`\x1b\[(?:[0-9;]*;)?(?:3[0-7]|9[0-7])(?:;[0-9;]*)?m`)
+
+func TestMarkdownChromaTags(t *testing.T) {
+	code := map[string]string{
+		"rust": "fn main() { let s = \"x\"; // c\n}", "rs": "fn main() { let s = \"x\"; }",
+		"typescript": "const s: string = \"x\"; // c", "ts": "const n: number = 1;",
+		"json": "{\"k\": \"v\", \"n\": 1}", "toml": "[t]\nk = \"v\"\nn = 1",
+		"yaml": "k: \"v\"\nn: 1\n# c", "sh": "echo \"x\" # c\nif true; then ls; fi",
+		"bash": "echo \"x\" # c", "zsh": "echo \"x\" # c", "shell": "echo \"x\" # c",
+	}
+	for tag, src := range code {
+		_, raw := lines(t, "```"+tag+"\n"+src+"\n```", 80)
+		if !fgSGR.MatchString(raw) {
+			t.Errorf("%s: no foreground colour in %q", tag, raw)
+		}
+	}
+	for _, tag := range []string{"", "mermaid", "nosuchlang"} {
+		_, raw := lines(t, "```"+tag+"\ngraph TD\n  A-->B\n$ ls -la\n```", 80)
+		if fgSGR.MatchString(raw) {
+			t.Errorf("tag %q: foreground colour in %q", tag, raw)
+		}
+	}
+	// Fences with no tag or an unknown one are retagged, so Chroma never guesses.
+	goLike := "func main() { x := 1 }\npackage main"
+	for _, fence := range []string{
+		"```\n" + goLike + "\n```",
+		"```foo\n" + goLike + "\n```",
+		"```mermaid\n" + goLike + "\n```",
+		"~~~\n" + goLike + "\n~~~",
+		"> ```\n> " + strings.ReplaceAll(goLike, "\n", "\n> ") + "\n> ```",
+		"- item\n\n  ```\n  " + strings.ReplaceAll(goLike, "\n", "\n  ") + "\n  ```",
+		"````\n```\n" + goLike + "\n````",
+		"```\n" + goLike,
+		"```\n" + goLike + "\n```\n\n```\n" + goLike + "\n```",
+	} {
+		_, raw := lines(t, fence, 80)
+		raw = strings.ReplaceAll(raw, "\x1b[90m", "") // the quote's own grey
+		if fgSGR.MatchString(raw) {
+			t.Errorf("coloured fence %q: %q", fence, raw)
+		}
+	}
+	// A known tag stays coloured, also after a retagged fence.
+	_, raw := lines(t, "```\nx\n```\n\n```rust\nfn main() { let s = \"x\"; }\n```", 80)
+	if !fgSGR.MatchString(raw) {
+		t.Errorf("rust fence not coloured: %q", raw)
+	}
+}
+
+func TestRetagFences(t *testing.T) {
+	in := []string{"```", "x", "```", "~~~~ foo bar", "```", "~~~~", "```go", "```", "> ``` ", "```", "``` `x`", "`", "1. ````"}
+	got := retagFences(in)
+	want := []string{"```text", "x", "```", "~~~~text bar", "```", "~~~~", "```go", "```", "> ```text", "```", "``` `x`", "`", "1. ````text"}
+	if len(got) != len(want) {
+		t.Fatalf("len %d", len(got))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("line %d: got %q, want %q", i, got[i], want[i])
+		}
+	}
+	if in[0] != "```" {
+		t.Error("input modified")
+	}
+}
+
+func TestKnownLexer(t *testing.T) {
+	for _, w := range []string{"rust", "rs", "typescript", "ts", "json", "toml", "yaml", "sh", "bash", "zsh", "shell", "text", "go", "Rust"} {
+		if !knownLexer(w) {
+			t.Errorf("%q not known", w)
+		}
+	}
+	for _, w := range []string{"", "foo", "mermaid", "x.go"} {
+		if knownLexer(w) {
+			t.Errorf("%q known", w)
+		}
+	}
+}
+
+// fenceInputs are 1 MiB inputs of many fences, as hostile files could be.
+func fenceInputs() map[string]string {
+	var b strings.Builder
+	distinct := func() string {
+		b.Reset()
+		for i := 0; b.Len() < 1<<20; i++ {
+			fmt.Fprintf(&b, "```t%d\nx\n```\n", i)
+		}
+		return b.String()
+	}
+	rep := func(unit string) string { return strings.Repeat(unit, (1<<20)/len(unit)) }
+	return map[string]string{
+		"a unknown":  rep("```foo\nx\n```\n"),
+		"b distinct": distinct(),
+		"c known":    rep("```rust\nfn a(){}\n```\n"),
+	}
+}
+
+func TestRetagFencesUnknownTagsAreFast(t *testing.T) {
+	for name, src := range fenceInputs() {
+		if name == "c known" {
+			continue
+		}
+		doc := Doc([]byte(src))
+		start := time.Now()
+		got := retagFences(doc.lines)
+		d := time.Since(start)
+		t.Logf("%s: %d lines in %v", name, len(got), d)
+		if !raceOn && d > time.Second {
+			t.Errorf("%s: took %v", name, d)
+		}
+		if got[0] != "```text" && got[0] != "```rust" {
+			t.Errorf("%s: first line %q", name, got[0])
+		}
+	}
+}
+
+func TestMarkdownFenceTimes(t *testing.T) {
+	for name, src := range fenceInputs() {
+		start := time.Now()
+		l, fb := Markdown([]byte(src), 80)
+		t.Logf("%s: fb %d, %d lines in %v", name, fb, len(l), time.Since(start))
+	}
+}
+
+func TestRetagFencesLinear(t *testing.T) {
+	src := strings.Repeat("```\ncode line\n```\n\n", 1<<20/20)
+	doc := Doc([]byte(src))
+	start := time.Now()
+	got := retagFences(doc.lines)
+	d := time.Since(start)
+	t.Logf("%d lines in %v", len(got), d)
+	if d > time.Second {
+		t.Errorf("took %v", d)
+	}
+	if got[0] != "```text" {
+		t.Errorf("first line %q", got[0])
+	}
+}
+
+// The visible escapes of ADR-0008, as the file's bytes show them.
+var hostile = "A\x1bB\u202eC\aD\x00E\rF\u2028G"
+
+var hostileWant = []string{"\\x1b", "\\u202e", "\\a", "\\x00", "\\r", "\\u2028"}
+
+var sgrSeq = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func assertSafe(t *testing.T, name string, l []Shown) {
+	t.Helper()
+	for _, s := range l {
+		for _, r := range sgrSeq.ReplaceAllString(s.s, "") {
+			if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) || dropRune(r) {
+				t.Errorf("%s: raw %U in %q", name, r, s.s)
+				return
+			}
+		}
+	}
+}
+
+func TestMarkdownHostile(t *testing.T) {
+	h := hostile
+	cases := []struct {
+		name, src string
+		lenient   bool // the element may drop the escapes
+	}{
+		{"heading", "# " + h, false},
+		{"paragraph", h, false},
+		{"code span", "`" + h + "`", false},
+		{"fence", "```\n" + h + "\n```", false},
+		{"fence tagged", "```rust\n" + h + "\n```", false},
+		{"table cell", "| a |\n|---|\n| " + h + " |", false},
+		{"quote", "> " + h, false},
+		{"list item", "- " + h, false},
+		{"link label", "[" + h + "](https://x.test)", false},
+		{"link destination", "[a](https://x.test/" + h + ")", true},
+		{"image alt", "![" + h + "](u)", true},
+		{"raw html", "<span>" + h + "</span>", true},
+		{"html block", "<div>\n" + h + "\n</div>", true},
+		{"front matter", "---\n" + h + "\n---\nbody", false},
+	}
+	for _, c := range cases {
+		l, raw := lines(t, c.src, 60)
+		assertSafe(t, c.name, l)
+		text := strings.Join(plain(l), "")
+		for _, w := range hostileWant {
+			if !strings.Contains(text, w) {
+				if c.lenient {
+					t.Logf("%s: dropped %s", c.name, w)
+					continue
+				}
+				t.Errorf("%s: missing %s in %q", c.name, w, text)
+			}
+		}
+		if strings.Contains(raw, "\x1b]") {
+			t.Errorf("%s: OSC in output", c.name)
+		}
+	}
+}
+
+func TestMarkdownFallbacks(t *testing.T) {
+	l, fb := Markdown([]byte(strings.Repeat("> ", 33)+"x"), 80)
+	if fb != FbNested || l != nil {
+		t.Errorf("33 quotes: fb %d, %d lines", fb, len(l))
+	}
+	if _, fb := Markdown([]byte(strings.Repeat("> ", 32)+"x"), 80); fb != FbNone {
+		t.Errorf("32 quotes: fb %d", fb)
+	}
+
+	renderHook = func() { panic("boom") }
+	l, fb = Markdown([]byte("x"), 80)
+	renderHook = nil
+	if fb != FbFailed || l != nil {
+		t.Errorf("panic: fb %d, %d lines", fb, len(l))
+	}
+
+	// FbTooLarge: the cap is a var, lowered here so the test stays fast.
+	old := maxRendered
+	maxRendered = 100
+	l, fb = Markdown([]byte(strings.Repeat("a paragraph of words\n\n", 40)), 80)
+	maxRendered = old
+	if fb != FbTooLarge || l != nil {
+		t.Errorf("too large: fb %d, %d lines", fb, len(l))
+	}
+	if maxRendered != 8<<20 {
+		t.Errorf("cap is %d, want 8 MiB", maxRendered)
+	}
+}
+
+func TestMarkdownIgnoresEnvironment(t *testing.T) {
+	_, a := lines(t, allElements, 60)
+	t.Setenv("GLAMOUR_STYLE", "dark")
+	t.Setenv("TERM", "dumb")
+	t.Setenv("COLORTERM", "truecolor")
+	t.Setenv("NO_COLOR", "1")
+	_, b := lines(t, allElements, 60)
+	if a != b {
+		t.Errorf("output changed with the environment")
+	}
+}
+
+func TestMarkdownEdges(t *testing.T) {
+	for _, src := range []string{"", "\n\n", "---\n---\n"} {
+		l, fb := Markdown([]byte(src), 40)
+		if fb != FbNone || len(l) != 0 {
+			t.Errorf("%q: fb %d, %d lines", src, fb, len(l))
+		}
+	}
+	// Width below 1 counts as 1 and never panics.
+	if _, fb := Markdown([]byte("# x\n\ntext"), 0); fb != FbNone {
+		t.Errorf("w=0: fb %d", fb)
+	}
+	// Invalid UTF-8 shows as an escape.
+	l, _ := lines(t, "a\xffb", 40)
+	if got := strings.Join(plain(l), ""); !strings.Contains(got, `\xff`) {
+		t.Errorf("invalid byte: %q", got)
+	}
+}
