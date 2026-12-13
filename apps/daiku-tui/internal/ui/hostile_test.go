@@ -25,7 +25,8 @@ func hostileWorkspace(t *testing.T) string {
 	const esc, rlo = "\x1b", "\u202e"
 	w("build/tickets/N-0100.md", "---\nschema: 1\nid: N-0100\ntype: task\ntitle: \"evil "+esc+"[31mred"+esc+"]0;x "+rlo+"gnp.exe\"\nrepo: api\nlabels: []\nstatus: draft\n---\n\nbody\n")
 	w("build/tickets/N-0101.md", "---\nschema: 1\nid: N-0101\ntype: task\ntitle: \"bad \xff\xfe byte\ttab\"\nrepo: \"ap"+esc+"[2Ji\"\nlabels: []\nstatus: ready\n---\n\nbody\n")
-	w("build/tickets/N-0102"+esc+"[1m.md", "not a ticket "+esc+"[31m\n")
+	// Windows refuses control characters in file names, so the name holds RLO.
+	w("build/tickets/N-0102"+rlo+".md", "not a ticket "+esc+"[31m\n")
 	w("ideas/9-evil/summary.md", "---\nid: 9\ntitle: \"idea "+esc+"[41m"+rlo+"x\"\nstatus: open\nreason:\nupdated: 2026-01-15\nchanges:\n---\n\n## Problem\n")
 	w("plan/04_architecture/adr/0009-evil.md", "# 0009 - adr "+esc+"[7m"+rlo+"x\n\n- Status: proposed\n- Date: 2026-01-15\n- Deciders: team\n")
 	// A plan whose name holds an ESC: a key in STATE.json, whose JSON escape

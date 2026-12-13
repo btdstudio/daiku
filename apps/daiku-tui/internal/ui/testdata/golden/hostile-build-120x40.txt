@@ -11,7 +11,7 @@
   ● S-0002      Sign in                                                                             published frozen api
                                                                                                                         
 Unreadable tickets                                                                                                      
-  build/tickets/N-0102\x1b[1m.md: frontmatter: file must start with "---"                                               
+  build/tickets/N-0102\u202e.md: frontmatter: file must start with "---"                                                
                                                                                                                         
                                                                                                                         
                                                                                                                         
