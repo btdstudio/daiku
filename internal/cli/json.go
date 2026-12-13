@@ -8,6 +8,7 @@ import (
 	"github.com/btdstudio/daiku/internal/core/next"
 	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/repos"
+	"github.com/btdstudio/daiku/internal/core/viewrules"
 	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/jsonout"
 )
@@ -99,6 +100,11 @@ func runJSON(root, command string, rest []string) (int, bool) {
 		return jsonRead(root, rest), true
 	case "watch":
 		return jsonWatch(root, rest), true
+	case "view":
+		if len(rest) == 0 {
+			return read(func() (viewrules.View, []outcome.Warning, error) { return viewrules.Compute(root, e) }), true
+		}
+		return usageErr(usageLine("view")), true
 	case "next":
 		if len(rest) == 0 {
 			return read(func() (views.NextList, []outcome.Warning, error) { return next.Next(root, e) }), true

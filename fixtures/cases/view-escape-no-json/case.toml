@@ -1,0 +1,6 @@
+args = ["view", "--escape"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "usage: daiku view --json\n"

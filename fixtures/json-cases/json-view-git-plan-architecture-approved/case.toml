@@ -1,0 +1,105 @@
+args = ["view", "--json"]
+workspace = "git-plan-architecture-approved"
+env = { DAIKU_NOW = "2026-01-15T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "build": {
+      "listOrder": [
+        "inBuild",
+        "ready",
+        "draft",
+        "done"
+      ],
+      "boardOrder": [
+        "draft",
+        "ready",
+        "inBuild",
+        "done",
+        "closed"
+      ],
+      "columns": {
+        "draft": [
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/E-0001.md",
+            "id": "E-0001",
+            "column": "draft",
+            "kind": "draft",
+            "icon": "dashed",
+            "holdsLock": false,
+            "title": "Accounts",
+            "type": "epic",
+            "repo": "",
+            "dependsOn": [],
+            "drifted": false,
+            "published": false,
+            "frozen": false
+          },
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/S-0002.md",
+            "id": "S-0002",
+            "column": "draft",
+            "kind": "draft",
+            "icon": "dashed",
+            "holdsLock": false,
+            "title": "Sign in",
+            "type": "story",
+            "repo": "api",
+            "dependsOn": [],
+            "drifted": false,
+            "published": false,
+            "frozen": false
+          }
+        ],
+        "ready": [],
+        "inBuild": [],
+        "done": [],
+        "closed": []
+      },
+      "unreadable": []
+    },
+    "plan": {
+      "plans": [
+        {
+          "name": "1-auth-flow",
+          "phase": "architecture",
+          "gate": "approved",
+          "gateKind": "done",
+          "icon": "check",
+          "column": "architecture"
+        }
+      ],
+      "ideas": [],
+      "adrs": [],
+      "phases": [
+        "intake",
+        "research",
+        "explore",
+        "synthesis",
+        "spec",
+        "architecture",
+        "breakdown",
+        "publish"
+      ]
+    },
+    "next": {
+      "plan": "1-auth-flow",
+      "nudge": {
+        "long": "Next: start breakdown for 1-auth-flow",
+        "short": "Next: 1-auth-flow · start breakdown",
+        "since": "{TIMESTAMP}",
+        "target": {
+          "kind": "plan",
+          "name": "1-auth-flow",
+          "phase": "breakdown"
+        }
+      }
+    }
+  },
+  "warnings": []
+}
+'''

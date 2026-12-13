@@ -1,0 +1,80 @@
+args = ["view", "--json"]
+workspace = "adrs"
+env = { DAIKU_NOW = "2026-01-15T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "build": {
+      "listOrder": [
+        "inBuild",
+        "ready",
+        "draft",
+        "done"
+      ],
+      "boardOrder": [
+        "draft",
+        "ready",
+        "inBuild",
+        "done",
+        "closed"
+      ],
+      "columns": {
+        "draft": [],
+        "ready": [],
+        "inBuild": [],
+        "done": [],
+        "closed": []
+      },
+      "unreadable": []
+    },
+    "plan": {
+      "plans": [
+        {
+          "name": "1-auth-flow",
+          "phase": "intake",
+          "gate": "draft",
+          "gateKind": "inBuild",
+          "icon": "half",
+          "column": "intake"
+        }
+      ],
+      "ideas": [],
+      "adrs": [
+        {
+          "number": 2,
+          "title": "Session tokens",
+          "path": "plan/04_architecture/adr/0002-session-tokens.md",
+          "status": "proposed"
+        },
+        {
+          "number": 1,
+          "title": "Use Postgres",
+          "path": "plan/04_architecture/adr/0001-use-postgres.md",
+          "status": "proposed"
+        }
+      ],
+      "phases": [
+        "intake",
+        "research",
+        "explore",
+        "synthesis",
+        "spec",
+        "architecture",
+        "breakdown",
+        "publish"
+      ]
+    },
+    "next": {
+      "nudge": {
+        "long": "Nothing is waiting on you",
+        "short": "Nothing is waiting on you"
+      }
+    }
+  },
+  "warnings": []
+}
+'''

@@ -1,0 +1,104 @@
+args = ["view", "--json"]
+workspace = "git-plan-publish-in-progress"
+env = { DAIKU_NOW = "2026-01-15T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "build": {
+      "listOrder": [
+        "inBuild",
+        "ready",
+        "draft",
+        "done"
+      ],
+      "boardOrder": [
+        "draft",
+        "ready",
+        "inBuild",
+        "done",
+        "closed"
+      ],
+      "columns": {
+        "draft": [],
+        "ready": [
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/E-0001.md",
+            "id": "E-0001",
+            "column": "ready",
+            "kind": "ready",
+            "icon": "open",
+            "holdsLock": false,
+            "title": "Accounts",
+            "type": "epic",
+            "repo": "",
+            "dependsOn": [],
+            "drifted": false,
+            "published": false,
+            "frozen": false
+          },
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/S-0002.md",
+            "id": "S-0002",
+            "column": "ready",
+            "kind": "ready",
+            "icon": "open",
+            "holdsLock": false,
+            "title": "Sign in",
+            "type": "story",
+            "repo": "api",
+            "dependsOn": [],
+            "drifted": false,
+            "published": false,
+            "frozen": false
+          }
+        ],
+        "inBuild": [],
+        "done": [],
+        "closed": []
+      },
+      "unreadable": []
+    },
+    "plan": {
+      "plans": [
+        {
+          "name": "1-auth-flow",
+          "phase": "publish",
+          "gate": "in-progress",
+          "gateKind": "inBuild",
+          "icon": "half",
+          "column": "publish"
+        }
+      ],
+      "ideas": [],
+      "adrs": [],
+      "phases": [
+        "intake",
+        "research",
+        "explore",
+        "synthesis",
+        "spec",
+        "architecture",
+        "breakdown",
+        "publish"
+      ]
+    },
+    "next": {
+      "ticket": "plan/specs/1-auth-flow/tickets/S-0002.md",
+      "nudge": {
+        "long": "Next: S-0002 is ready. Start its build when you're ready.",
+        "short": "Next: S-0002 · ready",
+        "since": "{TIMESTAMP}",
+        "target": {
+          "kind": "ticket",
+          "path": "plan/specs/1-auth-flow/tickets/S-0002.md"
+        }
+      }
+    }
+  },
+  "warnings": []
+}
+'''

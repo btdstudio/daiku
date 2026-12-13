@@ -30,6 +30,8 @@ var commands = []command{
 	{path: []string{"next"}, synopsis: "daiku next", summary: "list what is waiting on you: gates to approve, phases to start, tickets ready to build"},
 	{path: []string{"watch"}, synopsis: "daiku watch --json", summary: "stream workspace changes as JSON lines until stdin closes",
 		notes: "  --json     required: watch writes JSON lines only\n  --escape   show control characters in every string as visible escapes\n\nIt stops when stdin reaches end of file.\n"},
+	{path: []string{"view"}, synopsis: "daiku view --json", summary: "the Build and Plan views as JSON: placement, marks and the nudge",
+		notes: "  --json     required: view writes JSON only\n  --escape   show control characters in every string as visible escapes\n\nIt reads the workspace and writes nothing.\n"},
 	{path: []string{"settings"}, synopsis: "daiku settings", summary: "show effective settings"},
 	{path: []string{"switch"}, synopsis: "daiku switch [--all] [<change>]", summary: "list changes, or switch the active one",
 		notes: "  --all      include closed changes in the list\n"},
@@ -123,9 +125,9 @@ const closing = "\n" +
 	"notes. Read commands accept --json and print JSON instead of text: version,\n" +
 	"settings, artifacts, next, status, env, repo list, tickets check, status, list\n" +
 	"and order, read, references check, source and adr list and show, and idea list\n" +
-	"and show. switch takes it with --all, and pr with --template. watch is JSON\n" +
-	"only. --escape with --json shows control characters in every string as visible\n" +
-	"escapes.\n"
+	"and show. switch takes it with --all, and pr with --template. watch and view\n" +
+	"are JSON only. --escape with --json shows control characters in every string as\n" +
+	"visible escapes.\n"
 
 // PrintUsage prints the daiku usage summary.
 func PrintUsage(w io.Writer) {

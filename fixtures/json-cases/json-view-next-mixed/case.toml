@@ -1,0 +1,160 @@
+args = ["view", "--json"]
+workspace = "next-mixed"
+env = { DAIKU_NOW = "2026-01-15T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "build": {
+      "listOrder": [
+        "inBuild",
+        "ready",
+        "draft",
+        "done"
+      ],
+      "boardOrder": [
+        "draft",
+        "ready",
+        "inBuild",
+        "done",
+        "closed"
+      ],
+      "columns": {
+        "draft": [
+          {
+            "ticket": "build/tickets/N-0001.md",
+            "id": "N-0001",
+            "column": "draft",
+            "kind": "draft",
+            "icon": "dashed",
+            "holdsLock": false,
+            "title": "Tidy the logs",
+            "type": "task",
+            "repo": "api",
+            "dependsOn": [],
+            "drifted": false,
+            "published": false,
+            "frozen": false
+          }
+        ],
+        "ready": [
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/E-0001.md",
+            "id": "E-0001",
+            "column": "ready",
+            "kind": "ready",
+            "icon": "open",
+            "holdsLock": false,
+            "title": "Accounts",
+            "type": "epic",
+            "repo": "",
+            "dependsOn": [],
+            "drifted": false,
+            "published": true,
+            "frozen": true
+          },
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/S-0003.md",
+            "id": "S-0003",
+            "column": "ready",
+            "kind": "ready",
+            "icon": "open",
+            "holdsLock": false,
+            "title": "Sign out",
+            "type": "story",
+            "repo": "api",
+            "dependsOn": [
+              "S-0002"
+            ],
+            "drifted": false,
+            "published": true,
+            "frozen": false
+          }
+        ],
+        "inBuild": [],
+        "done": [
+          {
+            "ticket": "plan/specs/1-auth-flow/tickets/S-0002.md",
+            "id": "S-0002",
+            "column": "done",
+            "kind": "done",
+            "icon": "check",
+            "holdsLock": false,
+            "title": "Sign in",
+            "type": "story",
+            "repo": "api",
+            "dependsOn": [],
+            "drifted": false,
+            "published": true,
+            "frozen": true,
+            "phase": "ship",
+            "gate": "complete",
+            "gateKind": "done",
+            "buildRepo": "api"
+          }
+        ],
+        "closed": []
+      },
+      "unreadable": []
+    },
+    "plan": {
+      "plans": [
+        {
+          "name": "1-auth-flow",
+          "phase": "publish",
+          "gate": "complete",
+          "gateKind": "done",
+          "icon": "check",
+          "column": "publish"
+        },
+        {
+          "name": "2-payments",
+          "phase": "intake",
+          "gate": "await-approval",
+          "gateKind": "ready",
+          "icon": "open",
+          "column": "intake"
+        },
+        {
+          "name": "3-billing",
+          "phase": "intake",
+          "gate": "approved",
+          "gateKind": "done",
+          "icon": "check",
+          "column": "intake"
+        }
+      ],
+      "ideas": [],
+      "adrs": [],
+      "phases": [
+        "intake",
+        "research",
+        "explore",
+        "synthesis",
+        "spec",
+        "architecture",
+        "breakdown",
+        "publish"
+      ]
+    },
+    "next": {
+      "ticket": "build/tickets/N-0001.md",
+      "plan": "3-billing",
+      "nudge": {
+        "long": "Next: start research for 3-billing",
+        "short": "Next: 3-billing · start research",
+        "since": "{TIMESTAMP}",
+        "target": {
+          "kind": "plan",
+          "name": "3-billing",
+          "phase": "research"
+        }
+      }
+    }
+  },
+  "warnings": []
+}
+'''

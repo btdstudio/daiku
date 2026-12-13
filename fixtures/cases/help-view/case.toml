@@ -1,0 +1,14 @@
+args = ["help", "view"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku view --json
+
+the Build and Plan views as JSON: placement, marks and the nudge
+
+  --json     required: view writes JSON only
+  --escape   show control characters in every string as visible escapes
+
+It reads the workspace and writes nothing.
+'''
