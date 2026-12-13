@@ -245,7 +245,7 @@ func (m *Model) cardStep(ts *tabState, n int) {
 	if len(c.cards) == 0 {
 		return
 	}
-	i := min(max(max(c.index(cs.sel), 0)+n, 0), len(c.cards)-1)
+	i := min(max(c.index(cs.sel)+n, 0), len(c.cards)-1) // -1 when sel is missing
 	cs.sel = c.cards[i].key
 	m.revealCol(ts, ts.bd.focus)
 }

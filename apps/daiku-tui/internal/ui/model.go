@@ -30,9 +30,7 @@ type loaded struct {
 
 // tabState is one tab's list lines and board, and where the person is in each.
 type tabState struct {
-	lines  []line
-	sel    key
-	scroll int
+	rows
 
 	mode viewMode
 	brd  board
@@ -87,8 +85,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case loaded:
 		m.done, m.view, m.err = true, msg.view, msg.err
-		m.tabs[tabBuild] = tabState{lines: buildLines(m.view, m.err), brd: buildBoard(m.view, m.err)}
-		m.tabs[tabPlan] = tabState{lines: planLines(m.view, m.err), brd: planBoard(m.view, m.err)}
+		m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err)}, brd: buildBoard(m.view, m.err)}
+		m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, brd: planBoard(m.view, m.err)}
 		for i := range m.tabs {
 			ts := &m.tabs[i]
 			ts.sel = firstKey(ts.lines)
@@ -180,49 +178,11 @@ func firstKey(ls []line) key {
 	return ""
 }
 
-// index is the position of the selected line, or -1.
-func (ts *tabState) index() int {
-	for i, l := range ts.lines {
-		if l.selectable && l.key == ts.sel {
-			return i
-		}
-	}
-	return -1
-}
-
 // move steps the selection n selectable lines, stopping at the ends.
-func (m *Model) move(ts *tabState, n int) {
-	s := selectable(ts.lines)
-	if len(s) == 0 {
-		return
-	}
-	p := 0
-	for i, idx := range s {
-		if ts.lines[idx].key == ts.sel {
-			p = i
-		}
-	}
-	p = min(max(p+n, 0), len(s)-1)
-	ts.sel = ts.lines[s[p]].key
-	m.reveal(ts)
-}
+func (m *Model) move(ts *tabState, n int) { ts.move(n, m.bodyH()) }
 
 // reveal scrolls so the selection is visible, and clamps the scroll.
-func (m *Model) reveal(ts *tabState) {
-	bh := m.bodyH()
-	if i := ts.index(); i >= 0 {
-		if i < ts.scroll {
-			ts.scroll = i
-		}
-		if i >= ts.scroll+bh {
-			ts.scroll = i - bh + 1
-		}
-		if s := selectable(ts.lines); i == s[0] && i < bh {
-			ts.scroll = 0
-		}
-	}
-	ts.scroll = min(max(ts.scroll, 0), max(len(ts.lines)-bh, 0))
-}
+func (m *Model) reveal(ts *tabState) { ts.reveal(m.bodyH()) }
 
 // tabName is the active tab's label.
 func (m *Model) tabName() shown.Shown {

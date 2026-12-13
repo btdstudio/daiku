@@ -337,3 +337,35 @@ func TestBoardPlanWindowSlides(t *testing.T) {
 		t.Errorf("first %d, want 3 (8 columns, 5 visible)", ts.bd.first)
 	}
 }
+
+// AC12: a column whose sel names no card still steps.
+func TestBoardStepFromMissingSelection(t *testing.T) {
+	m := synthetic(boardView(0, 3), 120, 40)
+	ts := &m.tabs[tabBuild]
+	ts.sel = tk("R", 0)
+	press(m, "v")
+	f := ts.bd.focus
+	cs := &ts.bd.cols[f]
+	cards := ts.brd.cols[f].cards
+	if len(cards) != 3 {
+		t.Fatalf("focus %d has %d cards", f, len(cards))
+	}
+	cs.sel = "gone"
+	press(m, "j")
+	if cs.sel != cards[0].key {
+		t.Errorf("j from missing: %q", cs.sel)
+	}
+	cs.sel = "gone"
+	press(m, "G")
+	if cs.sel != cards[2].key {
+		t.Errorf("G from missing: %q", cs.sel)
+	}
+	press(m, "g")
+	if cs.sel != cards[0].key {
+		t.Errorf("g: %q", cs.sel)
+	}
+	press(m, "j")
+	if cs.sel != cards[1].key {
+		t.Errorf("j from first: %q", cs.sel)
+	}
+}
