@@ -384,3 +384,43 @@ func TestMissingRootIsAnError(t *testing.T) {
 		t.Fatal("want an error")
 	}
 }
+
+// fakeBackend records remove calls and watches nothing.
+type fakeBackend struct {
+	removed []string
+	sub     bool
+}
+
+func (f *fakeBackend) add(string, bool) error { return nil }
+func (f *fakeBackend) remove(d string) error  { f.removed = append(f.removed, d); return nil }
+func (f *fakeBackend) subtree() bool          { return f.sub }
+func (f *fakeBackend) events() <-chan fsEvent { return nil }
+func (f *fakeBackend) errors() <-chan error   { return nil }
+func (f *fakeBackend) close() error           { return nil }
+
+func TestRootRemoveKeepsRoomWatches(t *testing.T) {
+	root := t.TempDir()
+	room := filepath.Join(root, "plan")
+	newLoop := func() (*loop, *fakeBackend) {
+		f := &fakeBackend{}
+		return &loop{
+			root: root, b: f, plan: newPlan(nil),
+			dirs: map[string]bool{root: true, room: true},
+		}, f
+	}
+
+	l, f := newLoop()
+	l.onEvent(fsEvent{name: root, op: opRemove})
+	if len(f.removed) != 0 || !l.dirs[room] {
+		t.Fatalf("root event dropped watches: removed=%v dirs=%v", f.removed, l.dirs)
+	}
+	if len(l.pending) != 1 || !l.pending[0].root {
+		t.Fatalf("pending = %+v, want one root event", l.pending)
+	}
+
+	l, f = newLoop()
+	l.onEvent(fsEvent{name: room, op: opRename})
+	if !reflect.DeepEqual(f.removed, []string{room}) || l.dirs[room] {
+		t.Fatalf("room event: removed=%v dirs=%v", f.removed, l.dirs)
+	}
+}

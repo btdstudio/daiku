@@ -242,7 +242,9 @@ func (l *loop) onEvent(ev fsEvent) {
 	e := l.rel(ev.name)
 	e.structural = structural
 	l.pending = append(l.pending, e)
-	if ev.op&opRemove != 0 || ev.op&opRename != 0 {
+	// Not for the root: removeTree on it would drop every room's watch, and
+	// takeLost never brings them back, so a failed root watch would go silent.
+	if (ev.op&opRemove != 0 || ev.op&opRename != 0) && !e.root {
 		l.removeTree(ev.name)
 	}
 	if ev.op&opCreate == 0 || !l.underRecursive(ev.name) {
