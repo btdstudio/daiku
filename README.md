@@ -25,23 +25,38 @@ by:
 macOS and Linux:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/btdstudio/daiku/releases/latest/download/daiku-cli-installer.sh | sh
+curl -fsSL https://github.com/btdstudio/daiku/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://github.com/btdstudio/daiku/releases/latest/download/daiku-cli-installer.ps1 | iex"
+irm https://github.com/btdstudio/daiku/releases/latest/download/install.ps1 | iex
 ```
 
-The installers put `daiku` in `~/.cargo/bin`, and add that folder to your `PATH`.
-Each [release](https://github.com/btdstudio/daiku/releases) also has an archive per
-platform, with a checksum and a signed build attestation.
-[`docs/migration.md`](docs/migration.md) covers both ways, and moving from the Go CLI.
+The installers check the archive's sha256 before installing.
 
-daiku was written in Go up to `v0.2.0`, and in Rust from `v0.3.0`. `go install …@latest`
-no longer works, but `go install github.com/btdstudio/daiku/cmd/daiku@v0.2.0` still
-installs the last Go release.
+| | macOS and Linux | Windows |
+|---|---|---|
+| Installs into | `~/.local/bin` | `%LOCALAPPDATA%\daiku\bin` |
+| Platforms | macOS arm64 and amd64, Linux amd64 | Windows amd64 |
+
+Environment variables, for both:
+
+- `DAIKU_INSTALL_DIR`: an absolute folder to install into.
+- `DAIKU_VERSION`: a tag such as `v0.10.0`. The default is the latest release.
+- `DAIKU_DOWNLOAD_BASE`: a URL or folder holding the archive and `sha256.sum`, for
+  mirrors and tests.
+- `DAIKU_NO_MODIFY_PATH=1`: leave your shell files (or the Windows user `Path`) alone.
+
+Each [release](https://github.com/btdstudio/daiku/releases) also has an archive per
+platform, `sha256.sum`, and a signed build attestation.
+[`docs/migration.md`](docs/migration.md) covers moving from the Rust CLI's install in
+`~/.cargo/bin`.
+
+daiku was written in Go up to `v0.2.0`, in Rust from `v0.3.0` to `v0.9.x`, and in Go
+again from `v0.10.0`. `go install github.com/btdstudio/daiku/cmd/daiku@v0.2.0` still
+installs the last release of the first Go CLI.
 
 ## Getting started
 
@@ -199,26 +214,27 @@ workspace.
 
 ## Development
 
-daiku is a Cargo workspace, plus a Go fixtures runner:
+daiku is a Go module, with a desktop app beside it:
 
-| Crate or app | What it is |
+| Path | What it is |
 |---|---|
-| `crates/daiku-core` | The library: workspaces, changes, gates, tickets. It returns data and never prints, so any client (the CLI, a desktop app) can use it. |
-| `apps/daiku-cli` | The `daiku` binary: argument parsing, calling core, and printing. |
-| `apps/daiku-fixtures` | A test tool in Go, not released. It runs any `daiku` binary against the golden fixture cases, first captured from the Go CLI. |
-
-The toolchain is pinned in `rust-toolchain.toml`, and rustup installs it on first use.
+| `apps/daiku` | The `daiku` binary: argument parsing and printing. |
+| `internal/` | The library packages: workspaces, changes, gates, tickets. They return data and never print, so any client (the CLI, the desktop app) can use them. |
+| `apps/daiku-fixtures` | A test tool, not released. It runs any `daiku` binary against the golden fixture cases. |
+| `apps/daiku-desktop` | The desktop app (Tauri). Its Rust crate is its own Cargo workspace; see its README. |
 
 ```sh
-cargo build --workspace
-cargo test --workspace
-cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
+GO_PKGS='./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...'
+go build ./apps/daiku
+gofmt -l apps/daiku apps/daiku-fixtures internal
+go vet $GO_PKGS
+go tool staticcheck $GO_PKGS
+go test $GO_PKGS
 ```
 
 `git config core.hooksPath .githooks` turns on a pre-commit check that fails a commit when
-the code isn't formatted. It checks the files on disk, not only what's staged. Skip it
-with `--no-verify`.
+the desktop app's Rust code isn't formatted. It checks the files on disk, not only
+what's staged. Skip it with `--no-verify`.
 
 The fixture cases live in `fixtures/cases/` and `fixtures/json-cases/`.
 [`AGENTS.md`](AGENTS.md) has the rules for changing the code, and covers how to check,
@@ -226,8 +242,8 @@ capture and measure the fixtures.
 
 ## Releasing
 
-[dist](https://github.com/axodotdev/cargo-dist) builds each release when a `v*` tag is
-pushed: archives for macOS, Linux and Windows, checksums, attestations and the
+[goreleaser](https://goreleaser.com) builds each release when a `v*` tag is pushed:
+archives for macOS, Linux and Windows, `sha256.sum`, attestations and the two
 installers, with the matching `CHANGELOG.md` section as the notes. A smoke check then
 installs and runs each one. The steps are in [`AGENTS.md`](AGENTS.md#releases).
 
