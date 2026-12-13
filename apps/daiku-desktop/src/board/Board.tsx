@@ -13,14 +13,14 @@ interface Props {
   onCardSelect: (sel: Selected) => void;
   /** The header's "Show list" button: back to the list view. */
   onShowList: () => void;
-  /** The marked ticket id (Build) and plan name (Plan), for the next marks. */
-  nextTicket?: string | null;
+  /** The marked ticket row's path (Build) and plan name (Plan), for the next marks. */
+  nextPath?: string | null;
   nextPlan?: string | null;
 }
 
 /** The board, shown only as a focus; its header's "Show list" icon returns to the list. The tab picks
  *  the board. Choosing a card goes through `onCardSelect`, which opens it in List. */
-export function Board({ tab, root, onCardSelect, onShowList, nextTicket, nextPlan }: Props) {
+export function Board({ tab, root, onCardSelect, onShowList, nextPath, nextPlan }: Props) {
   return (
     <section aria-label="Board" className="flex h-full min-w-0 flex-col bg-surface-window">
       <PaneHeader
@@ -32,7 +32,7 @@ export function Board({ tab, root, onCardSelect, onShowList, nextTicket, nextPla
       {tab === "build" ? (
         <BuildBoard
           root={root}
-          nextId={nextTicket}
+          nextPath={nextPath}
           onSelect={(key) => onCardSelect({ kind: "ticket", key })}
         />
       ) : (

@@ -3,11 +3,14 @@ import { Board } from "@/board/Board";
 import { BuildList } from "@/build/BuildList";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { mergeWarnings } from "@/data/envelope";
 import { useStatus } from "@/data/hooks";
 import { useLiveUpdates } from "@/data/live";
+import { COLUMN_LABEL } from "@/build/groups";
 import { useBuildBoard } from "@/build/useBuildBoard";
 import { PlanList } from "@/plan/PlanList";
 import { useSettings } from "@/settings/settings";
+import { iconFor } from "@/status/status";
 import { usePlanTab } from "@/plan/usePlanTab";
 import { TerminalHost } from "@/terminal/TerminalHost";
 import { TerminalPane } from "@/terminal/TerminalPane";
@@ -28,9 +31,6 @@ interface Props {
   state: FrameState;
   dispatch: (a: Action) => void;
 }
-
-/** Shared, so a status bar without warnings doesn't allocate one each render. */
-const NO_WARNINGS: string[] = [];
 
 /** The window: title bar, workspaces rail, the panes for the fold and focus (the
  *  terminal pane first in a split), and the status bar. */
@@ -74,7 +74,14 @@ export function Frame({ state, dispatch }: Props) {
     if (view.focus === "viewer") setFocus("split");
   };
   // Only the current tab's queries run for the rail's counts.
-  const buildCounts = useBuildBoard(view.tab === "build" ? root : null).counts;
+  const buildBoard = useBuildBoard(view.tab === "build" ? root : null);
+  const buildCounts = buildBoard.counts;
+  // The rail's Build groups come from `view`, so it shows none until `view` first loads (D9).
+  const buildGroups = buildBoard.groups.map((g) => ({
+    key: g.column,
+    label: COLUMN_LABEL[g.column],
+    icon: iconFor(g.icon),
+  }));
   const planCounts = usePlanTab(view.tab === "plan" ? root : null).counts;
   const counts = view.tab === "build" ? buildCounts : planCounts;
 
@@ -82,18 +89,14 @@ export function Frame({ state, dispatch }: Props) {
   const nudge = useNudge(root, fold);
   const status = useStatus(root);
   const active = status.data?.active?.change;
-  // The status bar's feedback (`S-0019`): status's warnings, then the nudge's `next` and
-  // `tickets`, in query order.
-  // The settings file's warnings come first (N-0047).
+  // The status bar's feedback (`S-0019`): the settings file's warnings (N-0047), then
+  // status's, then the nudge's (the `view` read's), each text once.
   const settings = useSettings();
-  const warnings =
-    settings.warnings.length > 0 || status.warnings.length > 0 || nudge.warnings.length > 0
-      ? [...settings.warnings, ...status.warnings, ...nudge.warnings]
-      : NO_WARNINGS;
+  const warnings = mergeWarnings(settings.warnings, status.warnings, nudge.warnings);
   const nextGroup = view.tab === "build" ? nudge.buildGroup : nudge.planGroup;
   const nudgeClicks = useRef(0);
   const onNudge = () => {
-    const t = nudge.target(nudge.item);
+    const t = nudge.target();
     if (!t) return;
     dispatch({ type: "tab", tab: t.tab });
     // A plan carries the click count, so a repeat click starts on the nudge's phase again.
@@ -109,7 +112,7 @@ export function Frame({ state, dispatch }: Props) {
         root={root}
         onFill={toBoard}
         onSelect={(key) => select({ kind: "ticket", key })}
-        nextId={nudge.nextTicket}
+        nextPath={nudge.nextTicket}
       />
     ) : (
       <PlanList root={root} onFill={toBoard} onSelect={select} nextPlan={nudge.nextPlan} />
@@ -142,7 +145,7 @@ export function Frame({ state, dispatch }: Props) {
         root={root}
         onCardSelect={onCardSelect}
         onShowList={toSplit}
-        nextTicket={nudge.nextTicket}
+        nextPath={nudge.nextTicket}
         nextPlan={nudge.nextPlan}
       />
     </div>
@@ -200,6 +203,7 @@ export function Frame({ state, dispatch }: Props) {
           list={list}
           tab={view.tab}
           counts={counts}
+          buildGroups={buildGroups}
           nextGroup={nextGroup}
           onBoard={toBoard}
         />
@@ -263,7 +267,7 @@ export function Frame({ state, dispatch }: Props) {
             warnings={warnings}
             error={nudge.error}
             nudge={nudge.text}
-            onNudge={nudge.target(nudge.item) ? onNudge : undefined}
+            onNudge={nudge.target() ? onNudge : undefined}
           />
         </div>
       </TerminalHost>

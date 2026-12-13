@@ -8,21 +8,26 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 import { invoke } from "@tauri-apps/api/core";
 import { BuildBoard } from "@/board/BuildBoard";
 import { PlanBoard } from "@/board/PlanBoard";
-import { adr, idea, ok, plan, status, ticket } from "@/board/fixtures";
+import { makeView, ok, plan, planData, row, ticket } from "@/board/fixtures";
 import { BuildList } from "@/build/BuildList";
 import { makeQueryClient } from "@/data/queryClient";
 import { PlanList } from "@/plan/PlanList";
 import { ListRail } from "@/frame/ListRail";
+import { iconFor } from "@/status/status";
 
 const tickets = [ticket("S-1", { status: "draft" }), ticket("S-2", { status: "ready" })];
 const plans = [plan("1-a", { phase: "spec" }), plan("2-b", { phase: "intake" })];
 
 function serve() {
+  const d = planData(plans);
+  const view = makeView({
+    plans: d.view.plan.plans,
+    columns: { draft: [row(tickets[0] as (typeof tickets)[0], "draft")], ready: [row(tickets[1] as (typeof tickets)[0], "ready")] },
+  });
   vi.mocked(invoke).mockImplementation(async (cmd: string) => {
-    if (cmd === "status") return ok({ ...status([]), plans, planPhases: ["intake", "spec"] });
-    if (cmd === "tickets_list") return ok({ tickets, unreadable: [] });
-    if (cmd === "idea_list") return ok([idea(1)]);
-    return ok([adr(1)]);
+    if (cmd === "view") return ok(view);
+    if (cmd === "status") return ok(d.status);
+    return ok({ tickets, unreadable: [] });
   });
 }
 const wrap = (ui: ReactNode) => (
@@ -42,9 +47,9 @@ describe("Next badge", () => {
   });
   afterEach(cleanup);
 
-  it("Build list: one row badged for nextId, none without", async () => {
+  it("Build list: one row badged for nextPath, none without", async () => {
     const { container, rerender } = render(
-      wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} nextId="S-2" />),
+      wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} nextPath="plan/specs/4-plan/tickets/S-2.md" />),
     );
     await screen.findByText("S-2");
     expect(marked(container).length).toBe(1);
@@ -54,9 +59,9 @@ describe("Next badge", () => {
     expect(stale(container).length).toBe(0);
   });
 
-  it("Build board: one card badged for nextId, none without", async () => {
+  it("Build board: one card badged for nextPath, none without", async () => {
     const { container, rerender } = render(
-      wrap(<BuildBoard root="/w" onSelect={() => {}} nextId="S-1" />),
+      wrap(<BuildBoard root="/w" onSelect={() => {}} nextPath="plan/specs/4-plan/tickets/S-1.md" />),
     );
     await screen.findByText("S-1");
     expect(marked(container).length).toBe(1);
@@ -94,12 +99,18 @@ describe("Next badge", () => {
 describe("ListRail amber count", () => {
   afterEach(cleanup);
   const counts = { inBuild: 1, ready: 2, draft: 3, done: 4 };
+  const groups = [
+    { key: "inBuild", label: "In build", icon: iconFor("half") },
+    { key: "ready", label: "Ready", icon: iconFor("open") },
+    { key: "draft", label: "Draft", icon: iconFor("dashed") },
+    { key: "done", label: "Done", icon: iconFor("check") },
+  ];
   const amber = (c: HTMLElement) =>
     [...c.querySelectorAll(".text-attention-ink")].map((e) => e.textContent);
 
   it("colours only nextGroup's count", () => {
     const { container } = render(
-      <ListRail tab="build" counts={counts} nextGroup="ready">
+      <ListRail tab="build" counts={counts} buildGroups={groups} nextGroup="ready">
         <p />
       </ListRail>,
     );
@@ -108,7 +119,7 @@ describe("ListRail amber count", () => {
 
   it("colours none without a nextGroup, or for an unknown one", () => {
     const { container, rerender } = render(
-      <ListRail tab="build" counts={counts}>
+      <ListRail tab="build" counts={counts} buildGroups={groups}>
         <p />
       </ListRail>,
     );

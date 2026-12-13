@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, ok, status } from "@/board/fixtures";
+import { PLAN_PHASES, makeView, ok, status } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { Frame } from "./Frame";
 import type { Focus } from "./fold";
@@ -23,8 +23,8 @@ function serve() {
         return ok({ ...status([]), planPhases: PLAN_PHASES });
       case "tickets_list":
         return ok({ tickets: [], unreadable: [] });
-      case "next":
-        return ok({ items: [] });
+      case "view":
+        return ok(makeView());
       default:
         return ok(null);
     }

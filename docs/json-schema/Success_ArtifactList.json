@@ -50,7 +50,8 @@
         "artifacts",
         "change",
         "other",
-        "phases"
+        "phases",
+        "strip"
       ],
       "properties": {
         "artifacts": {

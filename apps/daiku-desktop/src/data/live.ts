@@ -19,7 +19,7 @@ export interface WorkspaceChanged {
 const CORE_READS = new Set([
   "status",
   "tickets_list",
-  "next",
+  "view",
   "idea_list",
   "adr_list",
   "artifacts",
@@ -110,7 +110,7 @@ export function invalidateChanged(
     case "state":
       // `artifacts` carries the change and phase data as well as paths, and the ticket
       // list says which plans are closed.
-      return invalidate(client, root, reads("status", "next", "tickets_list", "artifacts"));
+      return invalidate(client, root, reads("status", "view", "tickets_list", "artifacts"));
     case "ticket": {
       // A build change is named by its ticket's id, and lists the ticket as its source.
       // Every ticket read goes: its key holds the path as shown, which may be escaped.
@@ -119,7 +119,7 @@ export function invalidateChanged(
         client,
         root,
         (q) =>
-          reads("status", "tickets_list", "next", "read_ticket")(q) || changeFiles(q, ...changes),
+          reads("status", "tickets_list", "view", "read_ticket")(q) || changeFiles(q, ...changes),
       );
     }
     case "planArtifact":
@@ -128,19 +128,19 @@ export function invalidateChanged(
         client,
         root,
         (q) =>
-          reads("status", "tickets_list", "next", "read_ticket")(q) ||
+          reads("status", "tickets_list", "view", "read_ticket")(q) ||
           changeFiles(q, changed.change),
       );
     case "buildArtifact":
       return invalidate(client, root, (q) => changeFiles(q, changed.change));
     case "idea":
-      return invalidate(client, root, reads("idea_list"));
+      return invalidate(client, root, reads("idea_list", "view"));
     case "adr":
-      return invalidate(client, root, reads("adr_list"));
+      return invalidate(client, root, reads("adr_list", "view"));
     case "repos":
-      return invalidate(client, root, reads("status", "next"));
+      return invalidate(client, root, reads("status", "view"));
     case "settings":
-      return invalidate(client, root, reads("status", "adr_list"));
+      return invalidate(client, root, reads("status", "adr_list", "view"));
     case "reference":
     case "scaffold":
       // Kept in the typed event contract for later views; no core query reads them yet.

@@ -1,55 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildIndex } from "@/board/columns";
-import { build, status, ticket } from "@/board/fixtures";
+import { ticket } from "@/board/fixtures";
 import {
   FOLD_AT,
   filterTickets,
-  groupsFor,
   planOptions,
   repoOptions,
   visibleRows,
 } from "./groups";
-
-describe("groupsFor", () => {
-  const tickets = [
-    ticket("S-3", { status: "draft" }),
-    ticket("S-1", { status: "ready" }),
-    ticket("S-2", { status: "draft" }),
-    ticket("S-4"),
-    ticket("S-5"),
-    ticket("S-6"),
-    ticket("S-7", { status: "closed" }),
-    ticket("S-8"),
-  ];
-  const s = status(
-    [
-      {
-        repo: "daiku",
-        builds: [
-          build("S-4"),
-          build("S-5", { gates: { ship: "complete" }, updatedAt: "2026-01-02T00:00:00.000Z" }),
-          build("S-6", { gates: { ship: "complete" }, updatedAt: "2026-01-05T00:00:00.000Z" }),
-        ],
-      },
-    ],
-    ["S-8"],
-  );
-  const groups = groupsFor(tickets, buildIndex(s), new Set(s.closedBuilds));
-  const ids = (c: string) => groups.find((g) => g.column === c)?.tickets.map((t) => t.id);
-
-  it("has the four groups in order and leaves out closed and unplaced tickets", () => {
-    expect(groups.map((g) => g.column)).toEqual(["inBuild", "ready", "draft", "done"]);
-    const all = groups.flatMap((g) => g.tickets.map((t) => t.id));
-    expect(all).not.toContain("S-8");
-    expect(all).not.toContain("S-7");
-  });
-
-  it("sorts by id, and Done newest build first", () => {
-    expect(ids("draft")).toEqual(["S-2", "S-3"]);
-    expect(ids("inBuild")).toEqual(["S-4"]);
-    expect(ids("done")).toEqual(["S-6", "S-5"]);
-  });
-});
 
 describe("visibleRows", () => {
   const rows = Array.from({ length: 11 }, (_, i) => i);

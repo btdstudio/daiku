@@ -18,7 +18,7 @@ vi.mock("@/settings/settings", async (importOriginal) => ({
 }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { ok, status } from "@/board/fixtures";
+import { makeView, ok, status } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { Frame } from "./Frame";
 import { type FrameState, defaultView, reducer } from "./viewState";
@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.mocked(invoke).mockReset();
   vi.mocked(invoke).mockImplementation(async (cmd: string) => {
     if (cmd === "status") return ok(status([]));
-    if (cmd === "next") return ok({ items: [] });
+    if (cmd === "view") return ok(makeView());
     if (cmd === "tickets_list") return ok({ tickets: [], unreadable: [] });
     return ok(null);
   });

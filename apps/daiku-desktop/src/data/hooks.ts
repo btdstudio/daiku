@@ -1,10 +1,10 @@
 import { type QueryKey, type UseQueryResult, useQuery } from "@tanstack/react-query";
 import type { ArtifactList } from "@/generated/ArtifactList";
 import type { Idea } from "@/generated/Idea";
-import type { NextList } from "@/generated/NextList";
 import type { Record as Adr } from "@/generated/AdrRecord";
 import type { Status } from "@/generated/Status";
 import type { TicketList } from "@/generated/TicketList";
+import type { View } from "@/generated/View";
 import { call } from "@/lib/call";
 import type { Success } from "@/lib/envelope";
 import { envelope, FailureError } from "./envelope";
@@ -40,7 +40,7 @@ export function useCoreQuery<T>(
 export const statusKey = (root: string | null) => [root, "status"] as const;
 export const ticketsKey = (root: string | null) => [root, "tickets_list"] as const;
 
-export const nextKey = (root: string | null) => [root, "next"] as const;
+export const viewKey = (root: string | null) => [root, "view"] as const;
 
 export const ideasKey = (root: string | null) => [root, "idea_list"] as const;
 export const adrsKey = (root: string | null) => [root, "adr_list"] as const;
@@ -67,12 +67,12 @@ export function useTickets(root: string | null) {
   );
 }
 
-/** What is waiting on the person (`items[0]` is the nudge). Refetches on window focus
- *  (the default); a failed refetch keeps the last data. S-0019 invalidates `nextKey`. */
-export function useNext(root: string | null) {
+/** The shared view rules' answer (`daiku view`): placed rows, marks and the nudge. S-0019
+ *  invalidates `viewKey`; a failed refetch keeps the last data. */
+export function useView(root: string | null) {
   return useCoreQuery(
-    nextKey(root),
-    () => call<NextList>("next", { root }).then(envelope),
+    viewKey(root),
+    () => call<View>("view", { root }).then(envelope),
     root !== null,
   );
 }

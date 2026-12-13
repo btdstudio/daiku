@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { gateStatus, StatusIcon } from "@/status/status";
-import type { StripPhase } from "@/plan/phaseStrip";
+import type { PhaseStep } from "@/generated/PhaseStep";
+import { kindOf, StatusIcon } from "@/status/status";
 import type { Entry } from "./choice";
 
 const BASE =
@@ -9,8 +9,7 @@ const BASE =
 const surface = (chosen: boolean) =>
   chosen ? "border-ink-faint bg-surface-selected" : "border-line bg-surface-raised hover:bg-surface-selected";
 
-function Chip({ p, chosen, onChoose }: { p: StripPhase; chosen: boolean; onChoose: () => void }) {
-  const gate = gateStatus(p.status);
+function Chip({ p, chosen, onChoose }: { p: PhaseStep; chosen: boolean; onChoose: () => void }) {
   return (
     <button
       type="button"
@@ -20,10 +19,10 @@ function Chip({ p, chosen, onChoose }: { p: StripPhase; chosen: boolean; onChoos
       title={p.skipped && p.reason !== "" ? p.reason : undefined}
       className={`${BASE} ${surface(chosen)} ${p.skipped ? "text-ink-faint line-through" : "text-ink"}`}
     >
-      <StatusIcon kind={gate.kind} icon={gate.icon} />
-      <span>{p.name}</span>
+      <StatusIcon kind={kindOf(p.kind)} icon={p.icon} />
+      <span>{p.phase}</span>
       <span className={`text-label no-underline ${p.current ? "text-ink-secondary" : "text-ink-faint"}`}>
-        {p.current ? `${p.status} · current` : p.status}
+        {p.current ? `${p.gate} · current` : p.gate}
       </span>
     </button>
   );
@@ -47,7 +46,7 @@ export function EntryChips({
   entry,
   onChoose,
 }: {
-  strip: StripPhase[];
+  strip: PhaseStep[];
   hasOther: boolean;
   lead?: { label: string };
   entry: Entry;
@@ -62,10 +61,10 @@ export function EntryChips({
       )}
       {strip.map((p) => (
         <Chip
-          key={p.name}
+          key={p.phase}
           p={p}
-          chosen={entry.kind === "phase" && entry.name === p.name}
-          onChoose={() => onChoose({ kind: "phase", name: p.name })}
+          chosen={entry.kind === "phase" && entry.name === p.phase}
+          onChoose={() => onChoose({ kind: "phase", name: p.phase })}
         />
       ))}
       {hasOther && (

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { StripPhase } from "@/plan/phaseStrip";
+import type { PhaseStep } from "@/generated/PhaseStep";
 import { type Choice, resolveChoice } from "./choice";
 
-const ph = (name: string, files: string[] = [], current = false): StripPhase => ({
-  name,
-  status: "draft",
+const ph = (name: string, files: string[] = [], current = false): PhaseStep => ({
+  phase: name,
+  gate: "draft",
+  kind: "inBuild",
+  icon: "half",
   skipped: false,
   reason: "",
   current,

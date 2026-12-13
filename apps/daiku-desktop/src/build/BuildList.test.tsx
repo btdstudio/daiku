@@ -5,32 +5,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { build, fail, ok, status, ticket } from "@/board/fixtures";
-import { makeQueryClient } from "@/data/queryClient";
-import type { Status } from "@/generated/Status";
 import type { TicketView } from "@/generated/TicketView";
+import { building, fail, makeView, ok, row, ticket, ticketsOk as tickets } from "@/board/fixtures";
+import { makeQueryClient } from "@/data/queryClient";
 import { BuildList } from "./BuildList";
 
 type Reply = unknown;
-function serve(s: Reply, t: Reply) {
-  vi.mocked(invoke).mockImplementation(async (cmd: string) => (cmd === "status" ? s : t));
+/** `view` answers `v`; `tickets_list` answers `t`. */
+function serve(v: Reply, t: Reply) {
+  vi.mocked(invoke).mockImplementation(async (cmd: string) => (cmd === "view" ? v : t));
 }
-const tickets = (list: TicketView[], unreadable: unknown[] = []) =>
-  ok({ tickets: list, unreadable });
 /** A success envelope carrying core's warnings. */
 const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warnings });
 
-function show(onSelect = vi.fn(), root = "/w", nextId: string | null = null) {
+function show(onSelect = vi.fn(), root = "/w", nextPath: string | null = null) {
   const client = makeQueryClient();
   const ui = (r: string) => (
     <QueryClientProvider client={client}>
-      <BuildList root={r} onFill={() => {}} onSelect={onSelect} nextId={nextId} />
+      <BuildList root={r} onFill={() => {}} onSelect={onSelect} nextPath={nextPath} />
     </QueryClientProvider>
   );
   const view = render(ui(root));
   return { ...view, client, rerootTo: (r: string) => view.rerender(ui(r)) };
 }
 
+const S1 = ticket("S-1");
 const group = (name: string) => screen.getByRole("group", { name });
 
 describe("BuildList", () => {
@@ -38,19 +37,27 @@ describe("BuildList", () => {
   afterEach(cleanup);
 
   it("shows the four groups with counts, and not the closed one", async () => {
-    const s: Status = status(
-      [{ repo: "daiku", builds: [build("S-1"), build("S-2", { gates: { ship: "complete" } })] }],
-      ["S-3"],
-    );
+    const all = [
+      ticket("S-1"),
+      ticket("S-2"),
+      ticket("S-3"),
+      ticket("S-4", { status: "ready" }),
+      ticket("S-5", { status: "draft" }),
+    ];
+    const [s1, s2, s3, s4, s5] = all as [TicketView, TicketView, TicketView, TicketView, TicketView];
     serve(
-      ok(s),
-      tickets([
-        ticket("S-1"),
-        ticket("S-2"),
-        ticket("S-3"),
-        ticket("S-4", { status: "ready" }),
-        ticket("S-5", { status: "draft" }),
-      ]),
+      ok(
+        makeView({
+          columns: {
+            inBuild: [row(s1, "inBuild", building())],
+            done: [row(s2, "done", building("ship", "complete"))],
+            closed: [row(s3, "closed")],
+            ready: [row(s4, "ready")],
+            draft: [row(s5, "draft")],
+          },
+        }),
+      ),
+      tickets(all),
     );
     show();
     await screen.findByText("Title S-1");
@@ -71,7 +78,7 @@ describe("BuildList", () => {
     const many = Array.from({ length: 11 }, (_, i) =>
       ticket(`S-${String(i + 1).padStart(2, "0")}`, { status: "draft" }),
     );
-    serve(ok(status([])), tickets(many));
+    serve(ok(makeView({ columns: { draft: many.map((t) => row(t, "draft")) } })), tickets(many));
     const { rerootTo } = show();
     await screen.findByText("Title S-01");
     expect(within(group("Draft")).getAllByRole("button")).toHaveLength(9);
@@ -84,26 +91,32 @@ describe("BuildList", () => {
   });
 
   it("shows the lock mark for the holder only, with its phase", async () => {
-    const s = status([
-      {
-        repo: "daiku",
-        holder: "S-1",
-        builds: [build("S-1", { phase: "implement" }), build("S-2", { phase: "design" })],
-      },
-    ]);
-    serve(ok(s), tickets([ticket("S-1"), ticket("S-2")]));
+    const [t1, t2] = [ticket("S-1"), ticket("S-2")] as [TicketView, TicketView];
+    serve(
+      ok(
+        makeView({
+          columns: {
+            inBuild: [
+              row(t1, "inBuild", { ...building("implement"), holdsLock: true }),
+              row(t2, "inBuild", building("design")),
+            ],
+          },
+        }),
+      ),
+      tickets([t1, t2]),
+    );
     show();
     await screen.findByText("Title S-1");
-    const row = (id: string) => screen.getByText(id).closest("button") as HTMLElement;
-    expect(within(row("S-1")).getByText("implement")).toBeTruthy();
-    expect(within(row("S-1")).getByLabelText("repo lock")).toBeTruthy();
-    expect(within(row("S-1")).getAllByText("daiku").length).toBeGreaterThan(0);
-    expect(within(row("S-2")).getByText("design")).toBeTruthy();
-    expect(within(row("S-2")).queryByLabelText("repo lock")).toBeNull();
+    const rowOf = (id: string) => screen.getByText(id).closest("button") as HTMLElement;
+    expect(within(rowOf("S-1")).getByText("implement")).toBeTruthy();
+    expect(within(rowOf("S-1")).getByLabelText("repo lock")).toBeTruthy();
+    expect(within(rowOf("S-1")).getAllByText("daiku").length).toBeGreaterThan(0);
+    expect(within(rowOf("S-2")).getByText("design")).toBeTruthy();
+    expect(within(rowOf("S-2")).queryByLabelText("repo lock")).toBeNull();
   });
 
   it("selects a ticket by its path", async () => {
-    serve(ok(status([])), tickets([ticket("S-1")]));
+    serve(ok(makeView({ columns: { draft: [row(S1, "draft")] } })), tickets([S1]));
     const onSelect = vi.fn();
     show(onSelect);
     fireEvent.click(await screen.findByText("Title S-1"));
@@ -112,14 +125,14 @@ describe("BuildList", () => {
 
   it("shows both queries' warnings in query order, beside the rows", async () => {
     serve(
-      warns(status([]), ["status warning"]),
-      warns({ tickets: [ticket("S-1")], unreadable: [] }, ["tickets warning"]),
+      warns(makeView({ columns: { draft: [row(S1, "draft")] } }), ["view warning"]),
+      warns({ tickets: [S1], unreadable: [] }, ["tickets warning"]),
     );
     show();
     await screen.findByText("Title S-1");
-    const list = screen.getByText("status warning").closest("ul") as HTMLElement;
+    const list = screen.getByText("view warning").closest("ul") as HTMLElement;
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "status warning",
+      "view warning",
       "tickets warning",
     ]);
     expect(screen.getByText("Title S-1")).toBeTruthy();
@@ -127,13 +140,11 @@ describe("BuildList", () => {
   });
 
   it("shows an error over the last data and warnings after a failed refetch", async () => {
-    serve(
-      ok(status([])),
-      warns({ tickets: [ticket("S-1")], unreadable: [] }, ["kept warning"]),
-    );
+    const v = ok(makeView({ columns: { draft: [row(S1, "draft")] } }));
+    serve(v, warns({ tickets: [S1], unreadable: [] }, ["kept warning"]));
     const { client } = show();
     await screen.findByText("Title S-1");
-    serve(ok(status([])), fail("Io", "disk went away"));
+    serve(v, fail("Io", "disk went away"));
     await client.refetchQueries();
     expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
     expect(screen.getByText("Title S-1")).toBeTruthy();
@@ -142,8 +153,13 @@ describe("BuildList", () => {
 
   it("shows an unreadable count that expands to the messages", async () => {
     serve(
-      ok(status([])),
-      tickets([ticket("S-1")], [{ id: "S-9", message: "bad front matter", reference: "" }]),
+      ok(
+        makeView({
+          columns: { draft: [row(S1, "draft")] },
+          unreadable: [{ id: "S-9", message: "bad front matter", reference: "" }],
+        }),
+      ),
+      tickets([S1]),
     );
     show();
     await screen.findByText("1 unreadable");
@@ -154,7 +170,7 @@ describe("BuildList", () => {
   });
 
   it("says there are no tickets yet", async () => {
-    serve(ok(status([])), tickets([]));
+    serve(ok(makeView()), tickets([]));
     show();
     expect(await screen.findByText("No tickets yet")).toBeTruthy();
   });
@@ -167,17 +183,25 @@ describe("BuildList", () => {
       ["Done", "text-status-done"],
     ];
     function fill() {
-      const s: Status = status([
-        { repo: "daiku", builds: [build("S-1"), build("S-2", { gates: { ship: "complete" } })] },
-      ]);
+      const all = [
+        ticket("S-1"),
+        ticket("S-2"),
+        ticket("S-4", { status: "ready" }),
+        ticket("S-5", { status: "draft" }),
+      ];
+      const [s1, s2, s4, s5] = all as [TicketView, TicketView, TicketView, TicketView];
       serve(
-        ok(s),
-        tickets([
-          ticket("S-1"),
-          ticket("S-2"),
-          ticket("S-4", { status: "ready" }),
-          ticket("S-5", { status: "draft" }),
-        ]),
+        ok(
+          makeView({
+            columns: {
+              inBuild: [row(s1, "inBuild", building())],
+              done: [row(s2, "done", building("ship", "complete"))],
+              ready: [row(s4, "ready")],
+              draft: [row(s5, "draft")],
+            },
+          }),
+        ),
+        tickets(all),
       );
     }
 
@@ -211,7 +235,7 @@ describe("BuildList", () => {
 
     it("badges the next row by name, with no amber edge or next surface", async () => {
       fill();
-      const { container } = show(vi.fn(), "/w", "S-1");
+      const { container } = show(vi.fn(), "/w", "plan/specs/4-plan/tickets/S-1.md");
       await screen.findByText("Title S-1");
       const row = screen.getByRole("button", { name: /S-1.*next/i });
       expect(row.className).not.toMatch(/border-l-attention|(^|\s)bg-/);
@@ -221,7 +245,7 @@ describe("BuildList", () => {
       expect(container.innerHTML).not.toMatch(/border-l-attention/);
     });
 
-    it("shows no badge without a nextId", async () => {
+    it("shows no badge without a nextPath", async () => {
       fill();
       show();
       await screen.findByText("Title S-1");
@@ -234,7 +258,7 @@ describe("BuildList", () => {
     const onFill = vi.fn();
     render(
       <QueryClientProvider client={makeQueryClient()}>
-        <BuildList root="/w" onFill={onFill} onSelect={vi.fn()} nextId={null}/>
+        <BuildList root="/w" onFill={onFill} onSelect={vi.fn()} nextPath={null} />
       </QueryClientProvider>,
     );
     const b = screen.getByRole("button", { name: "Open board" });

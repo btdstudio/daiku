@@ -6,21 +6,23 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, fail, ok, plan } from "@/board/fixtures";
+import { PLAN_PHASES, fail, ok, plan, withStrip } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import type { ArtifactList } from "@/generated/ArtifactList";
+import { loadArtifacts } from "@/test/viewGolden";
 import { PlanPanel } from "./PlanPanel";
 
-const list = (over: Parameters<typeof plan>[1] = {}): ArtifactList => ({
-  change: plan("4-plan", over),
-  phases: PLAN_PHASES,
-  artifacts: [
-    { phase: "intake", path: "plan/00_intake/4.md" },
-    { phase: "spec", path: "plan/specs/4-plan/a.md" },
-    { phase: "spec", path: "plan/specs/4-plan/b.md" },
-  ],
-  other: [],
-});
+const list = (over: Parameters<typeof plan>[1] = {}): ArtifactList =>
+  withStrip({
+    change: plan("4-plan", over),
+    phases: PLAN_PHASES,
+    artifacts: [
+      { phase: "intake", path: "plan/00_intake/4.md" },
+      { phase: "spec", path: "plan/specs/4-plan/a.md" },
+      { phase: "spec", path: "plan/specs/4-plan/b.md" },
+    ],
+    other: [],
+  });
 
 const TEXTS: Record<string, string> = {
   "plan/00_intake/4.md": "---\nid: 4\n---\n\n# Intake body",
@@ -208,12 +210,15 @@ describe("PlanPanel", () => {
   });
 
   it("pretty-prints a .json file, and shows one that doesn't parse as it is", async () => {
-    const l = list({ phase: "spec" });
-    l.artifacts = [
-      { phase: "spec", path: "plan/specs/4-plan/ok.json" },
-      { phase: "spec", path: "plan/specs/4-plan/bad.json" },
-      { phase: "spec", path: "plan/specs/4-plan/run.py" },
-    ];
+    const l = withStrip({
+      ...list({ phase: "spec" }),
+      strip: undefined,
+      artifacts: [
+        { phase: "spec", path: "plan/specs/4-plan/ok.json" },
+        { phase: "spec", path: "plan/specs/4-plan/bad.json" },
+        { phase: "spec", path: "plan/specs/4-plan/run.py" },
+      ],
+    });
     const T: Record<string, string> = {
       "plan/specs/4-plan/ok.json": '{"a":[1]}',
       "plan/specs/4-plan/bad.json": "{nope",
@@ -239,8 +244,11 @@ describe("PlanPanel", () => {
   });
 
   it("shows an empty .txt file as an empty text view, with no alert", async () => {
-    const l = list({ phase: "spec" });
-    l.artifacts = [{ phase: "spec", path: "plan/specs/4-plan/empty.txt" }];
+    const l = withStrip({
+      ...list({ phase: "spec" }),
+      strip: undefined,
+      artifacts: [{ phase: "spec", path: "plan/specs/4-plan/empty.txt" }],
+    });
     vi.mocked(invoke).mockImplementation(async (cmd: string) =>
       cmd === "artifacts" ? ok(l) : ok(""),
     );
@@ -401,7 +409,7 @@ describe("PlanPanel other files", () => {
   });
 
   it("keeps a phase named other apart from Other", async () => {
-    const l = { ...withOther(OTHER), phases: [...PLAN_PHASES, "other"] };
+    const l = withStrip({ ...withOther(OTHER), strip: undefined, phases: [...PLAN_PHASES, "other"] });
     serveOther(() => l);
     show();
     await screen.findByText("First spec");
@@ -493,5 +501,57 @@ describe("PlanPanel other files", () => {
     await screen.findByText("Markup body");
     expect(screen.getByRole("button", { name: odd })).toBeTruthy();
     expect(container.querySelector("b")).toBeNull();
+  });
+});
+
+describe("PlanPanel strip from core (AC3)", () => {
+  beforeEach(() => vi.mocked(invoke).mockReset());
+  afterEach(cleanup);
+
+  /** The json-artifacts-plan golden: 1-auth-flow with three skipped phases. */
+  function serveGolden() {
+    const g = loadArtifacts("json-artifacts-plan");
+    vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) =>
+      cmd === "artifacts" ? ok(g.data) : ok(`# Text of ${(args as { path?: string } | undefined)?.path}`),
+    );
+    return g.data;
+  }
+
+  it("draws each phase with its gate, icon, colour, skip and current mark from strip", async () => {
+    const data = serveGolden();
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <PlanPanel root="/w" name="1-auth-flow" focused={false} onFill={() => {}} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("group", { name: "Phases" });
+    const chips = [...screen.getByRole("group", { name: "Phases" }).querySelectorAll("button")].slice(
+      0,
+      data.strip.length,
+    );
+    expect(chips).toHaveLength(data.strip.length);
+    data.strip.forEach((step, i) => {
+      const c = chips[i] as HTMLElement;
+      expect(c.textContent).toBe(`${step.phase}${step.current ? `${step.gate} · current` : step.gate}`);
+      expect(c.getAttribute("aria-current")).toBe(step.current ? "step" : null);
+      expect(c.getAttribute("title")).toBe(step.skipped && step.reason !== "" ? step.reason : null);
+      expect(c.className.includes("line-through")).toBe(step.skipped);
+      const svg = c.querySelector("svg")?.getAttribute("class") ?? "";
+      expect(svg).toContain(`text-status-${{ inBuild: "in-build", ready: "ready", draft: "draft", done: "done" }[step.kind]}`);
+      if (step.icon === "slashed") expect(svg).toContain("circle-slash");
+    });
+    expect(data.strip.some((s) => s.skipped && s.reason !== "")).toBe(true);
+  });
+
+  it("names a skipped phase's reason when it is chosen, and lists its files", async () => {
+    serveGolden();
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <PlanPanel root="/w" name="1-auth-flow" focused={false} onFill={() => {}} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^research/ }));
+    expect(await screen.findByText("Skipped: known domain")).toBeTruthy();
+    expect(await screen.findByText("plan/01_research/1-auth-flow/oauth.md")).toBeTruthy();
   });
 });

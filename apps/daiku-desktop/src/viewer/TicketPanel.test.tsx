@@ -6,11 +6,12 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { build, buildList, fail, ok, status, ticket } from "@/board/fixtures";
+import { building, buildList, fail, makeView, ok, row as viewRow, ticket } from "@/board/fixtures";
 import { invalidateChanged } from "@/data/live";
 import { makeQueryClient } from "@/data/queryClient";
 import type { ArtifactList } from "@/generated/ArtifactList";
 import type { TicketView } from "@/generated/TicketView";
+import type { Row } from "@/generated/View";
 import { Viewer } from "./Viewer";
 
 const BODY = [
@@ -32,23 +33,50 @@ const BODY = [
 /** A success envelope carrying core's warnings. */
 const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warnings });
 
-/** Serve status, tickets and read_ticket; by default the read echoes the list's body,
+/** Where core puts a ticket: its column, and the row's own fields. */
+interface Where {
+  column: Row["column"];
+  row?: Partial<Row>;
+}
+/** S-1 has an open build and holds the lock. */
+const OPEN: Where = { column: "inBuild", row: { ...building(), holdsLock: true } };
+
+/** The `view` data for a workspace: each ticket in `where`, else by its file's status
+ *  (draft in Draft, ready or published in Ready, any other in no column). */
+function viewFor(list: TicketView[], where: Record<string, Where>) {
+  const at: Record<string, Where> = { "S-1": OPEN, ...where };
+  const columns: Record<Row["column"], Row[]> = { draft: [], ready: [], inBuild: [], done: [], closed: [] };
+  for (const t of list) {
+    const w =
+      at[t.id] ??
+      (t.status === "draft"
+        ? { column: "draft" as const }
+        : t.status === "ready" || t.status === "published"
+          ? { column: "ready" as const }
+          : null);
+    if (w) columns[w.column].push(viewRow(t, w.column, w.row));
+  }
+  return makeView({ columns });
+}
+
+/** Serve view, tickets and read_ticket; by default the read echoes the list's body,
  *  so the fallback and the read agree. */
 function serve(
   list: TicketView[],
   over: {
-    status?: unknown;
+    where?: Record<string, Where>;
+    viewWarnings?: string[];
     tickets?: unknown;
     readText?: (rel: string) => unknown;
     artifacts?: (change: string) => unknown;
     readArtifact?: (path: string) => unknown;
   } = {},
 ) {
-  const s = status([{ repo: "daiku", holder: "S-1", builds: [build("S-1")] }]);
+  const data = viewFor(list, over.where ?? {});
   const readText =
     over.readText ?? ((rel: string) => ok(list.find((t) => t.path === rel)?.body ?? ""));
   vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
-    if (cmd === "status") return over.status ?? ok(s);
+    if (cmd === "view") return warns(data, over.viewWarnings ?? []);
     if (cmd === "read_ticket") return readText((args as { path: string }).path);
     if (cmd === "artifacts") {
       const change = (args as { change: string }).change;
@@ -145,19 +173,18 @@ describe("TicketPanel", () => {
     expect(screen.queryByText("First body")).toBeNull();
   });
 
-  it("shows board and read warnings in query order, beside the body", async () => {
+  it("shows view, tickets and read warnings in query order, beside the body", async () => {
     const t = ticket("S-6");
-    const s = status([{ repo: "daiku", holder: "S-1", builds: [build("S-1")] }]);
     serve([t], {
-      status: warns(s, ["status warning"]),
+      viewWarnings: ["view warning"],
       tickets: warns({ tickets: [t], unreadable: [] }, ["tickets warning"]),
       readText: () => warns("# Body", ["read warning"]),
     });
     show(t.path);
     await screen.findByText("Body");
-    const list = screen.getByText("status warning").closest("ul") as HTMLElement;
+    const list = screen.getByText("view warning").closest("ul") as HTMLElement;
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "status warning",
+      "view warning",
       "tickets warning",
       "read warning",
     ]);
@@ -231,11 +258,7 @@ describe("TicketPanel", () => {
 
     it("shows a shipped ticket as Done, with its stale file status as a note", async () => {
       const t = ticket("S-1", { status: "draft", body: "x" });
-      const done = status(
-        [{ repo: "daiku", builds: [build("S-1", { gates: { ship: "complete" } })] }],
-        [],
-      );
-      serve([t], { status: ok(done) });
+      serve([t], { where: { "S-1": { column: "done", row: building("ship", "complete") } } });
       const { container } = show(t.path);
       await screen.findByText("x");
       const r = row(container);
@@ -245,10 +268,20 @@ describe("TicketPanel", () => {
       expect(r.innerHTML).not.toContain("attention");
     });
 
+    it("shows a done ticket whose file says ready, with the done icon (AC8)", async () => {
+      const t = ticket("S-1", { status: "ready", body: "x" });
+      serve([t], { where: { "S-1": { column: "done", row: building("ship", "complete") } } });
+      const { container } = show(t.path);
+      await screen.findByText("x");
+      const r = row(container);
+      expect(r.textContent).toBe("Done · ticket file: ready");
+      expect(r.querySelector(".text-status-done svg")?.getAttribute("class")).toContain("circle-check");
+    });
+
     it("shows In build and a closed ticket in their colours", async () => {
       const a = ticket("S-1", { status: "ready", body: "x" });
       const b = ticket("S-2", { status: "published", body: "y" });
-      serve([a, b], { status: ok(status([{ repo: "daiku", builds: [build("S-1")] }], ["S-2"])) });
+      serve([a, b], { where: { "S-2": { column: "closed" } } });
       const { container } = show(a.path);
       await screen.findByText("x");
       expect(row(container).textContent).toBe("In build · ticket file: ready");
@@ -385,7 +418,7 @@ describe("TicketPanel build files", () => {
   it("shows a closed build's strip and files, without the Build line", async () => {
     const t = ticket("S-2", { body: "Closed body", changeClosed: true });
     serve([t], {
-      status: ok(status([{ repo: "daiku", builds: [] }], ["S-2"])),
+      where: { "S-2": { column: "closed" } },
       artifacts: (c) => ok(buildList(c, { artifacts: [{ phase: "design", path: "d.md" }] })),
       readArtifact: () => ok("# Closed design"),
     });
@@ -471,7 +504,7 @@ describe("TicketPanel build files", () => {
     const a = ticket("S-1", { body: "Body A" });
     const b = ticket("S-2", { body: "Body B" });
     serve([a, b], {
-      status: ok(status([{ repo: "daiku", builds: [build("S-1"), build("S-2")] }])),
+      where: { "S-2": { column: "inBuild", row: building() } },
       artifacts: withFiles(),
       readArtifact,
     });
@@ -500,11 +533,10 @@ describe("TicketPanel build files", () => {
     );
   });
 
-  it("orders warnings board, read, artifacts, file, and shows the first error in that order", async () => {
+  it("orders warnings view, tickets, read, artifacts, file, and shows the first error in that order", async () => {
     const t = ticket("S-1", { body: "Hello" });
-    const s = status([{ repo: "daiku", holder: "S-1", builds: [build("S-1")] }]);
     serve([t], {
-      status: warns(s, ["status warning"]),
+      viewWarnings: ["view warning"],
       tickets: warns({ tickets: [t], unreadable: [] }, ["tickets warning"]),
       readText: () => warns("# Body", ["read warning"]),
       artifacts: (c) => warns(buildList(c, { artifacts: DESIGN }), ["artifacts warning"]),
@@ -516,9 +548,9 @@ describe("TicketPanel build files", () => {
     await screen.findByText("artifacts warning");
     fireEvent.click(await screen.findByRole("button", { name: /^design/ }));
     await screen.findByText("file warning");
-    const list = screen.getByText("status warning").closest("ul") as HTMLElement;
+    const list = screen.getByText("view warning").closest("ul") as HTMLElement;
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "status warning",
+      "view warning",
       "tickets warning",
       "read warning",
       "artifacts warning",

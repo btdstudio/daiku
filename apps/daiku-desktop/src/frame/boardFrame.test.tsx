@@ -11,7 +11,7 @@ vi.mock("@/terminal/controller", async (orig) => {
 });
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, ok, status, ticket } from "@/board/fixtures";
+import { PLAN_PHASES, makeView, ok, row, status, ticket } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { createController } from "@/terminal/controller";
 import { Frame } from "./Frame";
@@ -28,8 +28,8 @@ function serve() {
         return ok({ ...status([]), planPhases: PLAN_PHASES });
       case "tickets_list":
         return ok({ tickets: [ticket("S-1")], unreadable: [] });
-      case "next":
-        return ok({ items: [] });
+      case "view":
+        return ok(makeView({ columns: { draft: [row(ticket("S-1"), "draft")] } }));
       default:
         return ok(null);
     }

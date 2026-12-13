@@ -5,20 +5,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { adr, fail, idea, ok, plan, planStatus } from "@/board/fixtures";
+import { adrRow, fail, ideaRow, ok, plan, planData } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
-import type { Record as Adr } from "@/generated/AdrRecord";
-import type { Idea } from "@/generated/Idea";
-import type { Status } from "@/generated/Status";
+import type { Change } from "@/generated/Change";
+import type { AdrRow, IdeaRow } from "@/generated/View";
 import { PlanList } from "./PlanList";
 import { usePlanTab } from "./usePlanTab";
 
-function serve(s: unknown, ideas: Idea[] | unknown, adrs: Adr[] | unknown) {
-  vi.mocked(invoke).mockImplementation(async (cmd: string) => {
-    if (cmd === "status") return s;
-    if (cmd === "idea_list") return Array.isArray(ideas) ? ok(ideas) : ideas;
-    return Array.isArray(adrs) ? ok(adrs) : adrs;
-  });
+/** `view` answers with the plans, ideas and ADRs (in the order core sends them); `status`
+ *  answers with the plans. Either reply can be replaced. */
+function serve(
+  plans: Change[],
+  ideas: IdeaRow[],
+  adrs: AdrRow[],
+  over: { view?: (data: unknown) => unknown; status?: (data: unknown) => unknown } = {},
+) {
+  const d = planData(plans, { ideas, adrs });
+  vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+    cmd === "view" ? (over.view ?? ok)(d.view) : (over.status ?? ok)(d.status),
+  );
 }
 
 /** A success envelope carrying core's warnings. */
@@ -36,18 +41,14 @@ function show(onSelect = vi.fn(), root = "/w", nextPlan?: string) {
 }
 
 const group = (name: string) => screen.getByRole("group", { name });
-const st = (names: string[]): Status => planStatus(names.map((n) => plan(n)));
+const st = (names: string[]): Change[] => names.map((n) => plan(n));
 
 describe("PlanList", () => {
   beforeEach(() => vi.mocked(invoke).mockReset());
   afterEach(cleanup);
 
   it("shows Plans, Ideas and ADRs in order with counts, and References as later", async () => {
-    serve(
-      ok(st(["2-b", "1-a"])),
-      [idea(2, { status: "parked" }), idea(1)],
-      [adr(1), adr(3), adr(2)],
-    );
+    serve(st(["2-b", "1-a"]), [ideaRow(1), ideaRow(2, { status: "parked" })], [adrRow(3), adrRow(2), adrRow(1)]);
     show();
     await screen.findByText("1-a");
     expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([
@@ -55,7 +56,7 @@ describe("PlanList", () => {
       "Ideas",
       "ADRs",
     ]);
-    // Plans sorted by name; ideas by id; ADRs newest first.
+    // In the view's order: plans by name, ideas by id, ADRs newest first.
     expect(within(group("Plans")).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "1-aintake · not started",
       "2-bintake · not started",
@@ -73,8 +74,8 @@ describe("PlanList", () => {
   });
 
   it("folds a group at 8 rows, expands in place, and folds again on a new workspace", async () => {
-    const many = Array.from({ length: 11 }, (_, i) => idea(i + 1));
-    serve(ok(st([])), many, []);
+    const many = Array.from({ length: 11 }, (_, i) => ideaRow(i + 1));
+    serve(st([]), many, []);
     const { rerootTo } = show();
     await screen.findByText("Idea 1");
     expect(within(group("Ideas")).getAllByRole("button")).toHaveLength(9);
@@ -87,13 +88,13 @@ describe("PlanList", () => {
   });
 
   it("says an empty group is empty", async () => {
-    serve(ok(st([])), [], []);
+    serve(st([]), [], []);
     show();
     expect(await screen.findAllByText("Nothing here yet")).toHaveLength(3);
   });
 
   it("selects a plan, an idea and an ADR", async () => {
-    serve(ok(st(["1-a"])), [idea(7)], [adr(9)]);
+    serve(st(["1-a"]), [ideaRow(7)], [adrRow(9)]);
     const onSelect = vi.fn();
     show(onSelect);
     fireEvent.click(await screen.findByText("1-a"));
@@ -106,19 +107,19 @@ describe("PlanList", () => {
     ]);
   });
 
-  it("shows the three queries' warnings in query order, beside the lists", async () => {
-    serve(
-      warns(st(["1-a"]), ["status warning"]),
-      warns([idea(1)], ["ideas warning"]),
-      warns([adr(1)], ["adrs warning"]),
-    );
+  it("shows the view's warnings, then status's, each once, beside the lists", async () => {
+    serve(st(["1-a"]), [ideaRow(1)], [adrRow(1)], {
+      view: (d) => warns(d, ["ideas warning", "shared warning", "adrs warning"]),
+      status: (d) => warns(d, ["status warning", "shared warning"]),
+    });
     show();
     await screen.findByText("1-a");
     const list = screen.getByText("status warning").closest("ul") as HTMLElement;
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "status warning",
       "ideas warning",
+      "shared warning",
       "adrs warning",
+      "status warning",
     ]);
     expect(screen.getByText("1-a")).toBeTruthy();
     expect(screen.getByText("Idea 1")).toBeTruthy();
@@ -127,10 +128,10 @@ describe("PlanList", () => {
   });
 
   it("shows an error over the last data after a failed refetch", async () => {
-    serve(warns(st(["1-a"]), ["kept warning"]), [idea(1)], [adr(1)]);
+    serve(st(["1-a"]), [ideaRow(1)], [adrRow(1)], { view: (d) => warns(d, ["kept warning"]) });
     const { client } = show();
     await screen.findByText("1-a");
-    serve(fail("Io", "disk went away"), [idea(1)], [adr(1)]);
+    serve(st(["1-a"]), [ideaRow(1)], [adrRow(1)], { view: () => fail("Io", "disk went away") });
     await client.refetchQueries();
     expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
     expect(screen.getByText("kept warning")).toBeTruthy();
@@ -145,9 +146,9 @@ describe("usePlanTab counts", () => {
 
   it("counts whole groups, keyed by the rail's group names, with References 0", async () => {
     serve(
-      ok(st(["1-a", "2-b"])),
-      Array.from({ length: 10 }, (_, i) => idea(i + 1)),
-      [adr(1)],
+      st(["1-a", "2-b"]),
+      Array.from({ length: 10 }, (_, i) => ideaRow(i + 1)),
+      [adrRow(1)],
     );
     let seen: Record<string, number> = {};
     function Probe() {
@@ -182,7 +183,7 @@ describe("PlanList status colours", () => {
     const plans = GATES.map(([g], i) =>
       plan(`${i + 1}-p`, { phase: "intake", gates: g === undefined ? {} : { intake: g } }),
     );
-    serve(ok(planStatus(plans)), [], []);
+    serve(plans, [], []);
     show();
     await screen.findByText("1-p");
     const rows = within(group("Plans")).getAllByRole("button");
@@ -196,7 +197,7 @@ describe("PlanList status colours", () => {
   });
 
   it("badges the next plan by name, with no amber edge", async () => {
-    serve(ok(st(["1-a", "2-b"])), [], []);
+    serve(st(["1-a", "2-b"]), [], []);
     const { container } = show(vi.fn(), "/w", "2-b");
     await screen.findByText("2-b");
     const row = screen.getByRole("button", { name: /2-b.*next/i });

@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type Choice, resolveChoice } from "./choice";
 import { EntryChips } from "./EntryChips";
 import { FileList } from "./FileList";
-import { phaseStrip } from "@/plan/phaseStrip";
-import { build } from "@/board/fixtures";
+import { build, withStrip } from "@/board/fixtures";
 import type { ArtifactList } from "@/generated/ArtifactList";
 
 const BUILD_PHASES = [
@@ -20,7 +19,7 @@ const BUILD_PHASES = [
   "ship",
 ];
 
-const LIST: ArtifactList = {
+const LIST: ArtifactList = withStrip({
   change: build("N-1", { phase: "design", gates: { ticket: "approved", requirements: "approved" } }),
   phases: BUILD_PHASES,
   artifacts: [
@@ -28,7 +27,7 @@ const LIST: ArtifactList = {
     { phase: "design", path: "build/daiku/changes/N-1/design.md" },
   ],
   other: ["build/daiku/changes/N-1/notes.md"],
-};
+});
 
 /** Stands in for N-0042: a "Ticket" lead entry, chosen by default, reset by `k`. */
 function Host({ k, list = LIST }: { k: string; list?: ArtifactList }) {
@@ -36,7 +35,7 @@ function Host({ k, list = LIST }: { k: string; list?: ArtifactList }) {
   const [pick, setPick] = useState(start);
   if (pick.key !== k) setPick(start);
   const choice = pick.key === k ? pick.choice : start.choice;
-  const strip = phaseStrip(list);
+  const strip = list.strip;
   const r = resolveChoice(strip, list.other, choice);
   if (!r) return null;
   return (

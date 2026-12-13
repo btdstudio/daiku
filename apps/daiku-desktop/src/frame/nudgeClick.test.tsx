@@ -7,17 +7,17 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, ok, plan, status, ticket } from "@/board/fixtures";
+import { PLAN_PHASES, makeView, ok, plan, planData, row, status, ticket, withStrip } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import type { ArtifactList } from "@/generated/ArtifactList";
-import type { NextItem } from "@/generated/NextItem";
+import { NOTHING, buildItem, buildStart, planItem } from "@/test/nudgeView";
 import { Frame } from "./Frame";
 import type { Focus } from "./fold";
 import { type FrameState, type Pane, type Tab, defaultView, reducer } from "./viewState";
 
 const ROOT = "/w";
 const tickets = [ticket("N-0020", { status: "draft", change: "", inbox: true, path: "build/tickets/N-0020.md" })];
-const artifacts: ArtifactList = {
+const artifacts: ArtifactList = withStrip({
   change: plan("4-plan", { phase: "intake" }),
   phases: PLAN_PHASES,
   artifacts: [
@@ -25,13 +25,20 @@ const artifacts: ArtifactList = {
     { phase: "spec", path: "plan/specs/4-plan/spec.md" },
   ],
   other: [],
-};
+});
 
-function serve(items: NextItem[]) {
+/** `view` answers with the ticket's row, the plan's row and `next` (the marks and nudge). */
+function serve(next: Parameters<typeof makeView>[0]) {
   vi.mocked(invoke).mockImplementation(async (cmd: string, args?: unknown) => {
     switch (cmd) {
-      case "next":
-        return ok({ items });
+      case "view":
+        return ok(
+          makeView({
+            columns: { draft: [row(tickets[0] as (typeof tickets)[0], "draft")] },
+            plans: planData([plan("4-plan")]).view.plan.plans,
+            ...next,
+          }),
+        );
       case "status":
         return ok({ ...status([]), plans: [plan("4-plan")], planPhases: PLAN_PHASES });
       case "tickets_list":
@@ -48,16 +55,6 @@ function serve(items: NextItem[]) {
     }
   });
 }
-
-const approve = (over: Partial<Extract<NextItem, { kind: "approve" }>> = {}): NextItem => ({
-  kind: "approve",
-  change: "4-plan",
-  loop: "plan",
-  phase: "spec",
-  active: false,
-  since: null,
-  ...over,
-});
 
 function setWidth(w: number) {
   Object.defineProperty(window, "innerWidth", { value: w, configurable: true, writable: true });
@@ -91,7 +88,7 @@ describe("clicking the nudge", () => {
   afterEach(cleanup);
 
   it("build: goes to the Build tab with the ticket open", async () => {
-    serve([{ kind: "build", ticket: "N-0020", title: "t", repo: "daiku", change: "N-0020", since: null }]);
+    serve(buildItem("N-0020", "build/tickets/N-0020.md"));
     render(<Host tab="plan" pane="viewer" />);
     const b = await nudge("Next: N-0020 is a draft. Start its build when you're ready.");
     fireEvent.click(b);
@@ -100,7 +97,7 @@ describe("clicking the nudge", () => {
   });
 
   it("plan approve: goes to the Plan tab, the plan open on that phase", async () => {
-    serve([approve()]);
+    serve(planItem("approve"));
     render(<Host tab="build" pane="viewer" />);
     fireEvent.click(await nudge("Next: 4-plan spec is waiting for your approval"));
     expect(view()).toBe("plan/viewer/split");
@@ -115,7 +112,7 @@ describe("clicking the nudge", () => {
   });
 
   it("build-loop start: goes to that build's ticket on the Build tab", async () => {
-    serve([approve({ kind: "start", loop: "build", change: "N-0020", phase: "implement" } as never)]);
+    serve(buildStart("N-0020", "build/tickets/N-0020.md"));
     render(<Host tab="plan" pane="viewer" />);
     fireEvent.click(await nudge("Next: start implement for N-0020"));
     expect(view()).toBe("build/viewer/split");
@@ -124,21 +121,21 @@ describe("clicking the nudge", () => {
 
   it("narrow fold: also switches to the viewer pane, in the short form", async () => {
     setWidth(800);
-    serve([approve()]);
+    serve(planItem("approve"));
     render(<Host tab="build" pane="list" />);
     fireEvent.click(await nudge("Next: 4-plan · spec"));
     expect(view()).toBe("plan/viewer/split");
   });
 
   it("board focus: returns to the split so the viewer shows", async () => {
-    serve([approve()]);
+    serve(planItem("approve"));
     render(<Host tab="build" pane="viewer" focus="board" />);
     fireEvent.click(await nudge("Next: 4-plan spec is waiting for your approval"));
     expect(view()).toBe("plan/viewer/split");
   });
 
   it("no matching ticket: shows the text with no button", async () => {
-    serve([{ kind: "build", ticket: "Z-9", title: "t", repo: "daiku", change: "Z-9", since: null }]);
+    serve(buildItem("Z-9"));
     render(<Host tab="plan" pane="list" />);
     expect(await screen.findByText("Next: Z-9. Start its build when you're ready.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Next: Z-9/ })).toBeNull();
@@ -147,7 +144,7 @@ describe("clicking the nudge", () => {
   });
 
   it("an empty list shows the text with no button", async () => {
-    serve([]);
+    serve(NOTHING);
     render(<Host tab="build" pane="viewer" />);
     expect(await screen.findByText("Nothing is waiting on you")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("button", { name: /Nothing/ })).toBeNull());

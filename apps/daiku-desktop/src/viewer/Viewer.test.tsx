@@ -6,18 +6,19 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, adr, fail, idea, ok, plan } from "@/board/fixtures";
+import { PLAN_PHASES, adr, fail, idea, ok, plan, withStrip } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import type { ArtifactList } from "@/generated/ArtifactList";
 import { Viewer } from "./Viewer";
 import type { Selected } from "./selected";
 
-const artifacts = (): ArtifactList => ({
-  change: plan("1-a", { phase: "intake" }),
-  phases: PLAN_PHASES,
-  artifacts: [{ phase: "intake", path: "plan/00_intake/1.md" }],
-  other: [],
-});
+const artifacts = (): ArtifactList =>
+  withStrip({
+    change: plan("1-a", { phase: "intake" }),
+    phases: PLAN_PHASES,
+    artifacts: [{ phase: "intake", path: "plan/00_intake/1.md" }],
+    other: [],
+  });
 
 function serve(read: unknown) {
   vi.mocked(invoke).mockImplementation(async (cmd: string) => {
