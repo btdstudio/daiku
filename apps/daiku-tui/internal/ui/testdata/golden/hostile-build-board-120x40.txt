@@ -1,0 +1,40 @@
+[Build]  Plan                                                                                                           
+[◌ Draft (2)          ]│ ○ Ready (4)           │ ◐ In build (0)        │ ● Done (1)            │ ● Closed (0)           
+>◌ N-0001 Next         │ ○ E-0001              │                       │ ● S-0002              │                        
+>Tidy the logs         │ Accounts              │                       │ Sign in               │                        
+>task api              │ epic published frozen │                       │ ship complete         │                        
+                       │                       │                       │ api published frozen  │                        
+ ◌ N-0100              │ ○ N-0101              │                       │                       │                        
+ evil \x1b[31mred\x1b]…│ bad �� byte tab       │                       │                       │                        
+ task api              │ task ap\x1b[2Ji       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │ ○ N-0103              │                       │                       │                        
+                       │ board card            │                       │                       │                        
+                       │ re\x1b[2Jpo\u202e     │                       │                       │                        
+                       │ dep: S-\x1b[7m1\u202e…│                       │                       │                        
+                       │                       │                       │                       │                        
+                       │ ○ S-0003              │                       │                       │                        
+                       │ Sign out              │                       │                       │                        
+                       │ story api published   │                       │                       │                        
+                       │ dep: S-0002           │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ Next: start research for 3-billing · 5d                                                                  Build  ? help 

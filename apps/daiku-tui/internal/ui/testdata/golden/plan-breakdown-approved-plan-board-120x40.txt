@@ -1,0 +1,40 @@
+ Build  [Plan]                                                                                                          
+< breakdown 7/8                                                                                                        >
+ explore (0)           │ synthesis (0)         │ spec (0)              │ architecture (0)      │[breakdown (1)         ]
+                       │                       │                       │                       │>● Next 1-auth-flow     
+                       │                       │                       │                       │>breakdown approved     
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ Next: start publish for 1-auth-flow · 5d                                                                  Plan  ? help 

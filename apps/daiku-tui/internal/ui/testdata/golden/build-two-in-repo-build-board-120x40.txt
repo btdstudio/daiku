@@ -1,0 +1,40 @@
+[Build]  Plan                                                                                                           
+ ◌ Draft (0)           │ ○ Ready (1)           │[◐ In build (2)       ]│ ● Done (0)            │ ● Closed (0)           
+                       │ ○ E-0001              │>◐ N-0001              │                       │                        
+                       │ Accounts              │>Fix typo              │                       │                        
+                       │ epic published frozen │>tasks approved        │                       │                        
+                       │                       │>task api              │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │ ◐ S-0002 lock         │                       │                        
+                       │                       │ Sign in               │                       │                        
+                       │                       │ implement in-progress │                       │                        
+                       │                       │ api published frozen  │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ Next: start implement for N-0001 · 5d                                                                    Build  ? help 
