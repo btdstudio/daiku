@@ -38,24 +38,29 @@ func (m *Model) tabBar() shown.Shown {
 func (m *Model) body() []shown.Shown {
 	bh := m.bodyH()
 	var out []shown.Shown
+	list := false
 	switch {
 	case m.help:
 		out = helpLines()
 	case !m.done:
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
+		list = true
 		ts := &m.tabs[m.tab]
 		if ts.mode == modeBoard && m.err == nil {
-			out = boardLines(&ts.brd, &ts.bd, m.w, bh)
+			out = boardLines(&ts.brd, &ts.bd, m.leftW(), bh)
 			break
 		}
 		for i := ts.scroll; i < len(ts.lines) && len(out) < bh; i++ {
 			l := ts.lines[i]
-			out = append(out, fit(l, m.w, l.selectable && l.key == ts.sel))
+			out = append(out, fit(l, m.leftW(), l.selectable && l.key == ts.sel))
 		}
 	}
 	for len(out) < bh {
 		out = append(out, shown.Lit(""))
+	}
+	if list {
+		return m.splitBody(out[:bh], bh)
 	}
 	return out[:bh]
 }

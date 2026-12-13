@@ -1,0 +1,58 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+)
+
+// wide is a window whose left pane is 120 cells, so every board column shows.
+const wide = 300
+
+func TestPanes(t *testing.T) {
+	for w := 40; w <= 200; w++ {
+		l, r, split := panes(w)
+		if split != (w >= 80) {
+			t.Fatalf("w=%d split=%v", w, split)
+		}
+		if !split {
+			if l != w || r != w {
+				t.Fatalf("w=%d unsplit panes %d/%d", w, l, r)
+			}
+			continue
+		}
+		if l+1+r != w || l < minColW {
+			t.Fatalf("w=%d panes %d/%d", w, l, r)
+		}
+	}
+	for _, c := range [][3]int{{80, 32, 47}, {100, 40, 59}, {120, 48, 71}} {
+		if l, r, _ := panes(c[0]); l != c[1] || r != c[2] {
+			t.Errorf("w=%d: %d/%d, want %d/%d", c[0], l, r, c[1], c[2])
+		}
+	}
+}
+
+// TestBoardAtSplitWidth covers AC11: at 80 wide the board gets 32 cells, one
+// column, and l slides the window.
+func TestBoardAtSplitWidth(t *testing.T) {
+	m := synthetic(boardView(2, 3, 2, 1, 1), 80, 24)
+	ts := &m.tabs[tabBuild]
+	ts.sel = tk("D", 0)
+	press(m, "v")
+	if n := visible(len(ts.brd.cols), m.leftW()); n != 1 {
+		t.Fatalf("visible columns %d", n)
+	}
+	lines := strings.Split(shown.Plain(m.View().Content), "\n")
+	for i, l := range lines[1 : len(lines)-1] {
+		left, _, ok := strings.Cut(l, "│")
+		if !ok || utf8.RuneCountInString(left) != m.leftW() {
+			t.Fatalf("row %d: bad split %q", i, l)
+		}
+	}
+	press(m, "l", "l")
+	if ts.bd.focus != 2 || ts.bd.first != 2 {
+		t.Errorf("focus %d first %d, want 2 2", ts.bd.focus, ts.bd.first)
+	}
+}

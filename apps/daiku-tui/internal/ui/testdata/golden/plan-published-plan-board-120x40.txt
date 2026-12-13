@@ -1,40 +1,40 @@
  Build  [Plan]                                                                                                          
-< publish 8/8                                                                                                           
- synthesis (0)         │ spec (0)              │ architecture (0)      │ breakdown (0)         │[publish (1)           ]
-                       │                       │                       │                       │>● 1-auth-flow          
-                       │                       │                       │                       │>publish complete       
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
+< publish 8/8                                   │ Enter opens the selected item                                         
+ breakdown (0)         │[publish (1)           ]│                                                                       
+                       │>● 1-auth-flow          │                                                                       
+                       │>publish complete       │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
  Next: S-0002 is published. Start its build when you're ready. · 5d                                        Plan  ? help 

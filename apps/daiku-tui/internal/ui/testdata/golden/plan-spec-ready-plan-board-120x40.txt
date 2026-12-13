@@ -1,40 +1,40 @@
  Build  [Plan]                                                                                                          
-  research 2/8                                                                                                         >
- intake (0)            │[research (1)         ]│ explore (0)           │ synthesis (0)         │ spec (0)               
-                       │>⊘ Next 1-auth-flow    │                       │                       │                        
-                       │>research skipped      │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
-                       │                       │                       │                       │                        
+  research 2/8                                 >│ Enter opens the selected item                                         
+ intake (0)            │[research (1)          ]│                                                                       
+                       │>⊘ Next 1-auth-flow     │                                                                       
+                       │>research skipped       │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
+                       │                        │                                                                       
  Next: start spec for 1-auth-flow · 5d                                                                     Plan  ? help 

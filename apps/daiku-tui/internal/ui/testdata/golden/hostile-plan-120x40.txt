@@ -1,40 +1,40 @@
  Build  [Plan]                                                                                                          
-  Plans (4)                                                                                                             
-> ●      1-auth-flow                                                                                    publish complete
-  ○      2-payments                                                                                intake await-approval
-  ● Next 3-billing                                                                                       intake approved
-  ◐      9-evil\x1b[2J\u202eplan                                                                            intake draft
-  Ideas (1)                                                                                                             
-  9 "idea \x1b[41m\u202ex"                                                                                          open
-  ADRs (1)                                                                                                              
-  0009 adr \x1b[7m\u202ex                                                                                       proposed
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
+  Plans (4)                                     │ Enter opens the selected item                                         
+> ●      1-auth-flow            publish complete│                                                                       
+  ○      2-payments        intake await-approval│                                                                       
+  ● Next 3-billing               intake approved│                                                                       
+  ◐      9-evil\x1b[2J\u202eplan    intake draft│                                                                       
+  Ideas (1)                                     │                                                                       
+  9 "idea \x1b[41m\u202ex"                  open│                                                                       
+  ADRs (1)                                      │                                                                       
+  0009 adr \x1b[7m\u202ex               proposed│                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
  Next: start research for 3-billing · 5d                                                                   Plan  ? help 
