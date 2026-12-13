@@ -49,8 +49,14 @@ func count(label shown.Shown, n int) shown.Shown {
 	return shown.Join(shown.Lit(""), label, shown.Lit(" ("), num(n), shown.Lit(")"))
 }
 
+// group and statusKind are raw names from viewrules, used only for lookups.
+type (
+	group      string
+	statusKind string
+)
+
 // roleOf maps a viewrules status kind to a role.
-func roleOf(kind string) shown.Role {
+func roleOf(kind statusKind) shown.Role {
 	switch kind {
 	case viewrules.KindInBuild:
 		return shown.InBuild
@@ -62,7 +68,7 @@ func roleOf(kind string) shown.Role {
 	return shown.Draft
 }
 
-func groupLabel(g string) shown.Shown {
+func groupLabel(g group) shown.Shown {
 	switch g {
 	case viewrules.ColInBuild:
 		return shown.Lit("In build")
@@ -75,10 +81,10 @@ func groupLabel(g string) shown.Shown {
 	case viewrules.ColClosed:
 		return shown.Lit("Closed")
 	}
-	return shown.Show(g)
+	return shown.Show(string(g))
 }
 
-func columnRows(c viewrules.Columns, g string) []viewrules.Row {
+func columnRows(c viewrules.Columns, g group) []viewrules.Row {
 	switch g {
 	case viewrules.ColInBuild:
 		return c.InBuild
@@ -94,7 +100,7 @@ func columnRows(c viewrules.Columns, g string) []viewrules.Row {
 	return nil
 }
 
-func columnKind(k viewrules.ColumnKinds, g string) viewrules.KindIcon {
+func columnKind(k viewrules.ColumnKinds, g group) viewrules.KindIcon {
 	switch g {
 	case viewrules.ColInBuild:
 		return k.InBuild
@@ -130,14 +136,15 @@ func buildLines(v viewrules.View, err error) []line {
 	}
 	var out []line
 	idW, nextW := 0, 0
-	for _, g := range v.Build.ListOrder {
+	for _, name := range v.Build.ListOrder {
+		g := group(name)
 		ki := columnKind(v.Build.ColumnKinds, g)
 		rows := columnRows(v.Build.Columns, g)
-		out = append(out, header(shown.Icon(ki.Icon), roleOf(ki.Kind), groupLabel(g), len(rows)))
+		out = append(out, header(shown.Icon(ki.Icon), roleOf(statusKind(ki.Kind)), groupLabel(g), len(rows)))
 		for _, r := range rows {
 			l := line{
 				kind: kindRow, key: key(r.Ticket), selectable: true,
-				icon: shown.Icon(r.Icon), iconRole: roleOf(r.Kind),
+				icon: shown.Icon(r.Icon), iconRole: roleOf(statusKind(r.Kind)),
 				id: shown.Show(r.ID), title: shown.Show(r.Title),
 				next: v.Next.Ticket != "" && r.Ticket == v.Next.Ticket,
 			}
@@ -190,10 +197,10 @@ func planLines(v viewrules.View, err error) []line {
 	for _, p := range v.Plan.Plans {
 		l := line{
 			kind: kindRow, key: key(p.Name), selectable: true,
-			icon: shown.Icon(p.Icon), iconRole: roleOf(p.GateKind),
+			icon: shown.Icon(p.Icon), iconRole: roleOf(statusKind(p.GateKind)),
 			title: shown.Show(p.Name),
 			next:  v.Next.Plan != "" && p.Name == v.Next.Plan,
-			right: []part{{shown.Show(p.Phase), shown.Dim}, {shown.Show(p.Gate), roleOf(p.GateKind)}},
+			right: []part{{shown.Show(p.Phase), shown.Dim}, {shown.Show(p.Gate), roleOf(statusKind(p.GateKind))}},
 			drop:  []int{1, 0},
 		}
 		if l.next {
