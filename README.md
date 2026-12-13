@@ -25,7 +25,7 @@ by:
 macOS and Linux:
 
 ```sh
-curl -fsSL https://github.com/btdstudio/daiku/releases/latest/download/install.sh | sh
+curl --proto '=https' --tlsv1.2 -fsSL https://github.com/btdstudio/daiku/releases/latest/download/install.sh | sh
 ```
 
 Windows (PowerShell):
