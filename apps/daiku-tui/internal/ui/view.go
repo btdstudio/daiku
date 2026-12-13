@@ -45,6 +45,10 @@ func (m *Model) body() []shown.Shown {
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
 		ts := &m.tabs[m.tab]
+		if ts.mode == modeBoard && m.err == nil {
+			out = boardLines(&ts.brd, &ts.bd, m.w, bh)
+			break
+		}
 		for i := ts.scroll; i < len(ts.lines) && len(out) < bh; i++ {
 			l := ts.lines[i]
 			out = append(out, fit(l, m.w, l.selectable && l.key == ts.sel))
