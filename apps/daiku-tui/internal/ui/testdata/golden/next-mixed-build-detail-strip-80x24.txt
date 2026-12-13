@@ -1,0 +1,24 @@
+[Build]  Plan                                                                   
+  ◐ In build (0)                │  ● ticket approved                            
+  ○ Ready (2)                   │> plan/specs/1-auth-flow/tickets/S-0002.md     
+  ○ E-0001      Accounts        │  ● requirements approved                      
+  ○ S-0003      Sign out        │  ● design approved                            
+  ◌ Draft (1)                   │  ● tasks approved                             
+  ◌ N-0001 Next Tidy the logs   │  ● implement complete                         
+  ● Done (1)                    │  ● test approved                              
+> ● S-0002      Sign in         │  ● review approved                            
+                                │  ● security approved                          
+                                │  ● ship (current) complete                    
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d                          Build  ? help 

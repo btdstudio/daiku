@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // hostileWorkspace is next-mixed plus data that tries to reach the terminal:
@@ -61,4 +62,92 @@ func hostileBoardWorkspace(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return root
+}
+
+// Hostile characters, built from runes so no control byte sits in the source.
+var (
+	hEsc = string(rune(0x1b))
+	hBel = string(rune(0x07))
+	hNul = string(rune(0))
+	hRlo = string(rune(0x202e))
+	hLs  = string(rune(0x2028))
+)
+
+const (
+	hostilePlan = "8-hostile"
+	hostileDir  = "plan/01_research/" + hostilePlan + "/"
+)
+
+// hostileFileName is legal on Windows: RLO and U+2028 only.
+var hostileFileName = hostileDir + "n" + hRlo + hLs + "x.md"
+
+// hostileDetailWorkspace is next-mixed plus a plan whose skip reason, phase
+// file name and file text hold ESC, RLO, BEL, NUL, a lone CR and U+2028.
+func hostileDetailWorkspace(t *testing.T) string {
+	t.Helper()
+	root := copyFixture(t, "next-mixed")
+	bad := "r" + hEsc + "[31m" + hRlo + hBel + hNul + "\r" + hLs + "end"
+	editState(t, root, func(ch map[string]map[string]any) {
+		ch[hostilePlan] = map[string]any{
+			"loop": "plan", "phase": "research", "status": "in-progress",
+			"gates":     map[string]any{"intake": "approved", "research": "skipped"},
+			"reasons":   map[string]any{"research": bad},
+			"sources":   []any{},
+			"updatedAt": "2026-01-15T00:00:00.000Z",
+		}
+	})
+	writeFile(t, root, "plan/specs/"+hostilePlan+"/README.md", "# hostile\n")
+	writeFile(t, root, hostileFileName, "text "+bad+"\nsecond "+hEsc+"[2J line\n")
+	return root
+}
+
+// checkClean fails if the frame, once the viewer's own SGR is removed, holds a
+// C0 control (but newline), DEL, a C1 control, a bidi control, a line or
+// paragraph separator or invalid UTF-8.
+func checkClean(t *testing.T, name, raw string) {
+	t.Helper()
+	rest := sgr.ReplaceAllString(raw, "")
+	if !utf8.ValidString(rest) {
+		t.Errorf("%s: invalid UTF-8", name)
+	}
+	for _, r := range rest {
+		switch {
+		case r < 0x20 && r != '\n', r == 0x7f, r >= 0x80 && r <= 0x9f,
+			r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069, r == 0x2028, r == 0x2029:
+			t.Errorf("%s: control %U in the render", name, r)
+			return
+		}
+	}
+}
+
+// AC14, AC15: the hostile plan's strip and file show escapes, never bytes, and
+// the file with the hostile name opens by its raw path.
+func TestHostileDetail(t *testing.T) {
+	for _, s := range []size{{40, 20}, {80, 24}, {100, 30}} {
+		m := open(t, hostileDetailWorkspace(t), s.w, s.h)
+		press(m, "tab")
+		openList(m, hostilePlan)
+		label := "strip"
+		if l := m.top(); l == nil || l.kind != lvStrip || l.strip.sel != key(hostileFileName) {
+			t.Fatalf("%dx%d: strip not open on the hostile file: %v", s.w, s.h, l)
+		}
+		checkClean(t, label, m.View().Content)
+		strip := plain(m)
+		feed(m, enter(m))
+		if l := m.top(); l == nil || l.kind != lvFile || l.path != key(hostileFileName) {
+			t.Fatalf("%dx%d: the hostile file did not open by its raw path: %v", s.w, s.h, m.top())
+		}
+		checkClean(t, "file", m.View().Content)
+		file := plain(m)
+		if s.w == 100 {
+			for _, want := range []string{`\x1b[31m`, `\u202e`, `\u2028`, `\r`} {
+				if !strings.Contains(strip+file, want) {
+					t.Errorf("visible escape %q missing", want)
+				}
+			}
+			if !strings.Contains(file, `\x1b[2J`) {
+				t.Error("the file's ESC is not shown escaped")
+			}
+		}
+	}
 }

@@ -1,0 +1,20 @@
+[Build]  Plan                           
+  ● ticket approved                     
+> plan/specs/1-auth-flow/tickets/S-0002…
+  ● requirements approved               
+  ● design approved                     
+  ● tasks approved                      
+  ● implement complete                  
+  ● test approved                       
+  ● review approved                     
+  ● security approved                   
+  ● ship (current) complete             
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start research for 3-billing · 5d

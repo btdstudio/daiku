@@ -1,0 +1,20 @@
+[Build]  Plan                           
+daiku: won't read ../outside.md: it's   
+outside the workspace                   
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start research for 3-billing · 5d

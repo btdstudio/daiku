@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -366,11 +367,12 @@ func TestHostileBytes(t *testing.T) {
 	}
 }
 
-// TestReadOnly runs every bound key over a fixture copy and checks no file
-// changed, by content and modification time (AC16).
+// TestReadOnly presses every bound key, Enter included, runs every command
+// each press returns, and checks no file changed, by content and modification
+// time. It does so on every item kind: a ticket file, a build and a plan
+// strip, a file from a strip, an idea and an ADR (AC16, AC25).
 func TestReadOnly(t *testing.T) {
-	root := copyFixture(t, "next-mixed")
-	snap := func() map[string]string {
+	snap := func(root string) map[string]string {
 		out := map[string]string{}
 		_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
@@ -384,25 +386,67 @@ func TestReadOnly(t *testing.T) {
 		})
 		return out
 	}
-	before := snap()
-	m := open(t, root, 120, 40)
-	for _, b := range bindings {
-		if b.action == actQuit {
-			continue
-		}
-		for _, k := range b.keys {
-			press(m, k)
+	// run presses k and delivers the command it returns, if any.
+	run := func(m *Model, k key) {
+		_, c := m.Update(keyMsg(k))
+		feed(m, c)
+	}
+	everyKey := func(m *Model) {
+		for _, b := range bindings {
+			if b.action == actQuit {
+				continue
+			}
+			for _, k := range b.keys {
+				run(m, k)
+			}
 		}
 	}
-	m.Update(keyMsg("q"))
-	after := snap()
-	if len(before) != len(after) {
-		t.Fatalf("file count %d -> %d", len(before), len(after))
-	}
-	for p, v := range before {
-		if after[p] != v {
-			t.Errorf("%s changed", p)
+	items := 0
+	for _, ws := range []string{"next-mixed", "ideas", "adrs"} {
+		root := copyFixture(t, ws)
+		before := snap(root)
+		m := open(t, root, 120, 40)
+		everyKey(m) // the original sweep, with no item opened
+		for tab := range m.tabs {
+			var ks []string
+			for k := range m.tabs[tab].targets {
+				ks = append(ks, string(k))
+			}
+			sort.Strings(ks)
+			for _, k := range ks {
+				items++
+				m = open(t, root, 120, 40)
+				if tab == int(tabPlan) {
+					run(m, "tab")
+				}
+				m.tabs[tab].sel = key(k)
+				run(m, "enter")
+				everyKey(m)
+				// A file from a strip: down to a row, Enter, then every key.
+				m = open(t, root, 120, 40)
+				if tab == int(tabPlan) {
+					run(m, "tab")
+				}
+				m.tabs[tab].sel = key(k)
+				run(m, "enter")
+				run(m, "j")
+				run(m, "enter")
+				everyKey(m)
+			}
 		}
+		m.Update(keyMsg("q"))
+		after := snap(root)
+		if len(before) != len(after) {
+			t.Fatalf("%s: file count %d -> %d", ws, len(before), len(after))
+		}
+		for p, v := range before {
+			if after[p] != v {
+				t.Errorf("%s: %s changed", ws, p)
+			}
+		}
+	}
+	if items < 10 {
+		t.Errorf("only %d items opened", items)
 	}
 }
 
