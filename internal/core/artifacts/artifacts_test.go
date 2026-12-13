@@ -317,11 +317,11 @@ func TestReadTextCappedRefusesSymlinks(t *testing.T) {
 
 func TestReadTextCappedReadsBytes(t *testing.T) {
 	root := ws(t)
-	body := "ok \xff\xfe bad"
+	body := "ok \u00e9 text"
 	put(t, root, "docs/x.md", body)
 	for _, rel := range []string{"docs/x.md", `docs\x.md`} {
 		c, err := ReadTextCapped(root, rel, 1024)
-		if err != nil || string(c.Text) != body || c.TooLarge {
+		if err != nil || string(c.Text) != body || c.TooLarge || c.NotText {
 			t.Errorf("%s: %+v %v", rel, c, err)
 		}
 	}
@@ -330,6 +330,28 @@ func TestReadTextCappedReadsBytes(t *testing.T) {
 		if kindOf(err) != "CannotRead" {
 			t.Errorf("%s: %v", rel, err)
 		}
+	}
+}
+
+func TestReadTextCappedReportsNotText(t *testing.T) {
+	root := ws(t)
+	body := "ok \xff\xfe bad"
+	put(t, root, "docs/bin.md", body)
+	c, err := ReadTextCapped(root, "docs/bin.md", 1024)
+	if err != nil || !c.NotText || c.Text != nil || c.TooLarge || c.Size != int64(len(body)) {
+		t.Errorf("%+v %v", c, err)
+	}
+	// Over the cap is TooLarge, not NotText, even when the bytes are not text.
+	c, err = ReadTextCapped(root, "docs/bin.md", 4)
+	if err != nil || !c.TooLarge || c.NotText {
+		t.Errorf("%+v %v", c, err)
+	}
+}
+
+func TestReadBoundedNotText(t *testing.T) {
+	c, err := readBounded(bytes.NewReader([]byte{'a', 0xff}), 2, 8)
+	if err != nil || !c.NotText || c.Text != nil || c.Size != 2 {
+		t.Errorf("%+v %v", c, err)
 	}
 }
 

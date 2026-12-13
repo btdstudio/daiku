@@ -267,10 +267,13 @@ func List(root string, _ env.Env, change string) (views.ArtifactList, []outcome.
 }
 
 // Capped is the result of a capped read: the bytes, or the size of a file over
-// the cap.
+// the cap, or a file within it that is not UTF-8 text.
 type Capped struct {
 	Text     []byte
 	TooLarge bool
+	// NotText is true for a file within the cap whose bytes aren't valid UTF-8.
+	// Text is nil and Size is the bytes read.
+	NotText bool
 	// Size is the file's length when opened, or cap+1 if it grew past the cap
 	// while being read.
 	Size int64
@@ -290,12 +293,16 @@ func readBounded(r io.Reader, n, limit int64) (Capped, error) {
 	if int64(len(buf)) > limit {
 		return Capped{TooLarge: true, Size: max(n, limit+1)}, nil
 	}
+	if !utf8.Valid(buf) {
+		return Capped{NotText: true, Size: int64(len(buf))}, nil
+	}
 	return Capped{Text: buf}, nil
 }
 
-// ReadTextCapped reads the workspace file rel, keeping non-UTF-8 bytes. "\" is
-// read as "/". A path that is absolute, empty, climbs out with ".." or has a "."
-// or ".." part is ReadOutside; a symlink anywhere below the root is
+// ReadTextCapped reads the workspace file rel. A file within the cap whose bytes
+// aren't valid UTF-8 is reported as NotText, with no text. "\" is read as "/".
+// A path that is absolute, empty, climbs out with ".." or has a "." or ".."
+// part is ReadOutside; a symlink anywhere below the root is
 // ReadThroughSymlink; a missing or unreadable file is CannotRead. A file over
 // limit is TooLarge. The file is opened once, and at most limit+1 bytes are read.
 func ReadTextCapped(root, rel string, limit int64) (Capped, error) {
