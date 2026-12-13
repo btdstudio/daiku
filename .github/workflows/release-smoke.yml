@@ -7,10 +7,8 @@ name: Release smoke
 #   3. installs through the release's own installer (install.sh or install.ps1),
 #      anonymously into a throwaway folder, and checks the installed `daiku version`.
 #
-# `workflow_run` starts it when the Release workflow finishes. Until S-0044 renames
-# release-go.yml (`Release (Go)`) to release.yml (`Release`) and adds its tag trigger,
-# no Release run for a Go tag exists, so the first Go tag exercises this chain. The
-# release job can't start it with `on: release`, because GitHub starts no workflow
+# `workflow_run` starts it when the Release workflow (release.yml, a tag push) finishes.
+# The release job can't start it with `on: release`, because GitHub starts no workflow
 # from an event made with the default token. Run it by hand for any tag with
 # `gh workflow run release-smoke.yml -f tag=v0.10.0`.
 
@@ -61,10 +59,11 @@ jobs:
     steps:
       - name: Check the tag
         run: |
-          case "$TAG" in
-            v[0-9]*) echo "Checking release $TAG for ${{ matrix.target }}" ;;
-            *) echo "::error::'$TAG' isn't a release tag"; exit 1 ;;
-          esac
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$TAG' isn't a release tag like v0.10.0"
+            exit 1
+          fi
+          echo "Checking release $TAG for ${{ matrix.target }}"
       - uses: actions/checkout@v6
         with:
           # The job runs the downloaded binary, so nothing here should leave a credential

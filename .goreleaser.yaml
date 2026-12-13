@@ -1,5 +1,5 @@
 # goreleaser config for the Go daiku (S-0043).
-# Not live: release-go.yml only runs by hand until S-0044 switches releases over.
+# release.yml runs it on a v* tag push.
 # Snapshot locally with: goreleaser release --snapshot --clean
 version: 2
 project_name: daiku

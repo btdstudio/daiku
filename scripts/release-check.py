@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Check the output of `goreleaser release --snapshot --clean`.
 
-    release-check.py <dist> [--go-mod go.mod] [--workflow .github/workflows/release-go.yml]
+    release-check.py <dist> [--go-mod go.mod] [--workflow .github/workflows/release.yml]
                      [--strict]
 
 Checks the archive names and contents, sha256.sum, each binary's build info (pure Go,
 the go.mod toolchain), and the version a binary prints. `file` and running a binary
 need a matching host: without --strict they are skipped with a note, with --strict a
-skip is a failure. The workflow check (its only trigger is workflow_dispatch) is
+skip is a failure. The workflow check (its only trigger is a push of v* tags) is
 skipped when the file is absent. Standard library only.
 """
 import argparse
@@ -28,6 +28,7 @@ ARCHIVES = {
     "daiku-linux-amd64.tar.gz": "daiku",
     "daiku-windows-amd64.zip": "daiku.exe",
 }
+TAG_PATTERN = "v[0-9]+.[0-9]+.[0-9]+*"
 DOCS = {"README.md", "LICENSE", "CHANGELOG.md"}
 
 failures = []
@@ -208,6 +209,8 @@ def check_workflow(path):
         fail(f"{path} has no on: block")
         return
     keys = []
+    push_keys = []
+    in_push = False
     for ln in lines[i + 1 :]:
         if not ln.strip() or ln.lstrip().startswith("#"):
             continue
@@ -216,10 +219,17 @@ def check_workflow(path):
         indent = len(ln) - len(ln.lstrip())
         if indent == 2:
             keys.append(ln.strip().split(":")[0])
-    if keys == ["workflow_dispatch"]:
-        ok(f"{path} triggers only on workflow_dispatch")
+            in_push = keys[-1] == "push"
+        elif indent == 4 and in_push:
+            push_keys.append(ln.strip().split(":")[0])
+    if keys != ["push"]:
+        fail(f"{path} triggers on {keys}, want only push")
+    elif push_keys != ["tags"]:
+        fail(f"{path} push has keys {push_keys}, want only tags")
+    elif f"      - '{TAG_PATTERN}'" not in lines or sum(TAG_PATTERN in ln for ln in lines) != 1:
+        fail(f"{path} lacks the one tag pattern {TAG_PATTERN}")
     else:
-        fail(f"{path} triggers on {keys}, want only workflow_dispatch")
+        ok(f"{path} triggers only on a push of {TAG_PATTERN}")
 
 
 def main():

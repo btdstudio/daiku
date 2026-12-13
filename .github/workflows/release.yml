@@ -1,17 +1,14 @@
-name: Release (Go)
+name: Release
 
-# NOT LIVE. This is the Go release pipeline (S-0043). It runs only by hand
-# (workflow_dispatch) and cannot start from a tag, so the Rust release.yml still ships
-# every tag. S-0044 renames this file to release.yml, names it `Release` and adds the
-# tag trigger, which is what release-smoke.yml's workflow_run waits for.
+# Live release pipeline. A push of a v* tag runs it: goreleaser builds, signs and
+# publishes the release. Only admins can create v* tags (tag ruleset). It has no
+# other trigger, so scripts/release-check.py asserts that shape. release-smoke.yml
+# starts when this workflow finishes.
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: The tag to release, such as v0.10.0
-        required: true
-        type: string
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
 
 permissions:
   contents: write
@@ -22,7 +19,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ github.ref_name }}
     steps:
       - name: Check the tag
         run: |
@@ -32,7 +29,6 @@ jobs:
           fi
       - uses: actions/checkout@v6
         with:
-          ref: refs/tags/${{ inputs.tag }}
           fetch-depth: 0
           # Nothing later in the job needs the git credential.
           persist-credentials: false
