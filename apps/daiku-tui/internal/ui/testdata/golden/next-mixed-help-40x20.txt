@@ -2,6 +2,9 @@
  Keys                                   
                                         
   Tab             switch Build and Plan 
+  v               list or board         
+  h, Left         board: previous column
+  l, Right        board: next column    
   j, Down         move down             
   k, Up           move up               
   PgDn, Space     page down             
@@ -11,9 +14,6 @@
   ?               show or close help    
   Esc             close help            
   q, Ctrl-C       quit                  
-                                        
-                                        
-                                        
                                         
                                         
                                         

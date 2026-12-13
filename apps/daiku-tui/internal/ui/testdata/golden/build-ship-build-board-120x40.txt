@@ -1,0 +1,40 @@
+[Build]  Plan                                                                                                           
+ ◌ Draft (0)           │ ○ Ready (1)           │[◐ In build (1)       ]│ ● Done (0)            │ ● Closed (0)           
+                       │ ○ E-0001              │>◐ S-0002 lock         │                       │                        
+                       │ Accounts              │>Sign in               │                       │                        
+                       │ epic published frozen │>ship in-progress      │                       │                        
+                       │                       │>api published frozen  │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ Nothing is waiting on you                                                                                Build  ? help 

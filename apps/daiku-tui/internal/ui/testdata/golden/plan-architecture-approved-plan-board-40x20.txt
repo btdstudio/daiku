@@ -1,0 +1,20 @@
+ Build  [Plan]                          
+< architecture 6/8                     >
+[architecture (1)                      ]
+>● Next 1-auth-flow                     
+>architecture approved                  
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: 1-auth-flow · start breakdown · …

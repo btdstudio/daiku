@@ -1,0 +1,40 @@
+[Build]  Plan                                                                                                           
+ ◌ Draft (1)           │[○ Ready (2)          ]│ ◐ In build (0)        │ ● Done (1)            │ ● Closed (0)           
+ ◌ N-0001 Next         │>○ E-0001              │                       │ ● S-0002              │                        
+ Tidy the logs         │>Accounts              │                       │ Sign in               │                        
+ task api              │>epic published frozen │                       │ ship complete         │                        
+                       │                       │                       │ api published frozen  │                        
+                       │ ○ S-0003              │                       │                       │                        
+                       │ Sign out              │                       │                       │                        
+                       │ story api published   │                       │                       │                        
+                       │ dep: S-0002           │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ Next: start research for 3-billing · 5d                                                                  Build  ? help 

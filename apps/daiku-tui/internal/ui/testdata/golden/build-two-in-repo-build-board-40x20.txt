@@ -1,0 +1,20 @@
+[Build]  Plan                           
+< In build 3/5                         >
+[◐ In build (2)                        ]
+>◐ N-0001                               
+>Fix typo                               
+>tasks approved                         
+>task api                               
+                                        
+ ◐ S-0002 lock                          
+ Sign in                                
+ implement in-progress                  
+ story api published frozen             
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start implement for N-0001 · 5d  

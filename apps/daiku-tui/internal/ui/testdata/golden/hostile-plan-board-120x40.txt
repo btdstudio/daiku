@@ -1,0 +1,40 @@
+ Build  [Plan]                                                                                                          
+  intake 1/8                                                                                                           >
+[intake (3)           ]│ research (0)          │ explore (0)           │ synthesis (0)         │ spec (0)               
+>○ 2-payments          │                       │                       │                       │                        
+>intake await-approval │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ ● Next 3-billing      │                       │                       │                       │                        
+ intake approved       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ ◐ 9-evil\x1b[2J\u202e…│                       │                       │                       │                        
+ intake draft          │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+                       │                       │                       │                       │                        
+ Next: start research for 3-billing · 5d                                                                   Plan  ? help 
