@@ -1,6 +1,7 @@
 package viewrules
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -301,5 +302,28 @@ func TestPlaceKeepsUnreadable(t *testing.T) {
 	v := Place(views.TicketList{Unreadable: bad}, status(nil))
 	if !reflect.DeepEqual(v.Unreadable, bad) {
 		t.Errorf("%+v", v.Unreadable)
+	}
+}
+
+// columnKinds has all five columns in board order; closed reads as done.
+func TestPlaceColumnKinds(t *testing.T) {
+	v := place(nil, status(nil))
+	want := ColumnKinds{
+		Draft:   KindIcon{KindDraft, IconDashed},
+		Ready:   KindIcon{KindReady, IconOpen},
+		InBuild: KindIcon{KindInBuild, IconHalf},
+		Done:    KindIcon{KindDone, IconCheck},
+		Closed:  KindIcon{KindDone, IconCheck},
+	}
+	if v.ColumnKinds != want {
+		t.Errorf("columnKinds %+v, want %+v", v.ColumnKinds, want)
+	}
+	b, err := json.Marshal(v.ColumnKinds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const keys = `{"draft":{"kind":"draft","icon":"dashed"},"ready":{"kind":"ready","icon":"open"},"inBuild":{"kind":"inBuild","icon":"half"},"done":{"kind":"done","icon":"check"},"closed":{"kind":"done","icon":"check"}}`
+	if string(b) != keys {
+		t.Errorf("json %s", b)
 	}
 }

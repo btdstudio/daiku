@@ -193,7 +193,10 @@ An unknown change, or an unreadable state, is that command's own error.
   for `watch`; any extra argument is a `Usage` envelope.
 - It reads the workspace and applies the view rules the desktop app and the TUI
   share. Its `data` has three parts:
-  - `build`: `listOrder`, `boardOrder`, `columns` and `unreadable`. `columns` holds
+  - `build`: `listOrder`, `boardOrder`, `columnKinds`, `columns` and `unreadable`.
+    `columnKinds` gives each of the five columns, in board order, its `kind` and
+    `icon` (`closed` reads `done` and `check`), so a header needs no rule of its
+    own, even for an empty column. `columns` holds
     `draft`, `ready`, `inBuild`, `done` and `closed`, each an ordered array of
     rows (empty when none). A row holds `ticket` (its path), `id`, `column`,
     `kind`, `icon`, `holdsLock`, `title`, `type`, `repo`, `dependsOn`, `drifted`,

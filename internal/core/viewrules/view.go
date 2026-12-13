@@ -16,10 +16,11 @@ type View struct {
 
 // BuildView is the Build tab: the tickets placed in columns.
 type BuildView struct {
-	ListOrder  []string        `json:"listOrder"`
-	BoardOrder []string        `json:"boardOrder"`
-	Columns    Columns         `json:"columns"`
-	Unreadable []views.Problem `json:"unreadable"`
+	ListOrder   []string        `json:"listOrder"`
+	BoardOrder  []string        `json:"boardOrder"`
+	Columns     Columns         `json:"columns"`
+	ColumnKinds ColumnKinds     `json:"columnKinds"`
+	Unreadable  []views.Problem `json:"unreadable"`
 }
 
 // Columns has all five columns, always present, in board order (a struct, so the
@@ -30,6 +31,22 @@ type Columns struct {
 	InBuild []Row `json:"inBuild"`
 	Done    []Row `json:"done"`
 	Closed  []Row `json:"closed"`
+}
+
+// KindIcon is a status kind and its icon name.
+type KindIcon struct {
+	Kind string `json:"kind"`
+	Icon string `json:"icon"`
+}
+
+// ColumnKinds is each column's kind and icon, in board order, so a header needs
+// no rule of its own, even for an empty column.
+type ColumnKinds struct {
+	Draft   KindIcon `json:"draft"`
+	Ready   KindIcon `json:"ready"`
+	InBuild KindIcon `json:"inBuild"`
+	Done    KindIcon `json:"done"`
+	Closed  KindIcon `json:"closed"`
 }
 
 // Row is one placed ticket, with what a row or card draws. Phase, Gate, GateKind
