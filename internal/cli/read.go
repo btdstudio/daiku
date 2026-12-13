@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/btdstudio/daiku/internal/core/artifacts"
 	"github.com/btdstudio/daiku/internal/core/views"
@@ -109,7 +108,7 @@ func readText(root string, a readArgs) (string, *jsonout.Failure) {
 		f.Error.Bytes = &c.Size
 		return "", f
 	}
-	if !utf8.Valid(c.Text) {
+	if c.NotText {
 		return "", readFailure("NotText", "file is not UTF-8 text")
 	}
 	return string(c.Text), nil
