@@ -10,8 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fsnotify/fsnotify"
-
 	"github.com/btdstudio/daiku/internal/core/changed"
 	"github.com/btdstudio/daiku/internal/settings"
 )
@@ -39,13 +37,13 @@ func run(root string, emit func(Event) error, stop <-chan struct{}, inject <-cha
 	if err != nil {
 		return err
 	}
-	w, err := fsnotify.NewWatcher()
+	b, err := newBackend()
 	if err != nil {
 		return err
 	}
-	defer w.Close()
+	defer b.close()
 
-	l := &loop{root: real, w: w, dirs: map[string]bool{}}
+	l := &loop{root: real, b: b, dirs: map[string]bool{}}
 	l.rooms = changed.WatchPaths(real)
 	l.adr = l.readADR(adrDir(""))
 	l.plan = newPlan(append(slices.Clone(l.rooms), adrWatches(real, l.rooms, l.adr)...))
@@ -71,13 +69,13 @@ func run(root string, emit func(Event) error, stop <-chan struct{}, inject <-cha
 		select {
 		case <-stop:
 			return nil
-		case ev, ok := <-w.Events:
+		case ev, ok := <-l.b.events():
 			if !ok {
 				return nil
 			}
 			arm()
 			l.onEvent(ev)
-		case _, ok := <-w.Errors:
+		case _, ok := <-l.b.errors():
 			if !ok {
 				return nil
 			}
@@ -123,7 +121,7 @@ func (g *gate) emit(f func(Event) error, ev Event) error {
 // loop is the state of one Run.
 type loop struct {
 	root    string
-	w       *fsnotify.Watcher
+	b       backend
 	rooms   []changed.WatchPath
 	plan    *plan
 	adr     string          // the ADR folder as last read, slash form
@@ -155,7 +153,7 @@ func (l *loop) rel(name string) event {
 
 // watchDir gives one folder to fsnotify.
 func (l *loop) watchDir(dir string) error {
-	if err := l.w.Add(dir); err != nil {
+	if err := l.b.add(dir, false); err != nil {
 		return err
 	}
 	l.dirs[dir] = true
@@ -201,7 +199,7 @@ func (l *loop) add(wp changed.WatchPath) bool {
 func (l *loop) removeTree(name string) {
 	for d := range l.dirs {
 		if d == name || strings.HasPrefix(d, name+string(filepath.Separator)) {
-			_ = l.w.Remove(d)
+			_ = l.b.remove(d)
 			delete(l.dirs, d)
 		}
 	}
@@ -217,30 +215,30 @@ func (l *loop) underRecursive(name string) bool {
 	return false
 }
 
-func (l *loop) onEvent(ev fsnotify.Event) {
-	structural := ev.Op.Has(fsnotify.Create) || ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename)
+func (l *loop) onEvent(ev fsEvent) {
+	structural := ev.op&opCreate != 0 || ev.op&opRemove != 0 || ev.op&opRename != 0
 	if !structural {
 		// Windows reports a write on a folder when an entry in it changes. The
 		// entry's own event says what changed, so the folder's adds nothing.
-		if fi, err := os.Lstat(ev.Name); err == nil && fi.IsDir() {
+		if fi, err := os.Lstat(ev.name); err == nil && fi.IsDir() {
 			return
 		}
 	}
-	e := l.rel(ev.Name)
+	e := l.rel(ev.name)
 	e.structural = structural
 	l.pending = append(l.pending, e)
-	if ev.Op.Has(fsnotify.Remove) || ev.Op.Has(fsnotify.Rename) {
-		l.removeTree(ev.Name)
+	if ev.op&opRemove != 0 || ev.op&opRename != 0 {
+		l.removeTree(ev.name)
 	}
-	if !ev.Op.Has(fsnotify.Create) || !l.underRecursive(ev.Name) {
+	if ev.op&opCreate == 0 || !l.underRecursive(ev.name) {
 		return
 	}
-	if fi, err := os.Lstat(ev.Name); err != nil || !fi.IsDir() {
+	if fi, err := os.Lstat(ev.name); err != nil || !fi.IsDir() {
 		return
 	}
 	// A new folder: watch it and what's in it, and report what's already there,
 	// as a file written at once was missed by a watch not yet in place.
-	err := l.addTree(ev.Name, func(p string) {
+	err := l.addTree(ev.name, func(p string) {
 		c := l.rel(p)
 		c.structural = true
 		l.pending = append(l.pending, c)
