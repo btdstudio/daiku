@@ -22,6 +22,25 @@ fn go_target(triple: &str) -> (&'static str, &'static str, &'static str) {
     }
 }
 
+/// True when `v` matches `^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`, the
+/// release regex. go splits `-ldflags` on spaces, so nothing else gets through.
+fn is_release_version(v: &str) -> bool {
+    let Some(rest) = v.strip_prefix('v') else {
+        return false;
+    };
+    let (core, pre) = match rest.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (rest, None),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    let digits = |s: &&str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    parts.len() == 3
+        && parts.iter().all(digits)
+        && pre.is_none_or(|p| {
+            !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.')
+        })
+}
+
 /// Builds the Go CLI as the app's sidecar (`binaries/daiku-<target>`), the file
 /// Tauri's `externalBin` expects.
 fn build_sidecar() {
@@ -43,14 +62,23 @@ fn build_sidecar() {
     // watches the sidecar's mtime, so rewriting an identical file would make
     // every cargo run dirty.
     let fresh = out.with_file_name(format!(".new-daiku-{triple}{ext}"));
-    let args = [
-        "build",
-        "-trimpath",
-        "-buildvcs=false",
-        "-o",
-        fresh.to_str().unwrap(),
-        "./apps/daiku",
-    ];
+    // DAIKU_SIDECAR_VERSION stamps the sidecar's version; unset leaves the dev one.
+    println!("cargo:rerun-if-env-changed=DAIKU_SIDECAR_VERSION");
+    let mut args: Vec<String> = ["build", "-trimpath", "-buildvcs=false"]
+        .map(String::from)
+        .to_vec();
+    if let Ok(v) = env::var("DAIKU_SIDECAR_VERSION") {
+        if !is_release_version(&v) {
+            panic!(
+                "daiku-desktop build.rs: DAIKU_SIDECAR_VERSION={v:?} is not a release version like v1.2.3 or v1.2.3-rc.1"
+            );
+        }
+        args.push("-ldflags".into());
+        args.push(format!(
+            "-X github.com/btdstudio/daiku/internal/core/version.Version={v}"
+        ));
+    }
+    args.extend(["-o", fresh.to_str().unwrap(), "./apps/daiku"].map(String::from));
     let shown = format!("go {}", args.join(" "));
     let result = Command::new("go")
         .args(args)
