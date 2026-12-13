@@ -32,7 +32,7 @@ export interface ArtifactList {
   /**
    * One step per phase, in `phases` order: its gate, kind, icon, skip reason, whether it is current, and its files. Always present in the output.
    */
-  strip?: PhaseStep[];
+  strip: PhaseStep[];
   [k: string]: unknown;
 }
 /**

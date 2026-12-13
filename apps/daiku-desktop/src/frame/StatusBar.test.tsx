@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { build, status, ticket } from "@/board/fixtures";
+import { makeView, row, ticket } from "@/board/fixtures";
 import { FailureError } from "@/data/envelope";
 import { makeQueryClient } from "@/data/queryClient";
-import type { NextItem } from "@/generated/NextItem";
+import type { View } from "@/generated/View";
 import { StatusBar } from "./StatusBar";
 import { useNudge } from "./useNudge";
 
@@ -174,37 +174,31 @@ describe("StatusBar", () => {
   });
 });
 
-/** A `build` item for N-0020, the nudge's first. */
-const item: NextItem = {
-  kind: "build",
-  ticket: "N-0020",
-  title: "t",
-  repo: "daiku",
-  change: "N-0020",
-  since: null,
-};
+const N20 = ticket("N-0020", { status: "draft", change: "", inbox: true, path: "build/tickets/N-0020.md" });
+const LONG = "Next: N-0020 is a draft. Start its build when you're ready.";
 
-type NextReply =
-  | { ok: true; data: { items: NextItem[] }; warnings?: string[] }
+/** The `view` data with N-0020 marked next, or with nothing waiting. */
+const waiting = (on: boolean) =>
+  makeView(
+    on
+      ? {
+          columns: { draft: [row(N20, "draft")] },
+          ticket: N20.path,
+          nudge: { long: LONG, short: "Next: N-0020 · draft", target: { kind: "ticket", path: N20.path } },
+        }
+      : {},
+  );
+
+type ViewReply =
+  | { ok: true; data: View; warnings?: string[] }
   | { ok: false; error: { kind: string; message: string } };
 
-/** Core's replies, each with the warnings/failure the test asks for. */
-function serve(next: NextReply, warnings: { tickets?: string[] } = {}) {
+/** Core's replies: `view` as the test asks (data, warnings or a failure). */
+function serve(v: ViewReply) {
   const replies: Record<string, unknown> = {
-    next:
-      next.ok
-        ? { schema: 1, data: next.data, warnings: next.warnings ?? [] }
-        : { schema: 1, error: next.error },
-    tickets_list: {
-      schema: 1,
-      data: { tickets: [ticket("N-0020", { status: "draft" })], unreadable: [] },
-      warnings: warnings.tickets ?? [],
-    },
-    status: {
-      schema: 1,
-      data: status([{ repo: "daiku", builds: [build("N-0020")] }]),
-      warnings: [],
-    },
+    view: v.ok
+      ? { schema: 1, data: v.data, warnings: v.warnings ?? [] }
+      : { schema: 1, error: v.error },
   };
   vi.mocked(invoke).mockImplementation(async (cmd: string) =>
     cmd in replies ? replies[cmd] : { schema: 1, data: null, warnings: [] },
@@ -222,61 +216,58 @@ function nudged() {
 describe("useNudge warnings and errors", () => {
   beforeEach(() => vi.mocked(invoke).mockReset());
 
-  it("exposes next's then tickets' warnings, leaving the item, marks and target alone", async () => {
-    serve({ ok: true, data: { items: [item] }, warnings: ["next warning"] }, { tickets: ["tickets warning"] });
+  it("exposes the view's warnings, leaving the text, marks and target alone", async () => {
+    serve({ ok: true, data: waiting(true), warnings: ["view warning"] });
     const { result } = nudged();
 
     await waitFor(() =>
-      expect(result.current.text).toBe(
-        "Next: N-0020 is a draft. Start its build when you're ready.",
-      ),
+      expect(result.current.text).toBe(LONG),
     );
-    expect(result.current.warnings).toEqual(["next warning", "tickets warning"]);
+    expect(result.current.warnings).toEqual(["view warning"]);
     expect(result.current.error).toBeNull();
-    expect(result.current.item).toEqual(item);
-    expect(result.current.nextTicket).toBe("N-0020");
-    expect(result.current.target(result.current.item)).toEqual({
+    expect(result.current.nextTicket).toBe(N20.path);
+    expect(result.current.buildGroup).toBe("draft");
+    expect(result.current.target()).toEqual({
       tab: "build",
-      sel: { kind: "ticket", key: "plan/specs/4-plan/tickets/N-0020.md" },
+      sel: { kind: "ticket", key: N20.path },
     });
   });
 
-  it("has no warnings when both queries carry none", async () => {
-    serve({ ok: true, data: { items: [] } });
+  it("has no warnings when the view carries none", async () => {
+    serve({ ok: true, data: waiting(false) });
     const { result } = nudged();
 
     await waitFor(() => expect(result.current.text).toBe("Nothing is waiting on you"));
     expect(result.current.warnings).toEqual([]);
     expect(result.current.error).toBeNull();
-    expect(result.current.item).toBeUndefined();
+    expect(result.current.target()).toBeNull();
   });
 
-  it("keeps the last nudge when a later next read fails (AC1)", async () => {
-    serve({ ok: true, data: { items: [item] } });
+  it("keeps the last nudge when a later view read fails (AC1)", async () => {
+    serve({ ok: true, data: waiting(true) });
     const client = makeQueryClient();
     const Wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
     const { result } = renderHook(() => useNudge("/w", "wide"), { wrapper: Wrapper });
-    await waitFor(() => expect(result.current.nextTicket).toBe("N-0020"));
+    await waitFor(() => expect(result.current.nextTicket).toBe(N20.path));
 
     serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
-    await client.invalidateQueries({ queryKey: ["/w", "next"] });
+    await client.invalidateQueries({ queryKey: ["/w", "view"] });
     await waitFor(() => expect(result.current.error).toBeTruthy());
-    expect(result.current.text).toBe("Next: N-0020 is a draft. Start its build when you're ready.");
-    expect(result.current.item).toEqual(item);
-    expect(result.current.nextTicket).toBe("N-0020");
+    expect(result.current.text).toBe(LONG);
+    expect(result.current.nextTicket).toBe(N20.path);
   });
 
-  it("shows a failure when next has never loaded (AC2)", async () => {
+  it("shows a failure when view has never loaded (AC2)", async () => {
     serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
     const { result } = nudged();
     await waitFor(() => expect(result.current.error).toBeTruthy());
     expect(result.current.text).toBeNull();
-    expect(result.current.item).toBeUndefined();
+    expect(result.current.target()).toBeNull();
   });
 
-  it("clears the failure when next succeeds again (AC3)", async () => {
+  it("clears the failure when view succeeds again (AC3)", async () => {
     serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
     const client = makeQueryClient();
     const Wrapper = ({ children }: { children: ReactNode }) => (
@@ -285,10 +276,10 @@ describe("useNudge warnings and errors", () => {
     const { result } = renderHook(() => useNudge("/w", "wide"), { wrapper: Wrapper });
     await waitFor(() => expect(result.current.error).toBeTruthy());
 
-    serve({ ok: true, data: { items: [item] } });
-    await client.invalidateQueries({ queryKey: ["/w", "next"] });
+    serve({ ok: true, data: waiting(true) });
+    await client.invalidateQueries({ queryKey: ["/w", "view"] });
     await waitFor(() => expect(result.current.error).toBeNull());
-    expect(result.current.text).toBe("Next: N-0020 is a draft. Start its build when you're ready.");
+    expect(result.current.text).toBe(LONG);
   });
 
   describe("through the status bar", () => {
@@ -321,19 +312,19 @@ describe("useNudge warnings and errors", () => {
 
     const feedback = (c: HTMLElement) => c.querySelector('[data-slot="feedback"]') as HTMLElement | null;
 
-    it("keeps the nudge and shows the failure text when a later next read fails", async () => {
-      serve({ ok: true, data: { items: [item] } });
+    it("keeps the nudge and shows the failure text when a later view read fails", async () => {
+      serve({ ok: true, data: waiting(true) });
       const { client, container } = renderBar();
-      const nudgeName = "Next: N-0020 is a draft. Start its build when you're ready.";
+      const nudgeName = LONG;
       await screen.findByRole("button", { name: nudgeName });
 
       serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
-      await client.invalidateQueries({ queryKey: ["/w", "next"] });
+      await client.invalidateQueries({ queryKey: ["/w", "view"] });
       await waitFor(() => expect(feedback(container)?.textContent).toBe(FAILED));
       expect(screen.getByRole("button", { name: nudgeName })).toBeTruthy();
     });
 
-    it("shows the failure text and no nudge when next never loaded", async () => {
+    it("shows the failure text and no nudge when view never loaded", async () => {
       serve({ ok: false, error: { kind: "Io", message: "disk went away" } });
       const { container } = renderBar();
       await waitFor(() => expect(feedback(container)?.textContent).toBe(FAILED));

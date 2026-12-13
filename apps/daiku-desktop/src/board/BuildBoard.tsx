@@ -1,28 +1,24 @@
 import { useState } from "react";
 import { Badges } from "@/build/Badges";
 import {
-  BOARD_ORDER,
   COLUMN_LABEL,
   NO_REPO,
   type PlanFilter,
   type RepoFilter,
-  filterTickets,
-  placeAll,
+  filterPlaced,
   planOptions,
   repoOptions,
 } from "@/build/groups";
-import { useBuildBoard } from "@/build/useBuildBoard";
+import { type Placed, useBuildBoard } from "@/build/useBuildBoard";
 import { QueryFeedback } from "@/data/QueryFeedback";
-import { NextBadge, STATUS_INK, StatusIcon, type StatusKind, columnStatus } from "@/status/status";
-import type { BuildInfo } from "./columns";
-import type { TicketView } from "@/generated/TicketView";
+import { NextBadge, STATUS_INK, StatusIcon, kindOf } from "@/status/status";
 
 interface Props {
   root: string | null;
   /** A card was chosen: its `TicketView.path`, used only as a key. */
   onSelect: (path: string) => void;
-  /** The ticket id to carry the Next badge (S-0023). */
-  nextId?: string | null;
+  /** The path of the ticket row to carry the Next badge (S-0023). */
+  nextPath?: string | null;
 }
 
 const selectClass =
@@ -42,7 +38,7 @@ function parseRepo(v: string): RepoFilter {
 
 /** The Build board (design D8): five columns of cards, with plan and repo filters
  *  held in local state, back to All when the workspace changes. */
-export function BuildBoard({ root, onSelect, nextId }: Props) {
+export function BuildBoard({ root, onSelect, nextPath }: Props) {
   const board = useBuildBoard(root);
   const [filters, setFilters] = useState<{ root: string | null; plan: string; repo: string }>({
     root,
@@ -52,8 +48,8 @@ export function BuildBoard({ root, onSelect, nextId }: Props) {
   if (filters.root !== root) setFilters({ root, plan: "all", repo: "all" });
   const f = filters.root === root ? filters : { root, plan: "all", repo: "all" };
 
-  const shown = filterTickets(board.tickets, parsePlan(f.plan), parseRepo(f.repo));
-  const columns = placeAll(shown, board.builds, board.closed);
+  const plan = parsePlan(f.plan);
+  const repo = parseRepo(f.repo);
   const noTickets = board.tickets.length === 0;
 
   return (
@@ -112,46 +108,44 @@ export function BuildBoard({ root, onSelect, nextId }: Props) {
         <p className="p-4 text-list text-ink-faint">No tickets yet</p>
       )}
       <div className="grid min-h-0 flex-1 grid-cols-[repeat(5,minmax(200px,1fr))] gap-3 overflow-auto p-3">
-        {BOARD_ORDER.map((c) => (
-          <section
-            key={c}
-            role="group"
-            aria-label={COLUMN_LABEL[c]}
-            className="flex min-w-0 flex-col gap-2"
-          >
-            <h3
-              className={`flex items-center gap-1.5 text-label font-medium uppercase tracking-[var(--tracking-label)] ${STATUS_INK[columnStatus(c)]}`}
+        {board.board.map((c) => {
+          const shown = filterPlaced(c.placed, plan, repo);
+          return (
+            <section
+              key={c.column}
+              role="group"
+              aria-label={COLUMN_LABEL[c.column]}
+              className="flex min-w-0 flex-col gap-2"
             >
-              <StatusIcon kind={columnStatus(c)} />
-              {COLUMN_LABEL[c]} <span className="font-mono text-ink-faint">{columns[c].length}</span>
-            </h3>
-            {columns[c].map((t) => (
-              <Card
-                key={t.path}
-                ticket={t}
-                kind={columnStatus(c)}
-                info={board.builds.get(t.id)}
-                next={t.id === nextId}
-                onSelect={() => onSelect(t.path)}
-              />
-            ))}
-          </section>
-        ))}
+              <h3
+                className={`flex items-center gap-1.5 text-label font-medium uppercase tracking-[var(--tracking-label)] ${STATUS_INK[c.kind]}`}
+              >
+                <StatusIcon kind={c.kind} icon={c.icon} />
+                {COLUMN_LABEL[c.column]}{" "}
+                <span className="font-mono text-ink-faint">{shown.length}</span>
+              </h3>
+              {shown.map((p) => (
+                <Card
+                  key={p.ticket.path}
+                  placed={p}
+                  next={p.row.ticket === nextPath}
+                  onSelect={() => onSelect(p.ticket.path)}
+                />
+              ))}
+            </section>
+          );
+        })}
       </div>
     </div>
   );
 }
 
 function Card({
-  ticket: t,
-  kind,
-  info,
+  placed: { row, ticket: t },
   next,
   onSelect,
 }: {
-  ticket: TicketView;
-  kind: StatusKind;
-  info: BuildInfo | undefined;
+  placed: Placed;
   next: boolean;
   onSelect: () => void;
 }) {
@@ -162,7 +156,7 @@ function Card({
       className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-2 text-list text-ink">
-        <StatusIcon kind={kind} />
+        <StatusIcon kind={kindOf(row.kind)} icon={row.icon} />
         <span className="font-mono text-id text-ink-secondary">{t.id}</span>
         <span className="min-w-0 flex-1">{t.title}</span>
         {next && <NextBadge />}
@@ -173,9 +167,9 @@ function Card({
         {t.dependsOn.length > 0 && <span>after {t.dependsOn.join(", ")}</span>}
       </span>
       <Badges ticket={t} />
-      {info && (
+      {row.phase !== undefined && (
         <span className="text-label text-ink-muted">
-          {info.build.phase} · {info.build.status}
+          {row.phase} · {row.gate}
         </span>
       )}
     </button>

@@ -7,7 +7,7 @@ import {
   ResizablePanel,
 } from "@/components/ui/resizable";
 import { CollapsedHandle } from "./CollapsedHandle";
-import { ListRail } from "./ListRail";
+import { ListRail, type RailGroup } from "./ListRail";
 import {
   COLLAPSED,
   MIN,
@@ -36,6 +36,8 @@ interface Props {
   /** For the folded list strip. */
   tab: Tab;
   counts?: Record<string, number>;
+  /** The Build tab's rail groups, from `view`. */
+  buildGroups?: RailGroup[];
   nextGroup?: string;
   /** Opens Board; shown as a button on the list rail. */
   onBoard?: () => void;
@@ -61,6 +63,7 @@ export function SplitPanes({
   list,
   tab,
   counts,
+  buildGroups,
   nextGroup,
   onBoard,
 }: Props) {
@@ -260,6 +263,7 @@ export function SplitPanes({
               <ListRail
                 tab={tab}
                 counts={counts}
+                buildGroups={buildGroups}
                 nextGroup={nextGroup}
                 onExpand={() => restore("list")}
                 onBoard={onBoard}
@@ -280,7 +284,13 @@ export function SplitPanes({
     <div className="flex h-full min-h-0 min-w-0">
       <div className="h-full min-h-0 min-w-0 flex-1">{group}</div>
       <div className="h-full shrink-0">
-        <ListRail tab={tab} counts={counts} nextGroup={nextGroup} onBoard={onBoard}>
+        <ListRail
+          tab={tab}
+          counts={counts}
+          buildGroups={buildGroups}
+          nextGroup={nextGroup}
+          onBoard={onBoard}
+        >
           {list}
         </ListRail>
       </div>

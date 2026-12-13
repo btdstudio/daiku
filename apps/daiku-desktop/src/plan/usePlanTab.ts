@@ -1,66 +1,76 @@
 import { useMemo } from "react";
-import { failureText } from "@/data/envelope";
-import { useAdrs, useIdeas, useStatus } from "@/data/hooks";
-import type { Record as Adr } from "@/generated/AdrRecord";
+import { failureText, mergeWarnings } from "@/data/envelope";
+import { useStatus, useView } from "@/data/hooks";
 import type { Change } from "@/generated/Change";
-import type { Idea } from "@/generated/Idea";
+import type { AdrRow, IdeaRow, PlanRow } from "@/generated/View";
+
+/** A view plan row joined by name to its `status` change, for `repos` and `updatedAt`. */
+export interface PlanItem {
+  row: PlanRow;
+  change: Change;
+}
 
 export interface PlanTab {
-  /** Open plans, sorted by name. */
-  plans: Change[];
-  /** Every idea, by id. */
-  ideas: Idea[];
-  /** Newest number first. */
-  adrs: Adr[];
+  /** Open plans in the view's order (by name), each with its status change. */
+  plans: PlanItem[];
+  /** The board's columns, in order. */
+  phases: string[];
+  /** Every idea, by id, as the view lists them. */
+  ideas: IdeaRow[];
+  /** Newest number first, as the view lists them. */
+  adrs: AdrRow[];
   /** Each group's whole size, keyed by the rail's group name. */
   counts: Record<string, number>;
-  /** Every warning from all three queries, status first; the data stays in its fields. */
+  /** The `view` warnings, then `status`'s, each text once; the data stays in its fields. */
   warnings: string[];
-  /** The first failure of the three queries, as `failureText` gives it; the last data
-   *  stays in the rest. */
+  /** The first failure of the two queries, `view` first, as `failureText` gives it; the
+   *  last data stays in the rest. */
   error: string | null;
+  /** Both queries have data. */
+  loaded: boolean;
   loading: boolean;
 }
 
 const NONE: never[] = [];
-const EMPTY_WARNINGS: string[] = [];
 
-/** The Plan tab's three queries joined: open plans, ideas and ADRs, ordered, with the
- *  rail's counts. A failed refetch keeps the last data, with `error` set. */
+/** The Plan tab's two queries joined: `view`'s plans, ideas and ADRs, with `status` for
+ *  each plan's repos and update time, and the rail's counts. A plan with no `status`
+ *  match is left out (R8). A failed refetch keeps the last data, with `error` set. */
 export function usePlanTab(root: string | null): PlanTab {
+  const view = useView(root);
   const status = useStatus(root);
-  const ideas = useIdeas(root);
-  const adrs = useAdrs(root);
-  const planData = status.data?.plans;
-  const ideaData = ideas.data;
-  const adrData = adrs.data;
+  const planView = view.data?.plan;
+  const statusPlans = status.data?.plans;
 
   const joined = useMemo(() => {
-    const plans = [...(planData ?? NONE)].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const ideaRows = [...(ideaData ?? NONE)].sort((a, b) => a.id - b.id);
-    const adrRows = [...(adrData ?? NONE)].sort((a, b) => b.number - a.number);
+    const byName = new Map((statusPlans ?? NONE).map((c) => [c.name, c]));
+    const plans: PlanItem[] = [];
+    for (const row of planView?.plans ?? NONE) {
+      const change = byName.get(row.name);
+      if (change) plans.push({ row, change });
+    }
+    const ideas = planView?.ideas ?? NONE;
+    const adrs = planView?.adrs ?? NONE;
     return {
       plans,
-      ideas: ideaRows,
-      adrs: adrRows,
+      phases: planView?.phases ?? NONE,
+      ideas,
+      adrs,
       counts: {
         Plans: plans.length,
-        Ideas: ideaRows.length,
-        ADRs: adrRows.length,
+        Ideas: ideas.length,
+        ADRs: adrs.length,
         References: 0,
       },
     };
-  }, [planData, ideaData, adrData]);
+  }, [planView, statusPlans]);
 
-  const err = status.error ?? ideas.error ?? adrs.error;
-  const warnings =
-    status.warnings.length > 0 || ideas.warnings.length > 0 || adrs.warnings.length > 0
-      ? [...status.warnings, ...ideas.warnings, ...adrs.warnings]
-      : EMPTY_WARNINGS;
+  const err = view.error ?? status.error;
   return {
     ...joined,
-    warnings,
+    warnings: mergeWarnings(view.warnings, status.warnings),
     error: err ? failureText(err) : null,
-    loading: root !== null && (status.isPending || ideas.isPending || adrs.isPending) && !err,
+    loaded: view.data !== undefined && status.data !== undefined,
+    loading: root !== null && (view.isPending || status.isPending) && !err,
   };
 }

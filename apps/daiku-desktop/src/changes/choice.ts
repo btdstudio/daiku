@@ -1,4 +1,4 @@
-import type { StripPhase } from "@/plan/phaseStrip";
+import type { PhaseStep } from "@/generated/PhaseStep";
 
 /** What the strip has chosen. Other and the caller's lead entry are kinds, not names,
  *  so a phase called "other" cannot clash with them. */
@@ -14,7 +14,7 @@ export interface Resolved {
   /** Never null: the default is resolved. */
   entry: Entry;
   /** Set for a phase entry. */
-  phase: StripPhase | undefined;
+  phase: PhaseStep | undefined;
   files: string[];
   file: string | null;
 }
@@ -23,7 +23,7 @@ export interface Resolved {
  *  no choice all fall back to the current phase, else the first. Null for an empty strip,
  *  unless the entry is the lead. */
 export function resolveChoice(
-  strip: StripPhase[],
+  strip: PhaseStep[],
   other: string[],
   choice: Choice,
 ): Resolved | null {
@@ -33,11 +33,11 @@ export function resolveChoice(
   if (entry?.kind === "other" && other.length > 0) {
     return { entry, phase: undefined, files: other, file: pick(other, choice.file) };
   }
-  const named = entry?.kind === "phase" ? strip.find((p) => p.name === entry.name) : undefined;
+  const named = entry?.kind === "phase" ? strip.find((p) => p.phase === entry.name) : undefined;
   const phase = named ?? strip.find((p) => p.current) ?? strip[0];
   if (!phase) return null;
   return {
-    entry: { kind: "phase", name: phase.name },
+    entry: { kind: "phase", name: phase.phase },
     phase,
     files: phase.files,
     file: pick(phase.files, choice.file),

@@ -1,18 +1,16 @@
 import { PaneHeader } from "@/frame/PaneHeader";
 import { Badges } from "@/build/Badges";
-import { COLUMN_LABEL } from "@/build/groups";
-import { useBuildBoard } from "@/build/useBuildBoard";
-import { type BuildInfo, type Column, columnFor } from "@/board/columns";
+import { COLUMN_LABEL, type Column } from "@/build/groups";
+import { type Placed, useBuildBoard } from "@/build/useBuildBoard";
 import { useArtifacts, useReadTicket } from "@/data/hooks";
 import { QueryFeedback } from "@/data/QueryFeedback";
 import { type Choice, resolveChoice } from "@/changes/choice";
 import { EntryChips } from "@/changes/EntryChips";
 import { FileList } from "@/changes/FileList";
 import { useFileView } from "@/changes/useFileView";
-import { phaseStrip } from "@/plan/phaseStrip";
 import { useState, type ReactNode } from "react";
 import type { TicketView } from "@/generated/TicketView";
-import { STATUS_INK, StatusIcon, columnStatus } from "@/status/status";
+import { STATUS_INK, StatusIcon, kindOf } from "@/status/status";
 import { Markdown } from "./Markdown";
 import { splitFrontMatter } from "./splitFrontMatter";
 
@@ -37,20 +35,21 @@ const IMPLIED: Partial<Record<Column, string[]>> = {
   ready: ["ready", "published"],
 };
 
-/** The `status` row: the state the list shows (`columnFor`), in its colour and icon, with
- *  the file's own status as a quiet note when it adds something. With no state, the raw
- *  status, uncoloured. */
-function statusNode(t: TicketView, builds: Map<string, BuildInfo>, closed: Set<string>): ReactNode {
-  const col = columnFor(t, builds, closed);
-  if (col === null) return t.status;
-  const kind = columnStatus(col);
+/** The `status` row: the state the list shows (the row's column), in its colour and icon,
+ *  with the file's own status as a quiet note when it adds something. With no row, the
+ *  raw status, uncoloured. */
+function statusNode(t: TicketView, placed: Placed | undefined): ReactNode {
+  if (!placed) return t.status;
+  const { row } = placed;
+  const col = row.column;
+  const kind = kindOf(row.kind);
   const note = t.status !== "" && !(IMPLIED[col] ?? []).includes(t.status);
   return (
     <>
       {/* Inline, not inline-flex: an icon has no baseline, so a flex box starting with
           one sits below the field's label. */}
       <span className={STATUS_INK[kind]}>
-        <StatusIcon kind={kind} className="mr-1.5 inline align-[-0.2em]" />
+        <StatusIcon kind={kind} icon={row.icon} className="mr-1.5 inline align-[-0.2em]" />
         {COLUMN_LABEL[col]}
       </span>
       {note && <span className="text-ink-faint"> · ticket file: {t.status}</span>}
@@ -74,24 +73,21 @@ function fields(t: TicketView, status: ReactNode): [string, ReactNode][] {
   return rows.filter(([, v]) => v !== "");
 }
 
-/** The ticket's fields, badges, build line and body. `info` is the open build, if any. */
+/** The ticket's fields, badges, build line and body. `placed` is its view row, if any. */
 function TicketArticle({
   t,
-  info,
-  builds,
-  closed,
+  placed,
   source,
 }: {
   t: TicketView;
-  info: BuildInfo | undefined;
-  builds: Map<string, BuildInfo>;
-  closed: Set<string>;
+  placed: Placed | undefined;
   source: string;
 }) {
+  const row = placed?.row;
   return (
     <article className="p-4">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-list">
-        {fields(t, statusNode(t, builds, closed)).map(([k, v]) => (
+        {fields(t, statusNode(t, placed)).map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-ink-faint">{k}</dt>
             <dd className="min-w-0 break-words text-ink-secondary">{v}</dd>
@@ -101,10 +97,10 @@ function TicketArticle({
       <div className="mt-2">
         <Badges ticket={t} />
       </div>
-      {info && (
+      {row?.phase !== undefined && (
         <p className="mt-2 text-list text-ink-muted">
-          Build: {info.build.phase} · {info.build.status}
-          {info.holdsLock && <span> · holds the lock on {info.repo}</span>}
+          Build: {row.phase} · {row.gate}
+          {row.holdsLock && <span> · holds the lock on {row.buildRepo}</span>}
         </p>
       )}
       <div className="mt-3">
@@ -122,7 +118,7 @@ function TicketArticle({
 export function TicketPanel({ root, ticketKey, focused, onFill, onClose }: Props) {
   const board = useBuildBoard(root);
   const t = board.tickets.find((x) => x.path === ticketKey);
-  const info = t ? board.builds.get(t.id) : undefined;
+  const placed = board.byPath.get(ticketKey);
   const read = useReadTicket(root, t?.path ?? null);
 
   const key = `${root}\0${ticketKey}`;
@@ -131,9 +127,10 @@ export function TicketPanel({ root, ticketKey, focused, onFill, onClose }: Props
   const stored = pick.key === key ? pick.choice : START;
 
   // A build is named by its ticket id; no build means no query (and no UnknownChange).
-  const change = t && (info || board.closed.has(t.id)) ? t.id : null;
+  const change =
+    t && placed && (placed.row.phase !== undefined || placed.row.column === "closed") ? t.id : null;
   const artifacts = useArtifacts(root, change);
-  const strip = artifacts.data ? phaseStrip(artifacts.data) : null;
+  const strip = artifacts.data ? artifacts.data.strip : null;
   const other = artifacts.data?.other ?? NO_FILES;
   // Other emptied: back to Ticket, and forget it so returning files don't reopen it.
   const emptied = stored.entry?.kind === "other" && other.length === 0;
@@ -158,7 +155,7 @@ export function TicketPanel({ root, ticketKey, focused, onFill, onClose }: Props
     // the current raw text. Its front matter would duplicate the fields above.
     const source = splitFrontMatter(read.data ?? t.body).body;
     const article = (
-      <TicketArticle t={t} info={info} builds={board.builds} closed={board.closed} source={source} />
+      <TicketArticle t={t} placed={placed} source={source} />
     );
     if (lead) {
       body = article;

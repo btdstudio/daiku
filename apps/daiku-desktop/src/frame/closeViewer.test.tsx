@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, ok, status, ticket } from "@/board/fixtures";
+import { PLAN_PHASES, makeView, ok, row as viewRow, status, ticket } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { Frame } from "./Frame";
 import type { Focus } from "./fold";
@@ -27,8 +27,8 @@ function serve() {
         return ok({ tickets, unreadable: [] });
       case "read_ticket":
         return ok(`# Text of ${(args as { path: string }).path}`);
-      case "next":
-        return ok({ items: [] });
+      case "view":
+        return ok(makeView({ columns: { draft: [viewRow(tickets[0] as (typeof tickets)[0], "draft")] } }));
       default:
         return ok(null);
     }

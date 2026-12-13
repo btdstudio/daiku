@@ -7,7 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 import { invoke } from "@tauri-apps/api/core";
 import { makeQueryClient } from "@/data/queryClient";
 import { BuildBoard } from "./BuildBoard";
-import { build, fail, ok, status, ticket } from "./fixtures";
+import { building, fail, makeView, ok, row, ticket } from "./fixtures";
 
 const all = [
   ticket("S-1", { status: "draft", repo: "daiku" }),
@@ -19,28 +19,35 @@ const all = [
   ticket("N-1", { change: "", inbox: true, repo: "", status: "draft", type: "task" }),
   ticket("O-1", { change: "1-old", changeClosed: true, status: "draft" }),
 ];
-const s = status(
-  [
-    {
-      repo: "daiku",
-      builds: [
-        build("S-4", { phase: "implement", status: "in-progress" }),
-        build("S-5", { phase: "ship", status: "complete", gates: { ship: "complete" } }),
-      ],
-    },
-  ],
-  ["S-6"],
-);
+const [s1, s2, s3, s4, s5, s6, n1, o1] = all as [
+  (typeof all)[number],
+  (typeof all)[number],
+  (typeof all)[number],
+  (typeof all)[number],
+  (typeof all)[number],
+  (typeof all)[number],
+  (typeof all)[number],
+  (typeof all)[number],
+];
+const viewData = makeView({
+  columns: {
+    draft: [row(n1, "draft"), row(o1, "draft"), row(s1, "draft")],
+    ready: [row(s2, "ready"), row(s3, "ready")],
+    inBuild: [row(s4, "inBuild", building("implement", "in-progress"))],
+    done: [row(s5, "done", building("ship", "complete"))],
+    closed: [row(s6, "closed")],
+  },
+});
 
-function show(root = "/w", onSelect = vi.fn(), replies: { status?: unknown; nextId?: string } = {}) {
-  const statusReply = replies.status ?? ok(s);
+function show(root = "/w", onSelect = vi.fn(), replies: { view?: unknown; nextPath?: string } = {}) {
+  const viewReply = replies.view ?? ok(viewData);
   vi.mocked(invoke).mockImplementation(async (cmd: string) =>
-    cmd === "status" ? statusReply : ok({ tickets: all, unreadable: [] }),
+    cmd === "view" ? viewReply : ok({ tickets: all, unreadable: [] }),
   );
   const client = makeQueryClient();
   const ui = (r: string) => (
     <QueryClientProvider client={client}>
-      <BuildBoard root={r} onSelect={onSelect} nextId={replies.nextId} />
+      <BuildBoard root={r} onSelect={onSelect} nextPath={replies.nextPath} />
     </QueryClientProvider>
   );
   const view = render(ui(root));
@@ -59,7 +66,7 @@ describe("BuildBoard", () => {
   beforeEach(() => vi.mocked(invoke).mockReset());
   afterEach(cleanup);
 
-  it("shows five columns with every ticket placed by the rule", async () => {
+  it("shows five columns with every ticket in the column `view` gives it", async () => {
     show();
     await screen.findByText("Title S-1");
     expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([
@@ -126,18 +133,18 @@ describe("BuildBoard", () => {
 
   it("shows warnings with the cards, then keeps them and the cards after a failed refetch", async () => {
     const { client } = show("/w", vi.fn(), {
-      status: { schema: 1, data: s, warnings: ["status warning"] },
+      view: { schema: 1, data: viewData, warnings: ["view warning"] },
     });
     await screen.findByText("Title S-1");
-    expect(screen.getByText("status warning")).toBeTruthy();
+    expect(screen.getByText("view warning")).toBeTruthy();
 
     vi.mocked(invoke).mockImplementation(async (cmd: string) =>
-      cmd === "status" ? fail("Io", "disk went away") : ok({ tickets: all, unreadable: [] }),
+      cmd === "view" ? fail("Io", "disk went away") : ok({ tickets: all, unreadable: [] }),
     );
     await client.refetchQueries();
     expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
     expect(screen.getByText("Title S-1")).toBeTruthy();
-    expect(screen.getByText("status warning")).toBeTruthy();
+    expect(screen.getByText("view warning")).toBeTruthy();
   });
 
   describe("status colours", () => {
@@ -183,7 +190,7 @@ describe("BuildBoard", () => {
     });
 
     it("badges the next card and keeps its status icon", async () => {
-      const { container } = show("/w", vi.fn(), { nextId: "S-4" });
+      const { container } = show("/w", vi.fn(), { nextPath: "plan/specs/4-plan/tickets/S-4.md" });
       await screen.findByText("Title S-4");
       const card = screen.getByRole("button", { name: /S-4.*next/i });
       expect(within(card).getByText("Next")).toBeTruthy();

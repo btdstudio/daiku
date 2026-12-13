@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { PLAN_PHASES, fail, ok, plan, planStatus } from "./fixtures";
+import { PLAN_PHASES, fail, ok, plan, planData } from "./fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { PlanBoard } from "./PlanBoard";
 
@@ -18,6 +18,16 @@ function show(onSelect = vi.fn(), nextPlan?: string) {
   );
   return { client, onSelect, container: view.container };
 }
+/** `view` and `status` answer from the plans; a reply can be replaced. */
+function serve(
+  plans: Parameters<typeof planData>[0],
+  over: { view?: (data: unknown) => unknown; status?: (data: unknown) => unknown } = {},
+) {
+  const d = planData(plans);
+  vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+    cmd === "view" ? (over.view ?? ok)(d.view) : (over.status ?? ok)(d.status),
+  );
+}
 const col = (name: string) => screen.getByRole("group", { name });
 /** A success envelope carrying core's warnings. */
 const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warnings });
@@ -27,15 +37,11 @@ describe("PlanBoard", () => {
   afterEach(cleanup);
 
   it("has one column per planPhases entry, each plan in its phase's column", async () => {
-    vi.mocked(invoke).mockResolvedValue(
-      ok(
-        planStatus([
-          plan("1-a", { phase: "spec", gates: { spec: "draft" }, repos: ["daiku", "api"] }),
-          plan("2-b", { phase: "" }),
-          plan("3-c", { phase: "spec", gates: { spec: "approved" } }),
-        ]),
-      ),
-    );
+    serve([
+      plan("1-a", { phase: "spec", gates: { spec: "draft" }, repos: ["daiku", "api"] }),
+      plan("2-b", { phase: "" }),
+      plan("3-c", { phase: "spec", gates: { spec: "approved" } }),
+    ]);
     show();
     await screen.findByText("1-a");
     expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(PLAN_PHASES);
@@ -50,7 +56,7 @@ describe("PlanBoard", () => {
   });
 
   it("keeps each column at least 200px wide, scrolling sideways", async () => {
-    vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a", { phase: "spec" })])));
+    serve([plan("1-a", { phase: "spec" })]);
     show();
     await screen.findByText("1-a");
     const grid = col("spec").parentElement as HTMLElement;
@@ -59,33 +65,36 @@ describe("PlanBoard", () => {
   });
 
   it("selects the plan by name on a click", async () => {
-    vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a", { phase: "explore" })])));
+    serve([plan("1-a", { phase: "explore" })]);
     const { onSelect } = show();
     fireEvent.click(await screen.findByText("1-a"));
     expect(onSelect).toHaveBeenCalledWith("1-a");
   });
 
   it("says there are no open plans", async () => {
-    vi.mocked(invoke).mockResolvedValue(ok(planStatus([])));
+    serve([]);
     show();
     expect(await screen.findByText("No open plans")).toBeTruthy();
   });
 
-  it("shows status warnings with the cards", async () => {
-    vi.mocked(invoke).mockResolvedValue(
-      warns(planStatus([plan("1-a", { phase: "spec" })]), ["status warning"]),
-    );
+  it("shows the view's and status's warnings with the cards, each text once", async () => {
+    serve([plan("1-a", { phase: "spec" })], {
+      view: (d) => warns(d, ["view warning", "shared warning"]),
+      status: (d) => warns(d, ["status warning", "shared warning"]),
+    });
     show();
     await screen.findByText("1-a");
     expect(screen.getByText("status warning")).toBeTruthy();
+    expect(screen.getByText("view warning")).toBeTruthy();
+    expect(screen.getAllByText("shared warning")).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps the last cards under a Kind: message error after a failed refetch", async () => {
-    vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a")])));
+    serve([plan("1-a")]);
     const { client } = show();
     await screen.findByText("1-a");
-    vi.mocked(invoke).mockResolvedValue(fail("Io", "disk went away"));
+    serve([plan("1-a")], { view: () => fail("Io", "disk went away") });
     await client.refetchQueries();
     expect((await screen.findByRole("alert")).textContent).toBe("Io: disk went away");
     expect(screen.getByText("1-a")).toBeTruthy();
@@ -110,7 +119,7 @@ describe("PlanBoard status colours", () => {
     const plans = GATES.map(([g], i) =>
       plan(`${i + 1}-p`, { phase: "intake", gates: g === undefined ? {} : { intake: g } }),
     );
-    vi.mocked(invoke).mockResolvedValue(ok(planStatus(plans)));
+    serve(plans);
     show();
     await screen.findByText("1-p");
     const cards = within(col("intake")).getAllByRole("button");
@@ -123,7 +132,7 @@ describe("PlanBoard status colours", () => {
   });
 
   it("badges the next card by name, with no amber edge", async () => {
-    vi.mocked(invoke).mockResolvedValue(ok(planStatus([plan("1-a"), plan("2-b")])));
+    serve([plan("1-a"), plan("2-b")]);
     const { container } = show(vi.fn(), "2-b");
     await screen.findByText("2-b");
     const card = screen.getByRole("button", { name: /2-b.*next/i });

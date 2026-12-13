@@ -1,13 +1,11 @@
-import { type BuildInfo, type Column, columnFor } from "@/board/columns";
 import type { TicketView } from "@/generated/TicketView";
 
 /** Rows a list group shows before its "N more" row. */
 export const FOLD_AT = 8;
 
+/** A Build column, as `view` names them. */
+export type Column = "inBuild" | "ready" | "draft" | "done" | "closed";
 export type ListColumn = "inBuild" | "ready" | "draft" | "done";
-export const LIST_ORDER: ListColumn[] = ["inBuild", "ready", "draft", "done"];
-/** The board's columns, left to right. */
-export const BOARD_ORDER: Column[] = ["draft", "ready", "inBuild", "done", "closed"];
 
 export const COLUMN_LABEL: Record<Column, string> = {
   inBuild: "In build",
@@ -16,51 +14,6 @@ export const COLUMN_LABEL: Record<Column, string> = {
   done: "Done",
   closed: "Closed",
 };
-
-export interface Group {
-  column: ListColumn;
-  tickets: TicketView[];
-}
-
-const byId = (a: TicketView, b: TicketView) =>
-  a.id < b.id ? -1 : a.id > b.id ? 1 : a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
-
-/** Every ticket placed by `columnFor`, each column sorted by id; Done newest build
- *  first (`updatedAt` is an ISO timestamp), then id. */
-export function placeAll(
-  tickets: TicketView[],
-  builds: Map<string, BuildInfo>,
-  closed: Set<string>,
-): Record<Column, TicketView[]> {
-  const out: Record<Column, TicketView[]> = {
-    inBuild: [],
-    ready: [],
-    draft: [],
-    done: [],
-    closed: [],
-  };
-  for (const t of tickets) {
-    const c = columnFor(t, builds, closed);
-    if (c !== null) out[c].push(t);
-  }
-  for (const c of Object.keys(out) as Column[]) out[c].sort(byId);
-  out.done.sort((a, b) => {
-    const ua = builds.get(a.id)?.build.updatedAt ?? "";
-    const ub = builds.get(b.id)?.build.updatedAt ?? "";
-    return ua < ub ? 1 : ua > ub ? -1 : byId(a, b);
-  });
-  return out;
-}
-
-/** The four list groups, in order; Closed isn't listed. */
-export function groupsFor(
-  tickets: TicketView[],
-  builds: Map<string, BuildInfo>,
-  closed: Set<string>,
-): Group[] {
-  const placed = placeAll(tickets, builds, closed);
-  return LIST_ORDER.map((column) => ({ column, tickets: placed[column] }));
-}
 
 export type Row<T> = { kind: "row"; item: T } | { kind: "more"; count: number };
 
@@ -111,4 +64,20 @@ export function planOptions(tickets: TicketView[]): PlanOption[] {
 
 export function repoOptions(tickets: TicketView[]): string[] {
   return [...new Set(tickets.map((t) => t.repo).filter((r) => r !== ""))].sort();
+}
+
+/** `filterTickets` over joined rows: keeps each row whose ticket passes, in order. */
+export function filterPlaced<T extends { ticket: TicketView }>(
+  placed: T[],
+  plan: PlanFilter,
+  repo: RepoFilter,
+): T[] {
+  const keep = new Set(
+    filterTickets(
+      placed.map((p) => p.ticket),
+      plan,
+      repo,
+    ),
+  );
+  return placed.filter((p) => keep.has(p.ticket));
 }

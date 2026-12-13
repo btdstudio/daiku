@@ -7,7 +7,6 @@ import { type Choice, resolveChoice } from "@/changes/choice";
 import { EntryChips } from "@/changes/EntryChips";
 import { FileList } from "@/changes/FileList";
 import { useFileView } from "@/changes/useFileView";
-import { phaseStrip } from "./phaseStrip";
 
 interface Props {
   root: string | null;
@@ -39,7 +38,7 @@ export function PlanPanel({ root, name, initialPhase, nonce, focused, onFill, on
   const chosen = pick.key === key ? pick : start;
 
   const artifacts = useArtifacts(root, name);
-  const strip = artifacts.data ? phaseStrip(artifacts.data) : null;
+  const strip = artifacts.data ? artifacts.data.strip : null;
   const other = artifacts.data?.other ?? NO_FILES;
   const r = strip ? resolveChoice(strip, other, chosen.choice) : null;
   // Other emptied: forget it, so other files coming back don't reopen it unasked.

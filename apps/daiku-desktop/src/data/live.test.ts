@@ -4,11 +4,11 @@ import {
   adrsKey,
   artifactsKey,
   ideasKey,
-  nextKey,
   readArtifactKey,
   readTicketKey,
   statusKey,
   ticketsKey,
+  viewKey,
 } from "./hooks";
 import {
   applyWorkspaceChanged,
@@ -21,7 +21,7 @@ import {
 const SEEDED = {
   status: statusKey("/w"),
   tickets: ticketsKey("/w"),
-  next: nextKey("/w"),
+  view: viewKey("/w"),
   ideas: ideasKey("/w"),
   adrs: adrsKey("/w"),
   artifactsA: artifactsKey("/w", "4-x"),
@@ -77,7 +77,7 @@ function active(client: QueryClient, key: readonly unknown[]): () => void {
 }
 
 describe("invalidateChanged", () => {
-  it("State refetches status, next, tickets and every artifacts query, for its root only", async () => {
+  it("State refetches status, view, tickets and every artifacts query, for its root only", async () => {
     const { client } = makeClient();
     seed(client);
     client.setQueryData(statusKey("/elsewhere"), "data");
@@ -89,14 +89,14 @@ describe("invalidateChanged", () => {
       "artifactsB",
       "artifactsBuild",
       "artifactsIntake",
-      "next",
       "status",
       "tickets",
+      "view",
     ]);
     expect(client.getQueryState(statusKey("/elsewhere"))?.isInvalidated).toBe(false);
   });
 
-  it("Ticket refreshes status, the list, next, ticket reads and its plan's files", async () => {
+  it("Ticket refreshes status, the list, view, ticket reads and its plan's files", async () => {
     const { client } = makeClient();
     seed(client);
 
@@ -104,12 +104,12 @@ describe("invalidateChanged", () => {
 
     expect(hit(client).sort()).toEqual([
       "artifactsA",
-      "next",
       "readArtifactA",
       "readTicketInbox",
       "readTicketPlan",
       "status",
       "tickets",
+      "view",
     ]);
   });
 
@@ -132,11 +132,11 @@ describe("invalidateChanged", () => {
     await invalidateChanged(client, "/w", { kind: "ticket", id: "N-1", ...extra });
 
     expect(hit(client).sort()).toEqual([
-      "next",
       "readTicketInbox",
       "readTicketPlan",
       "status",
       "tickets",
+      "view",
     ]);
   });
 
@@ -148,12 +148,12 @@ describe("invalidateChanged", () => {
 
     expect(hit(client).sort()).toEqual([
       "artifactsA",
-      "next",
       "readArtifactA",
       "readTicketInbox",
       "readTicketPlan",
       "status",
       "tickets",
+      "view",
     ]);
   });
 
@@ -165,16 +165,16 @@ describe("invalidateChanged", () => {
 
     expect(hit(client).sort()).toEqual([
       "artifactsIntake",
-      "next",
       "readArtifactIntake",
       "readTicketInbox",
       "readTicketPlan",
       "status",
       "tickets",
+      "view",
     ]);
   });
 
-  it("BuildArtifact refreshes that build change's artifacts and read_artifact", async () => {
+  it("BuildArtifact refreshes that build change's artifacts and read_artifact, not view", async () => {
     const { client } = makeClient();
     seed(client);
 
@@ -183,40 +183,40 @@ describe("invalidateChanged", () => {
     expect(hit(client).sort()).toEqual(["artifactsBuild", "readArtifactBuild"]);
   });
 
-  it("Idea refreshes idea_list only", async () => {
+  it("Idea refreshes idea_list and view only", async () => {
     const { client } = makeClient();
     seed(client);
 
     await invalidateChanged(client, "/w", { kind: "idea", id: 6 });
 
-    expect(hit(client)).toEqual(["ideas"]);
+    expect(hit(client).sort()).toEqual(["ideas", "view"]);
   });
 
-  it("Adr refreshes adr_list only", async () => {
+  it("Adr refreshes adr_list and view only", async () => {
     const { client } = makeClient();
     seed(client);
 
     await invalidateChanged(client, "/w", { kind: "adr" });
 
-    expect(hit(client)).toEqual(["adrs"]);
+    expect(hit(client).sort()).toEqual(["adrs", "view"]);
   });
 
-  it("Repos refreshes status and next", async () => {
+  it("Repos refreshes status and view", async () => {
     const { client } = makeClient();
     seed(client);
 
     await invalidateChanged(client, "/w", { kind: "repos" });
 
-    expect(hit(client).sort()).toEqual(["next", "status"]);
+    expect(hit(client).sort()).toEqual(["status", "view"]);
   });
 
-  it("Settings refreshes status and adr_list", async () => {
+  it("Settings refreshes status, adr_list and view", async () => {
     const { client } = makeClient();
     seed(client);
 
     await invalidateChanged(client, "/w", { kind: "settings" });
 
-    expect(hit(client).sort()).toEqual(["adrs", "status"]);
+    expect(hit(client).sort()).toEqual(["adrs", "status", "view"]);
   });
 
   it("Reference and Scaffold refresh no core query", async () => {
@@ -240,20 +240,22 @@ describe("invalidateChanged", () => {
     }
 
     expect(fetched).toContain(JSON.stringify(SEEDED.status));
-    expect(fetched).not.toContain(JSON.stringify(SEEDED.next));
+    expect(fetched).not.toContain(JSON.stringify(SEEDED.view));
     expect(client.getQueryState(SEEDED.status)?.isInvalidated).toBe(false);
-    expect(client.getQueryState(SEEDED.next)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(SEEDED.view)?.isInvalidated).toBe(true);
     expect(client.getQueryState(SEEDED.ideas)?.isInvalidated).toBe(false);
   });
 
   it.each([
-    ["a classified change", (c: QueryClient) => invalidateChanged(c, "/w", { kind: "state" })],
-    ["a reload", (c: QueryClient) => invalidateAll(c, "/w")],
-  ])("restarts a first fetch still in flight on %s", async (_name, apply) => {
+    ["status", "a classified change", (c: QueryClient) => invalidateChanged(c, "/w", { kind: "state" })],
+    ["status", "a reload", (c: QueryClient) => invalidateAll(c, "/w")],
+    ["view", "a classified change", (c: QueryClient) => invalidateChanged(c, "/w", { kind: "state" })],
+    ["view", "a reload", (c: QueryClient) => invalidateAll(c, "/w")],
+  ] as const)("restarts a first %s fetch still in flight on %s", async (which, _name, apply) => {
     const answers: ((v: string) => void)[] = [];
     const client = new QueryClient();
     const observer = new QueryObserver(client, {
-      queryKey: SEEDED.status,
+      queryKey: SEEDED[which],
       queryFn: () => new Promise<string>((resolve) => answers.push(resolve)),
     });
     const off = observer.subscribe(() => {});
@@ -263,7 +265,7 @@ describe("invalidateChanged", () => {
       answers[0]("before the change");
       answers[1]("after the change");
       await applied;
-      expect(client.getQueryData(SEEDED.status)).toBe("after the change");
+      expect(client.getQueryData(SEEDED[which])).toBe("after the change");
     } finally {
       off();
     }
@@ -306,9 +308,9 @@ describe("applyWorkspaceChanged", () => {
       "artifactsB",
       "artifactsBuild",
       "artifactsIntake",
-      "next",
       "status",
       "tickets",
+      "view",
     ]);
   });
 
