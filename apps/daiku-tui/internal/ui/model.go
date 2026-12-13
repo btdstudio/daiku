@@ -2,72 +2,196 @@
 package ui
 
 import (
-	"strings"
-
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 	"github.com/btdstudio/daiku/internal/core/env"
-	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
-type loaded struct {
-	view  viewrules.View
-	warns []outcome.Warning
-	err   error
-}
+// Smallest usable window.
+const (
+	minW = 40
+	minH = 20
+)
 
-// Model is the first slice: a tab line and the Build group labels.
-type Model struct {
-	root string
-	env  env.Env
-	done bool
+type tabID int
+
+const (
+	tabBuild tabID = iota
+	tabPlan
+)
+
+type loaded struct {
 	view viewrules.View
 	err  error
 }
 
-// New returns the model for the workspace at root.
-func New(root string, e env.Env) *Model {
-	return &Model{root: root, env: e}
+// tabState is one tab's lines and where the person is in them.
+type tabState struct {
+	lines  []line
+	sel    key
+	scroll int
 }
 
-// Init starts the read.
+// Model is the viewer: two list tabs over one read of the workspace.
+type Model struct {
+	root string
+	env  env.Env
+
+	w, h int
+	tab  tabID
+	help bool
+	done bool
+	view viewrules.View
+	err  error
+	tabs [2]tabState
+}
+
+// New returns the model for the workspace at root.
+func New(root string, e env.Env) *Model {
+	return &Model{root: root, env: e, w: 80, h: 24}
+}
+
+// Init starts the one read of the workspace.
 func (m *Model) Init() tea.Cmd {
 	return func() tea.Msg {
-		v, w, err := viewrules.Compute(m.root, m.env)
-		return loaded{view: v, warns: w, err: err}
+		v, _, err := viewrules.Compute(m.root, m.env)
+		return loaded{view: v, err: err}
 	}
 }
 
-// Update handles the read result and the quit keys.
+func (m *Model) tooSmall() bool { return m.w < minW || m.h < minH }
+
+// bodyH is the rows between the tab bar and the status line.
+func (m *Model) bodyH() int { return max(m.h-2, 1) }
+
+// Update handles size, the read result and keys.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+		for i := range m.tabs {
+			m.reveal(&m.tabs[i])
+		}
 	case loaded:
 		m.done, m.view, m.err = true, msg.view, msg.err
-	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "q", "ctrl+c":
-			return m, tea.Quit
+		m.tabs[tabBuild] = tabState{lines: buildLines(m.view, m.err)}
+		m.tabs[tabPlan] = tabState{lines: planLines(m.view, m.err)}
+		for i := range m.tabs {
+			m.tabs[i].sel = firstKey(m.tabs[i].lines)
 		}
+	case tea.KeyPressMsg:
+		return m, m.press(key(msg.String()))
 	}
 	return m, nil
 }
 
-// View draws the tab line, then Loading or the group labels.
-func (m *Model) View() tea.View {
-	var b strings.Builder
-	b.WriteString("Build | Plan\n")
-	switch {
-	case !m.done:
-		b.WriteString("Loading")
-	case m.err != nil:
-		b.WriteString("error")
-	default:
-		for _, g := range m.view.Build.ListOrder {
-			b.WriteString(g + "\n")
+func (m *Model) press(k key) tea.Cmd {
+	a, ok := lookup(k)
+	if !ok {
+		return nil
+	}
+	if a == actQuit {
+		return tea.Quit
+	}
+	if m.tooSmall() {
+		return nil
+	}
+	if m.help {
+		if a == actHelp || a == actClose {
+			m.help = false
+		}
+		return nil
+	}
+	ts := &m.tabs[m.tab]
+	switch a {
+	case actTab:
+		m.tab = 1 - m.tab
+	case actHelp:
+		m.help = true
+	case actDown:
+		m.move(ts, 1)
+	case actUp:
+		m.move(ts, -1)
+	case actPageDown:
+		m.move(ts, m.bodyH())
+	case actPageUp:
+		m.move(ts, -m.bodyH())
+	case actTop:
+		m.move(ts, -len(ts.lines))
+	case actBottom:
+		m.move(ts, len(ts.lines))
+	}
+	return nil
+}
+
+// selectable lists the indexes of the lines a move can land on.
+func selectable(ls []line) []int {
+	var out []int
+	for i, l := range ls {
+		if l.selectable {
+			out = append(out, i)
 		}
 	}
-	v := tea.NewView(b.String())
-	v.AltScreen = true
-	return v
+	return out
+}
+
+func firstKey(ls []line) key {
+	if s := selectable(ls); len(s) > 0 {
+		return ls[s[0]].key
+	}
+	return ""
+}
+
+// index is the position of the selected line, or -1.
+func (ts *tabState) index() int {
+	for i, l := range ts.lines {
+		if l.selectable && l.key == ts.sel {
+			return i
+		}
+	}
+	return -1
+}
+
+// move steps the selection n selectable lines, stopping at the ends.
+func (m *Model) move(ts *tabState, n int) {
+	s := selectable(ts.lines)
+	if len(s) == 0 {
+		return
+	}
+	p := 0
+	for i, idx := range s {
+		if ts.lines[idx].key == ts.sel {
+			p = i
+		}
+	}
+	p = min(max(p+n, 0), len(s)-1)
+	ts.sel = ts.lines[s[p]].key
+	m.reveal(ts)
+}
+
+// reveal scrolls so the selection is visible, and clamps the scroll.
+func (m *Model) reveal(ts *tabState) {
+	bh := m.bodyH()
+	if i := ts.index(); i >= 0 {
+		if i < ts.scroll {
+			ts.scroll = i
+		}
+		if i >= ts.scroll+bh {
+			ts.scroll = i - bh + 1
+		}
+		if s := selectable(ts.lines); i == s[0] && i < bh {
+			ts.scroll = 0
+		}
+	}
+	ts.scroll = min(max(ts.scroll, 0), max(len(ts.lines)-bh, 0))
+}
+
+// tabName is the active tab's label.
+func (m *Model) tabName() shown.Shown {
+	if m.tab == tabPlan {
+		return shown.Lit("Plan")
+	}
+	return shown.Lit("Build")
 }
