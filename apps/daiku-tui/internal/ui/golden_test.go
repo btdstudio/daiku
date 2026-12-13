@@ -12,6 +12,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+	"github.com/btdstudio/daiku/internal/core/artifacts"
+	"github.com/btdstudio/daiku/internal/core/views"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -291,4 +293,154 @@ func TestBuildRowsFollowView(t *testing.T) {
 			t.Errorf("%s: %d headers, want %d (count 0 groups keep theirs)", ws, headers, len(m.view.Build.ListOrder))
 		}
 	}
+}
+
+var detailSizes = []size{{40, 20}, {80, 24}, {100, 30}}
+
+// detailCase opens one detail frame: a workspace, a tab and what Enter opens.
+type detailCase struct {
+	ws, tab, what string
+	open          func(t *testing.T, root string, m *Model)
+}
+
+func detailCases() []detailCase {
+	planStrip := func(t *testing.T, root string, m *Model) { openList(m, "1-auth-flow") }
+	return []detailCase{
+		{"next-mixed", "plan", "strip", planStrip},
+		{"next-mixed", "build", "strip", func(t *testing.T, root string, m *Model) { openList(m, doneBuild) }},
+		{"ideas", "plan", "file", func(t *testing.T, root string, m *Model) { openList(m, keyWith(t, m, tabPlan, "idea:")) }},
+		{"adrs", "plan", "file", func(t *testing.T, root string, m *Model) { openList(m, keyWith(t, m, tabPlan, "adr:")) }},
+		{"next-mixed", "build", "nopreview", func(t *testing.T, root string, m *Model) {
+			writeFile(t, root, draftFile, strings.Repeat("a", 2<<20))
+			openList(m, draftFile)
+		}},
+		{"next-mixed", "build", "error", func(t *testing.T, root string, m *Model) {
+			m.tabs[tabBuild].targets[draftFile] = target{path: "../outside.md"}
+			openList(m, draftFile)
+		}},
+	}
+}
+
+// TestDetailGoldens: <ws>-<tab>-detail-<what>-<WxH> (R36 to R39).
+func TestDetailGoldens(t *testing.T) {
+	for _, c := range detailCases() {
+		for _, sz := range detailSizes {
+			name := fmt.Sprintf("%s-%s-detail-%s-%dx%d", c.ws, c.tab, c.what, sz.w, sz.h)
+			t.Run(name, func(t *testing.T) {
+				root := copyFixture(t, c.ws)
+				m := open(t, root, sz.w, sz.h)
+				if c.tab == "plan" {
+					press(m, "tab")
+				}
+				c.open(t, root, m)
+				if len(m.stack) == 0 || m.top().kind == lvReading {
+					t.Fatal("nothing opened")
+				}
+				got := plain(m)
+				checkWidths(t, name, got, sz.w, sz.h)
+				checkGolden(t, name, got)
+			})
+		}
+	}
+}
+
+// TestGoldenHostileDetail: the hostile plan's strip and file at 80x24 (AC14).
+func TestGoldenHostileDetail(t *testing.T) {
+	m := open(t, hostileDetailWorkspace(t), 80, 24)
+	press(m, "tab")
+	openList(m, hostilePlan)
+	got := plain(m)
+	checkWidths(t, "strip", got, 80, 24)
+	checkGolden(t, "hostile-plan-detail-strip-80x24", got)
+	feed(m, enter(m))
+	got = plain(m)
+	checkWidths(t, "file", got, 80, 24)
+	checkGolden(t, "hostile-plan-detail-file-80x24", got)
+}
+
+// TestStripMatchesArtifacts is AC1's reference: a strip's header phase, gate
+// and current mark, and its file rows in order, come from artifacts.List.
+func TestStripMatchesArtifacts(t *testing.T) {
+	checked := 0
+	for _, ws := range []string{"next-mixed", "build-implement", "build-ship", "build-two-in-repo", "plan-spec-ready", "plan-published", "plan-closed-change"} {
+		root := copyFixture(t, ws)
+		m := open(t, root, 120, 40)
+		for tab := range m.tabs {
+			for k, tg := range m.tabs[tab].targets {
+				if !tg.strip {
+					continue
+				}
+				list, _, err := artifacts.List(root, testEnv(), string(tg.change))
+				if err != nil {
+					continue
+				}
+				var want []key
+				for _, s := range list.Strip {
+					if tg.ticket != "" && s.Phase == "ticket" && !contains(list, string(tg.ticket)) {
+						want = append(want, tg.ticket)
+					}
+					for _, f := range s.Files {
+						want = append(want, key(f))
+					}
+				}
+				for _, f := range list.Other {
+					want = append(want, key(f))
+				}
+				m.tab = tabID(tab)
+				m.stack = nil
+				m.tabs[tab].sel = k
+				feed(m, enter(m))
+				l := m.top()
+				if l == nil || l.kind != lvStrip {
+					t.Fatalf("%s %s: no strip", ws, k)
+				}
+				var got []key
+				var heads []string
+				for _, ln := range l.strip.lines {
+					if ln.selectable {
+						got = append(got, ln.key)
+					}
+					if ln.kind == kindHeader {
+						heads = append(heads, text(ln.head, 300))
+					}
+				}
+				if fmt.Sprint(got) != fmt.Sprint(want) {
+					t.Errorf("%s %s: rows %v, want %v", ws, k, got, want)
+				}
+				checked++
+				for i, s := range list.Strip {
+					if i >= len(heads) {
+						t.Errorf("%s %s: %d headers for %d phases", ws, k, len(heads), len(list.Strip))
+						break
+					}
+					gate := s.Gate
+					if s.Skipped {
+						gate = "skipped"
+					}
+					if h := heads[i]; !strings.Contains(h, s.Phase) || !strings.HasSuffix(h, gate) || strings.Contains(h, "(current)") != s.Current {
+						t.Errorf("%s %s: header %q, want %s %s current=%v", ws, k, h, s.Phase, gate, s.Current)
+					}
+				}
+			}
+		}
+	}
+	if checked < 6 {
+		t.Errorf("only %d strips checked", checked)
+	}
+}
+
+func contains(list views.ArtifactList, f string) bool {
+	for _, s := range list.Strip {
+		for _, x := range s.Files {
+			if x == f {
+				return true
+			}
+		}
+	}
+	for _, x := range list.Other {
+		if x == f {
+			return true
+		}
+	}
+	return false
 }

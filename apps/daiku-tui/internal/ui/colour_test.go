@@ -102,3 +102,32 @@ func TestSGRCheckSeesBadParameters(t *testing.T) {
 		}
 	}
 }
+
+// TestDetailColourStaysInTheAnsiSet runs the SGR scan on detail frames: a
+// strip, a file, a note and an error, at 40 and 100 columns (AC23).
+func TestDetailColourStaysInTheAnsiSet(t *testing.T) {
+	for _, sz := range []size{{40, 20}, {100, 30}} {
+		root := hostileDetailWorkspace(t)
+		m := open(t, root, sz.w, sz.h)
+		press(m, "tab")
+		frames := map[string]string{}
+		openList(m, hostilePlan)
+		frames["strip"] = m.View().Content
+		feed(m, enter(m))
+		frames["file"] = m.View().Content
+		press(m, "esc", "esc")
+		writeFile(t, root, "plan/specs/1-auth-flow/tickets/E-0001.md", strings.Repeat("a", 2<<20))
+		openList(m, readyFile)
+		frames["note"] = m.View().Content
+		press(m, "esc")
+		m.tabs[tabPlan].targets["1-auth-flow"] = target{path: "../outside.md"}
+		openList(m, "1-auth-flow")
+		frames["error"] = m.View().Content
+		for name, out := range frames {
+			label := fmt.Sprintf("detail %s %dx%d", name, sz.w, sz.h)
+			if checkSGR(t, label, out) == 0 {
+				t.Errorf("%s: no SGR sequence found, the check would pass vacuously", label)
+			}
+		}
+	}
+}

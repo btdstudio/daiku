@@ -1,0 +1,24 @@
+ Build  [Plan]                                                                  
+  Plans (4)                     │  ● intake approved                            
+  ●      1-auth-flow     publish│  ⊘ research (current) skipped                 
+  ○      2-payments       intake│    r\x1b[31m\u202e\a\x00\r\u2028end           
+  ● Next 3-billing        intake│> plan/01_research/8-hostile/n\u202e\u2028x.md 
+> ⊘      8-hostile      research│  ◌ explore not started                        
+  Ideas (0)                     │  ◌ synthesis not started                      
+  ADRs (0)                      │  ◌ spec not started                           
+                                │  ◌ architecture not started                   
+                                │  ◌ breakdown not started                      
+                                │  ◌ publish not started                        
+                                │  Other files (1)                              
+                                │  plan/specs/8-hostile/README.md               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d                           Plan  ? help 

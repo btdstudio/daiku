@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,5 +150,67 @@ func TestBound(t *testing.T) {
 	t.Logf("board step: median %v of %d steps", bm, len(steps))
 	if bm >= 100*time.Millisecond {
 		t.Errorf("board step median %v, want under 100ms", bm)
+	}
+}
+
+// capFile is a text file of readCap-1 bytes: short lines and a few long ones.
+func capFile() string {
+	var b strings.Builder
+	for i := 0; b.Len() < readCap-1; i++ {
+		if i%50 == 0 {
+			fmt.Fprintf(&b, "long %d %s\n", i, strings.Repeat("word ", 400))
+		}
+		fmt.Fprintf(&b, "line %d of the cap-size file\n", i)
+	}
+	return b.String()[:readCap-1]
+}
+
+// TestBoundDetail times Enter on a file of 1 MiB minus 1 byte to a drawn frame
+// (under 1 s), then 200 j steps in it (each under 100 ms at the median, as in
+// TestBound) (N2).
+func TestBoundDetail(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a 1 MiB file")
+	}
+	root := copyFixture(t, "next-mixed")
+	body := capFile()
+	if len(body) != readCap-1 {
+		t.Fatalf("file is %d bytes", len(body))
+	}
+	m := open(t, root, 100, 30)
+	writeFile(t, root, draftFile, body) // after the read, so the row stays a ticket
+	var first []time.Duration
+	for i := 0; i < 5; i++ {
+		press(m, "esc")
+		start := time.Now()
+		openList(m, draftFile)
+		_ = m.View()
+		first = append(first, time.Since(start))
+		if l := m.top(); l == nil || l.kind != lvFile {
+			t.Fatalf("the cap-size file did not open: %v", l)
+		}
+	}
+	med := median(first)
+	t.Logf("open: median %v of %v", med, first)
+	if med >= time.Second {
+		t.Errorf("open median %v, want under 1s", med)
+	}
+	var steps []time.Duration
+	for i := 0; i < 200; i++ {
+		start := time.Now()
+		press(m, "j")
+		_ = m.View()
+		steps = append(steps, time.Since(start))
+	}
+	sm := median(steps)
+	t.Logf("file step: median %v of %d steps, max %v", sm, len(steps), slices.Max(steps))
+	if sm >= 100*time.Millisecond {
+		t.Errorf("file step median %v, want under 100ms", sm)
+	}
+	if mx := slices.Max(steps); mx >= 100*time.Millisecond {
+		t.Errorf("slowest file step %v, want under 100ms", mx)
+	}
+	if m.top().off == 0 {
+		t.Error("j did not scroll the file")
 	}
 }

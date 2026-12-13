@@ -1,0 +1,20 @@
+ Build  [Plan]                          
+  ● intake approved                     
+> plan/00_intake/1.md                   
+  ⊘ research skipped                    
+    known domain                        
+  ⊘ explore skipped                     
+    no repo in the intake               
+  ⊘ synthesis skipped                   
+    fewer than two repos in scope       
+  ● spec approved                       
+  plan/specs/1-auth-flow/functional-spe…
+  ● architecture approved               
+  plan/specs/1-auth-flow/architecture.md
+  ● breakdown approved                  
+  plan/specs/1-auth-flow/tickets/E-0001…
+  plan/specs/1-auth-flow/tickets/S-0002…
+  plan/specs/1-auth-flow/tickets/S-0003…
+  ● publish (current) complete          
+  Other files (1)                       
+ Next: start research for 3-billing · 5d
