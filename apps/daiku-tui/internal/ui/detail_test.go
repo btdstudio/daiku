@@ -565,6 +565,30 @@ func TestFileStartsAtTop(t *testing.T) {
 	}
 }
 
+// AC19: a non-empty file opened after a scrolled one starts at its first line.
+func TestSecondFileStartsAtTop(t *testing.T) {
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 100, 30)
+	writeFile(t, root, readyFile, lines(100))
+	writeFile(t, root, draftFile, "first\n"+lines(100))
+	openList(m, readyFile)
+	press(m, "G")
+	if m.top().off == 0 {
+		t.Fatal("did not scroll")
+	}
+	press(m, "esc")
+	openList(m, draftFile)
+	l := m.top()
+	if l.kind != lvFile || l.off != 0 || len(l.wrapped) == 0 {
+		t.Fatalf("second file: kind %v off %d lines %d", l.kind, l.off, len(l.wrapped))
+	}
+	rows := bodyRows(m)
+	_, right, ok := strings.Cut(rows[1], paneSep)
+	if !ok || !strings.Contains(right, "first") {
+		t.Errorf("first drawn text row is not the first line: %q", rows[1])
+	}
+}
+
 // AC20: resize re-wraps and clamps, and keeps the stack.
 func TestResizeKeepsStack(t *testing.T) {
 	root := copyFixture(t, "next-mixed")
