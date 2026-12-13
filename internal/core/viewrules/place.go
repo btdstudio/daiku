@@ -114,7 +114,19 @@ func Place(tickets views.TicketList, board views.Board) BuildView {
 			Draft: rows(ColDraft), Ready: rows(ColReady), InBuild: rows(ColInBuild),
 			Done: rows(ColDone), Closed: rows(ColClosed),
 		},
-		Unreadable: unreadable,
+		ColumnKinds: columnKinds(),
+		Unreadable:  unreadable,
+	}
+}
+
+func columnKinds() ColumnKinds {
+	ki := func(col string) KindIcon {
+		k, i := KindOfColumn(col)
+		return KindIcon{Kind: k, Icon: i}
+	}
+	return ColumnKinds{
+		Draft: ki(ColDraft), Ready: ki(ColReady), InBuild: ki(ColInBuild),
+		Done: ki(ColDone), Closed: ki(ColClosed),
 	}
 }
 

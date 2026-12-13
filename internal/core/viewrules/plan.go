@@ -8,7 +8,8 @@ import (
 
 // Plans orders the Plan tab: open plans by name, ideas by id, ADRs newest first
 // (plan/usePlanTab.ts:39-41). A plan's phase is its own, or the first phase when
-// empty, and its column is that phase (plan/board.ts:5-7).
+// empty, and its column is that phase (plan/board.ts:5-7). A stored empty gate
+// stays empty; only an absent one is "not started".
 func Plans(board views.Board, ideas []views.Idea, adrs []views.AdrRecord) PlanView {
 	plans := append([]views.Change{}, board.Plans...)
 	sort.SliceStable(plans, func(i, j int) bool { return plans[i].Name < plans[j].Name })
@@ -19,8 +20,8 @@ func Plans(board views.Board, ideas []views.Idea, adrs []views.AdrRecord) PlanVi
 		if phase == "" && len(phases) > 0 {
 			phase = phases[0]
 		}
-		gate := c.Gates[phase]
-		if gate == "" {
+		gate, ok := c.Gates[phase]
+		if !ok {
 			gate = NotStarted
 		}
 		kind, icon := KindOfGate(gate)

@@ -16,6 +16,7 @@ export interface BuildView {
    * The board's columns, left to right.
    */
   boardOrder: ("draft" | "ready" | "inBuild" | "done" | "closed")[];
+  columnKinds: ColumnKinds;
   columns: Columns;
   /**
    * The list's groups, in order. `closed` is not one.
@@ -25,6 +26,23 @@ export interface BuildView {
    * Ticket files that couldn't be read, as `tickets list` gives them.
    */
   unreadable: Problem[];
+}
+/**
+ * Each column's kind and icon, in board order, so a header needs no rule of its own.
+ */
+export interface ColumnKinds {
+  closed: KindIcon;
+  done: KindIcon;
+  draft: KindIcon;
+  inBuild: KindIcon;
+  ready: KindIcon;
+}
+/**
+ * A status kind and its icon name.
+ */
+export interface KindIcon {
+  icon: string;
+  kind: string;
 }
 /**
  * All five columns, always present, each in its own order.

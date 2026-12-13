@@ -98,6 +98,28 @@ stdout = '''
         ],
         "closed": []
       },
+      "columnKinds": {
+        "draft": {
+          "kind": "draft",
+          "icon": "dashed"
+        },
+        "ready": {
+          "kind": "ready",
+          "icon": "open"
+        },
+        "inBuild": {
+          "kind": "inBuild",
+          "icon": "half"
+        },
+        "done": {
+          "kind": "done",
+          "icon": "check"
+        },
+        "closed": {
+          "kind": "done",
+          "icon": "check"
+        }
+      },
       "unreadable": []
     },
     "plan": {

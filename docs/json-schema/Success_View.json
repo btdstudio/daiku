@@ -57,6 +57,7 @@
       "additionalProperties": false,
       "required": [
         "boardOrder",
+        "columnKinds",
         "columns",
         "listOrder",
         "unreadable"
@@ -75,6 +76,9 @@
               "closed"
             ]
           }
+        },
+        "columnKinds": {
+          "$ref": "#/definitions/ColumnKinds"
         },
         "columns": {
           "$ref": "#/definitions/Columns"
@@ -98,6 +102,35 @@
           "items": {
             "$ref": "#/definitions/Problem"
           }
+        }
+      }
+    },
+    "ColumnKinds": {
+      "description": "Each column's kind and icon, in board order, so a header needs no rule of its own.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "closed",
+        "done",
+        "draft",
+        "inBuild",
+        "ready"
+      ],
+      "properties": {
+        "closed": {
+          "$ref": "#/definitions/KindIcon"
+        },
+        "done": {
+          "$ref": "#/definitions/KindIcon"
+        },
+        "draft": {
+          "$ref": "#/definitions/KindIcon"
+        },
+        "inBuild": {
+          "$ref": "#/definitions/KindIcon"
+        },
+        "ready": {
+          "$ref": "#/definitions/KindIcon"
         }
       }
     },
@@ -167,6 +200,23 @@
           "type": "string"
         },
         "title": {
+          "type": "string"
+        }
+      }
+    },
+    "KindIcon": {
+      "description": "A status kind and its icon name.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "icon",
+        "kind"
+      ],
+      "properties": {
+        "icon": {
+          "type": "string"
+        },
+        "kind": {
           "type": "string"
         }
       }

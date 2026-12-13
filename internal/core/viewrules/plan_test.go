@@ -116,3 +116,18 @@ func TestPlansEmptyShapes(t *testing.T) {
 		t.Errorf("phase %q", got)
 	}
 }
+
+// A stored empty gate stays empty; an absent one is "not started". Both are draft.
+func TestPlansEmptyVersusAbsentGate(t *testing.T) {
+	v := Plans(board(
+		pl("1-stored", phase("intake"), gates("intake", "")),
+		pl("2-absent", phase("intake")),
+	), nil, nil)
+	want := []PlanRow{
+		{Name: "1-stored", Phase: "intake", Gate: "", GateKind: KindDraft, Icon: IconDashed, Column: "intake"},
+		{Name: "2-absent", Phase: "intake", Gate: NotStarted, GateKind: KindDraft, Icon: IconDashed, Column: "intake"},
+	}
+	if !reflect.DeepEqual(v.Plans, want) {
+		t.Errorf("plans %+v, want %+v", v.Plans, want)
+	}
+}
