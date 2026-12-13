@@ -117,7 +117,8 @@ The daiku sidecar).
 |---|---|
 | `status` | `daiku status --json --escape` |
 | `tickets_list` | `daiku tickets list --json --escape` |
-| `next` | `daiku next --json --escape` |
+| `next` | `daiku next --json --escape`; the page no longer calls it |
+| `view` | `daiku view --json --escape` |
 | `artifacts(change)` | `daiku artifacts --json --escape <change>` |
 | `idea_list` | `daiku idea list --json --escape` |
 | `adr_list` | `daiku adr list --json --escape` |
@@ -183,7 +184,7 @@ threads, so a full pipe never stalls the child.
 A `Failure` carries a `kind` and a message. The view that asked shows both inline and
 keeps its last good data. The read runs again on the next change that affects it, or
 when the window gets focus. The CLI's `warnings` come back in the envelope and are
-shown with the data. The status bar shows the latest `next` failure as
+shown with the data. The status bar shows the latest `view` failure as
 `Kind: message` beside the nudge; a failed refetch keeps the last nudge.
 
 The CLI's kinds are listed in [`--json` output](../json.md). The app adds two of its
@@ -320,18 +321,21 @@ never caches workspace data on disk.
 |---|---|---|
 | Workspaces | none (view state) | the open workspaces and recent ones; open one |
 | Overview | `status()` | no view of its own: the status bar shows the active change and its phase, the Plan list the open plans and their phases, the Build list the builds and their repo locks |
-| Board | `tickets_list()`, `status()` | on Build, every ticket in one of the five columns below, filtered by plan change and repo; on Plan, a column per phase and a card per open plan, with its repos, gate status and last update |
-| Card | a `TicketView`, `status()` | id, title, type, repo, `depends_on`; badges for drifted, published and frozen; the build's phase and status if one started |
-| Ticket | a `TicketView`, `status()`, `read_ticket` | its frontmatter fields and badges, its build's phase, status and repo lock, and its body as read-only markdown |
+| Board | `view()`, `tickets_list()`, `status()` (Plan only, for repos and update time) | on Build, every ticket in one of the five columns below, filtered by plan change and repo; on Plan, a column per phase and a card per open plan, with its repos, gate status and last update |
+| Card | a `view` row, its `TicketView` | id, title, type, repo, `depends_on`; badges for drifted, published and frozen; the build's phase and status if one started |
+| Ticket | a `view` row, its `TicketView`, `read_ticket` | its frontmatter fields and badges, its build's phase, status and repo lock, and its body as read-only markdown |
 | Change | `artifacts()`, `read_artifact` | for a plan, each phase in order with its gate status and any skip reason, the chosen phase's files and one file as markdown. A build has no view of its own: its ticket shows its phase, status and lock |
-| Ideas, ADRs | `idea_list()`, `adr_list()` | each idea's id, title and status; each ADR's number, title and status; the selected one's fields and body |
-| Nudge | `next()`, `tickets_list()` | the first thing waiting on the person (see The nudge) |
+| Ideas, ADRs | `view()` for the lists, `idea_list()` and `adr_list()` for the selected one | each idea's id, title and status; each ADR's number, title and status; the selected one's fields and body |
+| Nudge | `view()` | the first thing waiting on the person (see The nudge) |
 
 ### Board columns
 
 A ticket's own `status` field isn't updated when its build ships, so the column
-comes from build state first. For each ticket, from every plan change and the
-inbox:
+comes from build state first. Core owns this rule (ADR-0021): the app reads `daiku view`
+and joins each row to its ticket by path. A row with no ticket is left out. A header's
+kind and icon come from `build.columnKinds`, so an empty column needs no rule in the
+app. The folded rail's Build groups come from `view` too, so the rail shows none until
+`view` first loads. For each ticket, from every plan change and the inbox:
 
 | Column | Rule |
 |---|---|
@@ -472,8 +476,9 @@ holding the next item, and the Ready status (ADR-0014). The next item itself car
 the neutral "Next" badge on one ticket (the first ticket-to-build item) and on one plan
 (the first plan item). Nothing decorative is amber.
 
-**What's next** is a rule of the CLI, `daiku next` (ADR-0011). The app runs it, so the
-app and the CLI give the same answer. Its order:
+**What's next** is a rule of the CLI, `daiku next` (ADR-0011). The app reads its result,
+the marks and both texts from `daiku view`, so the app, the TUI and the CLI give the same
+answer. Its order:
 
 1. an `await-approval` gate in the active change;
 2. the active change's next phase that hasn't started, once every earlier phase is
@@ -683,14 +688,14 @@ so the app and the CLI agree on what a change means. The app only supervises it.
 
    | `Changed` | Queries refreshed |
    |---|---|
-   | `State` | `status`, `next`, `tickets_list`, `artifacts` |
-   | `Ticket` | `status`, `tickets_list`, `next`, `read_ticket`; `artifacts` and `read_artifact` for the ticket's build and plan |
-   | `PlanArtifact` | `status`, `tickets_list`, `next`, `read_ticket`; `artifacts` and `read_artifact` for that plan (an intake's number matches the plan named `<n>-…`) |
+   | `State` | `status`, `view`, `tickets_list`, `artifacts` |
+   | `Ticket` | `status`, `tickets_list`, `view`, `read_ticket`; `artifacts` and `read_artifact` for the ticket's build and plan |
+   | `PlanArtifact` | `status`, `tickets_list`, `view`, `read_ticket`; `artifacts` and `read_artifact` for that plan (an intake's number matches the plan named `<n>-…`) |
    | `BuildArtifact` | `artifacts` and `read_artifact` for that build |
-   | `Idea` | `idea_list` |
-   | `Adr` | `adr_list` |
-   | `Repos` | `status`, `next` |
-   | `Settings` | `status`, `adr_list` |
+   | `Idea` | `idea_list`, `view` |
+   | `Adr` | `adr_list`, `view` |
+   | `Repos` | `status`, `view` |
+   | `Settings` | `status`, `adr_list`, `view` |
    | `Reference`, `Scaffold` | none |
 
 4. The event asks for every query of the workspace to be refreshed instead when the
@@ -720,8 +725,8 @@ sequenceDiagram
     FS-->>D: file events
     D-->>W: line: changed State, Ticket{id}
     W-->>UI: workspace-changed {State, Ticket}
-    UI->>W: invoke the affected queries, such as status, next, tickets_list
-    W->>D: daiku status, next, tickets list (one run each, on the blocking pool)
+    UI->>W: invoke the affected queries, such as status, view, tickets_list
+    W->>D: daiku status, view, tickets list (one run each, on the blocking pool)
     D-->>UI: Success envelope (or Failure)
 ```
 
