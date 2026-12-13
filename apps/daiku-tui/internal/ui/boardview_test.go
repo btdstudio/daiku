@@ -149,7 +149,7 @@ func TestBoardNavLine(t *testing.T) {
 	if !strings.HasPrefix(ls[1], "< Ready 2/5") || !strings.HasSuffix(ls[1], ">") {
 		t.Errorf("nav line %q", ls[1])
 	}
-	m2 := synthetic(boardView(1, 1, 1, 1, 1), 120, 40)
+	m2 := synthetic(boardView(1, 1, 1, 1, 1), wide, 40)
 	m2.tabs[tabBuild].sel = tk("R", 0)
 	press(m2, "v")
 	if strings.Contains(plain(m2), "Ready 2/5") {
@@ -270,7 +270,7 @@ func TestBoardEveryCardReachableAt40x20(t *testing.T) {
 func TestBoardTooSmall(t *testing.T) {
 	for _, tab := range []tabID{tabBuild, tabPlan} {
 		for _, sz := range []size{{30, 10}, {39, 20}, {40, 19}} {
-			m := open(t, copyFixture(t, "next-mixed"), 120, 40)
+			m := open(t, copyFixture(t, "next-mixed"), wide, 40)
 			if tab == tabPlan {
 				press(m, "tab")
 			}
@@ -294,7 +294,7 @@ func TestBoardTooSmall(t *testing.T) {
 			if _, c := m.Update(keyMsg("q")); !isQuit(c) {
 				t.Errorf("tab %d %v: q did not quit", tab, sz)
 			}
-			send(m, tea.WindowSizeMsg{Width: 120, Height: 40})
+			send(m, tea.WindowSizeMsg{Width: wide, Height: 40})
 			if after := plain(m); after != before || ts.mode != modeBoard || ts.bd.focus != focus {
 				t.Errorf("tab %d %v: board not restored:\n%s", tab, sz, after)
 			}

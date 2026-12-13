@@ -331,7 +331,7 @@ func TestHostileBoardBytes(t *testing.T) {
 // TestHostileBytes scans the unstripped render (AC7): once the viewer's own
 // SGR is removed, no ESC, no U+202E and no invalid UTF-8 remains.
 func TestHostileBytes(t *testing.T) {
-	m := open(t, hostileWorkspace(t), 120, 40)
+	m := open(t, hostileWorkspace(t), wide, 40)
 	for _, tab := range []string{"build", "plan"} {
 		if tab == "plan" {
 			press(m, "tab")

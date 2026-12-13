@@ -1,40 +1,40 @@
 [Build]  Plan                                                                                                           
-  ◐ In build (0)                                                                                                        
-  ○ Ready (3)                                                                                                           
-> ○ E-0001      Accounts                                                                                published frozen
-  ○ N-0101      bad �� byte tab                                                                               ap\x1b[2Ji
-  ○ S-0003      Sign out                                                                                   published api
-  ◌ Draft (2)                                                                                                           
-  ◌ N-0001 Next Tidy the logs                                                                                        api
-  ◌ N-0100      evil \x1b[31mred\x1b]0;x \u202egnp.exe                                                               api
-  ● Done (1)                                                                                                            
-  ● S-0002      Sign in                                                                             published frozen api
-                                                                                                                        
-Unreadable tickets                                                                                                      
-  build/tickets/N-0102\u202e.md: frontmatter: file must start with "---"                                                
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
+  ◐ In build (0)                                │ Enter opens the selected item                                         
+  ○ Ready (3)                                   │                                                                       
+> ○ E-0001      Accounts        published frozen│                                                                       
+  ○ N-0101      bad �� byte tab       ap\x1b[2Ji│                                                                       
+  ○ S-0003      Sign out           published api│                                                                       
+  ◌ Draft (2)                                   │                                                                       
+  ◌ N-0001 Next Tidy the logs                api│                                                                       
+  ◌ N-0100      evil \x1b[31mred\x1b]0;x \u202e…│                                                                       
+  ● Done (1)                                    │                                                                       
+  ● S-0002      Sign in     published frozen api│                                                                       
+                                                │                                                                       
+Unreadable tickets                              │                                                                       
+  build/tickets/N-0102\u202e.md: frontmatter: f…│                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
  Next: start research for 3-billing · 5d                                                                  Build  ? help 

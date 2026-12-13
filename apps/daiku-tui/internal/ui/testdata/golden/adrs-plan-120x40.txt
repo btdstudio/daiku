@@ -1,40 +1,40 @@
  Build  [Plan]                                                                                                          
-  Plans (1)                                                                                                             
-> ◐ 1-auth-flow                                                                                             intake draft
-  Ideas (0)                                                                                                             
-  ADRs (2)                                                                                                              
-  0002 Session tokens                                                                                           proposed
-  0001 Use Postgres                                                                                             proposed
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
-                                                                                                                        
+  Plans (1)                                     │ Enter opens the selected item                                         
+> ◐ 1-auth-flow                     intake draft│                                                                       
+  Ideas (0)                                     │                                                                       
+  ADRs (2)                                      │                                                                       
+  0002 Session tokens                   proposed│                                                                       
+  0001 Use Postgres                     proposed│                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
+                                                │                                                                       
  Nothing is waiting on you                                                                                 Plan  ? help 

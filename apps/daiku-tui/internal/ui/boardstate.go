@@ -106,7 +106,7 @@ func (c *column) index(k key) int {
 // less the nav line when columns are hidden.
 func (m *Model) colH(n int) int {
 	h := m.bodyH() - 1
-	if visible(n, m.w) < n {
+	if visible(n, m.leftW()) < n {
 		h--
 	}
 	return max(h, 1)
@@ -139,7 +139,7 @@ func (m *Model) relayout(ts *tabState) {
 		return
 	}
 	bs := &ts.bd
-	bs.first = window(n, visible(n, m.w), bs.focus, bs.first)
+	bs.first = window(n, visible(n, m.leftW()), bs.focus, bs.first)
 	m.revealCol(ts, bs.focus)
 }
 

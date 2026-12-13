@@ -308,7 +308,7 @@ func TestBoardKeysIgnoredInHelpAndSmall(t *testing.T) {
 }
 
 func TestBoardResizeKeepsFocusVisible(t *testing.T) {
-	m := synthetic(boardView(2, 3, 2, 1, 1), 120, 40)
+	m := synthetic(boardView(2, 3, 2, 1, 1), wide, 40)
 	ts := &m.tabs[tabBuild]
 	ts.sel = tk("D", 0)
 	press(m, "v", "l", "l", "l", "l")
@@ -316,19 +316,19 @@ func TestBoardResizeKeepsFocusVisible(t *testing.T) {
 	if ts.bd.first != 4 {
 		t.Errorf("first %d at 40 wide, focus 4", ts.bd.first)
 	}
-	send(m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	send(m, tea.WindowSizeMsg{Width: wide, Height: 40})
 	if ts.bd.first != 0 {
-		t.Errorf("first %d at 120 wide", ts.bd.first)
+		t.Errorf("first %d at %d wide", ts.bd.first, wide)
 	}
 }
 
 func TestBoardPlanWindowSlides(t *testing.T) {
-	m := synthetic(boardView(), 120, 40)
+	m := synthetic(boardView(), wide, 40)
 	press(m, "tab", "v")
 	ts := &m.tabs[tabPlan]
 	for i := 0; i < 7; i++ {
 		press(m, "l")
-		n, vis := len(ts.brd.cols), visible(len(ts.brd.cols), 120)
+		n, vis := len(ts.brd.cols), visible(len(ts.brd.cols), m.leftW())
 		if ts.bd.focus < ts.bd.first || ts.bd.focus >= ts.bd.first+vis {
 			t.Fatalf("step %d: focus %d outside %d..%d of %d", i, ts.bd.focus, ts.bd.first, ts.bd.first+vis-1, n)
 		}
