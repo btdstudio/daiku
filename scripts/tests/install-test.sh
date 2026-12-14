@@ -71,7 +71,10 @@ got=$("$bin" version)
 [ "$(marks "$home/.profile")" = 1 ] || fail ".profile lacks one marked line"
 found=$(HOME="$home" sh -c '. "$HOME/.bashrc"; command -v daiku')
 [ "$found" = "$bin" ] || fail "sourcing .bashrc finds '$found'"
-grep -q "installed daiku $version\|installed daiku" "$out" || fail "no install message"
+grep -q "installed daiku and daiku-tui " "$out" || fail "install message: $(cat "$out")"
+[ -x "$home/.local/bin/daiku-tui" ] || fail "no daiku-tui"
+tui_got=$("$home/.local/bin/daiku-tui" --version)
+[ "$tui_got" = "$version" ] || fail "daiku-tui --version printed '$tui_got'"
 ok
 
 case_name="rerun adds nothing twice"

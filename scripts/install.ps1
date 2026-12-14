@@ -143,7 +143,7 @@ function Install-Daiku {
         $x = Join-Path $tmp 'x'
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $tmp $archive), $x)
-        $exes = @(Get-ChildItem -LiteralPath $x -File -Filter '*.exe')
+        $exes = @(Get-ChildItem -LiteralPath $x -File -Filter '*.exe' | Sort-Object BaseName)
         if ($exes.Count -eq 0) { throw 'the archive holds no executable' }
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
         foreach ($exe in $exes) {
@@ -156,7 +156,11 @@ function Install-Daiku {
                 throw "could not replace $($exe.Name) in ${installDir}: $($_.Exception.Message) (close any running daiku and try again)"
             }
         }
-        Write-Host "installed daiku $shown to $installDir"
+        # Join the names as "a", "a and b" or "a, b and c".
+        $names = @($exes | ForEach-Object { $_.BaseName })
+        if ($names.Count -eq 1) { $list = $names[0] }
+        else { $list = ($names[0..($names.Count - 2)] -join ', ') + ' and ' + $names[-1] }
+        Write-Host "installed $list $shown to $installDir"
     } finally {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
