@@ -23,10 +23,10 @@ import tempfile
 import zipfile
 
 ARCHIVES = {
-    "daiku-darwin-arm64.tar.gz": "daiku",
-    "daiku-darwin-amd64.tar.gz": "daiku",
-    "daiku-linux-amd64.tar.gz": "daiku",
-    "daiku-windows-amd64.zip": "daiku.exe",
+    "daiku-darwin-arm64.tar.gz": ("daiku", "daiku-tui"),
+    "daiku-darwin-amd64.tar.gz": ("daiku", "daiku-tui"),
+    "daiku-linux-amd64.tar.gz": ("daiku", "daiku-tui"),
+    "daiku-windows-amd64.zip": ("daiku.exe", "daiku-tui.exe"),
 }
 TAG_PATTERN = "v[0-9]+.[0-9]+.[0-9]+*"
 DOCS = {"README.md", "LICENSE", "CHANGELOG.md"}
@@ -91,18 +91,19 @@ def check_names(dist):
 
 
 def check_contents(dist):
-    for name, binary in ARCHIVES.items():
+    for name, binaries in ARCHIVES.items():
         archive = dist / name
         if not archive.is_file():
             continue
         names, modes = members(archive)
-        want = {binary, *DOCS}
+        want = {*binaries, *DOCS}
         if names != want:
             fail(f"{name} holds {sorted(names)}, want {sorted(want)}")
         else:
             ok(f"{name} holds exactly {sorted(want)}")
-        if modes is not None and modes.get(binary, 0) & 0o777 != 0o755:
-            fail(f"{name}: {binary} has mode {oct(modes.get(binary, 0) & 0o777)}, want 0755")
+        for binary in binaries:
+            if modes is not None and binary in modes and modes[binary] & 0o777 != 0o755:
+                fail(f"{name}: {binary} has mode {oct(modes[binary] & 0o777)}, want 0755")
 
 
 def check_sums(dist):
@@ -128,25 +129,31 @@ def check_build_info(dist, goversion):
     if goversion is None:
         return
     with tempfile.TemporaryDirectory() as tmp:
-        for name, binary in ARCHIVES.items():
+        for name, binaries in ARCHIVES.items():
             archive = dist / name
             if not archive.is_file():
                 continue
             dest = pathlib.Path(tmp) / name
-            path = extract(archive, dest, binary)
-            r = subprocess.run(
-                ["go", "version", "-m", str(path)], capture_output=True, text=True
-            )
-            if r.returncode != 0:
-                fail(f"go version -m {name}: {r.stderr.strip()}")
-                continue
-            first = r.stdout.splitlines()[0] if r.stdout else ""
-            if not first.endswith(f": go{goversion}"):
-                fail(f"{name}: toolchain line is {first!r}, want go{goversion}")
-            elif "\tbuild\tCGO_ENABLED=0" not in r.stdout:
-                fail(f"{name}: build info lacks CGO_ENABLED=0")
-            else:
-                ok(f"{name}: go{goversion}, CGO_ENABLED=0")
+            for binary in binaries:
+                label = f"{name} {binary}"
+                try:
+                    path = extract(archive, dest, binary)
+                except KeyError:
+                    fail(f"{label}: not in the archive")
+                    continue
+                r = subprocess.run(
+                    ["go", "version", "-m", str(path)], capture_output=True, text=True
+                )
+                if r.returncode != 0:
+                    fail(f"go version -m {label}: {r.stderr.strip()}")
+                    continue
+                first = r.stdout.splitlines()[0] if r.stdout else ""
+                if not first.endswith(f": go{goversion}"):
+                    fail(f"{label}: toolchain line is {first!r}, want go{goversion}")
+                elif "\tbuild\tCGO_ENABLED=0" not in r.stdout:
+                    fail(f"{label}: build info lacks CGO_ENABLED=0")
+                else:
+                    ok(f"{label}: go{goversion}, CGO_ENABLED=0")
 
 
 def host_archive():
@@ -195,6 +202,17 @@ def check_binary(dist, strict):
             ok(f"{name}: daiku version prints {got!r}")
         else:
             fail(f"{name}: daiku version printed {got!r}, want {want!r}")
+        try:
+            tui = extract(dist / name, pathlib.Path(tmp) / "run", "daiku-tui")
+        except KeyError:
+            fail(f"{name}: daiku-tui is not in the archive")
+            return
+        r = subprocess.run([str(tui), "--version"], capture_output=True, text=True)
+        got = r.stdout.strip()
+        if r.returncode == 0 and got == f"v{version}":
+            ok(f"{name}: daiku-tui --version prints {got!r}")
+        else:
+            fail(f"{name}: daiku-tui --version printed {got!r}, want 'v{version}'")
 
 
 def check_workflow(path):
