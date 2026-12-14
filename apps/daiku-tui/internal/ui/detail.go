@@ -5,6 +5,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -88,6 +90,7 @@ const (
 	noteNested   = "Shown as plain text: nested more than 32 levels."
 	noteTooLarge = "Shown as plain text: rendered output is too large."
 	noteFailed   = "Shown as plain text: could not render."
+	noteSlow     = "Shown as plain text: took too long to render."
 )
 
 func fallbackNote(fb shown.Fallback) shown.Shown {
@@ -96,17 +99,72 @@ func fallbackNote(fb shown.Fallback) shown.Shown {
 		return shown.Lit(noteNested)
 	case shown.FbTooLarge:
 		return shown.Lit(noteTooLarge)
+	case shown.FbSlow:
+		return shown.Lit(noteSlow)
 	}
 	return shown.Lit(noteFailed)
 }
 
+// renderDeadline is how long renderMd waits for a render (R22a). A var so a
+// test can lower it.
+var renderDeadline = 2 * time.Second
+
+// abandoned counts renders that missed the deadline and still run. While it
+// is above 0, no new render starts.
+var abandoned atomic.Int32
+
+type rendered struct {
+	lines []shown.Shown
+	fb    shown.Fallback
+}
+
 // renderMd renders raw at w. On a fallback the lines are a Dim note, an empty
-// line and the plain text (D9). It runs in a command.
+// line and the plain text (D9). It runs in a command. A render over
+// renderDeadline is left running and the plain view returns; until it ends,
+// later calls return the plain view at once (R22a). The goroutine only sends
+// on a buffered channel, so it never touches the Model or blocks.
 func renderMd(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
-	lines, fb := renderMarkdown(raw, w)
-	if fb == shown.FbNone {
-		return lines, fb
+	if abandoned.Load() > 0 {
+		return plainView(raw, w, shown.FbSlow)
 	}
+	render := renderMarkdown
+	done := make(chan rendered, 1)
+	var state atomic.Int32 // 0 running, 1 abandoned, 2 finished
+	go func() {
+		var r rendered
+		defer func() {
+			if recover() != nil {
+				r = rendered{fb: shown.FbFailed}
+			}
+			done <- r
+			if !state.CompareAndSwap(0, 2) {
+				abandoned.Add(-1)
+			}
+		}()
+		r.lines, r.fb = render(raw, w)
+	}()
+	timer := time.NewTimer(renderDeadline)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return finishRender(raw, w, r)
+	case <-timer.C:
+		if state.CompareAndSwap(0, 1) {
+			abandoned.Add(1)
+			return plainView(raw, w, shown.FbSlow)
+		}
+		return finishRender(raw, w, <-done)
+	}
+}
+
+func finishRender(raw []byte, w int, r rendered) ([]shown.Shown, shown.Fallback) {
+	if r.fb == shown.FbNone {
+		return r.lines, r.fb
+	}
+	return plainView(raw, w, r.fb)
+}
+
+func plainView(raw []byte, w int, fb shown.Fallback) ([]shown.Shown, shown.Fallback) {
 	out := []shown.Shown{shown.Paint(shown.Dim, fallbackNote(fb)), shown.Lit("")}
 	return append(out, shown.Doc(raw).Wrap(w)...), fb
 }
