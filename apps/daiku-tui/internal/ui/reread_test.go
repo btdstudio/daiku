@@ -112,6 +112,12 @@ func TestRereadFileOverStrip(t *testing.T) {
 	if len(m.stack) != 2 || m.top().off != 1 || !strings.Contains(shownText(m.top()), "new body") {
 		t.Errorf("file over strip not re-read: off %d", m.top().off)
 	}
+	// Shorter than the offset: clamped.
+	writeFile(t, m.root, string(p), "# short\n")
+	batch(m)
+	if l := m.top(); len(m.stack) != 2 || l.off != max(len(l.wrapped)-m.fileH(), 0) || !strings.Contains(shownText(l), "short") {
+		t.Errorf("file over strip not clamped: off %d lines %d", l.off, len(l.wrapped))
+	}
 }
 
 // AC3: a removed file becomes a note on the same level.
