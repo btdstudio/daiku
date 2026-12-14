@@ -1,0 +1,30 @@
+ Build  [Plan]                                                                                      
+  Plans (3)                             │plan/specs/1-auth-flow/functional-spec.md                  
+> ●      1-auth-flow    publish complete│No longer exists                                           
+  ○      2-payments               intake│                                                           
+  ● Next 3-billing       intake approved│                                                           
+  Ideas (0)                             │                                                           
+  ADRs (0)                              │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+ Next: start research for 3-billing · 5d                                               Plan  ? help 

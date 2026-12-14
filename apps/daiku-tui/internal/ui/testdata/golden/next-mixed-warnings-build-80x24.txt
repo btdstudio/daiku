@@ -1,0 +1,24 @@
+[Build]  Plan                                                                   
+  ◐ In build (0)                │ Enter opens the selected item                 
+  ○ Ready (2)                   │                                               
+> ○ E-0001      Accounts        │                                               
+  ○ S-0003      Sign out        │                                               
+  ◌ Draft (1)                   │                                               
+  ◌ N-0001 Next Tidy the logs   │                                               
+  ● Done (1)                    │                                               
+  ● S-0002      Sign in         │                                               
+                                │                                               
+Unreadable tickets              │                                               
+  build/tickets/N-0900.md: fron…│                                               
+                                │                                               
+Warnings                        │                                               
+  build/tickets/N-0900.md: fron…│                                               
+  daiku: ideas/2-bad/summary.md…│                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d  2 warnings              Build  ? help 

@@ -1,0 +1,20 @@
+[Build]  Plan                           
+  ◐ In build (0)                        
+  ○ Ready (2)                           
+> ○ E-0001      Accounts                
+  ○ S-0003      Sign out   published api
+  ◌ Draft (1)                           
+  ◌ N-0001 Next Tidy the logs        api
+  ● Done (1)                            
+  ● S-0002      Sign in published frozen
+                                        
+Unreadable tickets                      
+  build/tickets/N-0900.md: frontmatter:…
+                                        
+Warnings                                
+  build/tickets/N-0900.md: frontmatter:…
+  daiku: ideas/2-bad/summary.md has no …
+                                        
+                                        
+                                        
+ Next: start research for 3-billing · 5d
