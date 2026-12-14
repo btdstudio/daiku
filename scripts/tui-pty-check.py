@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run daiku-tui in a pty and check its start, quit and terminal restore.
 
-Usage: tui-pty-check.py --bin PATH --workspace DIR [--panic-bin PATH] [SCENARIO...]
+Usage: tui-pty-check.py --bin PATH --workspace DIR [--panic-bin PATH]
+       [--live-bound SECONDS] [SCENARIO...]
 
 Standard library only. Each scenario runs the binary in a fresh copy of
 --workspace (or an empty folder), in a 120x40 pty, and writes only its own keys.
@@ -27,6 +28,7 @@ CURSOR_ON = b"\x1b[?25h"
 OSC11_QUERY = b"\x1b]11;?"
 FIRST_FRAME_S = 5.0
 EXIT_S = 5.0
+QUIET_S = 0.4
 ROWS, COLS = 40, 120
 
 # Escape queries are logged as info, never as failures.
@@ -224,6 +226,98 @@ def drawing(code, keys=None, sig=None, panic=None, binary="bin", at_start=False)
     return scenario
 
 
+def wait_quiet(run, quiet, limit):
+    """Pump until no output arrives for quiet seconds (or limit passes)."""
+    end = time.monotonic() + limit
+    last = time.monotonic()
+    n = len(run.out)
+    while time.monotonic() < end:
+        run.pump()
+        if len(run.out) != n:
+            n = len(run.out)
+            last = time.monotonic()
+        elif time.monotonic() - last >= quiet:
+            return True
+    return False
+
+
+# The draft ticket in the fixture: ready moves its row to another group.
+LIVE_TICKET = "build/tickets/N-0001.md"
+LIVE_ID = b"N-0001"
+
+
+def live_update(a, ws):
+    report = []
+    run = Run(a.bin, ws)
+    try:
+        ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+        check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+        if ok:
+            # The watcher's first line triggers one more reload at start.
+            check(report, "output quiet after start", wait_quiet(run, QUIET_S, FIRST_FRAME_S))
+            path = os.path.join(ws, LIVE_TICKET)
+            with open(path) as f:
+                text = f.read()
+            check(report, "ticket is a draft", "status: draft" in text)
+            mark = len(run.out)
+            t0 = time.monotonic()
+            with open(path, "w") as f:
+                f.write(text.replace("status: draft", "status: ready", 1))
+            seen = run.wait_for(lambda out: LIVE_ID in out[mark:], a.live_bound)
+            dt = time.monotonic() - t0
+            print("    info: live-update latency %.3fs (bound %gs)" % (dt, a.live_bound))
+            check(report, "ticket id redrawn within %gs" % a.live_bound, seen, "%.3fs" % dt)
+            run.send(b"q")
+            run.wait_exit(EXIT_S)
+        check(report, "exited", run.status is not None)
+        check(report, "exit code 0", run.exit_code() == 0, "got %r" % run.exit_code())
+        if run.status is not None:
+            common_checks(run, report)
+        return report, run.out
+    finally:
+        run.close()
+
+
+def tree_listing(root):
+    """Every path under root, relative, with dirs and files."""
+    found = set()
+    for d, dirs, files in os.walk(root):
+        for n in dirs + files:
+            found.add(os.path.relpath(os.path.join(d, n), root))
+    return found
+
+
+def panic_tea_env(a, ws):
+    """TEA_DEBUG and TEA_TRACE must not make the viewer write anywhere."""
+    report = []
+    if a.panic_bin is None:
+        print("skip: needs --panic-bin")
+        return report, b""
+    tdir = tempfile.mkdtemp(prefix="tui-trace-")
+    trace = os.path.join(tdir, "trace.log")
+    before = tree_listing(ws)
+    env = {"DAIKU_TUI_PANIC": "update", "TEA_DEBUG": "true", "TEA_TRACE": trace}
+    run = Run(a.panic_bin, ws, env)
+    try:
+        ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+        check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+        if ok:
+            run.send(b"!")
+            run.wait_exit(EXIT_S)
+        check(report, "exited", run.status is not None)
+        check(report, "exit code 2", run.exit_code() == 2, "got %r" % run.exit_code())
+        if run.status is not None:
+            common_checks(run, report)
+        new = sorted(tree_listing(ws) - before)
+        check(report, "no new file under the workspace", not new, repr(new))
+        check(report, "nothing at the trace path", not os.path.exists(trace))
+        check(report, "trace dir empty", not os.listdir(tdir))
+        return report, run.out
+    finally:
+        run.close()
+        shutil.rmtree(tdir, ignore_errors=True)
+
+
 def not_workspace(a, ws):
     report = []
     empty = tempfile.mkdtemp(prefix="tui-empty-")
@@ -250,6 +344,9 @@ SCENARIOS = {
     "sigint": (drawing(130, sig=signal.SIGINT), 0),
     "panic-update": (drawing(2, keys=b"!", panic="update", binary="panic_bin"), 0),
     "panic-cmd": (drawing(2, panic="cmd", binary="panic_bin", at_start=True), 0),
+    "panic-watch": (drawing(2, panic="watch", binary="panic_bin", at_start=True), 0),
+    "panic-tea-env": (panic_tea_env, 0),
+    "live-update": (live_update, 1),
     "not-workspace": (not_workspace, 0),
 }
 
@@ -282,6 +379,8 @@ def main():
     p.add_argument("--bin", required=True)
     p.add_argument("--panic-bin", dest="panic_bin")
     p.add_argument("--workspace", required=True)
+    p.add_argument("--live-bound", dest="live_bound", type=float, default=1.0,
+                   help="seconds a file change may take to redraw (live-update)")
     p.add_argument("scenarios", nargs="*")
     a = p.parse_args()
     names = a.scenarios or list(SCENARIOS)
