@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -355,6 +356,22 @@ func TestReadTextCappedReadsBytes(t *testing.T) {
 		if kindOf(err) != "CannotRead" {
 			t.Errorf("%s: %v", rel, err)
 		}
+	}
+}
+
+func TestReadTextCappedKeepsCause(t *testing.T) {
+	root := ws(t)
+	put(t, root, "docs/x.md", "x")
+	for _, rel := range []string{"docs/missing.md", "nodir/missing.md"} {
+		_, err := ReadTextCapped(root, rel, 1024)
+		want := "daiku: cannot read " + rel + ": "
+		if kindOf(err) != "CannotRead" || !errors.Is(err, fs.ErrNotExist) || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("%s: %v", rel, err)
+		}
+	}
+	_, err := ReadTextCapped(root, "docs", 1024)
+	if kindOf(err) != "CannotRead" || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("dir: %v", err)
 	}
 }
 

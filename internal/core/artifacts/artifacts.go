@@ -317,7 +317,7 @@ func ReadTextCapped(root, rel string, limit int64) (Capped, error) {
 		return Capped{}, errs.New("ReadThroughSymlink", fmt.Sprintf("daiku: won't read %s: %s is a symlink, which could lead outside the workspace", rel, filepath.ToSlash(link)))
 	}
 	fail := func(err error) (Capped, error) {
-		return Capped{}, errs.New("CannotRead", fmt.Sprintf("daiku: cannot read %s: %v", rel, err))
+		return Capped{}, errs.WrapMsg("CannotRead", fmt.Sprintf("daiku: cannot read %s: %v", rel, err), err)
 	}
 	full := filepath.Join(root, filepath.FromSlash(rel))
 	fi, err := os.Lstat(full)
