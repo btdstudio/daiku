@@ -50,7 +50,8 @@ var bannedOptions = map[string]bool{
 var stringAllow = map[string]string{
 	// The workspace root path: a lookup value that is never drawn, and its only
 	// caller (main) and tests pass os.Getwd and temp paths.
-	"model.go:New": "workspace root path, a lookup value",
+	"model.go:New":      "workspace root path, a lookup value",
+	"live.go:StartLive": "workspace root path, a lookup value, as model.go:New",
 }
 
 // lintSources checks files (slash paths relative to apps/daiku-tui) and

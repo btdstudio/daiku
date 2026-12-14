@@ -68,9 +68,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	home, _ := os.UserHomeDir()
 	e := env.Env{Now: time.Now, Process: readOnly{}, Dirs: env.Dirs{Home: home}}
 
+	scrubTeaEnv()
 	// Bubble Tea's own handler would exit 0 on SIGTERM and ignore SIGHUP, so
 	// handle them here: record the signal and quit, so the terminal is restored.
 	p := tea.NewProgram(ui.New(cwd, e), tea.WithoutSignalHandler())
+	stopLive := ui.StartLive(p.Send, cwd)
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(sigs)
@@ -93,6 +95,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}()
 	_, err = p.Run()
+	stopLive()
 	close(done)
 
 	select {
@@ -117,4 +120,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// scrubTeaEnv drops Bubble Tea's debug variables, which write to disk.
+func scrubTeaEnv() {
+	_ = os.Unsetenv("TEA_DEBUG")
+	_ = os.Unsetenv("TEA_TRACE")
 }
