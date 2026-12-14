@@ -85,7 +85,7 @@ func TestWarningsOnlyOnBuildList(t *testing.T) {
 
 // AC24: hostile bytes in a warning show only as visible escapes.
 func TestWarningsHostile(t *testing.T) {
-	ws := []outcome.Warning{{Message: "esc \x1b[31m rlo ‮ bad \xff nl\nsep   end"}}
+	ws := []outcome.Warning{{Message: "esc \x1b[31m rlo \u202e bad \xff nl\nsep \u2028 end"}}
 	for _, sz := range [][2]int{{40, 20}, {80, 24}, {100, 30}} {
 		m := warnModel(warnView(), ws, sz[0], sz[1])
 		raw := m.View().Content
