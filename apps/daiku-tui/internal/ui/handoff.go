@@ -113,7 +113,7 @@ func openerArgv(goos osName, abs absPath) (Argv, refusal) {
 	case "linux", "freebsd", "openbsd", "netbsd":
 		return Argv{"xdg-open", p}, refuseNone
 	case "windows":
-		if hasControl(abs) || strings.ContainsAny(p, "%^&|<>") {
+		if hasControl(abs) || strings.ContainsAny(p, "%^&|<>,;=") {
 			return nil, refuseChars
 		}
 		return Argv{"cmd", "/c", "start", "", p}, refuseNone
@@ -176,6 +176,9 @@ type openerFailed struct {
 	err  error
 }
 
+// openerStarted is the opener starting; it ends the hand-off.
+type openerStarted struct{}
+
 // handoffTarget is the file on screen that e acts on (D8).
 func (m *Model) handoffTarget() (key, bool) {
 	if l := m.top(); l != nil {
@@ -206,6 +209,9 @@ func (m *Model) handoffTarget() (key, bool) {
 
 // handoff is the e key: resolve the target and return the check command.
 func (m *Model) handoff() tea.Cmd {
+	if m.handing {
+		return nil
+	}
 	k, ok := m.handoffTarget()
 	if !ok {
 		m.note = shown.Lit(noteNothing)
@@ -217,6 +223,7 @@ func (m *Model) handoff() tea.Cmd {
 		return nil
 	}
 	root := absPath(m.root)
+	m.handing = true
 	return func() tea.Msg {
 		defer rethrow()
 		return checkHandoff(root, k, h)
@@ -259,6 +266,7 @@ func checkHandoff(root absPath, k key, h Host) handoffChecked {
 // handoffChecked takes the check's result and tries the editor, then the
 // opener (D5).
 func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
+	m.handing = false
 	if shown.Width(r.note) > 0 {
 		m.note = r.note
 		return nil
@@ -285,6 +293,7 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 			return nil
 		}
 		argv = append(argv, string(r.abs))
+		m.handing = true
 		return h.Foreground(argv, func(err error) tea.Msg { return editorDone{err} })
 	}
 	argv, why := openerArgv(osName(h.GOOS), r.abs)
@@ -301,17 +310,19 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		m.note = shown.Lit(noteNoHost)
 		return nil
 	}
+	m.handing = true
 	return func() tea.Msg {
 		defer rethrow()
 		if err := h.Start(argv); err != nil {
 			return openerFailed{prog: argv[0], err: err}
 		}
-		return nil
+		return openerStarted{}
 	}
 }
 
 // editorDone re-reads as r does, and notes a failed editor (D10).
 func (m *Model) editorDone(e editorDone) tea.Cmd {
+	m.handing = false
 	if e.err != nil {
 		m.note = noteJoin(shown.Lit(noteEditorFail), shown.Show(e.err.Error()))
 	}
