@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -267,5 +268,57 @@ func TestReadOnlyJSON(t *testing.T) {
 	}
 	if _, err := os.Stat(root); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// hostileJSON is a .json file whose strings and keys hold hostile characters,
+// as JSON escapes and raw where JSON allows. Built from runes and a backslash
+// so no hostile byte sits in the source.
+func hostileJSON() string {
+	bs := string(rune(92))
+	raw := hRlo + hLs + string(rune(0x7f)) + string(rune(0x85)) + string(rune(0x200b)) +
+		string(rune(0xfeff)) + string(rune(0xe0041))
+	esc := bs + "u001b" + "[31m" + bs + "u202e" + bs + "u0007" + bs + "u0000" + bs + "r" + bs + "u2028"
+	return "{\n" +
+		"  \"key " + raw + " " + esc + "\": \"value " + raw + " " + esc + "\",\n" +
+		"  \"list\": [\"" + raw + "\", \"" + esc + "\", 1, true, null]\n" +
+		"}\n"
+}
+
+// hostileBadJSON is invalid JSON holding raw hostile bytes.
+func hostileBadJSON() string {
+	return "{not json " + hEsc + "[31m" + hRlo + hBel + hNul + "\r" + hLs + string(rune(0x7f)) + string(rune(0x85)) + string(rune(0xfeff)) + "\n"
+}
+
+const prettyJSON = `{"name":"daiku","tags":["a","b",{"deep":[1,2.50,null,true]}],"empty":{},"none":[],"text":"a long string value that wraps in a narrow pane so that the indent is kept on every line","quote":"say \"hi\"\tand\\go"}`
+
+// jsonGoldenCases are the .json golden files: next-mixed-json-<case>-<WxH>.
+func jsonGoldenCases() []struct{ name, body string } {
+	return []struct{ name, body string }{
+		{"pretty", prettyJSON},
+		{"hostile", hostileJSON()},
+		{"invalid", "{\"a\": 1,}\n"},
+		{"large", strings.Repeat("[", 5000) + strings.Repeat("]", 5000)},
+	}
+}
+
+// TestJSONGoldens covers AC15 at the three sizes.
+func TestJSONGoldens(t *testing.T) {
+	for _, c := range jsonGoldenCases() {
+		for _, sz := range detailSizes {
+			name := fmt.Sprintf("next-mixed-json-%s-%dx%d", c.name, sz.w, sz.h)
+			t.Run(name, func(t *testing.T) {
+				root := copyFixture(t, "next-mixed")
+				m := open(t, root, sz.w, sz.h)
+				openMD(t, m, root, draftFile, "docs/"+c.name+".json", c.body)
+				if l := m.top(); l.kind != lvFile || l.md {
+					t.Fatalf("not a plain file level: %v", l.kind)
+				}
+				checkClean(t, name, m.View().Content)
+				got := plain(m)
+				checkWidths(t, name, got, sz.w, sz.h)
+				checkGolden(t, name, got)
+			})
+		}
 	}
 }

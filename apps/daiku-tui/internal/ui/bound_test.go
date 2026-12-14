@@ -335,3 +335,78 @@ func TestBoundMarkdown(t *testing.T) {
 		t.Errorf("fences: note %q (fallback %v), want too large or slow", note, fb)
 	}
 }
+
+// ordinaryJSON is about n bytes (under n) of a JSON array of ordinary objects.
+func ordinaryJSON(n int) string {
+	var b strings.Builder
+	b.WriteString("[")
+	for i := 0; b.Len() < n-400; i++ {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"id":%d,"name":"item %d","tags":["a","b","c"],"nested":{"ok":true,"n":%d.5,"none":null},"text":"%s"}`, i, i, i, strings.Repeat("word ", 20))
+	}
+	b.WriteString("]")
+	return b.String()
+}
+
+// TestBoundJSON times a 1 MiB valid .json file (N2, AC12): the reading line at
+// once, a drawn frame within 1 s and 200 j steps under 100 ms at the median.
+// Under -race the times are only logged.
+func TestBoundJSON(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a 1 MiB file")
+	}
+	root := copyFixture(t, "next-mixed")
+	body := ordinaryJSON(readCap)
+	if len(body) < readCap-1024 || len(body) > readCap {
+		t.Fatalf("file is %d bytes", len(body))
+	}
+	m := open(t, root, 100, 30)
+	writeFile(t, root, "docs/big.json", body)
+	m.tabs[m.tab].targets[draftFile] = target{path: "docs/big.json"}
+	m.tabs[m.tab].sel = draftFile
+	var first, reading []time.Duration
+	for i := 0; i < 5; i++ {
+		press(m, "esc")
+		start := time.Now()
+		c := enter(m)
+		if l := m.top(); l == nil || l.kind != lvReading {
+			t.Fatalf("no reading line after Enter: %v", l)
+		}
+		_ = m.View()
+		reading = append(reading, time.Since(start))
+		feed(m, c)
+		_ = m.View()
+		first = append(first, time.Since(start))
+		if l := m.top(); l == nil || l.kind != lvFile || l.fb != shown.FbNone {
+			t.Fatalf("the 1 MiB file did not open as JSON: %v", l)
+		}
+	}
+	rm, med := median(reading), median(first)
+	t.Logf("json %d bytes, %d lines: reading line %v, open median %v of %v", len(body), len(m.top().wrapped), rm, med, first)
+	if rm >= 100*time.Millisecond && !raceOn {
+		t.Errorf("reading line took %v, want at once", rm)
+	}
+	if med >= time.Second && !raceOn {
+		t.Errorf("open median %v, want under 1s", med)
+	}
+	var steps []time.Duration
+	for i := 0; i < 200; i++ {
+		start := time.Now()
+		press(m, "j")
+		_ = m.View()
+		steps = append(steps, time.Since(start))
+	}
+	sm := median(steps)
+	t.Logf("json step: median %v of %d steps, max %v", sm, len(steps), slices.Max(steps))
+	if sm >= 100*time.Millisecond && !raceOn {
+		t.Errorf("json step median %v, want under 100ms", sm)
+	}
+	if mx := slices.Max(steps); mx >= 100*time.Millisecond && !raceOn {
+		t.Errorf("slowest json step %v, want under 100ms", mx)
+	}
+	if m.top().off == 0 {
+		t.Error("j did not scroll the file")
+	}
+}

@@ -201,3 +201,43 @@ func TestHostileMarkdown(t *testing.T) {
 		}
 	}
 }
+
+// AC4, N1: hostile JSON, valid or not, reaches the frame only as visible
+// escapes.
+func TestHostileJSON(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		want       []string
+	}{
+		{"valid", hostileJSON(), []string{`\x1b`, `\u202e`, `\a`, `\x00`, `\r`, `\u2028`, `\x7f`, `\u0085`, `\u200b`, `\ufeff`}},
+		{"invalid", hostileBadJSON(), []string{`\x1b`, `\u202e`, `\a`, `\x00`, `\r`, `\u2028`, `\x7f`, `\u0085`, `\ufeff`}},
+	} {
+		for _, s := range detailSizes {
+			root := copyFixture(t, "next-mixed")
+			m := open(t, root, s.w, s.h)
+			openMD(t, m, root, draftFile, "docs/hostile.json", c.body)
+			l := m.top()
+			if l.kind != lvFile || l.md {
+				t.Fatalf("%s %dx%d: kind %v", c.name, s.w, s.h, l.kind)
+			}
+			for _, k := range []key{"", "j", "pgdown", "G", "g"} {
+				if k != "" {
+					press(m, k)
+				}
+				checkClean(t, fmt.Sprintf("%s %dx%d %q", c.name, s.w, s.h, k), m.View().Content)
+			}
+			var all strings.Builder
+			for _, line := range l.wrapped {
+				r := raw(line)
+				checkClean(t, "line", r)
+				all.WriteString(shown.Plain(r))
+			}
+			flat := strings.Join(strings.Fields(all.String()), "")
+			for _, want := range c.want {
+				if !strings.Contains(flat, want) {
+					t.Errorf("%s %dx%d: visible escape %s missing", c.name, s.w, s.h, want)
+				}
+			}
+		}
+	}
+}
