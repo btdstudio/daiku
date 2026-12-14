@@ -27,7 +27,7 @@ func (m *Model) View() tea.View {
 // statusIn gathers what the status line shows. The first-load error is m.err
 // only while no good view has loaded.
 func (m *Model) statusIn() statusIn {
-	s := statusIn{v: m.view, tab: m.tabName(), reloadErr: m.reloadErr, liveOff: m.liveOff, warns: len(m.warns)}
+	s := statusIn{v: m.view, tab: m.tabName(), reloadErr: m.reloadErr, note: m.note, liveOff: m.liveOff, warns: len(m.warns)}
 	if !m.good {
 		s.firstErr = m.err
 	}

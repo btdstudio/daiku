@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 )
 
 func TestNvimExpr(t *testing.T) {
@@ -231,5 +236,420 @@ func TestNvimHeadless(t *testing.T) {
 	}
 	if got := nvimEval(t, sock, terms); got != "1" {
 		t.Fatalf("terminal windows %s, want 1", got)
+	}
+}
+
+// fakeHost records the argv of each method and returns scripted errors. No
+// process starts.
+type fakeHost struct {
+	runs, starts, fgs       []Argv
+	runErr, startErr, fgErr error
+}
+
+func (f *fakeHost) host(nvim, visual, editor, goos string) Host {
+	return Host{
+		Nvim: nvim, Visual: visual, Editor: editor, GOOS: goos,
+		Run:   func(a Argv) error { f.runs = append(f.runs, a); return f.runErr },
+		Start: func(a Argv) error { f.starts = append(f.starts, a); return f.startErr },
+		Foreground: func(a Argv, cb func(error) tea.Msg) tea.Cmd {
+			f.fgs = append(f.fgs, a)
+			return func() tea.Msg { return cb(f.fgErr) }
+		},
+	}
+}
+
+// handModel is a model on the next-mixed workspace with the fake host, on the
+// Build tab with k selected.
+func handModel(t *testing.T, f *fakeHost, nvim, visual, editor, goos string, k key) (*Model, string) {
+	t.Helper()
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 120, 40).WithHost(f.host(nvim, visual, editor, goos))
+	m.tabs[m.tab].sel = k
+	return m, root
+}
+
+// settle runs c and feeds each hand-off message back until no command is left.
+// It returns the reload command an editor's exit gave, if any.
+func settle(m *Model, c tea.Cmd) (last tea.Cmd) {
+	for c != nil {
+		msg := c()
+		switch msg.(type) {
+		case handoffChecked, editorDone, openerFailed:
+			_, c = m.Update(msg)
+			if _, ok := msg.(editorDone); ok {
+				return c
+			}
+		default:
+			return last
+		}
+	}
+	return last
+}
+
+// pressE presses e and settles the hand-off.
+func pressE(m *Model) tea.Cmd {
+	_, c := m.Update(keyMsg("e"))
+	return settle(m, c)
+}
+
+func noteIs(m *Model) string { return text(m.note, 200) }
+
+func abs(root string, k key) string { return filepath.Join(root, filepath.FromSlash(string(k))) }
+
+func TestEKeyInTable(t *testing.T) {
+	n := 0
+	for _, b := range bindings {
+		for _, k := range b.keys {
+			if k == "e" {
+				n++
+				if b.action != actEdit || text(b.help, 80) != "open in the editor" {
+					t.Errorf("row %v", b)
+				}
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("e appears %d times", n)
+	}
+	var all string
+	for _, l := range helpLines() {
+		all += text(l, 80) + "\n"
+	}
+	if !strings.Contains(all, "open in the editor") {
+		t.Error("help lacks e")
+	}
+}
+
+func TestEFileInViewerWins(t *testing.T) { // AC3
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "", "", "linux", readyFile)
+	openList(m, readyFile)
+	m.tabs[m.tab].sel = draftFile
+	pressE(m)
+	if len(f.starts) != 1 || f.starts[0][1] != abs(root, readyFile) {
+		t.Errorf("starts %v", f.starts)
+	}
+}
+
+func TestEListTargets(t *testing.T) { // AC4
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "", "", "linux", draftFile)
+	pressE(m)
+	if len(f.starts) != 1 || f.starts[0][1] != abs(root, draftFile) {
+		t.Fatalf("draft: %v", f.starts)
+	}
+	// A build row hands off its ticket file.
+	m.tabs[m.tab].sel = doneBuild
+	if tg := m.tabs[m.tab].targets[doneBuild]; !tg.strip || tg.ticket == "" {
+		t.Fatalf("target %+v", tg)
+	}
+	pressE(m)
+	if len(f.starts) != 2 || f.starts[1][1] != abs(root, doneBuild) {
+		t.Errorf("build row: %v", f.starts)
+	}
+	// An idea and an ADR on the Plan tab.
+	m.tab = tabPlan
+	pk := firstKey(m.tabs[tabPlan].lines)
+	m.tabs[tabPlan].targets[pk] = target{path: readyFile}
+	m.tabs[tabPlan].sel = pk
+	pressE(m)
+	if len(f.starts) < 3 || f.starts[len(f.starts)-1][1] != abs(root, readyFile) {
+		t.Errorf("plan file: %v", f.starts)
+	}
+}
+
+func TestEStripFile(t *testing.T) { // AC5
+	f := &fakeHost{}
+	m, root := stripOver(t, "a.md", "b.md")
+	m.host = f.host("", "", "", "linux")
+	s := &m.top().strip
+	want := s.sel
+	pressE(m)
+	if len(f.starts) != 1 || f.starts[0][1] != abs(root, want) {
+		t.Errorf("starts %v, want %s", f.starts, want)
+	}
+	if len(m.stack) != 1 {
+		t.Error("stack changed")
+	}
+}
+
+func TestENoPreviewFile(t *testing.T) { // AC6
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "", "", "linux", readyFile)
+	writeFile(t, root, "docs/bin.dat", "ab\xff\xfecd")
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/bin.dat"}
+	openList(m, readyFile)
+	if m.top().kind != lvNote {
+		t.Fatalf("kind %v", m.top().kind)
+	}
+	pressE(m)
+	if len(f.starts) != 1 {
+		t.Errorf("starts %v", f.starts)
+	}
+}
+
+func TestEFolderAndMissing(t *testing.T) { // AC7, AC8
+	f := &fakeHost{}
+	m, root := handModel(t, f, "n.sock", "vi", "", "linux", readyFile)
+	writeFile(t, root, "docs/x.md", "x")
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs"}
+	pressE(m)
+	if got := noteIs(m); got != "docs is a folder" {
+		t.Errorf("note %q", got)
+	}
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/gone.md"}
+	pressE(m)
+	if got := noteIs(m); got != "docs/gone.md is missing" {
+		t.Errorf("note %q", got)
+	}
+	if len(f.runs)+len(f.starts)+len(f.fgs) != 0 {
+		t.Errorf("a process started: %v %v %v", f.runs, f.starts, f.fgs)
+	}
+}
+
+func TestENothingToOpen(t *testing.T) { // AC9
+	f := &fakeHost{}
+	m, _ := handModel(t, f, "", "", "", "linux", "no-such-row")
+	pressE(m)
+	if got := noteIs(m); got != "nothing to open" {
+		t.Errorf("note %q", got)
+	}
+	// A plan row has a strip, no file.
+	m.tab = tabPlan
+	for k, tg := range m.tabs[tabPlan].targets {
+		if tg.strip && tg.ticket == "" {
+			m.tabs[tabPlan].sel = k
+			m.note = shown.Lit("")
+			pressE(m)
+			if got := noteIs(m); got != "nothing to open" {
+				t.Errorf("plan row: %q", got)
+			}
+			break
+		}
+	}
+	if len(f.runs)+len(f.starts)+len(f.fgs) != 0 {
+		t.Error("a process started")
+	}
+}
+
+func TestENoHost(t *testing.T) {
+	m, _ := handModel(t, &fakeHost{}, "", "", "", "linux", readyFile)
+	m.host = Host{}
+	pressE(m)
+	if got := noteIs(m); got != "no way to open files here" {
+		t.Errorf("note %q", got)
+	}
+	// Part of a host: no panic, a note.
+	m.host = Host{Visual: "vi"}
+	pressE(m)
+	if got := noteIs(m); got != "no way to open files here" {
+		t.Errorf("note %q", got)
+	}
+}
+
+func TestENvimArgv(t *testing.T) { // AC10
+	f := &fakeHost{}
+	m, root := handModel(t, f, "/tmp/n.sock", "vi", "", "linux", readyFile)
+	c := pressE(m)
+	if len(f.runs) != 1 || len(f.starts)+len(f.fgs) != 0 {
+		t.Fatalf("runs %v starts %v fgs %v", f.runs, f.starts, f.fgs)
+	}
+	a := f.runs[0]
+	if len(a) != 5 || a[0] != "nvim" || a[1] != "--server" || a[2] != "/tmp/n.sock" || a[3] != "--remote-expr" {
+		t.Fatalf("argv %q", a)
+	}
+	if !strings.Contains(a[4], "wincmd p | drop") || !strings.Contains(a[4], "fnameescape('"+abs(root, readyFile)+"')") {
+		t.Errorf("expr %s", a[4])
+	}
+	if c != nil || noteIs(m) != "" {
+		t.Errorf("follow-up %v note %q", c != nil, noteIs(m))
+	}
+}
+
+func TestENvimFailsThenEditor(t *testing.T) { // AC13, AC21
+	f := &fakeHost{runErr: errors.New("exit status 2"), fgErr: errors.New("exit status 1")}
+	m, root := handModel(t, f, "/tmp/n.sock", "", "vi", "linux", readyFile)
+	_, c := m.Update(keyMsg("e"))
+	msg := c()
+	m.Update(msg)
+	if got := noteIs(m); got != "Neovim hand-off failed: exit status 2" {
+		t.Errorf("note %q", got)
+	}
+	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"vi", abs(root, readyFile)}) {
+		t.Errorf("fgs %v", f.fgs)
+	}
+	// The editor then fails: only the latest note shows (AC21).
+	pressE(m)
+	if got := noteIs(m); got != "editor failed: exit status 1" {
+		t.Errorf("note %q", got)
+	}
+	if strings.Contains(plain(m), "Neovim hand-off") {
+		t.Error("the first note is still shown")
+	}
+}
+
+func TestENvimControlCharFallsThrough(t *testing.T) { // D3
+	f := &fakeHost{}
+	m, root := handModel(t, f, "/tmp/n.sock", "", "vi", "linux", readyFile)
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/a.md"}
+	writeFile(t, root, "docs/a.md", "x")
+	hostile := "docs/a\x01.md"
+	if os.PathSeparator == '/' {
+		writeFile(t, root, hostile, "x")
+		m.tabs[m.tab].targets[readyFile] = target{path: key(hostile)}
+		pressE(m)
+		if len(f.runs) != 0 || len(f.fgs) != 1 {
+			t.Errorf("runs %v fgs %v", f.runs, f.fgs)
+		}
+		if got := noteIs(m); !strings.HasPrefix(got, "Neovim hand-off failed: path has a control character") {
+			t.Errorf("note %q", got)
+		}
+	}
+}
+
+func TestEEditorWords(t *testing.T) { // AC14, AC15
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "", `vi -u NONE`, "linux", readyFile)
+	pressE(m)
+	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"vi", "-u", "NONE", abs(root, readyFile)}) {
+		t.Errorf("fgs %v", f.fgs)
+	}
+	if len(f.runs)+len(f.starts) != 0 {
+		t.Error("another method ran")
+	}
+	f2 := &fakeHost{}
+	m, _ = handModel(t, f2, "", "a", "b", "linux", readyFile)
+	pressE(m)
+	if len(f2.fgs) != 1 || f2.fgs[0][0] != "a" {
+		t.Errorf("fgs %v", f2.fgs)
+	}
+}
+
+func TestEEditorUnreadable(t *testing.T) {
+	f := &fakeHost{}
+	m, _ := handModel(t, f, "", `"vi`, "", "linux", readyFile)
+	pressE(m)
+	if got := noteIs(m); got != "can't read $VISUAL" {
+		t.Errorf("note %q", got)
+	}
+	m, _ = handModel(t, f, "", "", `'vi`, "linux", readyFile)
+	pressE(m)
+	if got := noteIs(m); got != "can't read $EDITOR" {
+		t.Errorf("note %q", got)
+	}
+	if len(f.fgs)+len(f.starts)+len(f.runs) != 0 {
+		t.Error("a process started")
+	}
+}
+
+func TestEEditorExitReloads(t *testing.T) { // AC16, AC17
+	f := &fakeHost{}
+	m, _ := handModel(t, f, "", "", "vi", "linux", readyFile)
+	openList(m, readyFile)
+	sel, tab, depth, off := m.tabs[m.tab].sel, m.tab, len(m.stack), m.top().off
+	c := pressE(m)
+	if c == nil || !m.viewBusy {
+		t.Error("no reload after the editor")
+	}
+	if m.tabs[m.tab].sel != sel || m.tab != tab || len(m.stack) != depth || m.top().off != off || m.top().path != readyFile {
+		t.Error("state changed")
+	}
+	if noteIs(m) != "" {
+		t.Errorf("note %q after a clean exit", noteIs(m))
+	}
+	f.fgErr = errors.New("exit status 7")
+	m.viewBusy = false
+	pressE(m)
+	if got := noteIs(m); got != "editor failed: exit status 7" {
+		t.Errorf("note %q", got)
+	}
+	if !strings.Contains(plain(m), "editor failed: exit status 7") {
+		t.Error("status line lacks the note")
+	}
+}
+
+func TestEOpenerPerOS(t *testing.T) { // AC18, AC19
+	for goos, want := range map[string][]string{
+		"darwin":  {"open"},
+		"linux":   {"xdg-open"},
+		"windows": {"cmd", "/c", "start", ""},
+	} {
+		f := &fakeHost{}
+		m, root := handModel(t, f, "", "", "", goos, readyFile)
+		c := pressE(m)
+		if c != nil {
+			t.Errorf("%s: a command came back (suspend or reload)", goos)
+		}
+		w := append(append(Argv{}, want...), abs(root, readyFile))
+		if len(f.starts) != 1 || !reflect.DeepEqual(f.starts[0], w) {
+			t.Errorf("%s: starts %v, want %v", goos, f.starts, w)
+		}
+		if len(f.fgs)+len(f.runs) != 0 {
+			t.Errorf("%s: another method ran", goos)
+		}
+	}
+	f := &fakeHost{startErr: errors.New("not found")}
+	m, _ := handModel(t, f, "", "", "", "linux", readyFile)
+	pressE(m)
+	if got := noteIs(m); got != "could not start xdg-open: not found" {
+		t.Errorf("note %q", got)
+	}
+	m, _ = handModel(t, f, "", "", "", "plan9", readyFile)
+	pressE(m)
+	if got := noteIs(m); got != "no opener for this system" {
+		t.Errorf("note %q", got)
+	}
+	m, _ = handModel(t, f, "", "", "", "windows", readyFile)
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/a%b.md"}
+	writeFile(t, m.root, "docs/a%b.md", "x")
+	n := len(f.starts)
+	pressE(m)
+	if len(f.starts) != n || !strings.Contains(noteIs(m), "characters") {
+		t.Errorf("windows refusal: starts %d note %q", len(f.starts), noteIs(m))
+	}
+}
+
+func TestENoteClearsOnAnyKey(t *testing.T) { // AC20
+	f := &fakeHost{}
+	m, _ := handModel(t, f, "", "", "", "linux", "no-such-row")
+	pressE(m)
+	if noteIs(m) == "" {
+		t.Fatal("no note")
+	}
+	if !strings.Contains(plain(m), "nothing to open") {
+		t.Error("the note is not on the status line")
+	}
+	m.tabs[m.tab].sel = firstKey(m.tabs[m.tab].lines)
+	before := m.tabs[m.tab].sel
+	press(m, "j")
+	if noteIs(m) != "" || strings.Contains(plain(m), "nothing to open") {
+		t.Error("the note survived a key")
+	}
+	if m.tabs[m.tab].sel == before {
+		t.Error("the key did not act")
+	}
+}
+
+func TestEHostileNames(t *testing.T) { // AC24
+	f := &fakeHost{runErr: errors.New("bad \x1b[31m end")}
+	name := "docs/a\u202eb.md"
+	m, root := handModel(t, f, "/tmp/n.sock", "", "", "linux", readyFile)
+	writeFile(t, root, name, "x")
+	m.tabs[m.tab].targets[readyFile] = target{path: key(name)}
+	pressE(m)
+	got := m.note
+	if strings.ContainsAny(text(got, 200), "\x1b\u202e") {
+		t.Errorf("raw escape in note %q", text(got, 200))
+	}
+	if !strings.Contains(text(got, 200), "Neovim hand-off failed: bad ") {
+		t.Errorf("note %q", text(got, 200))
+	}
+	if len(f.runs) != 1 || !strings.Contains(f.runs[0][4], "fnameescape('"+abs(root, key(name))+"')") {
+		t.Errorf("path changed in argv: %v", f.runs)
+	}
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/gone\x1b[2Jx.md"}
+	pressE(m)
+	if strings.ContainsAny(text(m.note, 200), "\x1b") || !strings.Contains(text(m.note, 200), "is missing") {
+		t.Errorf("missing note %q", text(m.note, 200))
 	}
 }

@@ -74,7 +74,9 @@ type Model struct {
 	warns     []outcome.Warning
 
 	stack []level // the detail, at most two levels
-	seq   int     // the last read token
+	host  Host
+	note  shown.Shown // the hand-off message, cleared by the next key
+	seq   int         // the last read token
 }
 
 // New returns the model for the workspace at root.
@@ -144,7 +146,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.fillFile(msg)
 	case mdRendered:
 		m.fillRendered(msg)
+	case handoffChecked:
+		return m, m.handoffChecked(msg)
+	case editorDone:
+		return m, m.editorDone(msg)
+	case openerFailed:
+		m.note = noteJoin(shown.Lit(noteStart), shown.Show(msg.prog), shown.Lit(noteColon), shown.Show(msg.err.Error()))
 	case tea.KeyPressMsg:
+		m.note = shown.Lit("")
 		return m, m.press(key(msg.String()))
 	}
 	return m, nil
@@ -219,6 +228,8 @@ func (m *Model) press(k key) tea.Cmd {
 		return m.openTarget(ts)
 	case actReload:
 		return m.reload(true)
+	case actEdit:
+		return m.handoff()
 	case actView:
 		if m.done {
 			m.flip(ts)
