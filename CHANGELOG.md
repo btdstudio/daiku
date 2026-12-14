@@ -10,6 +10,9 @@ this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 
 - **`daiku-tui` ships in every archive.** The installers put it beside `daiku`.
 - **`daiku tui [args]`** starts the read-only terminal viewer in the current folder.
+- **`e` opens the shown file in your editor.** In a Neovim `:terminal` it opens
+  beside the viewer; otherwise `$VISUAL` or `$EDITOR` runs, else the system opener.
+  The viewer stays read-only.
 
 ## 0.10.0
 
