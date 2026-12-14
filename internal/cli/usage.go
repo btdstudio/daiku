@@ -32,6 +32,8 @@ var commands = []command{
 		notes: "  --json     required: watch writes JSON lines only\n  --escape   show control characters in every string as visible escapes\n\nIt stops when stdin reaches end of file.\n"},
 	{path: []string{"view"}, synopsis: "daiku view --json", summary: "the Build and Plan views as JSON: placement, marks and the nudge",
 		notes: "  --json     required: view writes JSON only\n  --escape   show control characters in every string as visible escapes\n\nIt reads the workspace and writes nothing.\n"},
+	{path: []string{"tui"}, synopsis: "daiku tui [args]", summary: "start the terminal viewer, daiku-tui, in this folder",
+		notes: "Runs the daiku-tui beside daiku, else the one on PATH, with the same\narguments. `daiku tui --help` prints the viewer's own help.\n"},
 	{path: []string{"settings"}, synopsis: "daiku settings", summary: "show effective settings"},
 	{path: []string{"switch"}, synopsis: "daiku switch [--all] [<change>]", summary: "list changes, or switch the active one",
 		notes: "  --all      include closed changes in the list\n"},

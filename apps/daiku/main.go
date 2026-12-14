@@ -20,6 +20,9 @@ func main() {
 
 func run(args []string) int {
 	defer cli.Flush()
+	if len(args) > 0 && args[0] == "tui" {
+		return cli.Run(args)
+	}
 	if code, ok := cli.Help(args, cli.Stdout); ok {
 		return code
 	}
