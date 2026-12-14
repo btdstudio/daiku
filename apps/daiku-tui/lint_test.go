@@ -38,6 +38,14 @@ const (
 	chromaPf   = "github.com/alecthomas/chroma/"
 )
 
+// writeFuncs are os functions that change the file system.
+var writeFuncs = map[string]bool{
+	"Create": true, "OpenFile": true, "WriteFile": true, "Chmod": true,
+	"Remove": true, "RemoveAll": true, "Rename": true, "Mkdir": true,
+	"MkdirAll": true, "Truncate": true, "Symlink": true, "Link": true,
+	"Lchown": true, "Chown": true, "Chtimes": true,
+}
+
 // bannedOptions are Glamour options that read the environment or the network.
 var bannedOptions = map[string]bool{
 	"WithImageProtocol":     true,
@@ -154,6 +162,9 @@ func lintFile(fset *token.FileSet, name string, f *ast.File, pkgConsts map[strin
 			}
 			if isTest {
 				return true
+			}
+			if id, ok := n.X.(*ast.Ident); ok && id.Obj == nil && local[id.Name] == "os" && writeFuncs[n.Sel.Name] {
+				bad(n, 8, "calls os."+n.Sel.Name)
 			}
 			if !strings.HasSuffix(name, "main.go") || strings.Contains(name, "/") {
 				if id, ok := n.X.(*ast.Ident); ok && id.Obj == nil {
@@ -325,6 +336,10 @@ func TestLintPlanted(t *testing.T) {
 		{"Fprintln outside main", "internal/ui/a.go", hdr + "func f() { _ = shown.Fprintln(nil, shown.Lit(\"x\")) }", "rule 6"},
 		{"Fprintln in main", "main.go", hdr + "func f() { _ = shown.Fprintln(nil, shown.Lit(\"x\")) }", ""},
 		{"Panic outside rethrow", "internal/ui/a.go", hdr + "func f() { _ = shown.Panic(1) }", "rule 6"},
+		{"os.WriteFile", "internal/ui/a.go", hdr + "func f() { _ = os.WriteFile(\"x\", nil, 0) }", "rule 8"},
+		{"os.Remove in main", "main.go", hdr + "func f() { _ = os.Remove(\"x\") }", "rule 8"},
+		{"os.Chtimes", "internal/shown/a.go", hdr + "func f() { _ = os.Chtimes(\"x\", nil, nil) }", "rule 8"},
+		{"os.WriteFile in a test", "internal/ui/a_test.go", hdr + "func f() { _ = os.WriteFile(\"x\", nil, 0) }", ""},
 		{"Panic in rethrow", "internal/ui/model.go", hdr + "func rethrow() { _ = shown.Panic(1) }", ""},
 	}
 	for _, c := range cases {
