@@ -166,7 +166,8 @@ got=$(sha256 "$tmp/$archive" | tr 'A-F' 'a-f')
 mkdir "$tmp/x"
 tar -xzf "$tmp/$archive" -C "$tmp/x"
 mkdir -p "$install_dir"
-installed=0
+names=""
+count=0
 for f in "$tmp"/x/*; do
 	if [ -f "$f" ] && [ -x "$f" ]; then
 		name=$(basename "$f")
@@ -176,11 +177,25 @@ for f in "$tmp"/x/*; do
 			rm -f "$install_dir/.$name.tmp"
 			die "could not replace $name in $install_dir"
 		fi
-		installed=$((installed + 1))
+		names="$names $name"
+		count=$((count + 1))
 	fi
 done
-[ "$installed" -gt 0 ] || die "the archive holds no executable"
-say "installed daiku $shown to $install_dir"
+[ "$count" -gt 0 ] || die "the archive holds no executable"
+# Join the names as "a", "a and b" or "a, b and c".
+list=""
+i=0
+for name in $names; do
+	i=$((i + 1))
+	if [ "$i" = 1 ]; then
+		list=$name
+	elif [ "$i" = "$count" ]; then
+		list="$list and $name"
+	else
+		list="$list, $name"
+	fi
+done
+say "installed $list $shown to $install_dir"
 
 # PATH.
 add_line() { # <file> <line>

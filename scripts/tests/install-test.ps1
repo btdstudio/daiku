@@ -137,6 +137,11 @@ try {
     if (-not (Test-Path -LiteralPath $exe)) { Fail "no $exe" }
     $got = (& $exe version)
     if ($got -ne "daiku $Version") { Fail "daiku version printed '$got'" }
+    $tui = Join-Path $dir 'daiku-tui.exe'
+    if (-not (Test-Path -LiteralPath $tui)) { Fail "no $tui" }
+    $tuiGot = (& $tui --version)
+    if ($tuiGot -ne $Version) { Fail "daiku-tui --version printed '$tuiGot'" }
+    if ($r.Out -notmatch 'installed daiku and daiku-tui ') { Fail "install message: $($r.Out)" }
     if ((Count-InPath $dir) -ne 1) { Fail "user Path holds the folder $(Count-InPath $dir) times" }
     Pass
 
