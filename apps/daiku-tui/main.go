@@ -23,7 +23,8 @@ const usage = `usage: daiku-tui [--version | --help]
 Shows the daiku workspace in the current folder, read-only.
 Keys: Tab switches Build and Plan, ? shows help, q quits.`
 
-// readOnly refuses every process: the viewer never runs one.
+// readOnly refuses every process through the core: core runs no process. The
+// editor hand-off is the UI's own (spec R16 carve-out), through ui.Host.
 type readOnly struct{}
 
 func (readOnly) Output(env.Cmd) (env.Output, error) {
@@ -75,7 +76,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	scrubTeaEnv()
 	// Bubble Tea's own handler would exit 0 on SIGTERM and ignore SIGHUP, so
 	// handle them here: record the signal and quit, so the terminal is restored.
-	p := tea.NewProgram(ui.New(cwd, e), tea.WithoutSignalHandler())
+	p := tea.NewProgram(ui.New(cwd, e).WithHost(systemHost()), tea.WithoutSignalHandler())
 	stopLive := ui.StartLive(p.Send, cwd)
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)

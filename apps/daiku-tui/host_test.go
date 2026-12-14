@@ -1,0 +1,93 @@
+package main
+
+import (
+	tea "charm.land/bubbletea/v2"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/ui"
+)
+
+// TestHostHelperProcess is the child the host tests start: HOST_HELPER picks
+// "exit3" or "sleep". It does nothing in a normal run.
+func TestHostHelperProcess(t *testing.T) {
+	switch os.Getenv("HOST_HELPER") {
+	case "exit3":
+		os.Exit(3)
+	case "sleep":
+		time.Sleep(3 * time.Second)
+		os.Exit(0)
+	case "ok":
+		os.Exit(0)
+	}
+}
+
+func helper() ui.Argv {
+	return ui.Argv{os.Args[0], "-test.run=^TestHostHelperProcess$"}
+}
+
+func TestRun(t *testing.T) {
+	t.Setenv("HOST_HELPER", "ok")
+	if err := runArgv(helper()); err != nil {
+		t.Errorf("exit 0: %v", err)
+	}
+	t.Setenv("HOST_HELPER", "exit3")
+	if err := runArgv(helper()); err == nil {
+		t.Error("exit 3: nil")
+	}
+	if err := runArgv(ui.Argv{"daiku-tui-no-such-program"}); err == nil {
+		t.Error("missing program: nil")
+	}
+	if err := runArgv(nil); err == nil {
+		t.Error("empty argv: nil")
+	}
+}
+
+func TestRunTimeout(t *testing.T) {
+	old := runTimeout
+	runTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { runTimeout = old })
+	t.Setenv("HOST_HELPER", "sleep")
+	start := time.Now()
+	err := runArgv(helper())
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("err %v", err)
+	}
+	if time.Since(start) > 2500*time.Millisecond {
+		t.Errorf("took %v", time.Since(start))
+	}
+}
+
+func TestStart(t *testing.T) {
+	t.Setenv("HOST_HELPER", "sleep")
+	start := time.Now()
+	if err := startArgv(helper()); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 1500*time.Millisecond {
+		t.Errorf("Start waited %v", d)
+	}
+	if err := startArgv(ui.Argv{"daiku-tui-no-such-program"}); err == nil {
+		t.Error("missing program: nil")
+	}
+	if err := startArgv(nil); err == nil {
+		t.Error("empty argv: nil")
+	}
+}
+
+func TestForeground(t *testing.T) {
+	h := systemHost()
+	cb := func(err error) tea.Msg { return err }
+	if c := h.Foreground(helper(), cb); c == nil {
+		t.Error("nil cmd")
+	}
+	c := h.Foreground(nil, cb)
+	if c == nil {
+		t.Fatal("nil cmd for empty argv")
+	}
+	if msg := c(); msg == nil {
+		t.Error("empty argv gave no error")
+	}
+}

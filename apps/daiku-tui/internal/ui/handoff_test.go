@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -651,5 +652,55 @@ func TestEHostileNames(t *testing.T) { // AC24
 	pressE(m)
 	if strings.ContainsAny(text(m.note, 200), "\x1b") || !strings.Contains(text(m.note, 200), "is missing") {
 		t.Errorf("missing note %q", text(m.note, 200))
+	}
+}
+
+// snapshot maps each file under root to its bytes and mtime.
+func snapshot(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		out[p] = string(b) + "\x00" + fi.ModTime().String()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestEChangesNoFile(t *testing.T) { // AC22
+	for _, c := range []struct{ name, nvim, visual string }{
+		{"nvim", "n.sock", ""},
+		{"editor", "", "vi"},
+		{"opener", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeHost{}
+			m, root := handModel(t, f, c.nvim, c.visual, "", "linux", readyFile)
+			before := snapshot(t, root)
+			pressE(m)
+			if len(f.runs)+len(f.starts)+len(f.fgs) == 0 {
+				t.Fatal("host not called")
+			}
+			after := snapshot(t, root)
+			if !reflect.DeepEqual(before, after) {
+				t.Error("a file changed")
+			}
+		})
 	}
 }
