@@ -25,6 +25,9 @@ import (
 // Run dispatches a helper subcommand and returns a process exit code.
 func Run(args []string) int {
 	defer Flush()
+	if len(args) > 0 && args[0] == "tui" {
+		return runTUI(args[1:])
+	}
 	if code, ok := Help(args, Stdout); ok {
 		return code
 	}

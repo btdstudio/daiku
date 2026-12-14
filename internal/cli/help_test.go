@@ -65,6 +65,9 @@ func TestHelpEveryCommand(t *testing.T) {
 	root := workspace(t)
 	chdir(t, root)
 	for name, want := range helpCases() {
+		if name == "tui" {
+			continue // its --help belongs to the viewer
+		}
 		path := strings.Fields(name)
 		for _, flag := range []string{"--help", "-h"} {
 			for pos, args := range map[string][]string{
@@ -190,7 +193,7 @@ func TestHelpCommand(t *testing.T) {
 }
 
 func TestEveryCommandHasUsage(t *testing.T) {
-	dispatched := []string{"init", "update", "check", "version", "help"} // main.run, plus Help
+	dispatched := []string{"init", "update", "check", "version", "help", "tui"} // main.run, plus Help, plus Run's tui hook
 	for name := range handlers {
 		dispatched = append(dispatched, name)
 	}
@@ -263,5 +266,12 @@ func TestGroupHelpListsEveryVerb(t *testing.T) {
 				t.Errorf("%s --help lacks %s: %q", group, v, out.String())
 			}
 		}
+	}
+}
+
+func TestHelpTUIPage(t *testing.T) {
+	var out bytes.Buffer
+	if code, ok := Help([]string{"help", "tui"}, &out); !ok || code != 0 || out.String() != helpText([]string{"tui"}) {
+		t.Fatalf("help tui = %d, %v, %q", code, ok, out.String())
 	}
 }
