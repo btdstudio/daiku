@@ -150,21 +150,28 @@ func TestRereadGone(t *testing.T) {
 		t.Error("strip below not intact")
 	}
 
-	// Hostile name: newline and ESC show as escapes.
-	name := "docs/a\nb\x1bc.txt"
-	writeFile(t, root, name, "x\n")
-	m.stack = nil
-	feed(m, m.pushFile(key(name)))
-	if err := os.Remove(filepath.Join(root, filepath.FromSlash(name))); err != nil {
-		t.Fatal(err)
+	// Hostile names. RLO and U+2028 are legal on every OS; newline and ESC
+	// are not on Windows, so that case runs elsewhere only.
+	gone := func(name, want string) {
+		t.Helper()
+		writeFile(t, root, name, "x\n")
+		m.stack = nil
+		feed(m, m.pushFile(key(name)))
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(name))); err != nil {
+			t.Fatal(err)
+		}
+		batch(m)
+		got := noteText(m.top())
+		if m.top().kind != lvNote || !strings.Contains(got, want) || strings.Count(got, "\n") != 1 {
+			t.Errorf("hostile note %q, want %q in it", got, want)
+		}
+		if strings.ContainsAny(got, "\x1b\u202e\u2028") {
+			t.Errorf("raw control or bidi in note %q", got)
+		}
 	}
-	batch(m)
-	got := noteText(m.top())
-	if m.top().kind != lvNote || !strings.Contains(got, `a\nb`) || strings.Count(got, "\n") != 1 {
-		t.Errorf("hostile note %q", got)
-	}
-	if strings.Contains(got, "\x1b") {
-		t.Error("raw ESC in note")
+	gone("docs/a\u202eb\u2028c.txt", `a\u202eb\u2028c`)
+	if runtime.GOOS != "windows" {
+		gone("docs/a\nb\x1bc.txt", `a\nb`)
 	}
 }
 
