@@ -1,0 +1,12 @@
+args = ["help", "tui"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku tui [args]
+
+start the terminal viewer, daiku-tui, in this folder
+
+Runs the daiku-tui beside daiku, else the one on PATH, with the same
+arguments. `daiku tui --help` prints the viewer's own help.
+'''
