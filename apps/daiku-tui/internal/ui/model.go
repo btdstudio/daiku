@@ -67,6 +67,7 @@ type Model struct {
 	err  error
 	tabs [2]tabState
 
+	handing   bool  // a hand-off is in flight; e does nothing
 	viewBusy  bool  // a view read is in flight
 	viewAgain bool  // a trigger came during it
 	liveOff   bool  // the watcher ended
@@ -150,7 +151,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handoffChecked(msg)
 	case editorDone:
 		return m, m.editorDone(msg)
+	case openerStarted:
+		m.handing = false
 	case openerFailed:
+		m.handing = false
 		m.note = noteJoin(shown.Lit(noteStart), shown.Show(msg.prog), shown.Lit(noteColon), shown.Show(msg.err.Error()))
 	case tea.KeyPressMsg:
 		m.note = shown.Lit("")

@@ -98,15 +98,15 @@ func TestOpenerArgv(t *testing.T) {
 }
 
 func TestOpenerWindowsRefusals(t *testing.T) {
-	for _, c := range []string{"%", "^", "&", "|", "<", ">", "\n", "\x1b", "\x7f"} {
+	for _, c := range []string{"%", "^", "&", "|", "<", ">", ",", ";", "=", "\n", "\x1b", "\x7f"} {
 		got, why := openerArgv("windows", absPath(`C:\w\a`+c+`b`))
 		if got != nil || why != refuseChars {
 			t.Errorf("%q: got %q %q", c, got, why)
 		}
 	}
 	// Other systems pass the same names through as one element.
-	got, why := openerArgv("linux", "/w/a&b|c%d")
-	if why != refuseNone || got[len(got)-1] != "/w/a&b|c%d" {
+	got, why := openerArgv("linux", "/w/a&b|c%d,e;f=g")
+	if why != refuseNone || got[len(got)-1] != "/w/a&b|c%d,e;f=g" {
 		t.Errorf("got %q %q", got, why)
 	}
 }
@@ -275,7 +275,7 @@ func settle(m *Model, c tea.Cmd) (last tea.Cmd) {
 	for c != nil {
 		msg := c()
 		switch msg.(type) {
-		case handoffChecked, editorDone, openerFailed:
+		case handoffChecked, editorDone, openerFailed, openerStarted:
 			_, c = m.Update(msg)
 			if _, ok := msg.(editorDone); ok {
 				return c
@@ -471,11 +471,11 @@ func TestENvimFailsThenEditor(t *testing.T) { // AC13, AC21
 	f := &fakeHost{runErr: errors.New("exit status 2"), fgErr: errors.New("exit status 1")}
 	m, root := handModel(t, f, "/tmp/n.sock", "", "vi", "linux", readyFile)
 	_, c := m.Update(keyMsg("e"))
-	msg := c()
-	m.Update(msg)
+	_, c = m.Update(c())
 	if got := noteIs(m); got != "Neovim hand-off failed: exit status 2" {
 		t.Errorf("note %q", got)
 	}
+	m.Update(c()) // the editor exits
 	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"vi", abs(root, readyFile)}) {
 		t.Errorf("fgs %v", f.fgs)
 	}
@@ -702,5 +702,51 @@ func TestEChangesNoFile(t *testing.T) { // AC22
 				t.Error("a file changed")
 			}
 		})
+	}
+}
+
+func TestESecondPressWhileInFlight(t *testing.T) {
+	f := &fakeHost{}
+	m, _ := handModel(t, f, "", "", "", "linux", draftFile)
+	_, c1 := m.Update(keyMsg("e"))
+	if c1 == nil || !m.handing {
+		t.Fatal("no check command")
+	}
+	_, c2 := m.Update(keyMsg("e"))
+	if c2 != nil || noteIs(m) != "" {
+		t.Errorf("second e: cmd %v note %q", c2 != nil, noteIs(m))
+	}
+	settle(m, c1)
+	if m.handing || len(f.starts) != 1 {
+		t.Errorf("handing %v starts %v", m.handing, f.starts)
+	}
+	pressE(m)
+	if len(f.starts) != 2 {
+		t.Errorf("e after the opener: starts %v", f.starts)
+	}
+}
+
+func TestEClearsAfterEveryEnd(t *testing.T) {
+	// A failed opener, a note (missing file), an editor exit.
+	f := &fakeHost{startErr: errors.New("boom")}
+	m, _ := handModel(t, f, "", "", "", "linux", draftFile)
+	pressE(m)
+	if m.handing {
+		t.Error("stuck after a failed opener")
+	}
+	m.tabs[m.tab].targets[draftFile] = target{path: "docs/gone.md"}
+	pressE(m)
+	if m.handing {
+		t.Error("stuck after a note")
+	}
+	m.host = f.host("", "vi", "", "linux")
+	m.tabs[m.tab].targets[draftFile] = target{path: draftFile}
+	pressE(m)
+	if m.handing || len(f.fgs) != 1 {
+		t.Errorf("stuck after editor: %v %v", m.handing, f.fgs)
+	}
+	pressE(m)
+	if len(f.fgs) != 2 {
+		t.Errorf("e did not work again: %v", f.fgs)
 	}
 }
