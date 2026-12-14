@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"crypto/sha256"
+	"errors"
+	"io/fs"
 	"math"
 	"path"
 	"strconv"
@@ -32,11 +35,17 @@ const (
 // level is one layer of the detail stack.
 type level struct {
 	kind  levelKind
-	tok   int
+	tok   int // the initial read and markdown re-render token
+	rtok  int // the re-read token of a shown level, 0 when none
 	title shown.Shown
 
-	// Raw keys, for reads and notes.
-	path, ticket key
+	// Raw keys, for reads and notes. A level's source is change if set, else path.
+	path, ticket, change key
+
+	force  bool     // a forced re-read is pending (r)
+	gone   bool     // the file was shown, then removed: a re-read keeps the note
+	sum    [32]byte // sha256 of the text shown, for a plain file
+	hasSum bool
 
 	strip rows // lvStrip
 
@@ -69,6 +78,8 @@ type fileRead struct {
 	tok    int
 	capped artifacts.Capped
 	err    error
+	sum    [32]byte
+	same   bool // the bytes equal the shown ones
 
 	json  bool
 	text  shown.Text // JSON: the indented text, or the plain text on a fallback
@@ -271,7 +282,7 @@ func (m *Model) openTarget(ts *tabState) tea.Cmd {
 	m.stack = nil
 	if t.strip {
 		m.seq++
-		m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Show(string(t.change)), ticket: t.ticket})
+		m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Show(string(t.change)), ticket: t.ticket, change: t.change})
 		return m.readStrip(t.change, m.seq)
 	}
 	return m.pushFile(t.path)
@@ -281,7 +292,7 @@ func (m *Model) openTarget(ts *tabState) tea.Cmd {
 func (m *Model) pushFile(path key) tea.Cmd {
 	m.seq++
 	m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Show(string(path)), path: path})
-	return m.readFile(path, m.seq)
+	return m.readFile(path, m.seq, nil)
 }
 
 func (m *Model) readStrip(change key, tok int) tea.Cmd {
@@ -293,12 +304,25 @@ func (m *Model) readStrip(change key, tok int) tea.Cmd {
 	}
 }
 
-func (m *Model) readFile(fp key, tok int) tea.Cmd {
+// readFile reads fp in a command. With prev set, bytes equal to it return
+// same before any JSON or markdown work (D9).
+func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 	root, p, md, js, w := m.root, string(fp), isMarkdown(fp), isJSON(fp), m.detailW()
+	var old [32]byte
+	has := prev != nil
+	if has {
+		old = *prev
+	}
 	return func() tea.Msg {
 		defer rethrow()
 		c, err := artifacts.ReadTextCapped(root, p, readCap)
 		r := fileRead{tok: tok, capped: c, err: err}
+		if err == nil && !c.TooLarge && !c.NotText {
+			r.sum = sha256.Sum256(c.Text)
+			if has && r.sum == old {
+				return fileRead{tok: tok, same: true}
+			}
+		}
 		if md && err == nil && !c.TooLarge && !c.NotText {
 			r.md, r.w = true, w
 			r.lines, r.fb = renderMd(c.Text, w)
@@ -311,10 +335,13 @@ func (m *Model) readFile(fp key, tok int) tea.Cmd {
 	}
 }
 
-// reading is the top level when it still waits for token tok.
+// reading is the level still waiting for token tok. A restarted note below
+// the top can wait too (D11).
 func (m *Model) reading(tok int) *level {
-	if l := m.top(); l != nil && l.kind == lvReading && l.tok == tok {
-		return l
+	for i := range m.stack {
+		if l := &m.stack[i]; l.kind == lvReading && l.tok == tok {
+			return l
+		}
 	}
 	return nil
 }
@@ -326,23 +353,85 @@ func errNote(l *level, err error) {
 func (m *Model) fillStrip(r stripRead) {
 	l := m.reading(r.tok)
 	if l == nil {
+		m.refillStrip(r)
 		return
 	}
 	if r.err != nil {
 		errNote(l, r.err)
 		return
 	}
+	// A note turned back into a strip keeps its place by path (AC10).
 	l.kind = lvStrip
-	l.strip = rows{lines: stripLines(r.list, r.warns, l.ticket)}
-	l.strip.sel = firstKey(l.strip.lines)
+	l.strip = mergeRows(l.strip, stripLines(r.list, r.warns, l.ticket))
+	l.strip.reveal(m.bodyH())
+}
+
+// rereadLevel is the level waiting for re-read token tok, anywhere in the stack.
+func (m *Model) rereadLevel(tok int) *level {
+	for i := range m.stack {
+		if m.stack[i].rtok == tok {
+			return &m.stack[i]
+		}
+	}
+	return nil
+}
+
+func (m *Model) refillStrip(r stripRead) {
+	l := m.rereadLevel(r.tok)
+	if l == nil || l.kind != lvStrip {
+		return
+	}
+	l.rtok = 0
+	if r.err != nil {
+		errNote(l, r.err)
+		return
+	}
+	l.strip = mergeRows(l.strip, stripLines(r.list, r.warns, l.ticket))
+	l.strip.reveal(m.bodyH())
+}
+
+// rereadLevels restarts the reads of the open levels (D7 to D11). Reading
+// levels and notes read again as a first read.
+func (m *Model) rereadLevels(all bool) tea.Cmd {
+	var cmds []tea.Cmd
+	for i := range m.stack {
+		l := &m.stack[i]
+		m.seq++
+		switch l.kind {
+		case lvReading, lvNote:
+			l.kind, l.tok, l.rtok, l.force, l.off = lvReading, m.seq, 0, false, 0
+			if l.change != "" {
+				cmds = append(cmds, m.readStrip(l.change, m.seq))
+			} else {
+				cmds = append(cmds, m.readFile(l.path, m.seq, nil))
+			}
+		case lvStrip:
+			l.rtok = m.seq
+			cmds = append(cmds, m.readStrip(l.change, m.seq))
+		case lvFile:
+			l.force = l.force || all
+			l.rtok = m.seq
+			var prev *[32]byte
+			if !l.force && l.hasSum {
+				sum := l.sum
+				prev = &sum
+			}
+			cmds = append(cmds, m.readFile(l.path, m.seq, prev))
+		}
+	}
+	return tea.Batch(cmds...)
 }
 
 func (m *Model) fillFile(r fileRead) tea.Cmd {
 	l := m.reading(r.tok)
 	if l == nil {
-		return nil
+		return m.refillFile(r)
 	}
+	gone := l.gone
+	l.gone = false
 	switch {
+	case gone && errors.Is(r.err, fs.ErrNotExist):
+		l.kind, l.msg, l.errFirst, l.gone = lvNote, goneNote(l.path), false, true
 	case r.err != nil:
 		errNote(l, r.err)
 	case r.capped.TooLarge:
@@ -351,9 +440,11 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 		l.kind, l.msg = lvNote, noPreview(l.path, 0, false)
 	case r.json:
 		l.kind, l.text, l.fb = lvFile, r.text, r.fb
+		l.sum, l.hasSum = r.sum, true
 		l.rewrap(m.detailW(), m.fileH())
 	case r.md:
 		l.kind, l.md, l.raw = lvFile, true, r.capped.Text
+		l.sum, l.hasSum = r.sum, true
 		l.wrapped, l.wrapW = r.lines, r.w
 		l.clamp(m.fileH())
 		if r.w != m.detailW() {
@@ -361,6 +452,50 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 		}
 	default:
 		l.kind, l.text = lvFile, shown.Doc(r.capped.Text)
+		l.sum, l.hasSum = r.sum, true
+		l.rewrap(m.detailW(), m.fileH())
+	}
+	return nil
+}
+
+// refillFile applies a re-read of a shown file. The offset is kept and
+// clamped.
+func (m *Model) refillFile(r fileRead) tea.Cmd {
+	l := m.rereadLevel(r.tok)
+	if l == nil || l.kind != lvFile {
+		return nil
+	}
+	l.rtok = 0
+	if r.same {
+		l.force = false
+		return nil
+	}
+	l.force = false
+	switch {
+	case errors.Is(r.err, fs.ErrNotExist):
+		l.kind, l.msg, l.errFirst, l.hasSum, l.gone = lvNote, goneNote(l.path), false, false, true
+	case r.err != nil:
+		errNote(l, r.err)
+		l.hasSum = false
+	case r.capped.TooLarge:
+		l.kind, l.msg, l.hasSum = lvNote, noPreview(l.path, r.capped.Size, true), false
+	case r.capped.NotText:
+		l.kind, l.msg, l.hasSum = lvNote, noPreview(l.path, 0, false), false
+	case r.json:
+		l.text, l.fb, l.md = r.text, r.fb, false
+		l.sum, l.hasSum = r.sum, true
+		l.rewrap(m.detailW(), m.fileH())
+	case r.md:
+		l.md, l.raw = true, r.capped.Text
+		l.wrapped, l.wrapW = r.lines, r.w
+		l.sum, l.hasSum = r.sum, true
+		l.clamp(m.fileH())
+		if r.w != m.detailW() {
+			return m.reRender(l)
+		}
+	default:
+		l.text, l.fb, l.md = shown.Doc(r.capped.Text), shown.FbNone, false
+		l.sum, l.hasSum = r.sum, true
 		l.rewrap(m.detailW(), m.fileH())
 	}
 	return nil
@@ -389,10 +524,9 @@ func (m *Model) fillRendered(r mdRendered) {
 	l.clamp(m.fileH())
 }
 
-// noPreview is the note for a file that can't be shown: its path, and for a
-// file over the cap its size in MiB. A newline in the path is shown as \n.
-func noPreview(path key, size int64, withSize bool) shown.Text {
-	p := []byte("No preview\n")
+// pathBytes is path with a newline shown as \n.
+func pathBytes(path key) []byte {
+	var p []byte
 	for _, b := range []byte(path) {
 		if b == '\n' {
 			p = append(p, '\\', 'n')
@@ -400,6 +534,18 @@ func noPreview(path key, size int64, withSize bool) shown.Text {
 		}
 		p = append(p, b)
 	}
+	return p
+}
+
+// goneNote is the note for a file that no longer exists.
+func goneNote(path key) shown.Text {
+	return shown.Doc(append(pathBytes(path), "\nNo longer exists"...))
+}
+
+// noPreview is the note for a file that can't be shown: its path, and for a
+// file over the cap its size in MiB. A newline in the path is shown as \n.
+func noPreview(path key, size int64, withSize bool) shown.Text {
+	p := append([]byte("No preview\n"), pathBytes(path)...)
 	if withSize {
 		p = append(p, '\n')
 		p = strconv.AppendFloat(p, math.Round(float64(size)*10/1048576)/10, 'f', 1, 64)

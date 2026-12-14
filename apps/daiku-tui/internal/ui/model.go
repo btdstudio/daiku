@@ -111,9 +111,6 @@ func (m *Model) reload(all bool) tea.Cmd {
 	return tea.Batch(view, m.rereadLevels(all))
 }
 
-// rereadLevels restarts the reads of the open levels. T4 fills it in.
-func (m *Model) rereadLevels(all bool) tea.Cmd { return nil }
-
 func (m *Model) tooSmall() bool { return m.w < minW || m.h < minH }
 
 // bodyH is the rows between the tab bar and the status line.

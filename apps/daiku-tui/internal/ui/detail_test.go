@@ -691,6 +691,22 @@ func TestStaleReadsDropped(t *testing.T) {
 	if len(m.stack) != 1 || m.top().kind != lvStrip {
 		t.Error("a stale file read changed the strip")
 	}
+
+	// AC15: a reload restarts a reading level; the first result is dropped.
+	press(m, "esc")
+	m.tabs[tabBuild].sel = draftFile
+	first := enter(m)
+	restart := m.reload(false)
+	feed(m, first)
+	if l := m.top(); l.kind != lvReading {
+		t.Error("the first result of a restarted read applied")
+	}
+	for _, msg := range flatten(restart) {
+		m.Update(msg)
+	}
+	if l := m.top(); l.kind == lvReading {
+		t.Errorf("restarted read: kind %v", l.kind)
+	}
 }
 
 // TestHelpInDetail: ? opens help over an open detail, and Esc closes help
