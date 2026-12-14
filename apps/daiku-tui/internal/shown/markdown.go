@@ -44,6 +44,7 @@ func Markdown(raw []byte, w int) (lines []Shown, fb Fallback) {
 	if renderHook != nil {
 		renderHook()
 	}
+	doc.lines = escapeRefs(doc.lines)
 	r, err := glamour.NewTermRenderer(
 		glamour.WithStyles(mdStyle()),
 		glamour.WithWordWrap(w),

@@ -93,7 +93,7 @@ func sgrParams(body string) (ps []int, ok bool) {
 }
 
 // dropRune reports runes the filter never keeps besides C0, DEL and C1:
-// bidi controls and line or paragraph separators. Escaped input has none.
+// bidi controls, line or paragraph separators, zero-width and tag runes. Escaped input has none.
 func dropRune(r rune) bool {
 	switch {
 	case r >= 0x80 && r <= 0x9f:
@@ -101,6 +101,8 @@ func dropRune(r rune) bool {
 	case r == 0x061c, r == 0x200e, r == 0x200f, r == 0x2028, r == 0x2029:
 		return true
 	case r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+		return true
+	case r == 0x200b, r == 0xfeff, r >= 0xe0000 && r <= 0xe007f:
 		return true
 	}
 	return false
