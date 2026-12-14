@@ -40,10 +40,11 @@ type level struct {
 
 	strip rows // lvStrip
 
-	text    shown.Text    // lvFile
-	wrapped []shown.Shown // lvFile
-	raw     []byte        // lvFile, markdown: the file bytes, for a re-render
-	md      bool          // lvFile: shown as markdown
+	text    shown.Text     // lvFile
+	wrapped []shown.Shown  // lvFile
+	raw     []byte         // lvFile, markdown: the file bytes, for a re-render
+	md      bool           // lvFile: shown as markdown
+	fb      shown.Fallback // lvFile, text: why JSON shows as plain text; its note leads
 	wrapW   int
 	off     int
 
@@ -69,6 +70,8 @@ type fileRead struct {
 	capped artifacts.Capped
 	err    error
 
+	json  bool
+	text  shown.Text // JSON: the indented text, or the plain text on a fallback
 	md    bool
 	lines []shown.Shown // markdown: the rendered lines, or the plain view on a fallback
 	fb    shown.Fallback
@@ -91,6 +94,9 @@ const (
 	noteTooLarge = "Shown as plain text: rendered output is too large."
 	noteFailed   = "Shown as plain text: could not render."
 	noteSlow     = "Shown as plain text: took too long to render."
+
+	noteNotJSON   = "Shown as plain text: not valid JSON."
+	noteJSONLarge = "Shown as plain text: too large to indent."
 )
 
 func fallbackNote(fb shown.Fallback) shown.Shown {
@@ -101,6 +107,10 @@ func fallbackNote(fb shown.Fallback) shown.Shown {
 		return shown.Lit(noteTooLarge)
 	case shown.FbSlow:
 		return shown.Lit(noteSlow)
+	case shown.FbNotJSON:
+		return shown.Lit(noteNotJSON)
+	case shown.FbJSONTooLarge:
+		return shown.Lit(noteJSONLarge)
 	}
 	return shown.Lit(noteFailed)
 }
@@ -169,22 +179,27 @@ func plainView(raw []byte, w int, fb shown.Fallback) ([]shown.Shown, shown.Fallb
 	return append(out, shown.Doc(raw).Wrap(w)...), fb
 }
 
-// isMarkdown is true for a path whose last segment ends in .md or .markdown,
-// any case. A name with a leading dot and no other dot has no extension (D1).
-func isMarkdown(p key) bool {
+// extOf is the lower-case extension of a path's last segment, with its dot.
+// A name with a leading dot and no other dot has none (D1).
+func extOf(p key) key {
 	name := string(p)
 	if i := strings.LastIndex(name, "/"); i >= 0 {
 		name = name[i+1:]
 	}
 	if strings.HasPrefix(name, ".") && !strings.Contains(name[1:], ".") {
-		return false
+		return ""
 	}
-	switch strings.ToLower(path.Ext(name)) {
-	case ".md", ".markdown":
-		return true
-	}
-	return false
+	return key(strings.ToLower(path.Ext(name)))
 }
+
+// isMarkdown is true for a path ending in .md or .markdown, any case.
+func isMarkdown(p key) bool {
+	e := extOf(p)
+	return e == ".md" || e == ".markdown"
+}
+
+// isJSON is true for a path ending in .json, any case.
+func isJSON(p key) bool { return extOf(p) == ".json" }
 
 // buildTargets resolves Enter for every Build row, Closed rows included.
 func buildTargets(v viewrules.View) map[key]target {
@@ -279,7 +294,7 @@ func (m *Model) readStrip(change key, tok int) tea.Cmd {
 }
 
 func (m *Model) readFile(fp key, tok int) tea.Cmd {
-	root, p, md, w := m.root, string(fp), isMarkdown(fp), m.detailW()
+	root, p, md, js, w := m.root, string(fp), isMarkdown(fp), isJSON(fp), m.detailW()
 	return func() tea.Msg {
 		defer rethrow()
 		c, err := artifacts.ReadTextCapped(root, p, readCap)
@@ -287,6 +302,10 @@ func (m *Model) readFile(fp key, tok int) tea.Cmd {
 		if md && err == nil && !c.TooLarge && !c.NotText {
 			r.md, r.w = true, w
 			r.lines, r.fb = renderMd(c.Text, w)
+		}
+		if js && err == nil && !c.TooLarge && !c.NotText {
+			r.json = true
+			r.text, r.fb = shown.JSON(c.Text)
 		}
 		return r
 	}
@@ -330,6 +349,9 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 		l.kind, l.msg = lvNote, noPreview(l.path, r.capped.Size, true)
 	case r.capped.NotText:
 		l.kind, l.msg = lvNote, noPreview(l.path, 0, false)
+	case r.json:
+		l.kind, l.text, l.fb = lvFile, r.text, r.fb
+		l.rewrap(m.detailW(), m.fileH())
 	case r.md:
 		l.kind, l.md, l.raw = lvFile, true, r.capped.Text
 		l.wrapped, l.wrapW = r.lines, r.w
@@ -389,6 +411,9 @@ func noPreview(path key, size int64, withSize bool) shown.Text {
 // rewrap wraps a file level at w and keeps its offset in range for h lines.
 func (l *level) rewrap(w, h int) {
 	l.wrapped, l.wrapW = l.text.Wrap(w), w
+	if l.fb != shown.FbNone {
+		l.wrapped = append([]shown.Shown{shown.Paint(shown.Dim, fallbackNote(l.fb)), shown.Lit("")}, l.wrapped...)
+	}
 	l.clamp(h)
 }
 
