@@ -264,3 +264,81 @@ func TestLiveRealWatcher(t *testing.T) {
 	stop()
 	noLiveFrames(t)
 }
+
+// nextBatch waits for a watchBatch, re-running poke now and then.
+func nextBatch(t *testing.T, ch <-chan tea.Msg, poke func()) watchBatch {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case m := <-ch:
+			if b, ok := m.(watchBatch); ok {
+				return b
+			}
+		case <-time.After(400 * time.Millisecond):
+			poke()
+		}
+	}
+	t.Fatal("no batch")
+	return watchBatch{}
+}
+
+// quiet drains the channel until nothing arrives for a while.
+func quiet(ch <-chan tea.Msg) {
+	for {
+		select {
+		case <-ch:
+		case <-time.After(400 * time.Millisecond):
+			return
+		}
+	}
+}
+
+// AC1: a real write that rewrites an existing draft to ready moves it.
+func TestLiveRealWatcherRewriteMovesTicket(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real watcher")
+	}
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 120, 40)
+	m.tabs[tabBuild].sel = draftPath
+	ch := make(chan tea.Msg, 64)
+	stop := StartLive(func(msg tea.Msg) { ch <- msg }, root)
+	defer stop()
+	quiet(ch)
+	makeReady(t, root)
+	b := nextBatch(t, ch, func() { makeReady(t, root) })
+	_, c := m.Update(b)
+	run(m, c)
+	if !inColumn(m, "ready") || inColumn(m, "draft") {
+		t.Error("N-0001 did not move to Ready")
+	}
+	if m.tabs[tabBuild].sel != draftPath || !strings.Contains(plain(m), "N-0001") {
+		t.Errorf("selection %q, visible %v", m.tabs[tabBuild].sel, strings.Contains(plain(m), "N-0001"))
+	}
+}
+
+// AC2: a real write to an open file re-reads it.
+func TestLiveRealWatcherOpenFile(t *testing.T) {
+	if testing.Short() {
+		t.Skip("real watcher")
+	}
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 100, 30)
+	openFile(m, draftFile)
+	if m.top().kind != lvFile {
+		t.Fatalf("kind %v", m.top().kind)
+	}
+	ch := make(chan tea.Msg, 64)
+	stop := StartLive(func(msg tea.Msg) { ch <- msg }, root)
+	defer stop()
+	quiet(ch)
+	write := func() { writeFile(t, root, draftFile, mustRead(t, root, draftFile)+"\nLIVEMARK\n") }
+	write()
+	b := nextBatch(t, ch, write)
+	_, c := m.Update(b)
+	run(m, c)
+	if l := m.top(); l.kind != lvFile || !strings.Contains(shownText(l), "LIVEMARK") {
+		t.Errorf("kind %v text %q", l.kind, shownText(l))
+	}
+}

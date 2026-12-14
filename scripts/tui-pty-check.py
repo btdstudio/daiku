@@ -278,6 +278,49 @@ def live_update(a, ws):
         run.close()
 
 
+LIVE_MARK = b"LIVEMARK7731"
+
+
+def live_file(a, ws):
+    """An open file re-reads when it changes on disk."""
+    report = []
+    run = Run(a.bin, ws)
+    try:
+        ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+        check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+        if ok:
+            check(report, "output quiet after start", wait_quiet(run, QUIET_S, FIRST_FRAME_S))
+            path = os.path.join(ws, LIVE_TICKET)
+            with open(path) as f:
+                text = f.read()
+            # The draft ticket is the row above the last (Done) one: G, k, Enter.
+            run.send(b"Gk")
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            mark = len(run.out)
+            run.send(b"\r")
+            opened = run.wait_for(lambda out: b"noisy" in out[mark:], FIRST_FRAME_S)
+            check(report, "draft ticket opened", opened)
+            if opened:
+                check(report, "output quiet after open", wait_quiet(run, QUIET_S, FIRST_FRAME_S))
+                mark = len(run.out)
+                t0 = time.monotonic()
+                with open(path, "w") as f:
+                    f.write(text + "\n" + LIVE_MARK.decode() + "\n")
+                seen = run.wait_for(lambda out: LIVE_MARK in out[mark:], a.live_bound)
+                dt = time.monotonic() - t0
+                print("    info: live-file latency %.3fs (bound %gs)" % (dt, a.live_bound))
+                check(report, "marker redrawn within %gs" % a.live_bound, seen, "%.3fs" % dt)
+            run.send(b"q")
+            run.wait_exit(EXIT_S)
+        check(report, "exited", run.status is not None)
+        check(report, "exit code 0", run.exit_code() == 0, "got %r" % run.exit_code())
+        if run.status is not None:
+            common_checks(run, report)
+        return report, run.out
+    finally:
+        run.close()
+
+
 def tree_listing(root):
     """Every path under root, relative, with dirs and files."""
     found = set()
@@ -347,6 +390,7 @@ SCENARIOS = {
     "panic-watch": (drawing(2, panic="watch", binary="panic_bin", at_start=True), 0),
     "panic-tea-env": (panic_tea_env, 0),
     "live-update": (live_update, 1),
+    "live-file": (live_file, 1),
     "not-workspace": (not_workspace, 0),
 }
 
