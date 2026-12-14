@@ -9,3 +9,5 @@ import tea "charm.land/bubbletea/v2"
 func updateHook(tea.Msg) {}
 
 func initHook() tea.Cmd { return nil }
+
+func watchHook() {}

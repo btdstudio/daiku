@@ -100,3 +100,14 @@ func TestNotAWorkspaceEscapesFolderName(t *testing.T) {
 	}
 	noAltScreen(t, o, e)
 }
+
+func TestScrubTeaEnv(t *testing.T) {
+	t.Setenv("TEA_DEBUG", "x")
+	t.Setenv("TEA_TRACE", "y")
+	scrubTeaEnv()
+	for _, k := range []string{"TEA_DEBUG", "TEA_TRACE"} {
+		if _, ok := os.LookupEnv(k); ok {
+			t.Errorf("%s still set", k)
+		}
+	}
+}

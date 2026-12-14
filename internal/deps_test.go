@@ -47,6 +47,7 @@ var tuiModules = []string{
 	"github.com/xo/terminfo",                // ultraviolet capabilities
 	"golang.org/x/sys",                      // terminals and signals
 	"golang.org/x/sync",                     // ultraviolet
+	"github.com/fsnotify/fsnotify",          // linked by internal/watch (ADR-0020)
 
 	// The markdown viewer (S-0058), in internal/shown only.
 	"charm.land/glamour/v2",                // markdown to styled terminal text
