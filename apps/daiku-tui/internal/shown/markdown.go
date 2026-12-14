@@ -6,15 +6,17 @@ import (
 	"charm.land/glamour/v2"
 )
 
-// Fallback says why Markdown drew nothing.
+// Fallback says why a viewer fell back to plain text.
 type Fallback int
 
 const (
-	FbNone     Fallback = iota // rendered
-	FbNested                   // quotes or lists nested too deep
-	FbTooLarge                 // rendered output over the cap
-	FbFailed                   // the renderer failed or panicked
-	FbSlow                     // set by the viewer: the render ran too long
+	FbNone         Fallback = iota // rendered
+	FbNested                       // quotes or lists nested too deep
+	FbTooLarge                     // rendered output over the cap
+	FbFailed                       // the renderer failed or panicked
+	FbSlow                         // set by the viewer: the render ran too long
+	FbNotJSON                      // the text is not valid JSON
+	FbJSONTooLarge                 // the indented text would pass the guard
 )
 
 // maxRendered caps the renderer's output in bytes. A var so a test can
