@@ -1,0 +1,24 @@
+[Build]  Plan                                                                   
+  ◐ In build (0)                │docs/hostile.json                              
+  ○ Ready (2)                   │{                                              
+  ○ E-0001      Accounts        │  "key                                         
+  ○ S-0003      Sign out        │  \u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041 
+  ◌ Draft (1)                   │  \x1b[31m\u202e\a\x00\r\u2028": "value        
+> ◌ N-0001 Next Tidy the logs   │  \u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041 
+  ● Done (1)                    │  \x1b[31m\u202e\a\x00\r\u2028",               
+  ● S-0002      Sign in         │  "list": [                                    
+                                │    "\u202e\u2028\x7f\u0085\u200b\ufeff\U000e00
+                                │    41",                                       
+                                │    "\x1b[31m\u202e\a\x00\r\u2028",            
+                                │    1,                                         
+                                │    true,                                      
+                                │    null                                       
+                                │  ]                                            
+                                │}                                              
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d                          Build  ? help 
