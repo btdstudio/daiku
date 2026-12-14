@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Smoke-test a release archive: check its checksum, unpack it, run `daiku version`
-and `daiku init`.
+"""Smoke-test a release archive: check its checksum, unpack it, run `daiku version`,
+`daiku-tui --version` and `daiku init`.
 
     release-smoke.py <folder holding the archive and sha256.sum> <tag> <os-arch>
 
@@ -115,6 +115,21 @@ def main():
                 f"(exit {version.returncode}), want 'daiku {tag}'"
             )
         print(f"ok   daiku version is daiku {tag}")
+
+        tui_exe = "daiku-tui.exe" if windows else "daiku-tui"
+        tui = tmp / tui_exe
+        if not tui.is_file():
+            fail(f"the archive holds no {tui_exe} at its top level")
+        tui.chmod(0o755)
+        tui_version = subprocess.run(
+            [str(tui), "--version"], capture_output=True, text=True, env=env
+        )
+        if tui_version.returncode != 0 or tui_version.stdout.strip() != tag:
+            fail(
+                f"`daiku-tui --version` printed {tui_version.stdout.strip()!r} "
+                f"(exit {tui_version.returncode}), want {tag!r}"
+            )
+        print(f"ok   daiku-tui --version is {tag}")
 
         workspace = tmp / "workspace"
         workspace.mkdir()

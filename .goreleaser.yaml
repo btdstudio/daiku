@@ -21,23 +21,23 @@ builds:
       - darwin_amd64_v1
       - linux_amd64_v1
       - windows_amd64_v1
-  # Plan 6: uncomment to ship the TUI in the same archives. Nothing else changes.
-  # - id: daiku-tui
-  #   main: ./apps/daiku-tui
-  #   binary: daiku-tui
-  #   env:
-  #     - CGO_ENABLED=0
-  #   flags:
-  #     - -trimpath
-  #     - -buildvcs=false
-  #   ldflags:
-  #     - -s -w -X github.com/btdstudio/daiku/internal/core/version.Version=v{{ .Version }}
-  #   mod_timestamp: "{{ .CommitTimestamp }}"
-  #   targets:
-  #     - darwin_arm64
-  #     - darwin_amd64_v1
-  #     - linux_amd64_v1
-  #     - windows_amd64_v1
+  # daiku and daiku-tui share the one archive per target (no ids below).
+  - id: daiku-tui
+    main: ./apps/daiku-tui
+    binary: daiku-tui
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+      - -buildvcs=false
+    ldflags:
+      - -s -w -X github.com/btdstudio/daiku/internal/core/version.Version=v{{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    targets:
+      - darwin_arm64
+      - darwin_amd64_v1
+      - linux_amd64_v1
+      - windows_amd64_v1
 
 archives:
   # No ids: every build goes in. Files sit at the top level.

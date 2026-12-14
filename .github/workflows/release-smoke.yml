@@ -2,7 +2,8 @@ name: Release smoke
 
 # Checks a published release on each target's own runner:
 #   1. downloads the archive and sha256.sum, checks the checksum, and runs
-#      `daiku version` and `daiku init` (scripts/release-smoke.py);
+#      `daiku version`, `daiku-tui --version` and `daiku init`
+#      (scripts/release-smoke.py);
 #   2. verifies the archive's build attestation (`gh attestation verify`);
 #   3. installs through the release's own installer (install.sh or install.ps1),
 #      anonymously into a throwaway folder, and checks the installed `daiku version`.
