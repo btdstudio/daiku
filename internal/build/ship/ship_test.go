@@ -129,6 +129,8 @@ func (f fakeProc) Output(env.Cmd) (env.Output, error) {
 
 func (fakeProc) RunAttached(env.Cmd) (int, error) { return 0, nil }
 
+func (fakeProc) Exec(env.Cmd) (int, error) { return 0, nil }
+
 // realProc runs git for real, as the CLI's process does.
 type realProc struct{}
 
@@ -146,6 +148,8 @@ func (realProc) Output(c env.Cmd) (env.Output, error) {
 }
 
 func (realProc) RunAttached(env.Cmd) (int, error) { return 0, nil }
+
+func (realProc) Exec(env.Cmd) (int, error) { return 0, nil }
 
 func TestPRBodyWithoutAPlan(t *testing.T) {
 	tk, err := ticket.New(ticket.Ticket{ID: "N-0001", Type: ticket.Task, Title: "Fix login", Repo: "api"})

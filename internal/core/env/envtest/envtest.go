@@ -19,6 +19,7 @@ type Process struct {
 	t        testing.TB
 	Calls    []env.Cmd
 	Attached []int // indexes in Calls made with RunAttached
+	Execed   []int // indexes in Calls made with Exec
 	replies  []env.Output
 }
 
@@ -42,6 +43,12 @@ func (p *Process) Output(c env.Cmd) (env.Output, error) { return p.next(c), nil 
 // RunAttached implements env.Process.
 func (p *Process) RunAttached(c env.Cmd) (int, error) {
 	p.Attached = append(p.Attached, len(p.Calls))
+	return p.next(c).Code, nil
+}
+
+// Exec implements env.Process.
+func (p *Process) Exec(c env.Cmd) (int, error) {
+	p.Execed = append(p.Execed, len(p.Calls))
 	return p.next(c).Code, nil
 }
 

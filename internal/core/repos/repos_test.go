@@ -38,6 +38,8 @@ func (realProc) RunAttached(c env.Cmd) (int, error) {
 	return o.Code, err
 }
 
+func (realProc) Exec(c env.Cmd) (int, error) { return realProc{}.RunAttached(c) }
+
 func realEnv() env.Env {
 	home, _ := os.UserHomeDir()
 	return env.Env{Process: realProc{}, Dirs: env.Dirs{Home: home}}

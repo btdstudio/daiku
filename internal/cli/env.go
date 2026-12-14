@@ -57,6 +57,14 @@ func (realProcess) Output(c env.Cmd) (env.Output, error) {
 	return out, err
 }
 
+// attachedCode maps an abnormal end (a negative code) to 1.
+func attachedCode(n int) int {
+	if n < 0 {
+		return 1
+	}
+	return n
+}
+
 // RunAttached runs c on the person's terminal and returns its exit code.
 func (realProcess) RunAttached(c env.Cmd) (int, error) {
 	cmd := execCmd(c)
