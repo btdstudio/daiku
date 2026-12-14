@@ -52,6 +52,16 @@ func writeFile(t *testing.T, root, rel, body string) {
 	}
 }
 
+// openPlain makes k open a plain text file (not markdown) holding body, and
+// opens it, so the tests of scrolling keep plain-text lines.
+func openPlain(t *testing.T, m *Model, root string, k key, body string) {
+	t.Helper()
+	p := "docs/" + filepath.Base(string(k)) + ".txt"
+	writeFile(t, root, p, body)
+	m.tabs[m.tab].targets[k] = target{path: key(p)}
+	openList(m, k)
+}
+
 func lines(n int) string {
 	var b strings.Builder
 	for i := 1; i <= n; i++ {
@@ -437,9 +447,7 @@ func TestNoPreview(t *testing.T) {
 func TestFileScrollKeys(t *testing.T) {
 	root := copyFixture(t, "next-mixed")
 	m := open(t, root, 100, 30)
-	writeFile(t, root, readyFile, lines(100))
-	writeFile(t, root, draftFile, lines(5))
-	openList(m, readyFile)
+	openPlain(t, m, root, readyFile, lines(100))
 	l := m.top()
 	h := m.fileH()
 	if l.kind != lvFile || len(l.wrapped) != 100 || h != 27 {
@@ -463,7 +471,7 @@ func TestFileScrollKeys(t *testing.T) {
 		}
 	}
 	press(m, "esc")
-	openList(m, draftFile)
+	openPlain(t, m, root, draftFile, lines(5))
 	l = m.top()
 	for _, k := range []key{"j", "pgdown", "G", "end", "space", "k", "pgup", "g", "home"} {
 		press(m, k)
@@ -550,15 +558,13 @@ func TestStripReadErrorAndCap(t *testing.T) {
 func TestFileStartsAtTop(t *testing.T) {
 	root := copyFixture(t, "next-mixed")
 	m := open(t, root, 100, 30)
-	writeFile(t, root, readyFile, lines(100))
-	writeFile(t, root, draftFile, "")
-	openList(m, readyFile)
+	openPlain(t, m, root, readyFile, lines(100))
 	press(m, "G")
 	if m.top().off == 0 {
 		t.Fatal("did not scroll")
 	}
 	press(m, "esc")
-	openList(m, draftFile)
+	openPlain(t, m, root, draftFile, "")
 	l := m.top()
 	if l.kind != lvFile || l.off != 0 || len(l.wrapped) != 0 || l.text.Lines() != 0 {
 		t.Errorf("empty file: kind %v off %d lines %d", l.kind, l.off, len(l.wrapped))
@@ -569,15 +575,13 @@ func TestFileStartsAtTop(t *testing.T) {
 func TestSecondFileStartsAtTop(t *testing.T) {
 	root := copyFixture(t, "next-mixed")
 	m := open(t, root, 100, 30)
-	writeFile(t, root, readyFile, lines(100))
-	writeFile(t, root, draftFile, "first\n"+lines(100))
-	openList(m, readyFile)
+	openPlain(t, m, root, readyFile, lines(100))
 	press(m, "G")
 	if m.top().off == 0 {
 		t.Fatal("did not scroll")
 	}
 	press(m, "esc")
-	openList(m, draftFile)
+	openPlain(t, m, root, draftFile, "first\n"+lines(100))
 	l := m.top()
 	if l.kind != lvFile || l.off != 0 || len(l.wrapped) == 0 {
 		t.Fatalf("second file: kind %v off %d lines %d", l.kind, l.off, len(l.wrapped))

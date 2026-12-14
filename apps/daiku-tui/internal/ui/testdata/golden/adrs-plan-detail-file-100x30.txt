@@ -1,20 +1,20 @@
  Build  [Plan]                                                                                      
   Plans (1)                             │plan/04_architecture/adr/0001-use-postgres.md              
-  ◐ 1-auth-flow             intake draft│# 0001 — Use Postgres                                      
+  ◐ 1-auth-flow             intake draft│▌ 0001 — Use Postgres                                      
   Ideas (0)                             │                                                           
-  ADRs (2)                              │- Status: proposed                                         
-  0002 Session tokens           proposed│- Date: 2026-01-15                                         
-> 0001 Use Postgres             proposed│- Deciders: team                                           
+  ADRs (2)                              │• Status: proposed                                         
+  0002 Session tokens           proposed│• Date: 2026-01-15                                         
+> 0001 Use Postgres             proposed│• Deciders: team                                           
                                         │                                                           
-                                        │## Context                                                 
+                                        │▌▌ Context                                                 
                                         │                                                           
                                         │We need a database.                                        
                                         │                                                           
-                                        │## Decision                                                
+                                        │▌▌ Decision                                                
                                         │                                                           
                                         │Postgres.                                                  
                                         │                                                           
-                                        │## Consequences                                            
+                                        │▌▌ Consequences                                            
                                         │                                                           
                                         │One more service.                                          
                                         │                                                           

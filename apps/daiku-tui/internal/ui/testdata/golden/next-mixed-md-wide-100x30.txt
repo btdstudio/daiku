@@ -1,0 +1,30 @@
+[Build]  Plan                                                                                       
+  ◐ In build (0)                        │docs/wide.md                                               
+  ○ Ready (2)                           │ Column one    │ Column two    │ Column three   │ Column … 
+  ○ E-0001      Accounts                │───────────────┼───────────────┼────────────────┼──────────
+  ○ S-0003      Sign out   published api│ a very long   │ another long  │ third long     │ x        
+  ◌ Draft (1)                           │ cell with     │ cell value    │ cell           │          
+> ◌ N-0001 Next Tidy the logs        api│ many words in │ here          │                │          
+  ● Done (1)                            │ it            │               │                │          
+  ● S-0002      Sign in published frozen│ 1             │ 2             │ 3              │ 4        
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+ Next: start research for 3-billing · 5d                                              Build  ? help 

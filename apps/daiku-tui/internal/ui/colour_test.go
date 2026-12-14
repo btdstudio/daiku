@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
@@ -28,6 +29,22 @@ func sgrAllowed(p int) bool {
 // writes full SGR whatever the terminal, so the raw frame has colour on.
 func checkSGR(t *testing.T, name, out string) int {
 	t.Helper()
+	return checkSGRWith(t, name, out, sgrAllowed)
+}
+
+// sgrAllowedMD is R15's set: reset, the attributes 1, 2, 3, 4, 7, 9 and their
+// off codes, and the foregrounds 30-37, 39 and 90-97. No background.
+func sgrAllowedMD(p int) bool {
+	switch p {
+	case 0, 1, 2, 3, 4, 7, 9, 22, 23, 24, 27, 29, 39:
+		return true
+	}
+	return p >= 30 && p <= 37 || p >= 90 && p <= 97
+}
+
+// checkSGRWith is checkSGR for a given set.
+func checkSGRWith(t *testing.T, name, out string, allowed func(int) bool) int {
+	t.Helper()
 	seqs := sgrSeq.FindAllStringSubmatch(out, -1)
 	for _, m := range seqs {
 		for _, f := range strings.Split(m[1], ";") {
@@ -39,8 +56,8 @@ func checkSGR(t *testing.T, name, out string) int {
 					continue
 				}
 			}
-			if !sgrAllowed(n) {
-				t.Errorf("%s: SGR parameter %d outside the AC11 set in %q", name, n, m[0])
+			if !allowed(n) {
+				t.Errorf("%s: SGR parameter %d outside the allowed set in %q", name, n, m[0])
 			}
 		}
 	}
@@ -130,4 +147,72 @@ func TestDetailColourStaysInTheAnsiSet(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestSGRSetMDIsR15(t *testing.T) {
+	for _, p := range []int{38, 48, 40, 47, 49, 100, 107, 5, 6, 8, 21, 25, 28, 53, 58} {
+		if sgrAllowedMD(p) {
+			t.Errorf("%d must not be allowed", p)
+		}
+	}
+	for _, p := range []int{0, 1, 2, 3, 4, 7, 9, 22, 23, 24, 27, 29, 30, 37, 39, 90, 97} {
+		if !sgrAllowedMD(p) {
+			t.Errorf("%d must be allowed", p)
+		}
+	}
+}
+
+// TestMarkdownColourStaysInR15 scans the lines of every markdown fixture, a
+// fenced block per Chroma tag and the hostile file, and the whole frame of
+// each (AC7, N6). Each tagged block must show colour.
+func TestMarkdownColourStaysInR15(t *testing.T) {
+	files := map[string]string{"all": mdAll, "front": mdFront, "wide": mdWide, "hostile": hostileMarkdown()}
+	for i, tag := range chromaTags {
+		files["fence-"+tag] = "```" + tag + "\n" + chromaSample[i] + "\n```\n"
+	}
+	total := 0
+	for name, body := range files {
+		for _, sz := range detailSizes {
+			root := copyFixture(t, "next-mixed")
+			m := open(t, root, sz.w, sz.h)
+			openMD(t, m, root, draftFile, "docs/c.md", body)
+			label := fmt.Sprintf("md %s %dx%d", name, sz.w, sz.h)
+			seen := 0
+			for _, l := range m.top().wrapped {
+				seen += checkSGRWith(t, label, raw(l), sgrAllowedMD)
+			}
+			total += seen
+			if strings.HasPrefix(name, "fence-") && !hasFg(m.top().wrapped) {
+				t.Errorf("%s: no foreground colour in the block", label)
+			}
+			checkSGRWith(t, label+" frame", m.View().Content, func(p int) bool { return sgrAllowedMD(p) || sgrAllowed(p) })
+		}
+	}
+	t.Logf("checked %d SGR sequences in the lines", total)
+	if total == 0 {
+		t.Error("no SGR sequence found, the check would pass vacuously")
+	}
+}
+
+// hasFg is true if some line sets a foreground colour (30-37 or 90-97).
+func hasFg(ls []shown.Shown) bool {
+	for _, l := range ls {
+		for _, m := range sgrSeq.FindAllStringSubmatch(raw(l), -1) {
+			for _, f := range strings.Split(m[1], ";") {
+				if n, err := strconv.Atoi(f); err == nil && (n >= 30 && n <= 37 || n >= 90 && n <= 97) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// chromaSample is one code line with a keyword or string per tag in chromaTags.
+var chromaSample = []string{
+	"fn main() { let x = \"s\"; } // c", "fn f() { return 1; }",
+	"const x: number = 1; // c", "let y = \"s\";",
+	"{\"k\": [true, null, 1]}", "[t]\nk = \"v\"", "k: true\nl: \"s\"",
+	"if true; then echo \"x\"; fi # c", "for i in 1; do echo $i; done",
+	"if true; then echo x; fi", "if true; then echo x; fi",
 }

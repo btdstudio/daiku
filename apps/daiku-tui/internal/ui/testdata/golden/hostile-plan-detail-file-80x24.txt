@@ -1,7 +1,7 @@
  Build  [Plan]                                                                  
   Plans (4)                     │plan/01_research/8-hostile/n\u202e\u2028x.md   
-  ●      1-auth-flow     publish│text r\x1b[31m\u202e\a\x00\r\u2028end          
-  ○      2-payments       intake│second \x1b[2J line                            
+  ●      1-auth-flow     publish│text r\x1b[31m\u202e\a\x00\r\u2028end second   
+  ○      2-payments       intake│\x1b[2J line                                   
   ● Next 3-billing        intake│                                               
 > ⊘      8-hostile      research│                                               
   Ideas (0)                     │                                               
