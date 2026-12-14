@@ -13,6 +13,8 @@
 Unreadable tickets                              │                                                                       
   build/tickets/N-0102\u202e.md: frontmatter: f…│                                                                       
                                                 │                                                                       
+Warnings                                        │                                                                       
+  build/tickets/N-0102\u202e.md: frontmatter: f…│                                                                       
                                                 │                                                                       
                                                 │                                                                       
                                                 │                                                                       
@@ -35,6 +37,4 @@ Unreadable tickets                              │
                                                 │                                                                       
                                                 │                                                                       
                                                 │                                                                       
-                                                │                                                                       
-                                                │                                                                       
- Next: start research for 3-billing · 5d                                                                  Build  ? help 
+ Next: start research for 3-billing · 5d  1 warning                                                       Build  ? help 

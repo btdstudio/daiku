@@ -163,8 +163,12 @@ func TestReloadErrorKeepsLastGoodView(t *testing.T) { // AC11
 	if m.reloadErr == nil || m.err != nil || !m.good {
 		t.Fatalf("reloadErr %v, err %v, good %v", m.reloadErr, m.err, m.good)
 	}
-	if plain(m) != before {
+	// The status line now shows the error; the rest of the screen must not change.
+	body := func(s string) string { return s[:strings.LastIndex(strings.TrimRight(s, "\n"), "\n")] }
+	if after := plain(m); body(after) != body(before) {
 		t.Error("the screen changed on a failed reload")
+	} else if !strings.Contains(after, "reload failed: ") {
+		t.Error("the status line does not show the reload error")
 	}
 	if err := os.WriteFile(state, good, 0o644); err != nil {
 		t.Fatal(err)

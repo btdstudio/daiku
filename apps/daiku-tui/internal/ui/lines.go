@@ -131,7 +131,7 @@ func errorLines(err error) []line {
 	}
 }
 
-// buildLines draws nothing from warns yet.
+// buildLines draws the Build list. Warnings follow the Unreadable block.
 func buildLines(v viewrules.View, err error, warns []outcome.Warning) []line {
 	if err != nil {
 		return errorLines(err)
@@ -184,6 +184,13 @@ func buildLines(v viewrules.View, err error, warns []outcome.Warning) []line {
 			line{kind: kindBlock, head: shown.Paint(shown.Error, shown.Lit("Unreadable tickets"))})
 		for _, p := range v.Build.Unreadable {
 			out = append(out, line{kind: kindBlock, head: shown.Join(shown.Lit(": "), shown.Join(shown.Lit(""), shown.Lit("  "), shown.Show(p.ID)), shown.Show(p.Message))})
+		}
+	}
+	if len(warns) > 0 {
+		out = append(out, line{kind: kindBlank},
+			line{kind: kindBlock, head: shown.Paint(shown.Error, shown.Lit("Warnings"))})
+		for _, w := range warns {
+			out = append(out, line{kind: kindBlock, head: shown.Join(shown.Lit(""), shown.Lit("  "), shown.Show(w.Message))})
 		}
 	}
 	return withWidths(out, idW, nextW)
