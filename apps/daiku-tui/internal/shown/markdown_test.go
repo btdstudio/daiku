@@ -289,22 +289,21 @@ func TestMarkdownHostile(t *testing.T) {
 	h := hostile
 	cases := []struct {
 		name, src string
-		lenient   bool // the element may drop the escapes
 	}{
-		{"heading", "# " + h, false},
-		{"paragraph", h, false},
-		{"code span", "`" + h + "`", false},
-		{"fence", "```\n" + h + "\n```", false},
-		{"fence tagged", "```rust\n" + h + "\n```", false},
-		{"table cell", "| a |\n|---|\n| " + h + " |", false},
-		{"quote", "> " + h, false},
-		{"list item", "- " + h, false},
-		{"link label", "[" + h + "](https://x.test)", false},
-		{"link destination", "[a](https://x.test/" + h + ")", true},
-		{"image alt", "![" + h + "](u)", true},
-		{"raw html", "<span>" + h + "</span>", true},
-		{"html block", "<div>\n" + h + "\n</div>", true},
-		{"front matter", "---\n" + h + "\n---\nbody", false},
+		{"heading", "# " + h},
+		{"paragraph", h},
+		{"code span", "`" + h + "`"},
+		{"fence", "```\n" + h + "\n```"},
+		{"fence tagged", "```rust\n" + h + "\n```"},
+		{"table cell", "| a |\n|---|\n| " + h + " |"},
+		{"quote", "> " + h},
+		{"list item", "- " + h},
+		{"link label", "[" + h + "](https://x.test)"},
+		{"link destination", "[a](https://x.test/" + h + ")"},
+		{"image alt", "![" + h + "](u)"},
+		{"raw html", "<span>" + h + "</span>"},
+		{"html block", "<div>\n" + h + "\n</div>"},
+		{"front matter", "---\n" + h + "\n---\nbody"},
 	}
 	for _, c := range cases {
 		l, raw := lines(t, c.src, 60)
@@ -312,10 +311,6 @@ func TestMarkdownHostile(t *testing.T) {
 		text := strings.Join(plain(l), "")
 		for _, w := range hostileWant {
 			if !strings.Contains(text, w) {
-				if c.lenient {
-					t.Logf("%s: dropped %s", c.name, w)
-					continue
-				}
 				t.Errorf("%s: missing %s in %q", c.name, w, text)
 			}
 		}
@@ -381,5 +376,67 @@ func TestMarkdownEdges(t *testing.T) {
 	l, _ := lines(t, "a\xffb", 40)
 	if got := strings.Join(plain(l), ""); !strings.Contains(got, `\xff`) {
 		t.Errorf("invalid byte: %q", got)
+	}
+}
+
+func TestMarkdownCharRefs(t *testing.T) {
+	refs := []struct{ ref, want string }{
+		{"&#x1b;", `\x1b`},
+		{"&#X1B;", `\x1b`},
+		{"&#27;", `\x1b`},
+		{"&#0;", `\x00`},
+		{"&#x202e;", `\u202e`},
+		{"&#x2028;", `\u2028`},
+		{"&#x200b;", `\u200b`},
+		{"&#xfeff;", `\ufeff`},
+		{"&#xe0041;", `\U000e0041`},
+		{"&lrm;", `\u200e`},
+		{"&rlm;", `\u200f`},
+		{"&ZeroWidthSpace;", `\u200b`},
+	}
+	elems := []struct{ name, pre, post string }{
+		{"paragraph", "a ", " b"},
+		{"heading", "# a ", " b"},
+		{"link label", "[a ", " b](https://x.test)"},
+		{"table cell", "| h |\n|---|\n| a ", " b |"},
+		{"code span", "`a ", " b`"},
+		{"fence", "```\na ", " b\n```"},
+	}
+	for _, e := range elems {
+		for _, r := range refs {
+			l, _ := lines(t, e.pre+r.ref+e.post, 60)
+			assertSafe(t, e.name+" "+r.ref, l)
+			if got := strings.Join(plain(l), ""); !strings.Contains(got, r.want) {
+				t.Errorf("%s %s: want %s in %q", e.name, r.ref, r.want, got)
+			}
+		}
+	}
+	// A reference that spells an SGR sequence adds none.
+	_, raw := lines(t, "&#x1b;[31mX", 60)
+	if strings.Contains(raw, "\x1b[31m") {
+		t.Errorf("SGR from the file: %q", raw)
+	}
+	// Harmless references still decode.
+	l, _ := lines(t, "a &amp; b &#169; c &#x41; &copy;", 60)
+	if got := strings.Join(plain(l), ""); got != "a & b \u00a9 c A \u00a9" {
+		t.Errorf("harmless refs: %q", got)
+	}
+	// Not references: left as written.
+	for _, src := range []string{"&#;", "&#x;", "&#12345678;", "&#x1234567;", "&nosuchname;", "&#xd800;", "&#x110000;", "& ;"} {
+		if got := escapeRefs([]string{src}); got[0] != src {
+			t.Errorf("%q changed to %q", src, got[0])
+		}
+	}
+}
+
+func TestEscapeRefsShares(t *testing.T) {
+	in := []string{"a &amp; b", "plain"}
+	if out := escapeRefs(in); &out[0] != &in[0] {
+		t.Error("allocated with no change")
+	}
+	in = []string{"x", "&#x1b;"}
+	out := escapeRefs(in)
+	if in[1] != "&#x1b;" || out[1] != `\x1b` {
+		t.Errorf("in %q out %q", in, out)
 	}
 }

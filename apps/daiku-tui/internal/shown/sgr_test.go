@@ -155,3 +155,11 @@ func TestFilterHostileRendererOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterSGRDropsZeroWidth(t *testing.T) {
+	in := "a\u200bb\ufeffc\U000e0041d"
+	got := filterSGR([]byte(in), 20)
+	if len(got) != 1 || got[0].s != "abcd" {
+		t.Errorf("got %q", got)
+	}
+}
