@@ -4,6 +4,13 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## Unreleased
+
+### Terminal viewer
+
+- **`daiku-tui` ships in every archive.** The installers put it beside `daiku`.
+- **`daiku tui [args]`** starts the read-only terminal viewer in the current folder.
+
 ## 0.10.0
 
 daiku is a Go program again. The Rust CLI is gone. Workspaces need no change; see
