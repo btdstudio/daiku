@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -238,6 +239,95 @@ func TestHostileJSON(t *testing.T) {
 					t.Errorf("%s %dx%d: visible escape %s missing", c.name, s.w, s.h, want)
 				}
 			}
+		}
+	}
+}
+
+// hostileText holds ESC, RLO, U+2028, an invalid byte and a newline.
+func hostileText(tag string) string {
+	return tag + hEsc + "[31m" + hRlo + hLs + "\xff" + "\n" + "end"
+}
+
+// AC16: a reload that brings in a hostile ticket, plan, strip file and
+// warning, then a reload error and a panic value, reach the frame only as
+// visible escapes.
+func TestHostileReload(t *testing.T) {
+	for _, s := range []size{{40, 20}, {80, 24}, {100, 30}} {
+		root := copyFixture(t, "next-mixed")
+		m := open(t, root, s.w, s.h)
+		press(m, "tab")
+		openList(m, "1-auth-flow")
+		if len(m.stack) != 1 || m.top().kind != lvStrip {
+			t.Fatalf("%dx%d: no strip", s.w, s.h)
+		}
+		// A ticket: hostile title and repo; the file name holds RLO and U+2028.
+		writeFile(t, root, "build/tickets/N-0200"+hRlo+hLs+".md",
+			"---\nschema: 1\nid: N-0200\ntype: task\ntitle: \"t "+hEsc+"[31m"+hRlo+hLs+"\\n\xff x\"\nrepo: \"r"+hEsc+"[2J\"\nlabels: []\nstatus: ready\n---\n\nbody\n")
+		// A plan, with a newline and ESC in its name.
+		editState(t, root, func(ch map[string]map[string]any) {
+			ch["9-evil"+hEsc+"[2J"+hRlo+"\nplan"] = map[string]any{
+				"loop": "plan", "phase": "intake", "status": "draft",
+				"gates": map[string]any{"intake": "draft"}, "sources": []any{}, "updatedAt": "2026-01-15T00:00:00.000Z",
+			}
+		})
+		// A strip file in the open strip's plan.
+		sf := "plan/01_research/1-auth-flow/n" + hRlo + hLs + "x.md"
+		writeFile(t, root, sf, "text "+hostileText("r")+"\n")
+		// A warning: an idea with no frontmatter, in a hostile directory.
+		writeFile(t, root, "ideas/5-bad"+hRlo+hLs+"/summary.md", "none\n")
+		batch(m)
+		if len(m.warns) == 0 {
+			t.Fatalf("%dx%d: no warning", s.w, s.h)
+		}
+		found := false
+		for _, ln := range m.top().strip.lines {
+			found = found || ln.key == key(sf)
+		}
+		if !found {
+			t.Errorf("%dx%d: the strip did not pick up the hostile file", s.w, s.h)
+		}
+		label := fmt.Sprintf("%dx%d", s.w, s.h)
+		var all strings.Builder
+		frame := func(name string) {
+			raw := m.View().Content
+			checkClean(t, label+" "+name, raw)
+			all.WriteString(shown.Plain(raw))
+		}
+		frame("strip")
+		press(m, "esc")
+		frame("plan")
+		press(m, "tab")
+		frame("build")
+		press(m, "v")
+		frame("build board")
+		press(m, "tab")
+		frame("plan board")
+		// A reload error with the same text.
+		m.Update(loaded{err: errors.New(hostileText("e"))})
+		if m.reloadErr == nil {
+			t.Fatal("no reload error")
+		}
+		frame("reload error")
+		if s.w == 100 {
+			flat := all.String()
+			for _, want := range []string{`\x1b`, `\u202e`, `\u2028`} {
+				if !strings.Contains(flat, want) {
+					t.Errorf("visible escape %q missing", want)
+				}
+			}
+		}
+		// The panic value, as rethrown.
+		r := recovered(func() { m.Update(watchPanic{v: hostileText("p")}) })
+		err, ok := r.(error)
+		if !ok {
+			t.Fatalf("%s: rethrown value is %T", label, r)
+		}
+		checkClean(t, label+" panic", err.Error())
+		if !strings.Contains(err.Error(), `\x1b`) || !strings.Contains(err.Error(), `\u202e`) {
+			t.Errorf("%s: panic text not escaped: %q", label, err.Error())
+		}
+		if lp := LastPanic(); lp == nil || lp.Error() != err.Error() {
+			t.Errorf("%s: LastPanic %v", label, lp)
 		}
 	}
 }

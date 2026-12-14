@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -446,4 +447,89 @@ func contains(list views.ArtifactList, f string) bool {
 		}
 	}
 	return false
+}
+
+// warnWorkspace is next-mixed plus an idea and a ticket with no frontmatter, so the view
+// carries two content-based warnings.
+func warnWorkspace(t *testing.T) string {
+	t.Helper()
+	root := copyFixture(t, "next-mixed")
+	writeFile(t, root, "ideas/2-bad/summary.md", "no frontmatter\n")
+	writeFile(t, root, "build/tickets/N-0900.md", "no frontmatter\n")
+	return root
+}
+
+// TestLiveGoldens: the warnings block and count, live updates off, a reload
+// error (hostile text, escaped) and the removed-file and vanished-strip notes
+// (AC17 to AC20 of the live-updates build).
+func TestLiveGoldens(t *testing.T) {
+	for _, sz := range detailSizes {
+		suffix := fmt.Sprintf("%dx%d", sz.w, sz.h)
+		t.Run("warnings-"+suffix, func(t *testing.T) {
+			m := open(t, warnWorkspace(t), sz.w, sz.h)
+			if len(m.warns) != 2 {
+				t.Fatalf("warns %d, want 2", len(m.warns))
+			}
+			got := plain(m)
+			checkWidths(t, "warnings", got, sz.w, sz.h)
+			checkGolden(t, "next-mixed-warnings-build-"+suffix, got)
+		})
+		t.Run("live-off-"+suffix, func(t *testing.T) {
+			if sz.w < 80 {
+				t.Skip("no room for the alert at 40 wide")
+			}
+			m := open(t, copyFixture(t, "next-mixed"), sz.w, sz.h)
+			m.Update(watchEnded{})
+			got := plain(m)
+			checkWidths(t, "live off", got, sz.w, sz.h)
+			checkGolden(t, "next-mixed-live-off-build-"+suffix, got)
+		})
+		t.Run("reload-error-"+suffix, func(t *testing.T) {
+			m := open(t, copyFixture(t, "next-mixed"), sz.w, sz.h)
+			m.Update(loaded{err: errors.New("read STATE.json: bad \x1b[31m byte \xff rlo \u202e nl\nend")})
+			if m.reloadErr == nil {
+				t.Fatal("no reload error")
+			}
+			got := plain(m)
+			checkWidths(t, "reload error", got, sz.w, sz.h)
+			checkGolden(t, "next-mixed-reload-error-build-"+suffix, got)
+		})
+		t.Run("removed-"+suffix, func(t *testing.T) {
+			root := copyFixture(t, "next-mixed")
+			m := open(t, root, sz.w, sz.h)
+			press(m, "tab")
+			openList(m, "1-auth-flow")
+			press(m, "j")
+			feed(m, enter(m))
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(string(m.top().path)))); err != nil {
+				t.Fatal(err)
+			}
+			batch(m)
+			if m.top().kind != lvNote {
+				t.Fatalf("kind %v", m.top().kind)
+			}
+			got := plain(m)
+			checkWidths(t, "removed", got, sz.w, sz.h)
+			checkGolden(t, "next-mixed-plan-detail-removed-"+suffix, got)
+		})
+		t.Run("vanished-"+suffix, func(t *testing.T) {
+			root := closedWorkspace(t)
+			m := open(t, root, sz.w, sz.h)
+			m.stack = nil
+			m.seq++
+			m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Lit("S-0002"), ticket: doneBuild, change: "S-0002"})
+			feed(m, m.readStrip("S-0002", m.seq))
+			if m.top() == nil || m.top().kind != lvStrip {
+				t.Fatal("no strip")
+			}
+			editState(t, root, func(ch map[string]map[string]any) { delete(ch, "S-0002") })
+			batch(m)
+			if m.top().kind != lvNote || !m.top().errFirst {
+				t.Fatalf("kind %v", m.top().kind)
+			}
+			got := plain(m)
+			checkWidths(t, "vanished", got, sz.w, sz.h)
+			checkGolden(t, "closed-build-detail-vanished-"+suffix, got)
+		})
+	}
 }

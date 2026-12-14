@@ -370,7 +370,7 @@ func TestHostileBytes(t *testing.T) {
 // TestReadOnly presses every bound key, Enter included, runs every command
 // each press returns, and checks no file changed, by content and modification
 // time. It does so on every item kind: a ticket file, a build and a plan
-// strip, a file from a strip, an idea and an ADR (AC16, AC25).
+// strip, a file from a strip, an idea and an ADR (AC16, AC25). Watch batches, r and ticks run between the presses (AC17).
 func TestReadOnly(t *testing.T) {
 	snap := func(root string) map[string]string {
 		out := map[string]string{}
@@ -386,10 +386,18 @@ func TestReadOnly(t *testing.T) {
 		})
 		return out
 	}
-	// run presses k and delivers the command it returns, if any.
+	drain := run // the package helper: runs a command and what it returns
+	// run presses k and runs the command it returns, to the end.
 	run := func(m *Model, k key) {
 		_, c := m.Update(keyMsg(k))
-		feed(m, c)
+		drain(m, c)
+	}
+	// reloads delivers the live triggers: a batch, a full batch and a tick.
+	reloads := func(m *Model) {
+		for _, msg := range []tea.Msg{watchBatch{}, watchBatch{all: true}, reloadTick{}} {
+			_, c := m.Update(msg)
+			drain(m, c)
+		}
 	}
 	everyKey := func(m *Model) {
 		for _, b := range bindings {
@@ -398,6 +406,7 @@ func TestReadOnly(t *testing.T) {
 			}
 			for _, k := range b.keys {
 				run(m, k)
+				reloads(m) // AC17: reloads between the key presses
 			}
 		}
 	}

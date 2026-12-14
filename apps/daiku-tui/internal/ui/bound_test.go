@@ -410,3 +410,50 @@ func TestBoundJSON(t *testing.T) {
 		t.Error("j did not scroll the file")
 	}
 }
+
+// TestBoundReload times a reload on the planning-size workspace (AC20):
+// applyView under 100 ms, and a watch batch to the new frame under 1 s.
+func TestBoundReload(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a large workspace")
+	}
+	root := largeWorkspace(t)
+	m := open(t, root, 120, 40)
+	v, warns, err := viewrules.Compute(root, testEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var applies, frames []time.Duration
+	for i := 0; i < 5; i++ {
+		start := time.Now()
+		m.applyView(loaded{view: v, warns: warns})
+		applies = append(applies, time.Since(start))
+	}
+	am := median(applies)
+	t.Logf("applyView: median %v of %v", am, applies)
+	if am >= 100*time.Millisecond && !raceOn {
+		t.Errorf("applyView median %v, want under 100ms", am)
+	}
+	for i := 0; i < 5; i++ {
+		// A change on disk, then the batch through the model to the frame.
+		writeFile(t, root, "build/tickets/N-0300.md", fmt.Sprintf("---\nschema: 1\nid: N-0300\ntype: task\ntitle: Changed %d\nrepo: api\nlabels: []\nstatus: ready\n---\n\nbody\n", i))
+		start := time.Now()
+		batch(m)
+		_ = m.View()
+		frames = append(frames, time.Since(start))
+	}
+	fm := median(frames)
+	t.Logf("batch to frame: median %v of %v", fm, frames)
+	if fm >= time.Second && !raceOn {
+		t.Errorf("batch to frame median %v, want under 1s", fm)
+	}
+	landed := false
+	for _, g := range m.view.Build.ListOrder {
+		for _, r := range columnRows(m.view.Build.Columns, group(g)) {
+			landed = landed || r.Title == "Changed 4"
+		}
+	}
+	if !landed {
+		t.Error("the last change did not land in the view")
+	}
+}
