@@ -1,6 +1,15 @@
 package ui
 
-import "strings"
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+)
 
 // Argv is a program and its arguments, each its own element: never a shell line.
 type Argv []string
@@ -110,4 +119,201 @@ func openerArgv(goos osName, abs absPath) (Argv, refusal) {
 		return Argv{"cmd", "/c", "start", "", p}, refuseNone
 	}
 	return nil, refuseUnknown
+}
+
+// Host is how the hand-off reaches the outside: the environment values, the OS
+// name and three ways to start a program. main fills it; the zero Host can
+// open nothing and says so in a note. The ui package never imports os/exec.
+type Host struct {
+	Nvim, Visual, Editor string                                  // env values, "" when unset
+	GOOS                 string                                  // runtime.GOOS
+	Run                  func(Argv) error                        // to completion
+	Start                func(Argv) error                        // no wait
+	Foreground           func(Argv, func(error) tea.Msg) tea.Cmd // suspend, run, resume
+}
+
+// WithHost sets the host and returns m.
+func (m *Model) WithHost(h Host) *Model {
+	m.host = h
+	return m
+}
+
+// Note texts (lint rule 1: Lit takes consts).
+const (
+	noteNothing    = "nothing to open"
+	noteNoHost     = "no way to open files here"
+	noteMissing    = " is missing"
+	noteFolder     = " is a folder"
+	noteNvimFailed = "Neovim hand-off failed: "
+	noteStart      = "could not start "
+	noteColon      = ": "
+	noteEditorFail = "editor failed: "
+	noteBadVisual  = "can't read $VISUAL"
+	noteBadEditor  = "can't read $EDITOR"
+	noteChars      = "can't open a name with these characters here"
+	noteNoOpener   = "no opener for this system"
+	noteCtrl       = "path has a control character"
+	noteStatFail   = "cannot check "
+)
+
+func noteJoin(parts ...shown.Shown) shown.Shown { return shown.Join(shown.Lit(""), parts...) }
+
+// handoffChecked is the check command's result: a note to show, or the path
+// ready to open, and whether Neovim took it (done) or failed (nvimErr).
+type handoffChecked struct {
+	note    shown.Shown
+	abs     absPath
+	done    bool
+	nvimErr error
+}
+
+// editorDone is a foreground editor's exit.
+type editorDone struct{ err error }
+
+// openerFailed is the opener not starting.
+type openerFailed struct {
+	prog string
+	err  error
+}
+
+// handoffTarget is the file on screen that e acts on (D8).
+func (m *Model) handoffTarget() (key, bool) {
+	if l := m.top(); l != nil {
+		if l.path != "" {
+			return l.path, true
+		}
+		if l.kind == lvStrip && l.strip.index() >= 0 {
+			return l.strip.sel, true
+		}
+		return "", false
+	}
+	ts := &m.tabs[m.tab]
+	k, ok := m.selectedKey(ts)
+	if !ok {
+		return "", false
+	}
+	t, ok := ts.targets[k]
+	switch {
+	case !ok:
+		return "", false
+	case t.path != "":
+		return t.path, true
+	case t.ticket != "":
+		return t.ticket, true
+	}
+	return "", false
+}
+
+// handoff is the e key: resolve the target and return the check command.
+func (m *Model) handoff() tea.Cmd {
+	k, ok := m.handoffTarget()
+	if !ok {
+		m.note = shown.Lit(noteNothing)
+		return nil
+	}
+	h := m.host
+	if h.Run == nil && h.Start == nil && h.Foreground == nil {
+		m.note = shown.Lit(noteNoHost)
+		return nil
+	}
+	root := absPath(m.root)
+	return func() tea.Msg {
+		defer rethrow()
+		return checkHandoff(root, k, h)
+	}
+}
+
+// checkHandoff stats the file and, with NVIM set, tries the remote call. It
+// runs off the update loop.
+func checkHandoff(root absPath, k key, h Host) handoffChecked {
+	abs := absPath(filepath.Join(string(root), filepath.FromSlash(string(k))))
+	fi, err := os.Stat(string(abs))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteMissing))}
+	case err != nil:
+		return handoffChecked{note: noteJoin(shown.Lit(noteStatFail), shown.Show(string(k)), shown.Lit(noteColon), shown.Show(err.Error()))}
+	case fi.IsDir():
+		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteFolder))}
+	}
+	out := handoffChecked{abs: abs}
+	if h.Nvim == "" {
+		return out
+	}
+	expr, ok := nvimExpr(abs)
+	switch {
+	case !ok:
+		out.nvimErr = errors.New(noteCtrl)
+	case h.Run == nil:
+		out.nvimErr = errors.New(noteNoHost)
+	default:
+		if err := h.Run(nvimArgv(server(h.Nvim), expr)); err != nil {
+			out.nvimErr = err
+		} else {
+			out.done = true
+		}
+	}
+	return out
+}
+
+// handoffChecked takes the check's result and tries the editor, then the
+// opener (D5).
+func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
+	if shown.Width(r.note) > 0 {
+		m.note = r.note
+		return nil
+	}
+	if r.done {
+		return nil
+	}
+	if r.nvimErr != nil {
+		m.note = noteJoin(shown.Lit(noteNvimFailed), shown.Show(r.nvimErr.Error()))
+	}
+	h := m.host
+	spec, bad := envValue(h.Visual), shown.Lit(noteBadVisual)
+	if spec == "" {
+		spec, bad = envValue(h.Editor), shown.Lit(noteBadEditor)
+	}
+	if spec != "" {
+		argv, ok := words(spec)
+		if !ok || len(argv) == 0 {
+			m.note = bad
+			return nil
+		}
+		if h.Foreground == nil {
+			m.note = shown.Lit(noteNoHost)
+			return nil
+		}
+		argv = append(argv, string(r.abs))
+		return h.Foreground(argv, func(err error) tea.Msg { return editorDone{err} })
+	}
+	argv, why := openerArgv(osName(h.GOOS), r.abs)
+	switch why {
+	case refuseNone:
+	case refuseChars:
+		m.note = shown.Lit(noteChars)
+		return nil
+	default:
+		m.note = shown.Lit(noteNoOpener)
+		return nil
+	}
+	if h.Start == nil {
+		m.note = shown.Lit(noteNoHost)
+		return nil
+	}
+	return func() tea.Msg {
+		defer rethrow()
+		if err := h.Start(argv); err != nil {
+			return openerFailed{prog: argv[0], err: err}
+		}
+		return nil
+	}
+}
+
+// editorDone re-reads as r does, and notes a failed editor (D10).
+func (m *Model) editorDone(e editorDone) tea.Cmd {
+	if e.err != nil {
+		m.note = noteJoin(shown.Lit(noteEditorFail), shown.Show(e.err.Error()))
+	}
+	return m.reload(true)
 }

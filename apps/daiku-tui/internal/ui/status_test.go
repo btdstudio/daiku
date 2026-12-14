@@ -218,3 +218,29 @@ func TestStatusFirstErrorWithAlertCells(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestStatusNoteCell(t *testing.T) {
+	n := shown.Lit("docs/a.md is missing")
+	for _, w := range []int{80, 120} {
+		got := st(statusIn{note: n, warns: 3}, w)
+		if !strings.HasPrefix(got, long+"  docs/a.md is missing") || !strings.HasSuffix(got, "Build  ? help") {
+			t.Errorf("note at %d: %q", w, got)
+		}
+	}
+	// Ahead of the reload error and "live updates off".
+	got := st(statusIn{note: n, liveOff: true, reloadErr: errors.New("disk gone")}, 120)
+	if !strings.Contains(got, "docs/a.md is missing") || strings.Contains(got, "disk gone") || strings.Contains(got, "live updates") {
+		t.Errorf("order: %q", got)
+	}
+	// Narrow: the nudge stays, the note is cut or dropped, nothing overflows.
+	for _, w := range []int{20, 40, 60, 80} {
+		got := st(statusIn{note: shown.Lit("a long note that will not fit in the room left after the nudge"), warns: 1}, w)
+		if shown.Width(shown.Show(got)) > w || !strings.HasPrefix(got, " Next: ") {
+			t.Errorf("note at %d: %q", w, got)
+		}
+	}
+	// Whole in a view, the same on the Model.
+	if got := st(statusIn{}, 80); strings.Contains(got, "missing") {
+		t.Errorf("no note: %q", got)
+	}
+}

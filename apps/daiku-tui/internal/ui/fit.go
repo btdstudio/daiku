@@ -84,6 +84,7 @@ type statusIn struct {
 	v                   viewrules.View
 	tab                 shown.Shown
 	firstErr, reloadErr error
+	note                shown.Shown // a hand-off message, ahead of the reload error
 	liveOff             bool
 	warns               int
 }
@@ -116,11 +117,11 @@ func status(s statusIn, w int) shown.Shown {
 
 	// The alert.
 	var alert shown.Shown
-	switch {
-	case s.reloadErr != nil:
-		prefix := shown.Lit("reload failed: ")
+	// cutAlert is prefix and msg in the error colour, msg cut to leave the
+	// right segment, else to fit without it, else dropped (nothing under
+	// minErrCells of text).
+	cutAlert := func(prefix, msg shown.Shown) shown.Shown {
 		pw := shown.Width(prefix)
-		msg := shown.Show(s.reloadErr.Error())
 		mw := shown.Width(msg)
 		withRight := w - lw - sep - rw - sep - pw // text cells that leave the right segment
 		noRight := w - lw - sep - pw
@@ -131,12 +132,15 @@ func status(s statusIn, w int) shown.Shown {
 		case noRight >= minErrCells:
 			msg = shown.Cut(msg, min(mw, noRight))
 		default:
-			msg = shown.Lit("")
-			mw = -1
+			return shown.Lit("")
 		}
-		if mw >= 0 {
-			alert = shown.Paint(shown.Error, shown.Join(shown.Lit(""), prefix, msg))
-		}
+		return shown.Paint(shown.Error, shown.Join(shown.Lit(""), prefix, msg))
+	}
+	switch {
+	case shown.Width(s.note) > 0:
+		alert = cutAlert(shown.Lit(""), s.note)
+	case s.reloadErr != nil:
+		alert = cutAlert(shown.Lit("reload failed: "), shown.Show(s.reloadErr.Error()))
 	case s.liveOff:
 		a := shown.Lit("live updates off")
 		if lw+sep+shown.Width(a) <= w {

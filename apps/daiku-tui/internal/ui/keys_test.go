@@ -6,7 +6,7 @@ import (
 )
 
 // TestKeyTableNoModifiers reads the table (AC15): no key but Ctrl-C needs
-// Ctrl, Alt or Cmd, and Enter is bound, and the later stories' keys are not.
+// Ctrl, Alt or Cmd, and Enter is bound, and s is not.
 func TestKeyTableNoModifiers(t *testing.T) {
 	for _, b := range bindings {
 		for _, k := range b.keys {
@@ -21,7 +21,7 @@ func TestKeyTableNoModifiers(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range []key{"e", "s"} {
+	for _, k := range []key{"s"} {
 		if _, ok := lookup(k); ok {
 			t.Errorf("%q should be unbound", k)
 		}

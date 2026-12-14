@@ -23,6 +23,7 @@ const (
 	actRight
 	actOpen
 	actReload
+	actEdit
 )
 
 // binding is one row of the key table: the key names it matches, what it does,
@@ -35,7 +36,7 @@ type binding struct {
 }
 
 // bindings is the one key table. The help screen and the key handler both read
-// it. e and s stay unbound (later stories).
+// it. s stays unbound (a later story).
 var bindings = []binding{
 	{[]key{"tab"}, actTab, shown.Lit("Tab"), shown.Lit("switch Build and Plan")},
 	{[]key{"v"}, actView, shown.Lit("v"), shown.Lit("list or board")},
@@ -49,6 +50,7 @@ var bindings = []binding{
 	{[]key{"G", "shift+g", "end"}, actBottom, shown.Lit("G, End"), shown.Lit("last row")},
 	{[]key{"enter"}, actOpen, shown.Lit("Enter"), shown.Lit("open")},
 	{[]key{"r"}, actReload, shown.Lit("r"), shown.Lit("re-read everything")},
+	{[]key{"e"}, actEdit, shown.Lit("e"), shown.Lit("open in the editor")},
 	{[]key{"?"}, actHelp, shown.Lit("?"), shown.Lit("show or close help")},
 	{[]key{"esc"}, actClose, shown.Lit("Esc"), shown.Lit("go back or close help")},
 	{[]key{"q", "ctrl+c"}, actQuit, shown.Lit("q, Ctrl-C"), shown.Lit("quit")},
