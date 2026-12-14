@@ -79,23 +79,95 @@ func fit(l line, w int, sel bool) shown.Shown {
 	return row
 }
 
-// status is the last line: the nudge, then the tab name and "? help" when they
-// fit after it. The long nudge wins when it fits; else the short one, cut.
-func status(v viewrules.View, tab shown.Shown, err error, w int) shown.Shown {
+// statusIn is what the status line draws from.
+type statusIn struct {
+	v                   viewrules.View
+	tab                 shown.Shown
+	firstErr, reloadErr error
+	liveOff             bool
+	warns               int
+}
+
+// minErrCells is the least reload error text worth showing.
+const minErrCells = 12
+
+// status is the last line: the nudge, then the alert (the reload error, else
+// "live updates off"), then the tab name and "? help" when they fit, then the
+// warning count in what is left. The long nudge wins when it fits; else the
+// short one, cut. The nudge is never cut for another cell. Cells are whole
+// except the reload error, which is cut (never below minErrCells of text).
+func status(s statusIn, w int) shown.Shown {
 	if w <= 0 {
 		return shown.Lit("")
 	}
-	nudge := shown.Show(v.Next.Nudge.Long)
+	nudge := shown.Show(s.v.Next.Nudge.Long)
 	if 1+shown.Width(nudge) > w {
-		nudge = shown.Cut(shown.Show(v.Next.Nudge.Short), w-1)
+		nudge = shown.Cut(shown.Show(s.v.Next.Nudge.Short), w-1)
 	}
-	if err != nil {
+	if s.firstErr != nil {
 		nudge = shown.Paint(shown.Error, shown.Lit("read error"))
 	}
 	left := shown.Join(shown.Lit(""), shown.Lit(" "), nudge)
-	right := shown.Join(shown.Lit(""), tab, shown.Lit("  ? help "))
-	if gap := w - shown.Width(left) - shown.Width(right); gap >= 2 {
-		return shown.Join(shown.Lit(""), shown.Pad(left, w-shown.Width(right)), shown.Paint(shown.Dim, right))
+	right := shown.Join(shown.Lit(""), s.tab, shown.Lit("  ? help "))
+	lw, rw := shown.Width(left), shown.Width(right)
+	const sep = 2
+	parts := []shown.Shown{left}
+	used := lw
+
+	// The alert.
+	var alert shown.Shown
+	switch {
+	case s.reloadErr != nil:
+		prefix := shown.Lit("reload failed: ")
+		pw := shown.Width(prefix)
+		msg := shown.Show(s.reloadErr.Error())
+		mw := shown.Width(msg)
+		withRight := w - lw - sep - rw - sep - pw // text cells that leave the right segment
+		noRight := w - lw - sep - pw
+		switch {
+		case mw <= withRight:
+		case withRight >= minErrCells:
+			msg = shown.Cut(msg, withRight)
+		case noRight >= minErrCells:
+			msg = shown.Cut(msg, min(mw, noRight))
+		default:
+			msg = shown.Lit("")
+			mw = -1
+		}
+		if mw >= 0 {
+			alert = shown.Paint(shown.Error, shown.Join(shown.Lit(""), prefix, msg))
+		}
+	case s.liveOff:
+		a := shown.Lit("live updates off")
+		if lw+sep+shown.Width(a) <= w {
+			alert = shown.Paint(shown.Error, a)
+		}
 	}
-	return shown.Cut(left, w)
+	if aw := shown.Width(alert); aw > 0 {
+		parts = append(parts, shown.Lit("  "), alert)
+		used += sep + aw
+	}
+
+	rightOn := w-used-rw >= sep
+	// The count, whole, in the room left before the right segment.
+	if s.warns > 0 {
+		label := shown.Lit(" warnings")
+		if s.warns == 1 {
+			label = shown.Lit(" warning")
+		}
+		c := shown.Join(shown.Lit(""), num(s.warns), label)
+		room := w
+		if rightOn {
+			room = w - rw - sep
+		}
+		if used+sep+shown.Width(c) <= room {
+			parts = append(parts, shown.Lit("  "), shown.Paint(shown.Dim, c))
+			used += sep + shown.Width(c)
+		}
+	}
+	body := shown.Join(shown.Lit(""), parts...)
+	if rightOn {
+		return shown.Join(shown.Lit(""), shown.Pad(body, w-rw), shown.Paint(shown.Dim, right))
+	}
+	return shown.Cut(body, w)
 }

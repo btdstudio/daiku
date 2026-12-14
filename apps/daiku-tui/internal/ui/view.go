@@ -17,11 +17,21 @@ func (m *Model) View() tea.View {
 	} else {
 		lines = append(lines, m.tabBar())
 		lines = append(lines, m.body()...)
-		lines = append(lines, status(m.view, m.tabName(), m.err, m.w))
+		lines = append(lines, status(m.statusIn(), m.w))
 	}
 	v := tea.NewView(shown.Frame(lines, m.w, m.h))
 	v.AltScreen = true
 	return v
+}
+
+// statusIn gathers what the status line shows. The first-load error is m.err
+// only while no good view has loaded.
+func (m *Model) statusIn() statusIn {
+	s := statusIn{v: m.view, tab: m.tabName(), reloadErr: m.reloadErr, liveOff: m.liveOff, warns: len(m.warns)}
+	if !m.good {
+		s.firstErr = m.err
+	}
+	return s
 }
 
 func (m *Model) tabBar() shown.Shown {
