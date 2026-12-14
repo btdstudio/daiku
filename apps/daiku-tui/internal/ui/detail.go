@@ -459,6 +459,8 @@ func (m *Model) pressDetail(a action) tea.Cmd {
 		m.help = true
 	case actClose:
 		m.stack = m.stack[:len(m.stack)-1]
+	case actReload:
+		return m.reload(true)
 	case actOpen:
 		if l.kind == lvStrip && l.strip.index() >= 0 {
 			return m.pushFile(l.strip.sel)

@@ -22,6 +22,7 @@ const (
 	actLeft
 	actRight
 	actOpen
+	actReload
 )
 
 // binding is one row of the key table: the key names it matches, what it does,
@@ -47,6 +48,7 @@ var bindings = []binding{
 	{[]key{"g", "home"}, actTop, shown.Lit("g, Home"), shown.Lit("first row")},
 	{[]key{"G", "shift+g", "end"}, actBottom, shown.Lit("G, End"), shown.Lit("last row")},
 	{[]key{"enter"}, actOpen, shown.Lit("Enter"), shown.Lit("open")},
+	{[]key{"r"}, actReload, shown.Lit("r"), shown.Lit("re-read everything")},
 	{[]key{"?"}, actHelp, shown.Lit("?"), shown.Lit("show or close help")},
 	{[]key{"esc"}, actClose, shown.Lit("Esc"), shown.Lit("go back or close help")},
 	{[]key{"q", "ctrl+c"}, actQuit, shown.Lit("q, Ctrl-C"), shown.Lit("quit")},

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
@@ -130,7 +131,8 @@ func errorLines(err error) []line {
 	}
 }
 
-func buildLines(v viewrules.View, err error) []line {
+// buildLines draws nothing from warns yet.
+func buildLines(v viewrules.View, err error, warns []outcome.Warning) []line {
 	if err != nil {
 		return errorLines(err)
 	}

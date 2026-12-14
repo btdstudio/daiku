@@ -2,11 +2,14 @@
 package ui
 
 import (
-	tea "charm.land/bubbletea/v2"
 	"sync/atomic"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 	"github.com/btdstudio/daiku/internal/core/env"
+	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
@@ -24,8 +27,20 @@ const (
 )
 
 type loaded struct {
-	view viewrules.View
-	err  error
+	view  viewrules.View
+	warns []outcome.Warning
+	err   error
+}
+
+// reloadTick is the slow safety-net timer.
+type reloadTick struct{}
+
+// reloadEvery is how often the tick re-reads the workspace.
+var reloadEvery = 10 * time.Minute
+
+// tickAfter arms one reloadTick. Tests replace it.
+var tickAfter = func(d time.Duration) tea.Cmd {
+	return tea.Tick(d, func(time.Time) tea.Msg { return reloadTick{} })
 }
 
 // tabState is one tab's list lines and board, and where the person is in each.
@@ -46,10 +61,17 @@ type Model struct {
 	w, h int
 	tab  tabID
 	help bool
-	done bool
+	done bool // a read landed
+	good bool // a view has been applied
 	view viewrules.View
 	err  error
 	tabs [2]tabState
+
+	viewBusy  bool  // a view read is in flight
+	viewAgain bool  // a trigger came during it
+	liveOff   bool  // the watcher ended
+	reloadErr error // the last reload failed; the old view stays
+	warns     []outcome.Warning
 
 	stack []level // the detail, at most two levels
 	seq   int     // the last read token
@@ -60,16 +82,37 @@ func New(root string, e env.Env) *Model {
 	return &Model{root: root, env: e, w: 80, h: 24}
 }
 
-// Init starts the one read of the workspace.
+// readView is the command that reads the workspace.
+func (m *Model) readView() tea.Cmd {
+	root, e := m.root, m.env
+	return func() tea.Msg {
+		defer rethrow()
+		v, w, err := viewrules.Compute(root, e)
+		return loaded{view: v, warns: w, err: err}
+	}
+}
+
+// Init starts the first read and the safety-net tick.
 func (m *Model) Init() tea.Cmd {
 	defer rethrow()
-	read := func() tea.Msg {
-		defer rethrow()
-		v, _, err := viewrules.Compute(m.root, m.env)
-		return loaded{view: v, err: err}
-	}
-	return tea.Batch(read, initHook())
+	m.viewBusy = true
+	return tea.Batch(m.readView(), tickAfter(reloadEvery), initHook())
 }
+
+// reload re-reads the view (one at a time) and every open level.
+func (m *Model) reload(all bool) tea.Cmd {
+	var view tea.Cmd
+	if m.viewBusy {
+		m.viewAgain = true
+	} else {
+		m.viewBusy = true
+		view = m.readView()
+	}
+	return tea.Batch(view, m.rereadLevels(all))
+}
+
+// rereadLevels restarts the reads of the open levels. T4 fills it in.
+func (m *Model) rereadLevels(all bool) tea.Cmd { return nil }
 
 func (m *Model) tooSmall() bool { return m.w < minW || m.h < minH }
 
@@ -89,15 +132,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.refit()
 	case loaded:
-		m.done, m.view, m.err = true, msg.view, msg.err
-		m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err)}, brd: buildBoard(m.view, m.err), targets: buildTargets(m.view)}
-		m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, brd: planBoard(m.view, m.err), targets: planTargets(m.view)}
-		for i := range m.tabs {
-			ts := &m.tabs[i]
-			ts.sel = firstKey(ts.lines)
-			ts.bd.cols = make([]colState, len(ts.brd.cols))
-			m.relayout(ts)
-		}
+		return m, m.viewLoaded(msg)
+	case watchBatch:
+		return m, m.reload(msg.all)
+	case reloadTick:
+		return m, tea.Batch(m.reload(false), tickAfter(reloadEvery))
+	case watchEnded:
+		m.liveOff = true
+	case watchPanic:
+		panic(msg.v)
 	case stripRead:
 		m.fillStrip(msg)
 	case fileRead:
@@ -108,6 +151,44 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.press(key(msg.String()))
 	}
 	return m, nil
+}
+
+// viewLoaded takes a view read's result and starts the queued one.
+func (m *Model) viewLoaded(msg loaded) tea.Cmd {
+	m.viewBusy = false
+	var next tea.Cmd
+	if m.viewAgain {
+		m.viewAgain = false
+		m.viewBusy = true
+		next = m.readView()
+	}
+	switch {
+	case msg.err != nil && m.good:
+		m.reloadErr = msg.err
+	case msg.err != nil:
+		m.replaceView(msg)
+	case !m.good:
+		m.replaceView(msg)
+		m.good, m.reloadErr = true, nil
+		m.warns = msg.warns
+	default:
+		m.applyView(msg)
+		m.reloadErr, m.err, m.warns = nil, nil, msg.warns
+	}
+	return next
+}
+
+// replaceView builds both tabs fresh from msg.
+func (m *Model) replaceView(msg loaded) {
+	m.done, m.view, m.err = true, msg.view, msg.err
+	m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err, msg.warns)}, brd: buildBoard(m.view, m.err), targets: buildTargets(m.view)}
+	m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, brd: planBoard(m.view, m.err), targets: planTargets(m.view)}
+	for i := range m.tabs {
+		ts := &m.tabs[i]
+		ts.sel = firstKey(ts.lines)
+		ts.bd.cols = make([]colState, len(ts.brd.cols))
+		m.relayout(ts)
+	}
 }
 
 func (m *Model) press(k key) tea.Cmd {
@@ -139,6 +220,8 @@ func (m *Model) press(k key) tea.Cmd {
 		m.help = true
 	case actOpen:
 		return m.openTarget(ts)
+	case actReload:
+		return m.reload(true)
 	case actView:
 		if m.done {
 			m.flip(ts)
