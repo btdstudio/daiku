@@ -38,4 +38,9 @@ type Process interface {
 	Output(c Cmd) (Output, error)
 	// RunAttached runs c on the user's terminal and returns its exit code.
 	RunAttached(c Cmd) (int, error)
+	// Exec hands the terminal to c. On Unix it replaces this process and
+	// returns only on failure. On Windows it runs c attached, waits, and
+	// returns its exit code, 1 for an abnormal end. The error is for a
+	// program that can't start.
+	Exec(c Cmd) (int, error)
 }

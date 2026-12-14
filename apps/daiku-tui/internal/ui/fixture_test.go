@@ -95,6 +95,7 @@ func (refuse) Output(env.Cmd) (env.Output, error) {
 	return env.Output{}, errors.New("no processes in tests")
 }
 func (refuse) RunAttached(env.Cmd) (int, error) { return 0, errors.New("no processes in tests") }
+func (refuse) Exec(env.Cmd) (int, error)        { return 0, errors.New("no processes in tests") }
 
 // readTree maps each file's slash path to its bytes.
 func readTree(t *testing.T, root string) map[string]string {

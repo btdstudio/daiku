@@ -109,6 +109,8 @@ func (r recorder) RunAttached(c env.Cmd) (int, error) {
 	return 0, nil
 }
 
+func (r recorder) Exec(c env.Cmd) (int, error) { return r.RunAttached(c) }
+
 // attachedRecorder keeps the real probes and records attached runs.
 type attachedRecorder struct {
 	env.Process
@@ -119,6 +121,8 @@ func (r attachedRecorder) RunAttached(c env.Cmd) (int, error) {
 	*r.calls = append(*r.calls, call{c.Dir, c.Program, c.Args})
 	return 0, nil
 }
+
+func (r attachedRecorder) Exec(c env.Cmd) (int, error) { return r.RunAttached(c) }
 
 // swapEnv puts e in cli.Env for the test.
 func swapEnv(t *testing.T, e env.Env) {

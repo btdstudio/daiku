@@ -34,6 +34,10 @@ func (readOnly) RunAttached(env.Cmd) (int, error) {
 	return 0, errors.New("daiku-tui is read-only")
 }
 
+func (readOnly) Exec(env.Cmd) (int, error) {
+	return 0, errors.New("daiku-tui is read-only")
+}
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
