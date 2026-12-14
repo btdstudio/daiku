@@ -77,7 +77,7 @@ func TestOpenerArgv(t *testing.T) {
 		abs  absPath
 		want Argv
 	}{
-		{"darwin", "/w/a b.md", Argv{"open", "/w/a b.md"}},
+		{"darwin", "/w/a b.md", Argv{"open", "-t", "/w/a b.md"}},
 		{"linux", "/w/a b.md", Argv{"xdg-open", "/w/a b.md"}},
 		{"freebsd", "/w/x", Argv{"xdg-open", "/w/x"}},
 		{"openbsd", "/w/x", Argv{"xdg-open", "/w/x"}},
@@ -85,13 +85,13 @@ func TestOpenerArgv(t *testing.T) {
 		{"windows", `C:\w\a b.md`, Argv{"cmd", "/c", "start", "", `C:\w\a b.md`}},
 	}
 	for _, c := range cases {
-		got, why := openerArgv(c.goos, c.abs)
+		got, why := openerArgv(c.goos, c.abs, false)
 		if why != refuseNone || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %q %q", c.goos, got, why)
 		}
 	}
 	for _, goos := range []osName{"plan9", "js", ""} {
-		if got, why := openerArgv(goos, "/x"); got != nil || why == refuseNone {
+		if got, why := openerArgv(goos, "/x", false); got != nil || why == refuseNone {
 			t.Errorf("%s: got %q %q", goos, got, why)
 		}
 	}
@@ -99,13 +99,13 @@ func TestOpenerArgv(t *testing.T) {
 
 func TestOpenerWindowsRefusals(t *testing.T) {
 	for _, c := range []string{"%", "^", "&", "|", "<", ">", ",", ";", "=", "\n", "\x1b", "\x7f"} {
-		got, why := openerArgv("windows", absPath(`C:\w\a`+c+`b`))
+		got, why := openerArgv("windows", absPath(`C:\w\a`+c+`b`), false)
 		if got != nil || why != refuseChars {
 			t.Errorf("%q: got %q %q", c, got, why)
 		}
 	}
 	// Other systems pass the same names through as one element.
-	got, why := openerArgv("linux", "/w/a&b|c%d,e;f=g")
+	got, why := openerArgv("linux", "/w/a&b|c%d,e;f=g", false)
 	if why != refuseNone || got[len(got)-1] != "/w/a&b|c%d,e;f=g" {
 		t.Errorf("got %q %q", got, why)
 	}
@@ -116,7 +116,7 @@ func TestNoShell(t *testing.T) {
 	paths := []absPath{"/w/a b", `C:\w\a b`, "/w/'x'"}
 	for _, goos := range []osName{"darwin", "linux", "freebsd", "openbsd", "netbsd", "windows"} {
 		for _, p := range paths {
-			argv, _ := openerArgv(goos, p)
+			argv, _ := openerArgv(goos, p, false)
 			if argv == nil {
 				continue
 			}
@@ -571,7 +571,7 @@ func TestEEditorExitReloads(t *testing.T) { // AC16, AC17
 
 func TestEOpenerPerOS(t *testing.T) { // AC18, AC19
 	for goos, want := range map[string][]string{
-		"darwin":  {"open"},
+		"darwin":  {"open", "-t"},
 		"linux":   {"xdg-open"},
 		"windows": {"cmd", "/c", "start", ""},
 	} {
@@ -748,5 +748,123 @@ func TestEClearsAfterEveryEnd(t *testing.T) {
 	pressE(m)
 	if len(f.fgs) != 2 {
 		t.Errorf("e did not work again: %v", f.fgs)
+	}
+}
+
+func TestOpenerProgramRefusals(t *testing.T) { // D13
+	for _, n := range []string{`C:\w\README.BAT`, `C:\w\x.Lnk`, `C:\w\a.exe`, `C:\w\a.appref-ms`, "C:/w/b.ps1", `C:\w\a.js`, `C:\w\c.bat.`, `C:\w\d.cmd. .`} {
+		if got, why := openerArgv("windows", absPath(n), false); got != nil || why != refuseProgram {
+			t.Errorf("%s: got %q %q", n, got, why)
+		}
+	}
+	for _, n := range []string{`C:\w\a.md`, `C:\w.bat\a`, `C:\w\bat`, `C:\w\a.json`} {
+		if got, why := openerArgv("windows", absPath(n), false); got == nil || why != refuseNone {
+			t.Errorf("%s: got %q %q", n, got, why)
+		}
+	}
+	for _, goos := range []osName{"linux", "freebsd"} {
+		for _, n := range []absPath{"/w/a.desktop", "/w/a.DESKTOP"} {
+			if got, why := openerArgv(goos, n, false); got != nil || why != refuseProgram {
+				t.Errorf("%s %s: got %q %q", goos, n, got, why)
+			}
+		}
+		if got, why := openerArgv(goos, "/w/a", true); got != nil || why != refuseProgram {
+			t.Errorf("%s exec: got %q %q", goos, got, why)
+		}
+		if got, why := openerArgv(goos, "/w/a.md", false); got == nil || why != refuseNone {
+			t.Errorf("%s plain: got %q %q", goos, got, why)
+		}
+	}
+	// macOS and Windows ignore the execute bit.
+	for _, goos := range []osName{"darwin", "windows"} {
+		if got, why := openerArgv(goos, "/w/a.md", true); got == nil || why != refuseNone {
+			t.Errorf("%s exec bit: got %q %q", goos, got, why)
+		}
+	}
+	// The opener's refusal is a note and starts nothing; an editor is not affected.
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "", "", "windows", readyFile)
+	writeFile(t, root, "docs/README.BAT", "x")
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/README.BAT"}
+	pressE(m)
+	if got := noteIs(m); got != "won't open a program; set $EDITOR" || len(f.starts) != 0 {
+		t.Errorf("note %q starts %v", got, f.starts)
+	}
+	f = &fakeHost{}
+	m, root = handModel(t, f, "", "", "vi", "windows", readyFile)
+	writeFile(t, root, "docs/README.BAT", "x")
+	m.tabs[m.tab].targets[readyFile] = target{path: "docs/README.BAT"}
+	pressE(m)
+	if len(f.fgs) != 1 {
+		t.Errorf("editor did not take a .BAT: %v", f.fgs)
+	}
+	if runtime.GOOS != "windows" {
+		f = &fakeHost{}
+		m, root = handModel(t, f, "", "", "", "linux", readyFile)
+		writeFile(t, root, "docs/run.md", "x")
+		if err := os.Chmod(filepath.Join(root, "docs/run.md"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m.tabs[m.tab].targets[readyFile] = target{path: "docs/run.md"}
+		pressE(m)
+		if got := noteIs(m); got != "won't open a program; set $EDITOR" || len(f.starts) != 0 {
+			t.Errorf("exec file: note %q starts %v", got, f.starts)
+		}
+		if err := os.Chmod(filepath.Join(root, "docs/run.md"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		pressE(m)
+		if len(f.starts) != 1 {
+			t.Errorf("plain file: starts %v note %q", f.starts, noteIs(m))
+		}
+	}
+}
+
+func TestHandoffGuards(t *testing.T) { // D12
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "vi", "", "linux", readyFile)
+	writeFile(t, root, "docs/real/f.md", "x")
+	writeFile(t, root, "docs/a/b", "x")
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	if err := os.WriteFile(outside, []byte("s"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	links := true
+	if err := os.Symlink(outside, filepath.Join(root, "docs/link.md")); err != nil {
+		links = false
+	} else if err := os.Symlink(filepath.Dir(outside), filepath.Join(root, "docs/linkdir")); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		path, note string
+		needLinks  bool
+	}{
+		{"../x", "../x is outside the workspace", false},
+		{"/etc/passwd", "/etc/passwd is outside the workspace", false},
+		{"docs/a/./b", "docs/a/./b is outside the workspace", false},
+		{"docs//a/b", "docs//a/b is outside the workspace", false},
+		{".", ". is outside the workspace", false},
+		{`docs\..\..\x`, `docs\..\..\x is outside the workspace`, false},
+		{"docs/link.md", "docs/link.md goes through a symlink", true},
+		{"docs/linkdir/secret.md", "docs/linkdir/secret.md goes through a symlink", true},
+	}
+	for _, c := range cases {
+		if c.needLinks && !links {
+			continue
+		}
+		m.tabs[m.tab].targets[readyFile] = target{path: key(c.path)}
+		pressE(m)
+		if got := noteIs(m); got != c.note {
+			t.Errorf("%s: note %q, want %q", c.path, got, c.note)
+		}
+	}
+	if len(f.runs)+len(f.starts)+len(f.fgs) != 0 {
+		t.Errorf("a process started: %v %v %v", f.runs, f.starts, f.fgs)
+	}
+	// A regular file passes (Lstat), with backslashes read as slashes.
+	m.tabs[m.tab].targets[readyFile] = target{path: `docs\real\f.md`}
+	pressE(m)
+	if len(f.fgs) != 1 || f.fgs[0][len(f.fgs[0])-1] != abs(root, "docs/real/f.md") {
+		t.Errorf("regular file: fgs %v note %q", f.fgs, noteIs(m))
 	}
 }

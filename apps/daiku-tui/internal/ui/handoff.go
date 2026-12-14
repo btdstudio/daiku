@@ -3,12 +3,14 @@ package ui
 import (
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 )
 
 // Argv is a program and its arguments, each its own element: never a shell line.
@@ -24,6 +26,7 @@ type (
 	envValue string
 	vimExpr  string
 	server   string
+	fileExt  string
 	refusal  string
 )
 
@@ -31,7 +34,34 @@ const (
 	refuseNone    refusal = ""
 	refuseChars   refusal = "path has characters cmd would read"
 	refuseUnknown refusal = "no opener for this system"
+	refuseProgram refusal = "program"
 )
+
+// winProgramExts are the Windows extensions the shell runs rather than opens
+// (D13), lower case with the dot.
+var winProgramExts = map[fileExt]bool{
+	".exe": true, ".com": true, ".bat": true, ".cmd": true, ".ps1": true, ".psm1": true,
+	".vbs": true, ".vbe": true, ".js": true, ".jse": true, ".wsf": true, ".wsh": true,
+	".msi": true, ".msp": true, ".scr": true, ".lnk": true, ".url": true, ".pif": true,
+	".cpl": true, ".hta": true, ".reg": true, ".appref-ms": true,
+}
+
+// programExt is the lower-cased suffix from the last '.' of the last path element,
+// split on both slashes whatever the host OS (so a Windows name is read the
+// Windows way in tests anywhere). "" when the element has no dot.
+func programExt(p absPath) fileExt {
+	s := string(p)
+	if i := strings.LastIndexAny(s, `/\`); i >= 0 {
+		s = s[i+1:]
+	}
+	// Windows drops trailing dots and spaces, so x.bat. runs as x.bat.
+	s = strings.TrimRight(s, ". ")
+	i := strings.LastIndexByte(s, '.')
+	if i < 0 {
+		return ""
+	}
+	return fileExt(strings.ToLower(s[i:]))
+}
 
 // hasControl reports a C0 control or DEL in s.
 func hasControl(p absPath) bool {
@@ -103,16 +133,24 @@ func words(v envValue) (Argv, bool) {
 	return out, true
 }
 
-// openerArgv is the OS opener for abs (D7). On Windows it refuses a path cmd
-// would read as syntax; elsewhere a path is one argument and safe as is.
-func openerArgv(goos osName, abs absPath) (Argv, refusal) {
+// openerArgv is the OS opener for abs (D7). It never runs a file (D13): macOS
+// opens as text, Windows refuses program extensions, Linux and BSD refuse
+// .desktop and (exe) files with an execute bit. On Windows it also refuses a
+// path cmd would read as syntax; elsewhere a path is one argument and safe as is.
+func openerArgv(goos osName, abs absPath, exe bool) (Argv, refusal) {
 	p := string(abs)
 	switch goos {
 	case "darwin":
-		return Argv{"open", p}, refuseNone
+		return Argv{"open", "-t", p}, refuseNone
 	case "linux", "freebsd", "openbsd", "netbsd":
+		if exe || programExt(abs) == ".desktop" {
+			return nil, refuseProgram
+		}
 		return Argv{"xdg-open", p}, refuseNone
 	case "windows":
+		if winProgramExts[programExt(abs)] {
+			return nil, refuseProgram
+		}
 		if hasControl(abs) || strings.ContainsAny(p, "%^&|<>,;=") {
 			return nil, refuseChars
 		}
@@ -154,6 +192,10 @@ const (
 	noteNoOpener   = "no opener for this system"
 	noteCtrl       = "path has a control character"
 	noteStatFail   = "cannot check "
+	noteOutside    = " is outside the workspace"
+	noteSymlink    = " goes through a symlink"
+	noteNotRegular = " is not a regular file"
+	noteProgram    = "won't open a program; set $EDITOR"
 )
 
 func noteJoin(parts ...shown.Shown) shown.Shown { return shown.Join(shown.Lit(""), parts...) }
@@ -163,6 +205,7 @@ func noteJoin(parts ...shown.Shown) shown.Shown { return shown.Join(shown.Lit(""
 type handoffChecked struct {
 	note    shown.Shown
 	abs     absPath
+	exe     bool // an execute bit was set (the opener refuses it on Linux and BSD)
 	done    bool
 	nvimErr error
 }
@@ -230,11 +273,18 @@ func (m *Model) handoff() tea.Cmd {
 	}
 }
 
-// checkHandoff stats the file and, with NVIM set, tries the remote call. It
-// runs off the update loop.
+// checkHandoff applies the viewer's read guards (D12), then checks the file
+// and, with NVIM set, tries the remote call. It runs off the update loop.
 func checkHandoff(root absPath, k key, h Host) handoffChecked {
-	abs := absPath(filepath.Join(string(root), filepath.FromSlash(string(k))))
-	fi, err := os.Stat(string(abs))
+	rel := strings.ReplaceAll(string(k), `\`, "/")
+	if !filepath.IsLocal(filepath.FromSlash(rel)) || path.Clean(rel) != rel || rel == "." {
+		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteOutside))}
+	}
+	if workspace.ThroughSymlink(string(root), rel) != "" {
+		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteSymlink))}
+	}
+	abs := absPath(filepath.Join(string(root), filepath.FromSlash(rel)))
+	fi, err := os.Lstat(string(abs))
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteMissing))}
@@ -242,8 +292,10 @@ func checkHandoff(root absPath, k key, h Host) handoffChecked {
 		return handoffChecked{note: noteJoin(shown.Lit(noteStatFail), shown.Show(string(k)), shown.Lit(noteColon), shown.Show(err.Error()))}
 	case fi.IsDir():
 		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteFolder))}
+	case !fi.Mode().IsRegular():
+		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteNotRegular))}
 	}
-	out := handoffChecked{abs: abs}
+	out := handoffChecked{abs: abs, exe: fi.Mode().Perm()&0o111 != 0}
 	if h.Nvim == "" {
 		return out
 	}
@@ -296,11 +348,14 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		m.handing = true
 		return h.Foreground(argv, func(err error) tea.Msg { return editorDone{err} })
 	}
-	argv, why := openerArgv(osName(h.GOOS), r.abs)
+	argv, why := openerArgv(osName(h.GOOS), r.abs, r.exe)
 	switch why {
 	case refuseNone:
 	case refuseChars:
 		m.note = shown.Lit(noteChars)
+		return nil
+	case refuseProgram:
+		m.note = shown.Lit(noteProgram)
 		return nil
 	default:
 		m.note = shown.Lit(noteNoOpener)
