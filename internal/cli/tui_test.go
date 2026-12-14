@@ -249,10 +249,11 @@ func TestRunTUIExecError(t *testing.T) {
 	e.Process = execFails{e.Process}
 	swapEnv(t, e)
 	bin := t.TempDir()
-	fakeViewer(t, bin)
+	path := fakeViewer(t, bin)
 	onPath(t, bin)
 	code, stderr := captureStderr(t, func() int { return runTUI(nil) })
-	if code != 1 || stderr != "daiku tui: no such file\n" {
+	want := "daiku tui: " + path + ": no such file\n"
+	if code != 1 || stderr != want {
 		t.Errorf("runTUI = %d, stderr %q", code, stderr)
 	}
 }

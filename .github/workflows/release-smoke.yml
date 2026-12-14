@@ -6,7 +6,8 @@ name: Release smoke
 #      (scripts/release-smoke.py);
 #   2. verifies the archive's build attestation (`gh attestation verify`);
 #   3. installs through the release's own installer (install.sh or install.ps1),
-#      anonymously into a throwaway folder, and checks the installed `daiku version`.
+#      anonymously into a throwaway folder, and checks the installed `daiku version`
+#      and `daiku-tui --version`.
 #
 # `workflow_run` starts it when the Release workflow (release.yml, a tag push) finishes.
 # The release job can't start it with `on: release`, because GitHub starts no workflow
@@ -121,6 +122,12 @@ jobs:
             exit 1
           fi
           echo "installed: $got"
+          got=$("$dir/daiku-tui" --version)
+          if [ "$got" != "$TAG" ]; then
+            echo "::error::the installed daiku-tui printed '$got', not '$TAG'"
+            exit 1
+          fi
+          echo "installed daiku-tui: $got"
       - name: Install with the PowerShell installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -148,3 +155,6 @@ jobs:
           $got = & (Join-Path $dir 'daiku.exe') version
           if ($got -ne "daiku $env:TAG") { throw "the installed daiku printed '$got', not 'daiku $env:TAG'" }
           Write-Output "installed: $got"
+          $got = & (Join-Path $dir 'daiku-tui.exe') --version
+          if ($got -ne $env:TAG) { throw "the installed daiku-tui printed '$got', not '$env:TAG'" }
+          Write-Output "installed daiku-tui: $got"

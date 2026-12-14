@@ -47,7 +47,7 @@ func runTUI(args []string) int {
 	Flush() // an exec skips the deferred Flush
 	code, err := Env.Process.Exec(env.Cmd{Program: path, Args: args})
 	if err != nil {
-		fmt.Fprintf(Stderr, "daiku tui: %v\n", err)
+		fmt.Fprintf(Stderr, "daiku tui: %s: %v\n", path, err)
 		return 1
 	}
 	return code

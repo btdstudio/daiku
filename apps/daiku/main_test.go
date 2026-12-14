@@ -126,3 +126,38 @@ func TestUpdatePrintsMerged(t *testing.T) {
 		t.Errorf("no refusal line:\n%s", out)
 	}
 }
+
+// captureStderr runs fn and returns its exit code and what it printed to stderr.
+func captureStderr(t *testing.T, fn func() int) (int, string) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	done := make(chan struct{})
+	go func() { io.Copy(&out, r); close(done) }()
+	orig := os.Stderr
+	os.Stderr = w
+	code := fn()
+	os.Stderr = orig
+	w.Close()
+	<-done
+	r.Close()
+	return code, out.String()
+}
+
+// `daiku tui --help` belongs to the viewer: with none installed it fails
+// plainly, with no daiku usage text.
+func TestTUIHelpGoesToViewer(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	var stdout string
+	code, stderr := captureStderr(t, func() int {
+		c, o := capture(t, func() int { return run([]string{"tui", "--help"}) })
+		stdout = o
+		return c
+	})
+	if code != 1 || stderr != "daiku-tui not found; reinstall daiku\n" || stdout != "" {
+		t.Errorf("run tui --help = %d, stderr %q, stdout %q", code, stderr, stdout)
+	}
+}
