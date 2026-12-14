@@ -34,7 +34,8 @@ Windows (PowerShell):
 irm https://github.com/btdstudio/daiku/releases/latest/download/install.ps1 | iex
 ```
 
-The installers check the archive's sha256 before installing.
+The installers check the archive's sha256 before installing. They put `daiku` and the
+terminal viewer `daiku-tui` in the install folder.
 
 | | macOS and Linux | Windows |
 |---|---|---|
@@ -82,6 +83,7 @@ daiku build new N-0001         # creates the build room and a build change
 | Command | Purpose |
 |---|---|
 | `daiku init [dir] [--no-git] [--force]` | scaffold a daiku workspace, root only (`--no-git`: a local workspace, vcs: none; `--force`: overwrite existing files) |
+| `daiku tui [args]` | start the read-only terminal viewer, `daiku-tui`, in this folder |
 | `daiku update` | refresh managed files to the installed version |
 | `daiku status [<plan-change>]` | show the active change and every open change by room and repo, or a plan's tickets and their builds |
 | `daiku settings` | show/merge settings |
