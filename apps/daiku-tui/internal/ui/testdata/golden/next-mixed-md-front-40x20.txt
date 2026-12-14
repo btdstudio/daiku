@@ -1,0 +1,20 @@
+[Build]  Plan                           
+docs/front.md                           
+│ title: Front                          
+│ list: [a, b]                          
+                                        
+▌ Body                                  
+                                        
+text                                    
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start research for 3-billing · 5d

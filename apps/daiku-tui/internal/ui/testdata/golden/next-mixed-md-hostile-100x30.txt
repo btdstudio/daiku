@@ -1,0 +1,30 @@
+[Build]  Plan                                                                                       
+  ◐ In build (0)                        │docs/hostile.md                                            
+  ○ Ready (2)                           ││ k: x\x1b[31m\u202e\a\x00\r\u2028y                        
+  ○ E-0001      Accounts                │                                                           
+  ○ S-0003      Sign out   published api│▌ head x\x1b[31m\u202e\a\x00\r\u2028y                      
+  ◌ Draft (1)                           │                                                           
+> ◌ N-0001 Next Tidy the logs        api│para x\x1b[31m\u202e\a\x00\r\u2028y end                    
+  ● Done (1)                            │                                                           
+  ● S-0002      Sign in published frozen│span `x\x1b[31m\u202e\a\x00\r\u2028y` done                 
+                                        │                                                           
+                                        │  fence x\x1b[31m\u202e\a\x00\r\u2028y                     
+                                        │                                                           
+                                        │ h1                             │ h2                       
+                                        │────────────────────────────────┼──────────────────────────
+                                        │ x\x1b[31m\u202e\a\x00\r\u2028y │ ok                       
+                                        │                                                           
+                                        ││quote x\x1b[31m\u202e\a\x00\r\u2028y                      
+                                        │                                                           
+                                        │• item x\x1b[31m\u202e\a\x00\r\u2028y                      
+                                        │                                                           
+                                        │[label x\x1b31m\u202e\a\x00\r\u2028y                       
+                                        │https://e.com/x\x1b[31m\u202e\a\x00\r\u2028y               
+                                        │                                                           
+                                        │![alt x\x1b31m\u202e\a\x00\r\u2028y https://e.com/i.png    
+                                        │                                                           
+                                        │html x\x1b[31m\u202e\a\x00\r\u2028y                        
+                                        │                                                           
+                                        │                                                           
+                                        │                                                           
+ Next: start research for 3-billing · 5d                                              Build  ? help 

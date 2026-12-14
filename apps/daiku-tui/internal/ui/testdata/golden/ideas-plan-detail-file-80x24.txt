@@ -1,24 +1,24 @@
  Build  [Plan]                                                                  
   Plans (0)                     │ideas/1-faster-sync/summary.md                 
-  Ideas (3)                     │---                                            
-> 1 Faster sync             open│id: 1                                          
-  2 Dark mode             parked│title: Faster sync                             
-  3 Offline edits        dropped│status: open                                   
-  ADRs (0)                      │reason:                                        
-                                │updated: 2026-01-15                            
-                                │changes:                                       
-                                │---                                            
+  Ideas (3)                     ││ id: 1                                        
+> 1 Faster sync             open││ title: Faster sync                           
+  2 Dark mode             parked││ status: open                                 
+  3 Offline edits        dropped││ reason:                                      
+  ADRs (0)                      ││ updated: 2026-01-15                          
+                                ││ changes:                                     
                                 │                                               
-                                │## Problem                                     
+                                │▌▌ Problem                                     
                                 │                                               
                                 │What's wrong or missing, and for whom?         
                                 │                                               
-                                │## Options considered                          
+                                │▌▌ Options considered                          
                                 │                                               
-                                │## Cuts and no-gos                             
+                                │▌▌ Cuts and no-gos                             
                                 │                                               
-                                │## Open questions                              
+                                │▌▌ Open questions                              
                                 │                                               
-                                │## References cited                            
+                                │▌▌ References cited                            
+                                │                                               
+                                │▌▌ Resulting changes                           
                                 │                                               
  Nothing is waiting on you                                         Plan  ? help 

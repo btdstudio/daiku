@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 )
 
 // hostileWorkspace is next-mixed plus data that tries to reach the terminal:
@@ -147,6 +150,53 @@ func TestHostileDetail(t *testing.T) {
 			}
 			if !strings.Contains(file, `\x1b[2J`) {
 				t.Error("the file's ESC is not shown escaped")
+			}
+		}
+	}
+}
+
+// hostileMarkdown holds the hostile text in every AC4 position. The raw
+// bytes are built from runes, so none sits in the source.
+func hostileMarkdown() string {
+	bad := "x" + hEsc + "[31m" + hRlo + hBel + hNul + "\r" + hLs + "y"
+	return "---\nk: " + bad + "\n---\n\n" +
+		"# head " + bad + "\n\n" +
+		"para " + bad + " end\n\n" +
+		"span `" + bad + "` done\n\n" +
+		"```\nfence " + bad + "\n```\n\n" +
+		"| h1 | h2 |\n| -- | -- |\n| " + bad + " | ok |\n\n" +
+		"> quote " + bad + "\n\n" +
+		"- item " + bad + "\n\n" +
+		"[label " + bad + "](https://e.com/" + bad + ")\n\n" +
+		"![alt " + bad + "](https://e.com/i.png)\n\n" +
+		"<span title=\"" + bad + "\">html " + bad + "</span>\n"
+}
+
+// AC4, N1: the hostile markdown reaches the frame only as visible escapes.
+func TestHostileMarkdown(t *testing.T) {
+	for _, s := range detailSizes {
+		root := copyFixture(t, "next-mixed")
+		m := open(t, root, s.w, s.h)
+		openMD(t, m, root, draftFile, "docs/hostile.md", hostileMarkdown())
+		l := m.top()
+		if l.kind != lvFile || !l.md {
+			t.Fatalf("%dx%d: kind %v", s.w, s.h, l.kind)
+		}
+		for _, k := range []key{"", "j", "pgdown", "G", "g"} {
+			if k != "" {
+				press(m, k)
+			}
+			checkClean(t, fmt.Sprintf("%dx%d %q", s.w, s.h, k), m.View().Content)
+		}
+		var all strings.Builder
+		for _, line := range l.wrapped {
+			r := raw(line)
+			checkClean(t, "line", r)
+			all.WriteString(shown.Plain(r) + "\n")
+		}
+		for _, want := range []string{`\x1b`, `\u202e`, `\a`, `\x00`, `\r`, `\u2028`} {
+			if !strings.Contains(all.String(), want) {
+				t.Errorf("%dx%d: visible escape %s missing", s.w, s.h, want)
 			}
 		}
 	}

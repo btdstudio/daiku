@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"bytes"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,24 +13,6 @@ import (
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 )
-
-// TestMain stands in plain text for the markdown render, so the S-0050 tests
-// on .md files keep their plain-text expectations. Tests of the markdown path
-// call realMarkdown.
-func TestMain(m *testing.M) {
-	renderMarkdown = func(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
-		return shown.Doc(raw).Wrap(w), shown.FbNone
-	}
-	os.Exit(m.Run())
-}
-
-// realMarkdown puts the real render back for one test.
-func realMarkdown(t *testing.T) {
-	t.Helper()
-	old := renderMarkdown
-	renderMarkdown = shown.Markdown
-	t.Cleanup(func() { renderMarkdown = old })
-}
 
 const mdHead = "# Title\n\nbody\n"
 
@@ -53,7 +38,6 @@ func shownText(l *level) string { return strings.Join(wrappedText(l), "\n") }
 
 // AC13, R1, R2.
 func TestMarkdownDispatch(t *testing.T) {
-	realMarkdown(t)
 	for _, c := range []struct {
 		name string
 		md   bool
@@ -79,7 +63,6 @@ func TestMarkdownDispatch(t *testing.T) {
 
 // AC12, R17.
 func TestMarkdownStaleResults(t *testing.T) {
-	realMarkdown(t)
 	m, _ := mdWorkspace(t, "docs/a.md", "docs/b.md")
 	a := openPath(m, "docs/a.md")
 	press(m, "esc")
@@ -118,7 +101,6 @@ func TestMarkdownStaleResults(t *testing.T) {
 
 // AC11, R18.
 func TestMarkdownResize(t *testing.T) {
-	realMarkdown(t)
 	root := copyFixture(t, "next-mixed")
 	var b strings.Builder
 	for range 40 {
@@ -171,7 +153,6 @@ func TestMarkdownResize(t *testing.T) {
 }
 
 func TestMarkdownFallbacks(t *testing.T) {
-	realMarkdown(t)
 	root := copyFixture(t, "next-mixed")
 	writeFile(t, root, "docs/nest.md", strings.Repeat(">", 33)+" deep\n")
 	m := open(t, root, 100, 30)
@@ -192,6 +173,8 @@ func TestMarkdownFallbacks(t *testing.T) {
 	}
 
 	// Could not render: the render is swapped for one that fails.
+	old := renderMarkdown
+	t.Cleanup(func() { renderMarkdown = old })
 	renderMarkdown = func([]byte, int) ([]shown.Shown, shown.Fallback) { return nil, shown.FbFailed }
 	press(m, "esc")
 	writeFile(t, root, "docs/ok.md", mdHead)
@@ -211,7 +194,6 @@ func TestMarkdownFallbacks(t *testing.T) {
 
 // AC20, R4.
 func TestMarkdownEdges(t *testing.T) {
-	realMarkdown(t)
 	root := copyFixture(t, "next-mixed")
 	writeFile(t, root, "docs/empty.md", "")
 	writeFile(t, root, "docs/big.md", strings.Repeat("a", 2<<20))
@@ -250,12 +232,242 @@ func TestMarkdownEdges(t *testing.T) {
 
 // AC8 through the ui, with the real render and a 20000 deep quote.
 func TestMarkdownDeepQuoteIsFast(t *testing.T) {
-	realMarkdown(t)
 	root := copyFixture(t, "next-mixed")
 	writeFile(t, root, "docs/deep.md", strings.Repeat(">", 20000)+" x\n")
 	m := open(t, root, 100, 30)
 	feed(m, openPath(m, "docs/deep.md"))
 	if got := wrappedText(m.top()); got[0] != noteNested {
 		t.Errorf("first line %q", got[0])
+	}
+}
+
+// openMD makes k open the markdown file rel holding body, and opens it (the
+// read and the render are both delivered).
+func openMD(t *testing.T, m *Model, root string, k key, rel, body string) {
+	t.Helper()
+	writeFile(t, root, rel, body)
+	m.tabs[m.tab].targets[k] = target{path: key(rel)}
+	m.tabs[m.tab].sel = k
+	c := enter(m)
+	if c == nil {
+		t.Fatal("Enter returned no command")
+	}
+	_, c2 := m.Update(c())
+	feed(m, c2)
+}
+
+var chromaTags = []string{"rust", "rs", "typescript", "ts", "json", "toml", "yaml", "sh", "bash", "zsh", "shell"}
+
+const mdFences = "```rust\nfn main() { let x = \"s\"; } // c\n```\n\n" +
+	"```rs\nfn f() { return 1; }\n```\n\n" +
+	"```typescript\nconst x: number = 1; // c\n```\n\n" +
+	"```ts\nlet y = \"s\";\n```\n\n" +
+	"```json\n{\"k\": [true, null, 1]}\n```\n\n" +
+	"```toml\n[t]\nk = \"v\"\n```\n\n" +
+	"```yaml\nk: true\nl: \"s\"\n```\n\n" +
+	"```sh\nif true; then echo \"x\"; fi # c\n```\n\n" +
+	"```bash\nfor i in 1; do echo $i; done\n```\n\n" +
+	"```zsh\nif true; then echo x; fi\n```\n\n" +
+	"```shell\nif true; then echo x; fi\n```\n\n" +
+	"```\nplain fence\n```\n"
+
+const mdAll = "# One\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\n" +
+	"A paragraph with *emphasis*, **strong**, `code span` and [a link](https://example.com/page).\n\n" +
+	"1. first\n2. second\n   - nested a\n   - nested b\n\n" +
+	"- bullet\n- [x] done\n- [ ] todo\n\n" +
+	"| Name | Value |\n| ---- | ----- |\n| a | 1 |\n| b | 2 |\n\n" +
+	"> quoted text\n\n---\n\n" + mdFences
+
+const mdFront = "---\ntitle: Front\nlist: [a, b]\n---\n\n# Body\n\ntext\n"
+
+const mdWide = "| Column one | Column two | Column three | Column four |\n| --- | --- | --- | --- |\n" +
+	"| a very long cell with many words in it | another long cell value here | third long cell | x |\n" +
+	"| 1 | 2 | 3 | 4 |\n"
+
+// mdCases are the markdown golden files: <ws>-md-<case>-<WxH>.
+var mdCases = []struct{ name, body string }{
+	{"all", mdAll},
+	{"front", mdFront},
+	{"nest", strings.Repeat(">", 33) + " deep\n\nafter\n"},
+	{"wide", mdWide},
+}
+
+// TestMarkdownGoldens covers AC1, AC2, AC14 and AC21 at the three sizes.
+func TestMarkdownGoldens(t *testing.T) {
+	cases := append(mdCases, struct{ name, body string }{"hostile", hostileMarkdown()})
+	for _, c := range cases {
+		for _, sz := range detailSizes {
+			name := fmt.Sprintf("next-mixed-md-%s-%dx%d", c.name, sz.w, sz.h)
+			t.Run(name, func(t *testing.T) {
+				root := copyFixture(t, "next-mixed")
+				m := open(t, root, sz.w, sz.h)
+				openMD(t, m, root, draftFile, "docs/"+c.name+".md", c.body)
+				if l := m.top(); l.kind != lvFile || !l.md {
+					t.Fatalf("not a markdown file level: %v", l.kind)
+				}
+				checkClean(t, name, m.View().Content)
+				got := plain(m)
+				checkWidths(t, name, got, sz.w, sz.h)
+				checkGolden(t, name, got)
+			})
+		}
+	}
+}
+
+// raw is a line as the terminal would get it, escapes and all.
+func raw(s shown.Shown) string {
+	var b bytes.Buffer
+	_ = shown.Fprintln(&b, s)
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// AC15: with the styling stripped, the structure still reads.
+func TestMarkdownStrippedStructure(t *testing.T) {
+	for _, w := range []int{40, 100} {
+		root := copyFixture(t, "next-mixed")
+		m := open(t, root, w, 40)
+		openMD(t, m, root, draftFile, "docs/all.md", mdAll)
+		var all []string
+		for _, l := range m.top().wrapped {
+			all = append(all, shown.Plain(raw(l)))
+		}
+		got := strings.Join(all, "\n")
+		flat := strings.Join(strings.Fields(got), " ") // wrapping may break a phrase
+		for _, want := range []string{
+			"\u258c", "\u2022", "[x] done", "[ ] todo", "\u2502", "\u2500\u2500\u2500\u2500",
+			"`code span`", "\u253c", "a link https://example.com/page",
+		} {
+			if !strings.Contains(got, want) && !strings.Contains(flat, want) {
+				t.Errorf("%d wide: %q missing:\n%s", w, want, got)
+			}
+		}
+		// A heading, a list item, a quote and a rule each differ from a paragraph.
+		for _, mark := range []string{"\u258c One", "\u2022 bullet", "\u2502quoted text"} {
+			if !strings.Contains(got, mark) {
+				t.Errorf("%d wide: %q missing", w, mark)
+			}
+		}
+	}
+}
+
+// wideMarkdown is AC14's file: each kind of wide content once.
+func wideMarkdown() string {
+	var b strings.Builder
+	b.WriteString(strings.Repeat("w", 200) + "\n\n")
+	b.WriteString(mdWide + "\n")
+	for i := range 30 {
+		b.WriteString(strings.Repeat("  ", i) + "- level\n")
+	}
+	b.WriteString("\n[" + strings.Repeat("l", 60) + "](https://example.com/" + strings.Repeat("p", 120) + ")\n\n")
+	b.WriteString(strings.Repeat("\u4e16", 39) + "x" + strings.Repeat("\u754c", 30) + "\n\n")
+	b.WriteString("```\n" + strings.Repeat("0123456789", 12) + "\n```\n")
+	return b.String()
+}
+
+// AC14, R23: no line is wider than its pane, and none is cut inside a wide rune.
+func TestMarkdownWideContent(t *testing.T) {
+	for _, sz := range []size{{40, 20}, {80, 24}} {
+		root := copyFixture(t, "next-mixed")
+		m := open(t, root, sz.w, sz.h)
+		openMD(t, m, root, draftFile, "docs/wide.md", wideMarkdown())
+		l := m.top()
+		if len(l.wrapped) < 20 {
+			t.Fatalf("%dx%d: %d lines", sz.w, sz.h, len(l.wrapped))
+		}
+		for i, s := range l.wrapped {
+			if n := shown.Width(s); n > m.detailW() {
+				t.Errorf("%dx%d line %d: %d wide, pane %d", sz.w, sz.h, i, n, m.detailW())
+			}
+			if strings.ContainsRune(text(s, 400), '\ufffd') {
+				t.Errorf("line %d holds U+FFFD", i)
+			}
+		}
+		for _, k := range []key{"j", "pgdown", "G", "g"} {
+			press(m, k)
+			checkWidths(t, fmt.Sprintf("%dx%d after %s", sz.w, sz.h, k), plain(m), sz.w, sz.h)
+		}
+	}
+}
+
+// AC6, R24: an image and a link to a local port open no connection.
+func TestMarkdownNoNetwork(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip("no loopback:", err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if c, err := ln.Accept(); err == nil {
+			c.Close()
+			t.Error("the viewer opened a connection")
+		}
+	}()
+	t.Cleanup(func() { ln.Close(); <-done })
+	url := "http://" + ln.Addr().String() + "/x.png"
+	body := "![a picture](" + url + ")\n\n![](" + url + ")\n\n[the image](" + url + ")\n\nan inline <b>bold</b> tag\n\n```mermaid\ngraph TD; A-->B\n```\n"
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 80, 24)
+	openMD(t, m, root, draftFile, "docs/net.md", body)
+	for _, k := range []key{"j", "pgdown", "G", "g"} {
+		press(m, k)
+	}
+	resize(m, 50, 20)
+	resize(m, 100, 30)
+	got := strings.Join(wrappedText(m.top()), "\n")
+	for _, want := range []string{"a picture", "the image " + url, "an inline bold tag", "graph TD; A-->B"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q missing:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "<b>") {
+		t.Error("an HTML tag was shown")
+	}
+}
+
+// AC19: every markdown file of a workspace, opened, scrolled and resized,
+// leaves the tree as it was.
+func TestReadOnlyMarkdown(t *testing.T) {
+	root := copyFixture(t, "next-mixed")
+	writeFile(t, root, "docs/all.md", mdAll)
+	writeFile(t, root, "docs/front.md", mdFront)
+	writeFile(t, root, "docs/wide.md", wideMarkdown())
+	writeFile(t, root, "docs/nest.md", strings.Repeat(">", 40)+" x\n")
+	before := readTree(t, root)
+	opened := 0
+	var mds []string
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && isMarkdown(key(p)) {
+			rel, _ := filepath.Rel(root, p)
+			mds = append(mds, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	m := open(t, root, 100, 30)
+	for _, rel := range mds {
+		m.stack = nil
+		feed(m, m.pushFile(key(rel)))
+		if m.top() == nil || m.top().kind == lvReading {
+			continue
+		}
+		opened++
+		for _, k := range []key{"j", "pgdown", "G", "g", "?", "?"} {
+			press(m, k)
+		}
+		resize(m, 50, 20)
+		resize(m, 100, 30)
+	}
+	press(m, "q")
+	if opened < 4 {
+		t.Errorf("only %d files opened", opened)
+	}
+	after := readTree(t, root)
+	if len(before) != len(after) {
+		t.Fatalf("file count %d -> %d", len(before), len(after))
+	}
+	for p, v := range before {
+		if after[p] != v {
+			t.Errorf("%s changed", p)
+		}
 	}
 }

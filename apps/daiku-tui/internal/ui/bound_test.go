@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
@@ -213,5 +214,118 @@ func TestBoundDetail(t *testing.T) {
 	}
 	if m.top().off == 0 {
 		t.Error("j did not scroll the file")
+	}
+}
+
+// ordinaryMarkdown is about n bytes of headings, paragraphs, lists and the
+// odd short fence: a file that renders.
+func ordinaryMarkdown(n int) string {
+	var b strings.Builder
+	for i := 0; b.Len() < n; i++ {
+		fmt.Fprintf(&b, "## Section %d\n\n", i)
+		fmt.Fprintf(&b, "Paragraph %d has *emphasis*, **strong**, `code` and a [link](https://example.com/%d). %s\n\n", i, i, strings.Repeat("Some ordinary words. ", 12))
+		fmt.Fprintf(&b, "- item %d one\n- item %d two\n  - nested\n\n", i, i)
+		if i%20 == 0 {
+			b.WriteString("```go\nfunc f() int { return 1 }\n```\n\n")
+		}
+	}
+	return b.String()[:n]
+}
+
+// mdTimed opens body as a markdown file and returns the time from Enter to a
+// drawn frame, and the fallback the render reported.
+func mdTimed(t *testing.T, m *Model, root, body string) (time.Duration, shown.Fallback) {
+	t.Helper()
+	writeFile(t, root, "docs/b.md", body)
+	m.tabs[m.tab].targets[draftFile] = target{path: "docs/b.md"}
+	m.tabs[m.tab].sel = draftFile
+	fb := shown.Fallback(-1)
+	old := renderMarkdown
+	renderMarkdown = func(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
+		l, f := old(raw, w)
+		fb = f
+		return l, f
+	}
+	defer func() { renderMarkdown = old }()
+	start := time.Now()
+	feed(m, enter(m)) // the read, then the render
+	if m.top() != nil && m.top().kind == lvReading {
+		t.Fatal("still reading after the read was delivered")
+	}
+	_ = m.View()
+	return time.Since(start), fb
+}
+
+// TestBoundMarkdown covers AC10, N2: 128 KiB within 1 s, 1 MiB within 2 s,
+// nested content within 1 s, and 200 j steps each under 100 ms. Under -race
+// the times are only logged.
+func TestBoundMarkdown(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds large files")
+	}
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 100, 30)
+	for _, c := range []struct {
+		name  string
+		size  int
+		bound time.Duration
+	}{{"128 KiB", 128 << 10, time.Second}, {"1 MiB", 1 << 20, 2 * time.Second}} {
+		body := ordinaryMarkdown(c.size)
+		var times []time.Duration
+		for range 3 {
+			press(m, "esc")
+			d, fb := mdTimed(t, m, root, body)
+			if fb != shown.FbNone || !m.top().md {
+				t.Fatalf("%s: fallback %v, want the rendered path", c.name, fb)
+			}
+			times = append(times, d)
+		}
+		med := median(times)
+		t.Logf("%s ordinary markdown: median %v of %v (bound %v)", c.name, med, times, c.bound)
+		if med >= c.bound && !raceOn {
+			t.Errorf("%s: median %v, want under %v", c.name, med, c.bound)
+		}
+	}
+
+	// 200 j steps in the 1 MiB file (still open).
+	var steps []time.Duration
+	for range 200 {
+		start := time.Now()
+		press(m, "j")
+		_ = m.View()
+		steps = append(steps, time.Since(start))
+	}
+	t.Logf("markdown step: median %v of %d, max %v", median(steps), len(steps), slices.Max(steps))
+	if mx := slices.Max(steps); mx >= 100*time.Millisecond && !raceOn {
+		t.Errorf("slowest step %v, want under 100ms", mx)
+	}
+	if m.top().off == 0 {
+		t.Error("j did not scroll")
+	}
+
+	// Deep nesting: 32 levels of quotes, and of list items.
+	var lists strings.Builder
+	for i := range 32 {
+		lists.WriteString(strings.Repeat("  ", i) + "- level\n")
+	}
+	for name, body := range map[string]string{
+		"32 quotes": strings.Repeat("> ", 32) + "deep\n",
+		"32 lists":  lists.String(),
+	} {
+		press(m, "esc")
+		d, fb := mdTimed(t, m, root, body)
+		t.Logf("%s: %v (fallback %v)", name, d, fb)
+		if d >= time.Second && !raceOn {
+			t.Errorf("%s: %v, want under 1s", name, d)
+		}
+	}
+
+	// A 1 MiB file of only fences renders over the output cap and falls back.
+	press(m, "esc")
+	fences := strings.Repeat("```\nx\n```\n", (1<<20)/10)
+	d, fb := mdTimed(t, m, root, fences)
+	t.Logf("1 MiB of fences: %v (fallback %v)", d, fb)
+	if fb != shown.FbTooLarge {
+		t.Errorf("fences: fallback %v, want too large", fb)
 	}
 }

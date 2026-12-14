@@ -284,7 +284,7 @@ func TestStripAndFileReachable(t *testing.T) {
 func TestFilePageMatchesDrawing(t *testing.T) {
 	root := detailWorkspace(t)
 	m := open(t, root, 60, 24)
-	openLong(t, m, root)
+	openPlain(t, m, root, draftFile, longText)
 	l := m.top()
 	rows := bodyRows(m)
 	if len(rows) != m.bodyH() || m.fileH() != m.bodyH()-1 {
