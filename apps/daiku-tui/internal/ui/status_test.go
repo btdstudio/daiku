@@ -41,8 +41,8 @@ func TestStatusNoExtrasByteIdentical(t *testing.T) {
 		{"", ""},
 		{"Next: start research for 3-billing, 5d", "Next: 3-billing"},
 		{"Next: start research for a very long plan name that goes on", "Next: a-very-long-plan-name"},
-		{"Next: 日本語の計画 👨‍👩‍👧‍👦", "Next: 日本"},
-		{"bad\x1b[31m‮\xff", "x y"},
+		{"Next: 日本語の計画 👨\u200d👩\u200d👧\u200d👦", "Next: 日本"},
+		{"bad\x1b[31m\u202e\xff", "x\u2028y"},
 	}
 	for _, n := range nudges {
 		v := nudgeView(n[0], n[1])
@@ -176,7 +176,7 @@ func TestStatusReloadErrorCut(t *testing.T) {
 }
 
 func TestStatusReloadErrorHostile(t *testing.T) {
-	err := errors.New("bad \x1b[31m‮ \xff line\nnext end")
+	err := errors.New("bad \x1b[31m\u202e \xff line\nnext\u2028end")
 	for _, w := range []int{40, 80, 120} {
 		s := status(statusIn{v: statusV, tab: shown.Lit("Build"), reloadErr: err, warns: 2}, w)
 		checkClean(t, "status", shown.Plain(shown.Frame([]shown.Shown{s}, w, 1)))
