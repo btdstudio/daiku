@@ -36,6 +36,8 @@ func realName(stored string) string {
 // returns its root. {ROOT} and {HOME} in text files are expanded.
 func copyFixture(t *testing.T, name string) string {
 	t.Helper()
+	// An earlier test may have abandoned a real render that still runs.
+	waitIdle(t)
 	return copyTree(t, filepath.Join(fixturesDir, name, "tree"))
 }
 

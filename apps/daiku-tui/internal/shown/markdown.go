@@ -14,6 +14,7 @@ const (
 	FbNested                   // quotes or lists nested too deep
 	FbTooLarge                 // rendered output over the cap
 	FbFailed                   // the renderer failed or panicked
+	FbSlow                     // set by the viewer: the render ran too long
 )
 
 // maxRendered caps the renderer's output in bytes. A var so a test can
