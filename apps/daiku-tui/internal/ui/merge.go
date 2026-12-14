@@ -1,5 +1,27 @@
 package ui
 
+// applyView swaps in a fresh view and keeps each tab's place.
+func (m *Model) applyView(msg loaded) {
+	m.view = msg.view
+	m.done = true
+	for i := range m.tabs {
+		old := m.tabs[i]
+		ts := tabState{mode: old.mode}
+		if tabID(i) == tabBuild {
+			ts.lines = buildLines(m.view, nil, msg.warns)
+			ts.brd, ts.targets = buildBoard(m.view, nil), buildTargets(m.view)
+		} else {
+			ts.lines = planLines(m.view, nil)
+			ts.brd, ts.targets = planBoard(m.view, nil), planTargets(m.view)
+		}
+		ts.rows = mergeRows(old.rows, ts.lines)
+		ts.bd = mergeBoard(old.brd, old.bd, ts.brd)
+		m.reveal(&ts)
+		m.relayout(&ts)
+		m.tabs[i] = ts
+	}
+}
+
 // mergeRows keeps old's place in a fresh set of lines. The selection stays on
 // its key, else takes the slot it had, clamped. The caller runs reveal.
 func mergeRows(old rows, lines []line) rows {

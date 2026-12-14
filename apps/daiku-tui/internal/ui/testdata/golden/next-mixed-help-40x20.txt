@@ -12,9 +12,9 @@
   g, Home         first row             
   G, End          last row              
   Enter           open                  
+  r               re-read everything    
   ?               show or close help    
   Esc             go back or close help 
   q, Ctrl-C       quit                  
-                                        
                                         
  Next: start research for 3-billing · 5d

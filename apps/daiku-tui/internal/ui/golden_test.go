@@ -23,8 +23,11 @@ func open(t *testing.T, root string, w, h int) *Model {
 	t.Helper()
 	m := New(root, testEnv())
 	var tm tea.Model = m
-	msg := m.Init()()
-	tm, _ = tm.Update(msg)
+	for _, msg := range flatten(m.Init()) {
+		if _, ok := msg.(loaded); ok {
+			tm, _ = tm.Update(msg)
+		}
+	}
 	tm, _ = tm.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	return tm.(*Model)
 }
