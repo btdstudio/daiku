@@ -15,6 +15,7 @@ Usage:
   daiku next                               list what is waiting on you: gates to approve, phases to start, tickets ready to build
   daiku watch --json                       stream workspace changes as JSON lines until stdin closes
   daiku view --json                        the Build and Plan views as JSON: placement, marks and the nudge
+  daiku tui [args]                         start the terminal viewer, daiku-tui, in this folder
   daiku settings                           show effective settings
   daiku switch [--all] [<change>]          list changes, or switch the active one
   daiku source new --title <t> [--repo <path>] [--rev <r>] [--body <b>]

@@ -195,6 +195,10 @@ holds a control character, or names a remote helper (`ext::…`); and a case's `
 may not set `PATH`, `HOME`, `TZ`, `LANG`, `LC_ALL`, `USERPROFILE`, `SystemRoot`, or
 anything starting with `XDG_`, `GIT_`, `LD_` or `DYLD_`.
 
+The `tui-not-found` case fails if a `daiku-tui` sits beside the `--bin` daiku, so run
+`check` with a daiku built into a folder that holds no `daiku-tui`. CI keeps the
+viewer in `$RUNNER_TEMP/tui` for this reason.
+
 A case that writes through a symlink, or uses `tools`, carries `skip_on = ["windows"]`.
 `daiku pr` cases that get as far as running `gh` use `tools = ["git"]`, so `gh` is
 never found and nothing reaches the network.

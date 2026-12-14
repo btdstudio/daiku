@@ -1,0 +1,7 @@
+args = ["tui"]
+tools = []
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stderr = "daiku-tui not found; reinstall daiku\n"

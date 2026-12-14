@@ -232,7 +232,7 @@ func TestCheckedInCasesCoverEveryUsageEntry(t *testing.T) {
 	if out.code != 0 {
 		t.Errorf("exit %d: %s", out.code, out.stdout)
 	}
-	if out.stdout != "51 of 51 covered\n" {
+	if out.stdout != "52 of 52 covered\n" {
 		t.Errorf("stdout %q", out.stdout)
 	}
 }

@@ -674,3 +674,14 @@ The classes:
 | unsafe | n/a: a command with verbs: the verbs' rows cover this class |
 | corrupt | n/a: a command with verbs: the verbs' rows cover this class |
 | other | `tickets-help-flag` |
+
+## daiku tui
+
+| Class | Cases |
+| --- | --- |
+| args | n/a: arguments go to the viewer unchanged |
+| context | n/a: needs no workspace or change |
+| order | n/a: no phase order: works in any phase |
+| unsafe | n/a: writes nothing |
+| corrupt | n/a: reads no workspace state |
+| other | `help-tui`, `tui-not-found` |

@@ -91,14 +91,16 @@ jobs:
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases
+      # Its own folder: tui-not-found fails if daiku-tui sits beside daiku.
       - name: build daiku-tui
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
-          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/bin/daiku-tui$exe" ./apps/daiku-tui
+          mkdir -p "$RUNNER_TEMP/tui"
+          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/tui/daiku-tui$exe" ./apps/daiku-tui
       - name: build daiku-tui with the panictest tag
         if: runner.os != 'Windows'
-        run: CGO_ENABLED=0 go build -buildvcs=false -tags panictest -o "$RUNNER_TEMP/bin/daiku-tui-panic" ./apps/daiku-tui
+        run: CGO_ENABLED=0 go build -buildvcs=false -tags panictest -o "$RUNNER_TEMP/tui/daiku-tui-panic" ./apps/daiku-tui
       # The pty harness has no Windows form: goldens and unit tests cover it there.
       - name: daiku-tui pty harness
         if: runner.os != 'Windows'
@@ -108,6 +110,6 @@ jobs:
           rm -rf "$RUNNER_TEMP/workspaces/next-mixed/tree"
           "$RUNNER_TEMP/bin/daiku-fixtures" workspaces --bin "$RUNNER_TEMP/bin/daiku" --workspaces "$RUNNER_TEMP/workspaces" next-mixed
           python3 scripts/tui-pty-check.py \
-            --bin "$RUNNER_TEMP/bin/daiku-tui" \
-            --panic-bin "$RUNNER_TEMP/bin/daiku-tui-panic" \
+            --bin "$RUNNER_TEMP/tui/daiku-tui" \
+            --panic-bin "$RUNNER_TEMP/tui/daiku-tui-panic" \
             --workspace "$RUNNER_TEMP/workspaces/next-mixed/tree"
