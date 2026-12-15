@@ -58,7 +58,7 @@ func TestSplitArgv(t *testing.T) {
 		want := map[method]Argv{
 			viaTmux:    {"tmux", "split-window", "-h", "-c", dir},
 			viaZellij:  {"zellij", "action", "new-pane", "--direction", "right", "--cwd", dir},
-			viaRex:     {"rex", "split", "-b", "blk 1", "--split", "right", "-c", dir},
+			viaRex:     {"rex", "split", "--block=blk 1", "--split", "right", "-c", dir},
 			viaWezTerm: {"wezterm", "cli", "split-pane", "--right", "--cwd", dir},
 		}
 		for m, w := range want {
@@ -303,7 +303,7 @@ func TestShellSplitsThroughModel(t *testing.T) {
 	}{
 		{"tmux", func(h *Host) { h.Tmux = "1" }, Argv{"tmux", "split-window", "-h", "-c", dir}},
 		{"zellij", func(h *Host) { h.Zellij = "0" }, Argv{"zellij", "action", "new-pane", "--direction", "right", "--cwd", dir}},
-		{"rex", func(h *Host) { h.RexBlock = "block:abc" }, Argv{"rex", "split", "-b", "block:abc", "--split", "right", "-c", dir}},
+		{"rex", func(h *Host) { h.RexBlock = "block:abc" }, Argv{"rex", "split", "--block=block:abc", "--split", "right", "-c", dir}},
 		{"wezterm", func(h *Host) { h.WezTermPane = "3" }, Argv{"wezterm", "cli", "split-pane", "--right", "--cwd", dir}},
 	}
 	for _, c := range cases {
@@ -585,5 +585,28 @@ func TestShellLatestNoteOnly(t *testing.T) {
 	pressS(m)
 	if got := noteOf(m); got != "gone folder missing" {
 		t.Errorf("note %q", got)
+	}
+}
+
+// tmux reads formats in -c, so # is doubled there only. Rex gets the block as
+// one --block= element, even when the value starts with a dash.
+func TestSplitArgvHashAndDash(t *testing.T) {
+	for _, d := range []Dir{"/w/a#b", "/w/#(x)"} {
+		want := strings.ReplaceAll(string(d), "#", "##")
+		if got := splitArgv(viaTmux, Host{}, d); got[len(got)-1] != want {
+			t.Errorf("tmux %q: %q, want %q", d, got[len(got)-1], want)
+		}
+		for _, m := range []method{viaZellij, viaWezTerm} {
+			if got := splitArgv(m, Host{}, d); got[len(got)-1] != string(d) {
+				t.Errorf("%v %q: %q", m, d, got[len(got)-1])
+			}
+		}
+		if got := splitArgv(viaRex, Host{RexBlock: "b"}, d); got[len(got)-1] != string(d) {
+			t.Errorf("rex %q: %q", d, got[len(got)-1])
+		}
+	}
+	got := splitArgv(viaRex, Host{RexBlock: "-x --evil"}, "/w/d")
+	if want := (Argv{"rex", "split", "--block=-x --evil", "--split", "right", "-c", "/w/d"}); !reflect.DeepEqual(got, want) {
+		t.Errorf("rex dash: %q", got)
 	}
 }
