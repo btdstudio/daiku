@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"os"
+	"path/filepath"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -202,6 +203,10 @@ func checkShell(root absPath, e env.Env, ref shellRef, h Host) tea.Msg {
 	}
 	if err != nil {
 		return shellDone{noteJoin(shown.Lit(noteCannotRead), shown.Show(string(repo)), shown.Lit(noteColon), shown.Show(err.Error()))}
+	}
+	if !filepath.IsAbs(p) {
+		// A hand-edited relative path: treated as no path (R5).
+		return shellDone{noteJoin(shown.Show(string(repo)), shown.Lit(noteNoPath))}
 	}
 	if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
 		return shellDone{noteJoin(shown.Show(string(repo)), shown.Lit(noteNoFolder))}

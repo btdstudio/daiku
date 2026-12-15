@@ -280,6 +280,18 @@ func TestShellNoPathAndFolder(t *testing.T) {
 	}
 }
 
+// A relative registry path is refused like no path: no stat, no process.
+func TestShellRelativePathRefused(t *testing.T) {
+	var f fakeHost
+	m, root := shellModel(t, &f, func(h *Host) { h.Tmux = "1" })
+	addRepo(t, root, "rel", "rel/dir")
+	pick(m, target{path: "build/tickets/N-0001.md", repo: "rel"})
+	pressS(m)
+	if noteOf(m) != "rel has no local path" || len(f.runs)+len(f.fgs) != 0 || m.handing {
+		t.Errorf("note %q runs %v fgs %v", noteOf(m), f.runs, f.fgs)
+	}
+}
+
 func TestShellSplitsThroughModel(t *testing.T) {
 	dir := "/w/d"
 	cases := []struct {
