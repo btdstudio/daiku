@@ -4,17 +4,40 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
-## Unreleased
+## 0.11.0
+
+A terminal viewer, `daiku-tui`, ships beside `daiku`. It shows the workspace's
+Build and Plan views, read-only, and follows the files as they change.
 
 ### Terminal viewer
 
 - **`daiku-tui` ships in every archive.** The installers put it beside `daiku`.
-- **`daiku tui [args]`** starts the read-only terminal viewer in the current folder.
+- **`daiku tui [args]`** starts the viewer in the current folder.
+- **Lists and boards.** Tab switches Build and Plan; `v` flips between a list and a
+  board, with `h` and `l` between columns. From 80 columns a detail pane shows the
+  selected change's phase strip and files.
+- **Files.** Markdown renders in the terminal's own colours; `.json` prints
+  indented; other text shows as written. Escapes and control characters show as
+  visible text, never as terminal codes.
+- **Live.** The view re-reads when workspace files change, on `r`, and every ten
+  minutes. The status line shows the next thing waiting on you and any warnings.
 - **`e` opens the shown file in your editor.** In a Neovim `:terminal` it opens
   beside the viewer; otherwise `$VISUAL` or `$EDITOR` runs, else the system opener.
-  The viewer stays read-only.
 - **`s` opens a shell in the change's repo.** It opens a pane beside the viewer in tmux,
   zellij, Rex or WezTerm; otherwise the viewer suspends into `$SHELL` and resumes on exit.
+- The viewer never writes to the workspace.
+
+### Commands
+
+- **`daiku view --json`** prints the Build and Plan views the desktop app and the
+  terminal viewer show: columns, cards, gates and the nudge. See `docs/json.md`.
+- **`daiku artifacts <change> --json`** adds `strip`: one step per phase, with its
+  gate, whether it was skipped, and its files.
+
+### Desktop app
+
+- The Build and Plan views read `daiku view`, so the app and the terminal viewer
+  place cards the same way.
 
 ## 0.10.0
 
