@@ -244,6 +244,7 @@ func TestNvimHeadless(t *testing.T) {
 // process starts.
 type fakeHost struct {
 	runs, starts, fgs       []Argv
+	fgDirs                  []Dir
 	runErr, startErr, fgErr error
 }
 
@@ -252,8 +253,9 @@ func (f *fakeHost) host(nvim, visual, editor, goos string) Host {
 		Nvim: nvim, Visual: visual, Editor: editor, GOOS: goos,
 		Run:   func(a Argv) error { f.runs = append(f.runs, a); return f.runErr },
 		Start: func(a Argv) error { f.starts = append(f.starts, a); return f.startErr },
-		Foreground: func(a Argv, cb func(error) tea.Msg) tea.Cmd {
+		Foreground: func(a Argv, d Dir, cb func(error) tea.Msg) tea.Cmd {
 			f.fgs = append(f.fgs, a)
+			f.fgDirs = append(f.fgDirs, d)
 			return func() tea.Msg { return cb(f.fgErr) }
 		},
 	}
@@ -478,6 +480,9 @@ func TestENvimFailsThenEditor(t *testing.T) { // AC13, AC21
 	m.Update(c()) // the editor exits
 	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"vi", abs(root, readyFile)}) {
 		t.Errorf("fgs %v", f.fgs)
+	}
+	if len(f.fgDirs) != 1 || f.fgDirs[0] != "" {
+		t.Errorf("e passed a folder: %q", f.fgDirs)
 	}
 	// The editor then fails: only the latest note shows (AC21).
 	pressE(m)
