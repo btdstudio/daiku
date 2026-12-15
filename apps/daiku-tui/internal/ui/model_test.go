@@ -414,7 +414,8 @@ func TestReadOnly(t *testing.T) {
 	for _, ws := range []string{"next-mixed", "ideas", "adrs"} {
 		root := copyFixture(t, ws)
 		before := snap(root)
-		m := open(t, root, 120, 40)
+		var f fakeHost
+		m := open(t, root, 120, 40).WithHost(f.host("", "", "", "linux"))
 		everyKey(m) // the original sweep, with no item opened
 		for tab := range m.tabs {
 			var ks []string
@@ -424,7 +425,7 @@ func TestReadOnly(t *testing.T) {
 			sort.Strings(ks)
 			for _, k := range ks {
 				items++
-				m = open(t, root, 120, 40)
+				m = open(t, root, 120, 40).WithHost(f.host("", "", "", "linux"))
 				if tab == int(tabPlan) {
 					run(m, "tab")
 				}
@@ -432,7 +433,7 @@ func TestReadOnly(t *testing.T) {
 				run(m, "enter")
 				everyKey(m)
 				// A file from a strip: down to a row, Enter, then every key.
-				m = open(t, root, 120, 40)
+				m = open(t, root, 120, 40).WithHost(f.host("", "", "", "linux"))
 				if tab == int(tabPlan) {
 					run(m, "tab")
 				}
