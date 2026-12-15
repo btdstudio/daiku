@@ -4,6 +4,13 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## Unreleased
+
+### Terminal viewer
+
+- **Help scrolls when it does not fit.** `j`/`k`, PgUp/PgDn and `g`/`G` move through
+  it, and a dim marker shows where rows are hidden. The `s` help text is shorter.
+
 ## 0.11.0
 
 A terminal viewer, `daiku-tui`, ships beside `daiku`. It shows the workspace's
