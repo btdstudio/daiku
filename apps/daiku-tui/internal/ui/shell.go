@@ -206,6 +206,7 @@ func checkShell(root absPath, e env.Env, ref shellRef, h Host) tea.Msg {
 	if err != nil {
 		return shellDone{noteJoin(shown.Lit(noteCannotRead), shown.Show(string(repo)), shown.Lit(noteColon), shown.Show(err.Error()))}
 	}
+	p = filepath.Clean(p) // native separators: a hand-edited C:/x becomes C:\x on Windows
 	if !filepath.IsAbs(p) {
 		// A hand-edited relative path: treated as no path (R5).
 		return shellDone{noteJoin(shown.Show(string(repo)), shown.Lit(noteNoPath))}

@@ -33,18 +33,21 @@ func treeHash(t *testing.T, root string) string {
 		if err != nil {
 			return err
 		}
+		if d.IsDir() {
+			// Folder times and sizes aren't stable on Windows; files carry the check.
+			fmt.Fprintf(h, "%s/\n", p)
+			return nil
+		}
 		info, err := d.Info()
 		if err != nil {
 			return err
 		}
 		fmt.Fprintf(h, "%s|%v|%d\n", p, info.ModTime().UnixNano(), info.Size())
-		if !d.IsDir() {
-			b, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			h.Write(b)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
 		}
+		h.Write(b)
 		return nil
 	})
 	if err != nil {
