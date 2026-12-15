@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
 func TestShellMethodPrecedence(t *testing.T) {
@@ -484,5 +486,104 @@ func TestShellHostileNames(t *testing.T) {
 	pressS(m)
 	if len(f.runs) != 1 || f.runs[0][len(f.runs[0])-1] != d {
 		t.Errorf("runs %q, want folder %q", f.runs, d)
+	}
+}
+
+// viewState is the selection, scroll and open stack, to compare around a key.
+func viewState(m *Model) []any {
+	ts := &m.tabs[m.tab]
+	var stack []key
+	for _, l := range m.stack {
+		stack = append(stack, l.path, l.change)
+	}
+	return []any{m.tab, ts.sel, ts.scroll, len(m.stack), stack}
+}
+
+// AC3: a build row whose repo is the "(no repo)" sentinel, built by
+// buildTargets, gives the no-repo note and starts nothing.
+func TestShellSentinelRepoRow(t *testing.T) {
+	var f fakeHost
+	m, _ := shellModel(t, &f, func(h *Host) { h.Tmux = "1" })
+	v := viewrules.View{}
+	v.Build.Columns.Draft = []viewrules.Row{{Ticket: "build/tickets/N-0001.md", Repo: "(no repo)"}}
+	tg := buildTargets(v)["build/tickets/N-0001.md"]
+	if tg.repo != "" {
+		t.Fatalf("repo %q", tg.repo)
+	}
+	pick(m, tg)
+	pressS(m)
+	if noteOf(m) != "no repo for this item" || len(f.runs)+len(f.fgs) != 0 || m.handing {
+		t.Errorf("note %q runs %v fgs %v", noteOf(m), f.runs, f.fgs)
+	}
+}
+
+// AC23: after a shell exits 0, selection, scroll and the open stack are as
+// before s, and the view and levels are read again.
+func TestShellExitKeepsViewState(t *testing.T) {
+	var f fakeHost
+	m, _ := shellModel(t, &f, nil)
+	addRepo(t, m.root, "d", t.TempDir())
+	pick(m, target{path: "build/tickets/N-0001.md", repo: "d"})
+	feed(m, enter(m))
+	before := viewState(m)
+	if len(m.stack) == 0 {
+		t.Fatal("no stack")
+	}
+	msgs := pressS(m)
+	if len(f.fgs) != 1 {
+		t.Fatalf("fgs %v", f.fgs)
+	}
+	if after := viewState(m); !reflect.DeepEqual(before, after) {
+		t.Errorf("state %v -> %v", before, after)
+	}
+	n := 0
+	for _, msg := range msgs {
+		if _, ok := msg.(loaded); ok {
+			n++
+		}
+	}
+	if n == 0 || noteOf(m) != "" {
+		t.Errorf("loaded %d note %q", n, noteOf(m))
+	}
+}
+
+// AC27: a failed split leaves selection, scroll and stack alone and never
+// calls Foreground.
+func TestShellFailedSplitKeepsViewState(t *testing.T) {
+	sets := map[string]func(*Host){
+		"tmux":    func(h *Host) { h.Tmux = "1" },
+		"zellij":  func(h *Host) { h.Zellij = "0" },
+		"rex":     func(h *Host) { h.RexBlock = "b" },
+		"wezterm": func(h *Host) { h.WezTermPane = "3" },
+	}
+	for name, set := range sets {
+		f := fakeHost{runErr: errors.New("boom")}
+		m, _ := shellModel(t, &f, set)
+		addRepo(t, m.root, "d", t.TempDir())
+		pick(m, target{path: "build/tickets/N-0001.md", repo: "d"})
+		feed(m, enter(m))
+		before := viewState(m)
+		pressS(m)
+		if len(f.fgs) != 0 || len(f.runs) != 1 || !strings.Contains(noteOf(m), "boom") {
+			t.Errorf("%s: runs %v fgs %v note %q", name, f.runs, f.fgs, noteOf(m))
+		}
+		if after := viewState(m); !reflect.DeepEqual(before, after) {
+			t.Errorf("%s: state %v -> %v", name, before, after)
+		}
+	}
+}
+
+// AC28: two failures in a row show only the latest note.
+func TestShellLatestNoteOnly(t *testing.T) {
+	var f fakeHost
+	m, root := shellModel(t, &f, func(h *Host) { h.Tmux = "1" })
+	addRepo(t, root, "nopath", "")
+	addRepo(t, root, "gone", filepath.Join(t.TempDir(), "gone"))
+	pick(m, target{path: "x.md", repo: "nopath"})
+	pressS(m)
+	pick(m, target{path: "x.md", repo: "gone"})
+	pressS(m)
+	if got := noteOf(m); got != "gone folder missing" {
+		t.Errorf("note %q", got)
 	}
 }
