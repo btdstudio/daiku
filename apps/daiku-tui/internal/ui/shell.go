@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -74,11 +75,12 @@ func splitArgv(m method, h Host, d Dir) Argv {
 	dir := string(d)
 	switch m {
 	case viaTmux:
-		return Argv{"tmux", "split-window", "-h", "-c", dir}
+		// tmux expands formats in -c, and #(cmd) runs a command: double each #.
+		return Argv{"tmux", "split-window", "-h", "-c", strings.ReplaceAll(dir, "#", "##")}
 	case viaZellij:
 		return Argv{"zellij", "action", "new-pane", "--direction", "right", "--cwd", dir}
 	case viaRex:
-		return Argv{"rex", "split", "-b", h.RexBlock, "--split", "right", "-c", dir}
+		return Argv{"rex", "split", "--block=" + h.RexBlock, "--split", "right", "-c", dir}
 	case viaWezTerm:
 		return Argv{"wezterm", "cli", "split-pane", "--right", "--cwd", dir}
 	}
