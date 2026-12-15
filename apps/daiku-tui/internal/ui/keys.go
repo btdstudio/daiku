@@ -52,7 +52,7 @@ var bindings = []binding{
 	{[]key{"enter"}, actOpen, shown.Lit("Enter"), shown.Lit("open")},
 	{[]key{"r"}, actReload, shown.Lit("r"), shown.Lit("re-read everything")},
 	{[]key{"e"}, actEdit, shown.Lit("e"), shown.Lit("open in the editor")},
-	{[]key{"s"}, actShell, shown.Lit("s"), shown.Lit("open a shell in the repo")},
+	{[]key{"s"}, actShell, shown.Lit("s"), shown.Lit("shell in the repo")},
 	{[]key{"?"}, actHelp, shown.Lit("?"), shown.Lit("show or close help")},
 	{[]key{"esc"}, actClose, shown.Lit("Esc"), shown.Lit("go back or close help")},
 	{[]key{"q", "ctrl+c"}, actQuit, shown.Lit("q, Ctrl-C"), shown.Lit("quit")},

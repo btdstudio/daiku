@@ -58,14 +58,15 @@ type Model struct {
 	root string
 	env  env.Env
 
-	w, h int
-	tab  tabID
-	help bool
-	done bool // a read landed
-	good bool // a view has been applied
-	view viewrules.View
-	err  error
-	tabs [2]tabState
+	w, h    int
+	tab     tabID
+	help    bool
+	helpOff int  // first help row shown
+	done    bool // a read landed
+	good    bool // a view has been applied
+	view    viewrules.View
+	err     error
+	tabs    [2]tabState
 
 	handing   bool  // a hand-off is in flight; e does nothing
 	viewBusy  bool  // a view read is in flight
@@ -126,6 +127,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
+		m.helpOff = min(m.helpOff, helpMax(len(helpLines()), m.bodyH()))
 		for i := range m.tabs {
 			m.reveal(&m.tabs[i])
 			m.relayout(&m.tabs[i])
@@ -219,8 +221,11 @@ func (m *Model) press(k key) tea.Cmd {
 		return nil
 	}
 	if m.help {
-		if a == actHelp || a == actClose {
-			m.help = false
+		switch a {
+		case actHelp, actClose:
+			m.help, m.helpOff = false, 0
+		case actDown, actUp, actPageDown, actPageUp, actTop, actBottom:
+			m.helpMove(a)
 		}
 		return nil
 	}
@@ -233,7 +238,7 @@ func (m *Model) press(k key) tea.Cmd {
 	case actTab:
 		m.tab = 1 - m.tab
 	case actHelp:
-		m.help = true
+		m.help, m.helpOff = true, 0
 	case actOpen:
 		return m.openTarget(ts)
 	case actReload:

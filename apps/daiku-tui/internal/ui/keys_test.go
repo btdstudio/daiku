@@ -43,7 +43,7 @@ func TestShellKeyListed(t *testing.T) {
 	for _, l := range helpLines() {
 		all += text(l, 80) + "\n"
 	}
-	if !strings.Contains(all, "open a shell in the repo") {
+	if !strings.Contains(all, "shell in the repo") {
 		t.Errorf("help lacks the s row:\n%s", all)
 	}
 }

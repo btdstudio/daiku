@@ -51,7 +51,7 @@ func (m *Model) body() []shown.Shown {
 	list := false
 	switch {
 	case m.help:
-		out = helpLines()
+		return helpFrame(helpLines(), m.helpOff, bh)
 	case !m.done:
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
@@ -84,4 +84,53 @@ func helpLines() []shown.Shown {
 		out = append(out, shown.Join(shown.Lit("  "), shown.Lit(""), shown.Pad(b.label, 14), b.help))
 	}
 	return out
+}
+
+// Dim markers on the first or last help row when rows are hidden there.
+const (
+	helpMoreDown = "  \u2193 more"
+	helpMoreUp   = "  \u2191 more"
+)
+
+// helpMax is the largest offset: the end frame shows the last row.
+func helpMax(n, bh int) int { return max(n-bh, 0) }
+
+// helpFrame is bh rows of rows from off, padded, with a dim marker in place
+// of the first row when rows are hidden above and of the last when below.
+func helpFrame(rows []shown.Shown, off, bh int) []shown.Shown {
+	off = max(min(off, helpMax(len(rows), bh)), 0)
+	out := make([]shown.Shown, 0, bh)
+	out = append(out, rows[off:min(off+bh, len(rows))]...)
+	for len(out) < bh {
+		out = append(out, shown.Lit(""))
+	}
+	if off > 0 && bh > 0 {
+		out[0] = shown.Paint(shown.Dim, shown.Lit(helpMoreUp))
+	}
+	if off+bh < len(rows) && bh > 0 {
+		out[bh-1] = shown.Paint(shown.Dim, shown.Lit(helpMoreDown))
+	}
+	return out
+}
+
+// helpMove scrolls the help for a move action, clamped to the rows.
+func (m *Model) helpMove(a action) {
+	bh := m.bodyH()
+	top := helpMax(len(helpLines()), bh)
+	page := max(bh-2, 1)
+	switch a {
+	case actDown:
+		m.helpOff++
+	case actUp:
+		m.helpOff--
+	case actPageDown:
+		m.helpOff += page
+	case actPageUp:
+		m.helpOff -= page
+	case actTop:
+		m.helpOff = 0
+	case actBottom:
+		m.helpOff = top
+	}
+	m.helpOff = max(min(m.helpOff, top), 0)
 }
