@@ -22,13 +22,19 @@ var errNoProgram = errors.New("no program to run")
 // ways to start a program. Only package main imports os/exec (D4).
 func systemHost() ui.Host {
 	return ui.Host{
-		Nvim:       os.Getenv("NVIM"),
-		Visual:     os.Getenv("VISUAL"),
-		Editor:     os.Getenv("EDITOR"),
-		GOOS:       runtime.GOOS,
-		Run:        runArgv,
-		Start:      startArgv,
-		Foreground: foregroundArgv,
+		Nvim:        os.Getenv("NVIM"),
+		Visual:      os.Getenv("VISUAL"),
+		Editor:      os.Getenv("EDITOR"),
+		Shell:       os.Getenv("SHELL"),
+		Comspec:     os.Getenv("COMSPEC"),
+		Tmux:        os.Getenv("TMUX"),
+		Zellij:      os.Getenv("ZELLIJ"),
+		RexBlock:    os.Getenv("REX_BLOCK"),
+		WezTermPane: os.Getenv("WEZTERM_PANE"),
+		GOOS:        runtime.GOOS,
+		Run:         runArgv,
+		Start:       startArgv,
+		Foreground:  foregroundArgv,
 	}
 }
 
@@ -62,10 +68,19 @@ func startArgv(a ui.Argv) error {
 	return nil
 }
 
-// foregroundArgv suspends the program, runs a on the terminal, and resumes.
-func foregroundArgv(a ui.Argv, cb func(error) tea.Msg) tea.Cmd {
+// foregroundCmd is the command foregroundArgv runs: a, in dir when set.
+func foregroundCmd(a ui.Argv, dir ui.Dir) *exec.Cmd {
+	cmd := exec.Command(a[0], a[1:]...)
+	if dir != "" {
+		cmd.Dir = string(dir)
+	}
+	return cmd
+}
+
+// foregroundArgv suspends the program, runs a on the terminal in dir, and resumes.
+func foregroundArgv(a ui.Argv, dir ui.Dir, cb func(error) tea.Msg) tea.Cmd {
 	if len(a) == 0 {
 		return func() tea.Msg { return cb(errNoProgram) }
 	}
-	return tea.ExecProcess(exec.Command(a[0], a[1:]...), func(err error) tea.Msg { return cb(err) })
+	return tea.ExecProcess(foregroundCmd(a, dir), func(err error) tea.Msg { return cb(err) })
 }

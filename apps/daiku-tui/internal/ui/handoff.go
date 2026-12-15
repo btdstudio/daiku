@@ -163,11 +163,13 @@ func openerArgv(goos osName, abs absPath, exe bool) (Argv, refusal) {
 // name and three ways to start a program. main fills it; the zero Host can
 // open nothing and says so in a note. The ui package never imports os/exec.
 type Host struct {
-	Nvim, Visual, Editor string                                  // env values, "" when unset
-	GOOS                 string                                  // runtime.GOOS
-	Run                  func(Argv) error                        // to completion
-	Start                func(Argv) error                        // no wait
-	Foreground           func(Argv, func(error) tea.Msg) tea.Cmd // suspend, run, resume
+	Nvim, Visual, Editor                string                                       // env values, "" when unset
+	Shell, Comspec                      string                                       // SHELL, COMSPEC
+	Tmux, Zellij, RexBlock, WezTermPane string                                       // TMUX, ZELLIJ, REX_BLOCK, WEZTERM_PANE
+	GOOS                                string                                       // runtime.GOOS
+	Run                                 func(Argv) error                             // to completion
+	Start                               func(Argv) error                             // no wait
+	Foreground                          func(Argv, Dir, func(error) tea.Msg) tea.Cmd // suspend, run in Dir, resume
 }
 
 // WithHost sets the host and returns m.
@@ -346,7 +348,7 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		}
 		argv = append(argv, string(r.abs))
 		m.handing = true
-		return h.Foreground(argv, func(err error) tea.Msg { return editorDone{err} })
+		return h.Foreground(argv, Dir(""), func(err error) tea.Msg { return editorDone{err} })
 	}
 	argv, why := openerArgv(osName(h.GOOS), r.abs, r.exe)
 	switch why {

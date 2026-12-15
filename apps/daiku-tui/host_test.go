@@ -80,14 +80,24 @@ func TestStart(t *testing.T) {
 func TestForeground(t *testing.T) {
 	h := systemHost()
 	cb := func(err error) tea.Msg { return err }
-	if c := h.Foreground(helper(), cb); c == nil {
+	if c := h.Foreground(helper(), "", cb); c == nil {
 		t.Error("nil cmd")
 	}
-	c := h.Foreground(nil, cb)
+	c := h.Foreground(nil, "", cb)
 	if c == nil {
 		t.Fatal("nil cmd for empty argv")
 	}
 	if msg := c(); msg == nil {
 		t.Error("empty argv gave no error")
+	}
+}
+
+func TestForegroundDir(t *testing.T) {
+	d := t.TempDir()
+	if c := foregroundCmd(helper(), ui.Dir(d)); c.Dir != d {
+		t.Errorf("Dir = %q, want %q", c.Dir, d)
+	}
+	if c := foregroundCmd(helper(), ""); c.Dir != "" {
+		t.Errorf("empty dir set Dir = %q", c.Dir)
 	}
 }
