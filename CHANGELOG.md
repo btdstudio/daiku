@@ -13,6 +13,8 @@ this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 - **`e` opens the shown file in your editor.** In a Neovim `:terminal` it opens
   beside the viewer; otherwise `$VISUAL` or `$EDITOR` runs, else the system opener.
   The viewer stays read-only.
+- **`s` opens a shell in the change's repo.** A pane beside the viewer in tmux, zellij,
+  Rex or WezTerm; otherwise the viewer suspends into `$SHELL` and resumes on exit.
 
 ## 0.10.0
 
