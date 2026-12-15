@@ -610,7 +610,7 @@ func (m *Model) pressDetail(a action) tea.Cmd {
 	l := m.top()
 	switch a {
 	case actHelp:
-		m.help = true
+		m.help, m.helpOff = true, 0
 	case actClose:
 		m.stack = m.stack[:len(m.stack)-1]
 	case actReload:

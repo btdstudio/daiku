@@ -227,6 +227,17 @@ func TestGoldenHelp(t *testing.T) {
 	got := plain(m)
 	checkWidths(t, "help", got, 40, 20)
 	checkGolden(t, "next-mixed-help-40x20", got)
+
+	press(m, "G")
+	got = plain(m)
+	checkWidths(t, "help end", got, 40, 20)
+	checkGolden(t, "next-mixed-help-end-40x20", got)
+
+	m = open(t, copyFixture(t, "next-mixed"), 80, 24)
+	press(m, "?")
+	got = plain(m)
+	checkWidths(t, "help 80", got, 80, 24)
+	checkGolden(t, "next-mixed-help-80x24", got)
 }
 
 func TestGoldenTooSmall(t *testing.T) {

@@ -14,7 +14,7 @@
   Enter           open                  
   r               re-read everything    
   e               open in the editor    
-  s               open a shell in the r…
+  s               shell in the repo     
   ?               show or close help    
-  Esc             go back or close help 
+  ↓ more                                
  Next: start research for 3-billing · 5d
