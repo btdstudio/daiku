@@ -79,14 +79,18 @@ func TestHelpFrame(t *testing.T) {
 
 func TestHelpMarkersAreDim(t *testing.T) {
 	f := helpFrame(rowsN(10), 2, 6)
-	for _, i := range []int{0, 5} {
-		want := shown.Paint(shown.Dim, shown.Show(strings.TrimSpace(shown.Plain(shown.Frame([]shown.Shown{f[i]}, 40, 1)))))
-		if f[i] == want || !strings.Contains(shown.Frame([]shown.Shown{f[i]}, 40, 1), "\x1b[") {
-			t.Errorf("marker %d is not painted", i)
+	for i, mark := range map[int]string{0: helpMoreUp, 5: helpMoreDown} {
+		if f[i] != shown.Paint(shown.Dim, shown.Show(mark)) {
+			t.Errorf("row %d is not the Dim-painted marker", i)
+		}
+		if !strings.Contains(shown.Frame([]shown.Shown{f[i]}, 40, 1), "\x1b[2m") {
+			t.Errorf("row %d lacks the faint SGR", i)
 		}
 	}
-	if strings.Contains(shown.Frame([]shown.Shown{f[2]}, 40, 1), "\x1b[2m") {
-		t.Error("a real row is dim")
+	for _, i := range []int{1, 2, 3, 4} {
+		if strings.Contains(shown.Frame([]shown.Shown{f[i]}, 40, 1), "\x1b[") {
+			t.Errorf("real row %d is styled", i)
+		}
 	}
 }
 
@@ -262,5 +266,107 @@ func TestHelpFits40(t *testing.T) {
 		if w := 2 + 14 + shown.Width(b.help); w > 39 {
 			t.Errorf("row %q is %d wide, max 39", text(b.help, 80), w)
 		}
+	}
+}
+
+func TestHelpStaysAtEnds(t *testing.T) {
+	m := helpAt(t, 40, 20)
+	for _, k := range []key{"k", "up", "g", "home", "pgup"} {
+		press(m, k)
+		if m.helpOff != 0 {
+			t.Errorf("%s at the top: off %d", k, m.helpOff)
+		}
+	}
+	press(m, "G")
+	for _, k := range []key{"j", "down", "G", "end", "pgdown", "space"} {
+		press(m, k)
+		if m.helpOff != 1 {
+			t.Errorf("%s at the end: off %d", k, m.helpOff)
+		}
+	}
+}
+
+// TestHelpEveryRowByPages pages down from 0 at body heights 3 to 30.
+func TestHelpEveryRowByPages(t *testing.T) {
+	rows := helpLines()
+	plainAll := plainRows(rows)
+	for bh := 3; bh <= 30; bh++ {
+		m := &Model{w: 40, h: bh + 2}
+		seen := map[int]bool{}
+		for {
+			for i, r := range plainRows(helpFrame(rows, m.helpOff, bh)) {
+				if idx := m.helpOff + i; r != upMark && r != downMark && idx < len(rows) && r == plainAll[idx] {
+					seen[idx] = true
+				}
+			}
+			if m.helpOff >= helpMax(len(rows), bh) {
+				break
+			}
+			m.helpMove(actPageDown)
+		}
+		for i := range rows {
+			if !seen[i] {
+				t.Errorf("bh %d: row %d never shown by paging", bh, i)
+			}
+		}
+	}
+}
+
+func TestHelpResetFromBoardAndDetail(t *testing.T) {
+	m := open(t, copyFixture(t, "next-mixed"), 40, 20)
+	press(m, "v", "?", "G", "?", "?")
+	if !m.help || m.helpOff != 0 {
+		t.Errorf("board: help %v off %d", m.help, m.helpOff)
+	}
+	m = open(t, copyFixture(t, "next-mixed"), 40, 20)
+	press(m, "enter", "?", "G", "?", "?")
+	if !m.help || m.helpOff != 0 || len(m.stack) == 0 {
+		t.Errorf("detail: help %v off %d stack %d", m.help, m.helpOff, len(m.stack))
+	}
+}
+
+func TestHelpShrinkFromLarge(t *testing.T) {
+	want := plain(helpAt(t, 40, 20))
+	m := helpAt(t, 80, 24)
+	send(m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	if m.helpOff != 0 || plain(m) != want {
+		t.Errorf("shrink is not the top frame, off %d", m.helpOff)
+	}
+	press(m, "G")
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	if m.helpOff != 0 || strings.Contains(plain(m), "more") {
+		t.Errorf("grow: off %d", m.helpOff)
+	}
+}
+
+func TestHelpFramesAndEsc(t *testing.T) {
+	for name, pre := range map[string][]key{"list": nil, "board": {"v"}, "plan": {"tab"}} {
+		m := open(t, copyFixture(t, "next-mixed"), 40, 20)
+		press(m, pre...)
+		press(m, "?")
+		top := plain(m)
+		if !strings.Contains(top, downMark) || strings.Contains(top, upMark) || !strings.Contains(top, "Tab") {
+			t.Errorf("%s top frame:\n%s", name, top)
+		}
+		press(m, "G")
+		end := plain(m)
+		if !strings.Contains(end, upMark) || strings.Contains(end, downMark) || !strings.Contains(end, "q, Ctrl-C") {
+			t.Errorf("%s end frame:\n%s", name, end)
+		}
+		press(m, "esc")
+		if m.help {
+			t.Errorf("%s: Esc left help open", name)
+		}
+	}
+	m := open(t, copyFixture(t, "next-mixed"), 40, 20)
+	press(m, "enter")
+	before, n := plain(m), len(m.stack)
+	press(m, "?", "G", "esc")
+	if m.help || len(m.stack) != n || plain(m) != before {
+		t.Error("detail: Esc did not return to the same detail")
+	}
+	press(m, "?", "G")
+	if !strings.Contains(plain(m), upMark) {
+		t.Error("detail help did not scroll")
 	}
 }
