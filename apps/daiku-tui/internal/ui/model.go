@@ -151,6 +151,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handoffChecked(msg)
 	case editorDone:
 		return m, m.editorDone(msg)
+	case shellDone:
+		m.shellDone(msg)
+	case shellChecked:
+		return m, m.shellChecked(msg)
+	case shellExited:
+		return m, m.shellExited(msg)
 	case openerStarted:
 		m.handing = false
 	case openerFailed:
@@ -234,6 +240,8 @@ func (m *Model) press(k key) tea.Cmd {
 		return m.reload(true)
 	case actEdit:
 		return m.handoff()
+	case actShell:
+		return m.shell()
 	case actView:
 		if m.done {
 			m.flip(ts)

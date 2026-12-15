@@ -41,6 +41,7 @@ type level struct {
 
 	// Raw keys, for reads and notes. A level's source is change if set, else path.
 	path, ticket, change key
+	repo                 key // a root ticket file's repo, for s
 
 	force  bool     // a forced re-read is pending (r)
 	gone   bool     // the file was shown, then removed: a re-read keeps the note
@@ -65,6 +66,7 @@ type level struct {
 type target struct {
 	strip                bool
 	change, path, ticket key
+	repo                 key // a draft or ready ticket's repo, for s
 }
 
 type stripRead struct {
@@ -220,7 +222,11 @@ func buildTargets(v viewrules.View) map[key]target {
 			if r.Phase != "" || r.Column == viewrules.ColClosed {
 				out[key(r.Ticket)] = target{strip: true, change: key(r.ID), ticket: key(r.Ticket)}
 			} else {
-				out[key(r.Ticket)] = target{path: key(r.Ticket)}
+				t := target{path: key(r.Ticket)}
+				if r.Repo != noRepoName {
+					t.repo = key(r.Repo)
+				}
+				out[key(r.Ticket)] = t
 			}
 		}
 	}
@@ -285,7 +291,9 @@ func (m *Model) openTarget(ts *tabState) tea.Cmd {
 		m.stack = append(m.stack, level{kind: lvReading, tok: m.seq, title: shown.Show(string(t.change)), ticket: t.ticket, change: t.change})
 		return m.readStrip(t.change, m.seq)
 	}
-	return m.pushFile(t.path)
+	cmd := m.pushFile(t.path)
+	m.stack[0].repo = t.repo
+	return cmd
 }
 
 // pushFile pushes a reading level for path and starts its read.
@@ -609,6 +617,8 @@ func (m *Model) pressDetail(a action) tea.Cmd {
 		return m.reload(true)
 	case actEdit:
 		return m.handoff()
+	case actShell:
+		return m.shell()
 	case actOpen:
 		if l.kind == lvStrip && l.strip.index() >= 0 {
 			return m.pushFile(l.strip.sel)

@@ -6,7 +6,7 @@ import (
 )
 
 // TestKeyTableNoModifiers reads the table (AC15): no key but Ctrl-C needs
-// Ctrl, Alt or Cmd, and Enter is bound, and s is not.
+// Ctrl, Alt or Cmd, and and Enter is bound.
 func TestKeyTableNoModifiers(t *testing.T) {
 	for _, b := range bindings {
 		for _, k := range b.keys {
@@ -21,10 +21,30 @@ func TestKeyTableNoModifiers(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range []key{"s"} {
-		if _, ok := lookup(k); ok {
-			t.Errorf("%q should be unbound", k)
+}
+
+// TestShellKeyListed is AC1: s has one row, with its help label, in the help.
+func TestShellKeyListed(t *testing.T) {
+	n := 0
+	for _, b := range bindings {
+		for _, k := range b.keys {
+			if k == "s" {
+				n++
+				if b.action != actShell {
+					t.Errorf("s does %v", b.action)
+				}
+			}
 		}
+	}
+	if n != 1 {
+		t.Errorf("%d rows use s", n)
+	}
+	var all string
+	for _, l := range helpLines() {
+		all += text(l, 80) + "\n"
+	}
+	if !strings.Contains(all, "open a shell in the repo") {
+		t.Errorf("help lacks the s row:\n%s", all)
 	}
 }
 
