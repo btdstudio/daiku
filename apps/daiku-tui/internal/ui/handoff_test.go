@@ -650,7 +650,13 @@ func TestEHostileNames(t *testing.T) { // AC24
 	}
 	m.tabs[m.tab].targets[readyFile] = target{path: "docs/gone\x1b[2Jx.md"}
 	pressE(m)
-	if strings.ContainsAny(text(m.note, 200), "\x1b") || !strings.Contains(text(m.note, 200), "is missing") {
+	// Windows refuses the name itself (invalid syntax), so the stat fails
+	// with "cannot check" rather than "is missing". Either way it's escaped.
+	want := "is missing"
+	if runtime.GOOS == "windows" {
+		want = "cannot check"
+	}
+	if strings.ContainsAny(text(m.note, 200), "\x1b") || !strings.Contains(text(m.note, 200), want) {
 		t.Errorf("missing note %q", text(m.note, 200))
 	}
 }
