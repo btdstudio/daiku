@@ -28,6 +28,8 @@ import (
 //     main.go, Panic only inside ui's rethrow.
 //  7. No selector named WithImageProtocol, WithRemoteImages or
 //     WithEnvironmentConfig in any file, tests and build-tagged ones included.
+//  9. Outside internal/shown, no non-test string literal holds an OSC
+//     introducer (ESC ] or U+009D), so OSC 8 is written only by shown.
 
 const (
 	shownPath  = "github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
@@ -152,6 +154,12 @@ func lintFile(fset *token.FileSet, name string, f *ast.File, pkgConsts map[strin
 			}
 			funcs = funcs[:len(funcs)-1]
 			return false
+		case *ast.BasicLit:
+			if n.Kind == token.STRING && !inShown && !isTest {
+				if v, err := strconv.Unquote(n.Value); err == nil && (strings.Contains(v, "\x1b]") || strings.Contains(v, "\u009d")) {
+					bad(n, 9, "string literal holds an OSC introducer outside internal/shown")
+				}
+			}
 		case *ast.FuncLit:
 			if inUI && !isTest {
 				checkStrings("func literal", n.Type, name, stringAllow, func(m string) { bad(n, 2, m) })
@@ -340,6 +348,14 @@ func TestLintPlanted(t *testing.T) {
 		{"os.Remove in main", "main.go", hdr + "func f() { _ = os.Remove(\"x\") }", "rule 8"},
 		{"os.Chtimes", "internal/shown/a.go", hdr + "func f() { _ = os.Chtimes(\"x\", nil, nil) }", "rule 8"},
 		{"os.WriteFile in a test", "internal/ui/a_test.go", hdr + "func f() { _ = os.WriteFile(\"x\", nil, 0) }", ""},
+		{"OSC in ui, hex escape", "internal/ui/a.go", hdr + "var o = \"\\x1b]8;;http://x\\x1b\\\\\"", "rule 9"},
+		{"OSC in ui, octal escape", "internal/ui/a.go", hdr + "var o = \"\\033]8;;\"", "rule 9"},
+		{"OSC in ui, raw string", "internal/ui/a.go", hdr + "var o = `\x1b]8;;`", "rule 9"},
+		{"OSC in main", "main.go", hdr + "const o = \"a\\x1b]0;t\"", "rule 9"},
+		{"C1 OSC in ui", "internal/ui/a.go", hdr + "var o = \"\\u009d8;;\"", "rule 9"},
+		{"OSC in shown", "internal/shown/a.go", hdr + "var o = \"\\x1b]8;;\"", ""},
+		{"OSC in a ui test", "internal/ui/a_test.go", hdr + "var o = \"\\x1b]8;;\"", ""},
+		{"CSI in ui", "internal/ui/a.go", hdr + "var o = \"\\x1b[31m\"", ""},
 		{"Panic in rethrow", "internal/ui/model.go", hdr + "func rethrow() { _ = shown.Panic(1) }", ""},
 	}
 	for _, c := range cases {
