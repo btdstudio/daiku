@@ -85,6 +85,14 @@ export interface Row {
   drifted: boolean;
   frozen: boolean;
   /**
+   * The ticket's plan change name; empty for an inbox ticket.
+   */
+  change: string;
+  /**
+   * The ticket's plan change is closed.
+   */
+  changeClosed: boolean;
+  /**
    * The open build's status.
    */
   gate?: string;
