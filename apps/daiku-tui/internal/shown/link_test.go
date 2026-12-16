@@ -12,6 +12,7 @@ func TestWebTargetAccepts(t *testing.T) {
 		"https://example.com/page",
 		"HTTPS://Example.com/a?b=c#d",
 		"https://example.com:8443/x%20y",
+		"https://host:8443/path",
 	} {
 		if got, ok := webTarget(s); !ok || got.s != s {
 			t.Errorf("webTarget(%q) = %q, %v", s, got.s, ok)
@@ -27,7 +28,7 @@ func TestWebTargetRefuses(t *testing.T) {
 		"https://e.com/a\\b", "https://e.com/a{b}", "https://e.com/a|b", "https://e.com/a^b",
 		"https://e.com/a`b", "https://e.com/x\x1b", "https://e.com/x\a", "https://e.com/x\u009c",
 		"https://e.com/x\u202e", "https://e.com/x\n", "https://e.com/x\x7f", "https://é.com/x",
-		"https://e.com/é", "https://e.com/%zz", "https://u@host", "https://u:p@host", "https://github.com@evil.example", "https://u@example.com/x", "https://e.com/x\\x1b",
+		"https://e.com/é", "https://e.com/%zz", "https://u@host", "https://u@host:8443", "https://u:p@host:8443/x", "https://u:p@host", "https://github.com@evil.example", "https://u@example.com/x", "https://e.com/x\\x1b",
 	} {
 		if got, ok := webTarget(s); ok || got.s != "" {
 			t.Errorf("webTarget(%q) accepted", s)
