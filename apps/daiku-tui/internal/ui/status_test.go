@@ -428,3 +428,53 @@ func TestFilterSegGate(t *testing.T) {
 		t.Error("shown with a detail open")
 	}
 }
+
+// realSeg is a status line with the long real-shaped nudge (39 cells and a
+// lead space) and the right segment (14 cells).
+func realSeg(p, r string, w int) string {
+	return text(status(statusIn{v: statusV, tab: shown.Lit("Build"), fplan: shown.Show(p), frepo: shown.Show(r)}, w), w)
+}
+
+// AC14, AC17: the segment's stages with a nudge present. Room is w less the
+// nudge (40), the right segment (14) and two gaps of two.
+func TestStatusFilterSegmentWithNudge(t *testing.T) {
+	for _, c := range []struct {
+		w    int
+		want string // the segment, "" when dropped
+	}{
+		{100, "plan: 4-plan, repo: api"},
+		{80, "plan: 4-plan, repo: api"},
+		{79, "p: 4-plan, r: api"},
+		{73, "p: 4-pl…, r: api"},
+		{72, "p: 4-p…, r: api"},
+		{71, ""},
+		{60, ""},
+		{40, ""},
+	} {
+		got := realSeg("4-plan", "api", c.w)
+		if n := shown.Width(status(statusIn{v: statusV, tab: shown.Lit("Build"), fplan: shown.Show("4-plan"), frepo: shown.Show("api")}, c.w)); n != c.w && c.w >= 57 { // below that the long nudge alone is cut, as before
+			t.Errorf("w=%d: %d cells", c.w, n)
+		}
+		if !strings.HasPrefix(got, long) {
+			t.Errorf("w=%d: nudge changed: %q", c.w, got)
+		}
+		if c.w >= 57 && !strings.HasSuffix(got, "Build  ? help") {
+			t.Errorf("w=%d: right segment changed: %q", c.w, got)
+		}
+		if c.want == "" {
+			if strings.Contains(got, "p: ") || strings.Contains(got, "plan:") {
+				t.Errorf("w=%d: kept %q", c.w, got)
+			}
+		} else if !strings.Contains(got, "  "+c.want+" ") {
+			t.Errorf("w=%d: %q lacks %q", c.w, got, c.want)
+		}
+	}
+	// An unset value reads All at 100 columns.
+	if got := realSeg("4-plan", "All", 100); !strings.Contains(got, "plan: 4-plan, repo: All") {
+		t.Errorf("%q", got)
+	}
+	// At 40 columns the line is the nudge alone, exactly as without a filter.
+	if a, b := realSeg("4-plan", "api", 40), text(status(statusIn{v: statusV, tab: shown.Lit("Build")}, 40), 40); a != b {
+		t.Errorf("40: %q vs %q", a, b)
+	}
+}

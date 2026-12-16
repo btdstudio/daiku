@@ -369,3 +369,40 @@ func TestSchemaTestRejectsAMutatedEnvelope(t *testing.T) {
 		t.Error("a success validated as a Failure")
 	}
 }
+
+// A Build row without change or changeClosed fails Success_View.json (AC2).
+func TestViewRowNeedsChangeFields(t *testing.T) {
+	raw, err := os.ReadFile("../../fixtures/json-cases/json-view-plans-closed-inbox/case.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := placeholders.Replace(caseStdout(t, string(raw)))
+	s := compile(t, "Success_View.json")
+	if err := validate(t, s, out); err != nil {
+		t.Fatalf("the case does not validate: %v", err)
+	}
+	for _, field := range []string{"change", "changeClosed"} {
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(out), &doc); err != nil {
+			t.Fatal(err)
+		}
+		cols := doc["data"].(map[string]any)["build"].(map[string]any)["columns"].(map[string]any)
+		n := 0
+		for _, rows := range cols {
+			for _, r := range rows.([]any) {
+				delete(r.(map[string]any), field)
+				n++
+			}
+		}
+		if n == 0 {
+			t.Fatal("the case has no rows")
+		}
+		broken, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := validate(t, s, string(broken)); err == nil {
+			t.Errorf("rows without %q validate", field)
+		}
+	}
+}
