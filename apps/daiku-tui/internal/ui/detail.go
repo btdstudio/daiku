@@ -146,7 +146,7 @@ type rendered struct {
 // renderDeadline is left running and the plain view returns; until it ends,
 // later calls return the plain view at once (R22a). The goroutine only sends
 // on a buffered channel, so it never touches the Model or blocks.
-func renderMd(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
+func renderMd(raw []byte, w int, links bool) ([]shown.Shown, shown.Fallback) {
 	if abandoned.Load() > 0 {
 		return plainView(raw, w, shown.FbSlow)
 	}
@@ -164,7 +164,7 @@ func renderMd(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
 				abandoned.Add(-1)
 			}
 		}()
-		r.lines, r.fb = render(raw, w)
+		r.lines, r.fb = render(raw, w, links)
 	}()
 	timer := time.NewTimer(renderDeadline)
 	defer timer.Stop()
@@ -333,7 +333,7 @@ func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 		}
 		if md && err == nil && !c.TooLarge && !c.NotText {
 			r.md, r.w = true, w
-			r.lines, r.fb = renderMd(c.Text, w)
+			r.lines, r.fb = renderMd(c.Text, w, false)
 		}
 		if js && err == nil && !c.TooLarge && !c.NotText {
 			r.json = true
@@ -517,7 +517,7 @@ func (m *Model) reRender(l *level) tea.Cmd {
 	tok, raw, w := m.seq, l.raw, m.detailW()
 	return func() tea.Msg {
 		defer rethrow()
-		lines, fb := renderMd(raw, w)
+		lines, fb := renderMd(raw, w, false)
 		return mdRendered{tok: tok, w: w, lines: lines, fb: fb}
 	}
 }

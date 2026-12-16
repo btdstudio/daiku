@@ -19,7 +19,7 @@ func blockRender(t *testing.T) (calls *atomic.Int32, release func()) {
 	gate := make(chan struct{})
 	var once sync.Once
 	release = func() { once.Do(func() { close(gate) }) }
-	renderMarkdown = func([]byte, int) ([]shown.Shown, shown.Fallback) {
+	renderMarkdown = func([]byte, int, bool) ([]shown.Shown, shown.Fallback) {
 		calls.Add(1)
 		<-gate
 		return nil, shown.FbFailed

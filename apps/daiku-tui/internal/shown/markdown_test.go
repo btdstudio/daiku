@@ -21,7 +21,7 @@ const allElements = "---\ntitle: T\n---\n" +
 
 func lines(t *testing.T, src string, w int) ([]Shown, string) {
 	t.Helper()
-	l, fb := Markdown([]byte(src), w)
+	l, fb := Markdown([]byte(src), w, false)
 	if fb != FbNone {
 		t.Fatalf("fallback %d for %q", fb, src)
 	}
@@ -246,7 +246,7 @@ func TestRetagFencesUnknownTagsAreFast(t *testing.T) {
 func TestMarkdownFenceTimes(t *testing.T) {
 	for name, src := range fenceInputs() {
 		start := time.Now()
-		l, fb := Markdown([]byte(src), 80)
+		l, fb := Markdown([]byte(src), 80, false)
 		t.Logf("%s: fb %d, %d lines in %v", name, fb, len(l), time.Since(start))
 	}
 }
@@ -321,16 +321,16 @@ func TestMarkdownHostile(t *testing.T) {
 }
 
 func TestMarkdownFallbacks(t *testing.T) {
-	l, fb := Markdown([]byte(strings.Repeat("> ", 33)+"x"), 80)
+	l, fb := Markdown([]byte(strings.Repeat("> ", 33)+"x"), 80, false)
 	if fb != FbNested || l != nil {
 		t.Errorf("33 quotes: fb %d, %d lines", fb, len(l))
 	}
-	if _, fb := Markdown([]byte(strings.Repeat("> ", 32)+"x"), 80); fb != FbNone {
+	if _, fb := Markdown([]byte(strings.Repeat("> ", 32)+"x"), 80, false); fb != FbNone {
 		t.Errorf("32 quotes: fb %d", fb)
 	}
 
 	renderHook = func() { panic("boom") }
-	l, fb = Markdown([]byte("x"), 80)
+	l, fb = Markdown([]byte("x"), 80, false)
 	renderHook = nil
 	if fb != FbFailed || l != nil {
 		t.Errorf("panic: fb %d, %d lines", fb, len(l))
@@ -339,7 +339,7 @@ func TestMarkdownFallbacks(t *testing.T) {
 	// FbTooLarge: the cap is a var, lowered here so the test stays fast.
 	old := maxRendered
 	maxRendered = 100
-	l, fb = Markdown([]byte(strings.Repeat("a paragraph of words\n\n", 40)), 80)
+	l, fb = Markdown([]byte(strings.Repeat("a paragraph of words\n\n", 40)), 80, false)
 	maxRendered = old
 	if fb != FbTooLarge || l != nil {
 		t.Errorf("too large: fb %d, %d lines", fb, len(l))
@@ -363,13 +363,13 @@ func TestMarkdownIgnoresEnvironment(t *testing.T) {
 
 func TestMarkdownEdges(t *testing.T) {
 	for _, src := range []string{"", "\n\n", "---\n---\n"} {
-		l, fb := Markdown([]byte(src), 40)
+		l, fb := Markdown([]byte(src), 40, false)
 		if fb != FbNone || len(l) != 0 {
 			t.Errorf("%q: fb %d, %d lines", src, fb, len(l))
 		}
 	}
 	// Width below 1 counts as 1 and never panics.
-	if _, fb := Markdown([]byte("# x\n\ntext"), 0); fb != FbNone {
+	if _, fb := Markdown([]byte("# x\n\ntext"), 0, false); fb != FbNone {
 		t.Errorf("w=0: fb %d", fb)
 	}
 	// Invalid UTF-8 shows as an escape.
@@ -438,5 +438,120 @@ func TestEscapeRefsShares(t *testing.T) {
 	out := escapeRefs(in)
 	if in[1] != "&#x1b;" || out[1] != `\x1b` {
 		t.Errorf("in %q out %q", in, out)
+	}
+}
+
+const mdLinkDoc = "see [docs](https://example.com/page) now\n"
+
+func mdSeqs(l []Shown) string { return joinAll(l) }
+
+func TestMarkdownLinksOn(t *testing.T) {
+	on, fb := Markdown([]byte(mdLinkDoc), 80, true)
+	if fb != FbNone {
+		t.Fatalf("fb %d", fb)
+	}
+	off, _ := Markdown([]byte(mdLinkDoc), 80, false)
+	s := mdSeqs(on)
+	open := "\x1b]8;id="
+	if n := strings.Count(s, open); n != 2 {
+		t.Fatalf("want 2 opens (text and URL), got %d in %q", n, s)
+	}
+	if n := strings.Count(s, "\x1b]8;;\x1b\\"); n != 2 {
+		t.Errorf("want 2 closes, got %d", n)
+	}
+	if !strings.Contains(s, ";https://example.com/page\x1b\\") || strings.Contains(s, "\a") {
+		t.Errorf("form: %q", s)
+	}
+	if strings.Contains(mdSeqs(off), "\x1b]") {
+		t.Errorf("links off kept an OSC: %q", mdSeqs(off))
+	}
+	if got, want := Plain(stripOSC(s)), Plain(mdSeqs(off)); got != want {
+		t.Errorf("visible text differs:\n%q\n%q", got, want)
+	}
+}
+
+// stripOSC removes OSC 8 sequences (ST-terminated), leaving the rest.
+func stripOSC(s string) string {
+	for {
+		i := strings.Index(s, "\x1b]")
+		if i < 0 {
+			return s
+		}
+		j := strings.Index(s[i:], "\x1b\\")
+		if j < 0 {
+			return s[:i]
+		}
+		s = s[:i] + s[i+j+2:]
+	}
+}
+
+func TestMarkdownLinksRefused(t *testing.T) {
+	for _, tg := range []string{
+		"http://x", "file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "mailto:a@b",
+		"ftp://x", "other.md", "../x", "#top", "https:///nohost", "https://e.com/a%20b%00",
+		"https://e.com/a\\b", "https://e.com/a\"b", "https://e.com/a<b>",
+	} {
+		l, fb := Markdown([]byte("[t]("+tg+")\n"), 80, true)
+		if fb != FbNone {
+			continue
+		}
+		s := mdSeqs(l)
+		if strings.Contains(s, "\x1b]8;id=") && !strings.Contains(tg, "%20") {
+			t.Errorf("%q linked: %q", tg, s)
+		}
+	}
+}
+
+func TestMarkdownLinksHostile(t *testing.T) {
+	for _, tg := range []string{
+		"https://e.com/x\x1b]8;;\x1b\\", "https://e.com/x\a", "https://e.com/x\u009c",
+		"https://e.com/x\u202e", "https://e.com/x&#27;", "https://e.com/x&#10;y", "https://e.com/x\x1b",
+	} {
+		l, fb := Markdown([]byte("[t]("+tg+")\n[u](https://e.com/ok)\n"), 80, true)
+		if fb != FbNone {
+			continue
+		}
+		s := mdSeqs(l)
+		stripped := stripOSC(s)
+		if strings.ContainsAny(stripped, "\a\u009c\u202e") || strings.Contains(stripped, "\x1b]") {
+			t.Errorf("%q leaked: %q", tg, s)
+		}
+		if strings.Count(s, "\x1b]8;id=") != strings.Count(s, "\x1b]8;;\x1b\\") {
+			t.Errorf("%q unbalanced: %q", tg, s)
+		}
+	}
+}
+
+func TestMarkdownLinksWrapped(t *testing.T) {
+	src := "[" + strings.Repeat("word ", 12) + "end](https://e.com/x)\n"
+	l, fb := Markdown([]byte(src), 20, true)
+	if fb != FbNone {
+		t.Fatal(fb)
+	}
+	n := 0
+	for _, ln := range l {
+		o, c := strings.Count(ln.s, "\x1b]8;id="), strings.Count(ln.s, "\x1b]8;;\x1b\\")
+		if o != c {
+			t.Errorf("line not closed: %q", ln.s)
+		}
+		n += o
+	}
+	if n < 3 {
+		t.Errorf("only %d link opens over %d lines", n, len(l))
+	}
+}
+
+func TestMarkdownManyLinks(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 5000; i++ {
+		b.WriteString("[a](https://e.com/x) ")
+	}
+	if _, fb := Markdown([]byte(b.String()), 80, true); fb != FbNone && fb != FbTooLarge {
+		t.Errorf("5000 links: fb %d", fb)
+	}
+	big := "[a](https://e.com/" + strings.Repeat("a", 1<<20) + ")\n"
+	l, fb := Markdown([]byte(big), 80, true)
+	if fb == FbNone && strings.Contains(mdSeqs(l), "\x1b]8;id=") {
+		t.Error("1 MiB target was linked")
 	}
 }

@@ -175,7 +175,7 @@ func TestMarkdownFallbacks(t *testing.T) {
 	// Could not render: the render is swapped for one that fails.
 	old := renderMarkdown
 	t.Cleanup(func() { renderMarkdown = old })
-	renderMarkdown = func([]byte, int) ([]shown.Shown, shown.Fallback) { return nil, shown.FbFailed }
+	renderMarkdown = func([]byte, int, bool) ([]shown.Shown, shown.Fallback) { return nil, shown.FbFailed }
 	press(m, "esc")
 	writeFile(t, root, "docs/ok.md", mdHead)
 	feed(m, openPath(m, "docs/ok.md"))
@@ -184,7 +184,7 @@ func TestMarkdownFallbacks(t *testing.T) {
 		t.Errorf("failed view: %q", got)
 	}
 	// Too large.
-	renderMarkdown = func([]byte, int) ([]shown.Shown, shown.Fallback) { return nil, shown.FbTooLarge }
+	renderMarkdown = func([]byte, int, bool) ([]shown.Shown, shown.Fallback) { return nil, shown.FbTooLarge }
 	press(m, "esc")
 	feed(m, openPath(m, "docs/ok.md"))
 	if got = wrappedText(m.top()); got[0] != noteTooLarge {
