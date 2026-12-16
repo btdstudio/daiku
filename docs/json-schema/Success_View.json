@@ -386,6 +386,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "change",
+        "changeClosed",
         "column",
         "dependsOn",
         "drifted",
@@ -427,6 +429,14 @@
           "type": "boolean"
         },
         "frozen": {
+          "type": "boolean"
+        },
+        "change": {
+          "description": "The ticket's plan change name; empty for an inbox ticket.",
+          "type": "string"
+        },
+        "changeClosed": {
+          "description": "The ticket's plan change is closed.",
           "type": "boolean"
         },
         "gate": {

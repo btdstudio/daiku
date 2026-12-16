@@ -52,23 +52,25 @@ type ColumnKinds struct {
 // Row is one placed ticket, with what a row or card draws. Phase, Gate, GateKind
 // and BuildRepo are present only when the ticket has an open build.
 type Row struct {
-	Ticket    string   `json:"ticket"`
-	ID        string   `json:"id"`
-	Column    string   `json:"column"`
-	Kind      string   `json:"kind"`
-	Icon      string   `json:"icon"`
-	HoldsLock bool     `json:"holdsLock"`
-	Title     string   `json:"title"`
-	Type      string   `json:"type"`
-	Repo      string   `json:"repo"`
-	DependsOn []string `json:"dependsOn"`
-	Drifted   bool     `json:"drifted"`
-	Published bool     `json:"published"`
-	Frozen    bool     `json:"frozen"`
-	Phase     string   `json:"phase,omitempty"`
-	Gate      string   `json:"gate,omitempty"`
-	GateKind  string   `json:"gateKind,omitempty"`
-	BuildRepo string   `json:"buildRepo,omitempty"`
+	Ticket       string   `json:"ticket"`
+	ID           string   `json:"id"`
+	Column       string   `json:"column"`
+	Kind         string   `json:"kind"`
+	Icon         string   `json:"icon"`
+	HoldsLock    bool     `json:"holdsLock"`
+	Title        string   `json:"title"`
+	Type         string   `json:"type"`
+	Repo         string   `json:"repo"`
+	Change       string   `json:"change"`
+	ChangeClosed bool     `json:"changeClosed"`
+	DependsOn    []string `json:"dependsOn"`
+	Drifted      bool     `json:"drifted"`
+	Published    bool     `json:"published"`
+	Frozen       bool     `json:"frozen"`
+	Phase        string   `json:"phase,omitempty"`
+	Gate         string   `json:"gate,omitempty"`
+	GateKind     string   `json:"gateKind,omitempty"`
+	BuildRepo    string   `json:"buildRepo,omitempty"`
 }
 
 // PlanView is the Plan tab.
