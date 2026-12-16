@@ -558,3 +558,65 @@ func TestMarkdownManyLinks(t *testing.T) {
 		t.Error("1 MiB target was linked")
 	}
 }
+
+// A blank line comes before each list item that follows text, at every level
+// and for every kind of list. A mark byte in the file adds none.
+func TestMarkdownItemSpacing(t *testing.T) {
+	src := "Intro.\n\n- one\n- two\n  - a\n  - b\n\n1. first\n2. second\n\n- [ ] task\n- [x] done\n\nx\x1fy\nz\n"
+	l, _ := lines(t, src, 60)
+	got := strings.Join(plain(l), "\n")
+	want := strings.Join([]string{
+		"Intro.", "",
+		"• one", "", "• two", "", "  • a", "", "  • b", "", "", // Glamour's own: a nested list ending its list
+		"1. first", "", "2. second", "",
+		"[ ] task", "", "[x] done", "",
+		`x\x1fy z`,
+	}, "\n")
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// An item's wrapped lines start under its text, nested, numbered, task and
+// quoted alike, and no line passes the width.
+func TestMarkdownItemHang(t *testing.T) {
+	long := " item text long enough to wrap around the pane width for sure"
+	src := "-" + long + "\n  -" + long + "\n\n1." + long + "\n\n- [ ]" + long + "\n\n> -" + long + "\n"
+	l, _ := lines(t, src, 40)
+	got := plain(l)
+	want := []string{
+		"• item text long enough to wrap around",
+		"  the pane width for sure", "",
+		"  • item text long enough to wrap around",
+		"    the pane width for sure", "", "",
+		"1. item text long enough to wrap around",
+		"   the pane width for sure", "",
+		"[ ] item text long enough to wrap around",
+		"    the pane width for sure", "",
+		"│",
+		"│• item text long enough to wrap around",
+		"│  the pane width for sure",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	for _, s := range l {
+		if Width(s) > 40 {
+			t.Errorf("%q is %d wide", Plain(s.s), Width(s))
+		}
+	}
+}
+
+// A wrapped item of hostile text stays safe and inside the width.
+func TestMarkdownItemHangHostile(t *testing.T) {
+	bad := "x\x1b[31m\u202e\a\x00\r\u2028\x1e\x1fy "
+	for _, w := range []int{12, 20, 40} {
+		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n", w)
+		assertSafe(t, "hang", l)
+		for _, s := range l {
+			if Width(s) > w {
+				t.Errorf("w %d: %q is %d wide", w, Plain(s.s), Width(s))
+			}
+		}
+	}
+}
