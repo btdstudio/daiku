@@ -61,6 +61,7 @@ type Model struct {
 
 	w, h    int
 	tab     tabID
+	layout  layoutMode
 	zoom    bool
 	help    bool
 	helpOff int  // first help row shown
@@ -86,7 +87,9 @@ type Model struct {
 
 // New returns the model for the workspace at root.
 func New(root string, e env.Env) *Model {
-	return &Model{root: root, env: e, w: 80, h: 24}
+	m := &Model{root: root, env: e, w: 80, h: 24}
+	m.layout, m.note = m.loadSettings()
+	return m
 }
 
 // readView is the command that reads the workspace.
@@ -122,6 +125,34 @@ func (m *Model) tooSmall() bool { return m.w < minW || m.h < minH }
 
 // bodyH is the rows between the tab bar and the status line.
 func (m *Model) bodyH() int { return max(m.h-2, 1) }
+
+const minTopH = 6
+
+func (m *Model) splitV() (topH, bottomH int) {
+	bh := m.bodyH()
+	topH = max(bh*2/5, minTopH)
+	if topH >= bh-1 {
+		topH = max(bh/2, 1)
+	}
+	bottomH = max(bh-topH-1, 1)
+	return topH, bottomH
+}
+
+func (m *Model) listH() int {
+	if !m.zoom && m.layout == layoutTop {
+		t, _ := m.splitV()
+		return t
+	}
+	return m.bodyH()
+}
+
+func (m *Model) detailH() int {
+	if !m.zoom && m.layout == layoutTop {
+		_, b := m.splitV()
+		return b
+	}
+	return m.bodyH()
+}
 
 // Update handles size, the read result and keys.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -258,6 +289,8 @@ func (m *Model) press(k key) tea.Cmd {
 	case actZoom:
 		m.zoom = !m.zoom
 		m.relayout(ts)
+	case actLayout:
+		return m.cycleLayout()
 	case actClose:
 		if m.zoom {
 			m.zoom = false
@@ -276,9 +309,9 @@ func (m *Model) press(k key) tea.Cmd {
 	case actUp:
 		m.step(ts, -1, -1)
 	case actPageDown:
-		m.step(ts, m.bodyH(), m.pageStep(ts))
+		m.step(ts, m.listH(), m.pageStep(ts))
 	case actPageUp:
-		m.step(ts, -m.bodyH(), -m.pageStep(ts))
+		m.step(ts, -m.listH(), -m.pageStep(ts))
 	case actPlanFilter, actRepoFilter, actClearFilters:
 		if m.tab == tabBuild && board {
 			m.filterKey(a)
@@ -319,10 +352,10 @@ func firstKey(ls []line) key {
 }
 
 // move steps the selection n selectable lines, stopping at the ends.
-func (m *Model) move(ts *tabState, n int) { ts.move(n, m.bodyH()) }
+func (m *Model) move(ts *tabState, n int) { ts.move(n, m.listH()) }
 
 // reveal scrolls so the selection is visible, and clamps the scroll.
-func (m *Model) reveal(ts *tabState) { ts.reveal(m.bodyH()) }
+func (m *Model) reveal(ts *tabState) { ts.reveal(m.listH()) }
 
 // tabName is the active tab's label.
 func (m *Model) tabName() shown.Shown {

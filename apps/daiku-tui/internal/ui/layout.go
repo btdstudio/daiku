@@ -20,7 +20,7 @@ func panes(w int) (left, right int, split bool) {
 
 // leftW is the width the list or board gets.
 func (m *Model) leftW() int {
-	if m.zoom {
+	if m.zoom || m.layout == layoutTop {
 		return m.w
 	}
 	l, _, _ := panes(m.w)
@@ -40,11 +40,30 @@ func (m *Model) rightLines(w, h int) []shown.Shown {
 	return out[:h]
 }
 
-// splitBody joins each left line, padded to the left width, with a Dim
-// separator and the right pane.
+// splitBody joins the list/board and detail panes according to m.layout.
 func (m *Model) splitBody(left []shown.Shown, bh int) []shown.Shown {
+	if m.zoom {
+		return left
+	}
+	if m.layout == layoutTop {
+		topH, botH := m.splitV()
+		out := make([]shown.Shown, 0, bh)
+		for i := 0; i < topH; i++ {
+			if i < len(left) {
+				out = append(out, shown.Cut(left[i], m.w))
+			} else {
+				out = append(out, shown.Lit(""))
+			}
+		}
+		out = append(out, shown.Rule(m.w))
+		right := m.rightLines(m.w, botH)
+		for i := 0; i < botH; i++ {
+			out = append(out, shown.Cut(right[i], m.w))
+		}
+		return out
+	}
 	lw, rw, ok := panes(m.w)
-	if m.zoom || !ok {
+	if !ok {
 		return left
 	}
 	right := m.rightLines(rw, bh)
@@ -55,7 +74,11 @@ func (m *Model) splitBody(left []shown.Shown, bh int) []shown.Shown {
 		if i < len(left) {
 			l = left[i]
 		}
-		out = append(out, shown.Join(shown.Lit(""), shown.Pad(shown.Cut(l, lw), lw), sep, shown.Cut(right[i], rw)))
+		if m.layout == layoutRight {
+			out = append(out, shown.Join(shown.Lit(""), shown.Pad(shown.Cut(right[i], rw), rw), sep, shown.Cut(l, lw)))
+		} else {
+			out = append(out, shown.Join(shown.Lit(""), shown.Pad(shown.Cut(l, lw), lw), sep, shown.Cut(right[i], rw)))
+		}
 	}
 	return out
 }
