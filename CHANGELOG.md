@@ -4,7 +4,9 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
-## Unreleased
+## 0.12.0
+
+The terminal viewer gains Build board filters, clickable links and scrolling help.
 
 ### Terminal viewer
 
