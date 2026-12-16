@@ -261,8 +261,25 @@ func (m *Model) top() *level {
 // detailW is the width the detail pane draws at.
 func (m *Model) detailW() int {
 	_, r, _ := panes(m.w)
-	return r
+	return fileInner(r)
 }
+
+// filePad is the blank cells kept on each side of a file in a w-wide pane:
+// filePadW from filePadMin up, none below.
+func filePad(w int) int {
+	if w >= filePadMin {
+		return filePadW
+	}
+	return 0
+}
+
+const (
+	filePadW   = 2
+	filePadMin = 40
+)
+
+// fileInner is the width a file wraps at in a w-wide pane.
+func fileInner(w int) int { return max(w-2*filePad(w), 1) }
 
 // fileH is the lines a file shows under its path line.
 func (m *Model) fileH() int { return max(m.bodyH()-1, 1) }

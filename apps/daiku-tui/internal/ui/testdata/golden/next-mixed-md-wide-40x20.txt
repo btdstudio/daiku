@@ -1,13 +1,13 @@
 [Build]  Plan                           
-docs/wide.md                            
- Column one  │ Column two  │ Colum… │ … 
-─────────────┼─────────────┼────────┼───
- a very long │ another     │ third  │ x 
- cell with   │ long cell   │ long   │   
- many words  │ value here  │ cell   │   
- in it       │             │        │   
- 1           │ 2           │ 3      │ 4 
-                                        
+  docs/wide.md                          
+   Column o… │ Column t… │ Colum… │ …   
+  ───────────┼───────────┼────────┼───  
+   a very    │ another   │ third  │ x   
+   long cell │ long cell │ long   │     
+   with many │ value     │ cell   │     
+   words in  │ here      │        │     
+   it        │           │        │     
+   1         │ 2         │ 3      │ 4   
                                         
                                         
                                         

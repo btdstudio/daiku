@@ -1,11 +1,11 @@
 [Build]  Plan                           
-docs/nest.md                            
-Shown as plain text: nested more than 3…
+  docs/nest.md                          
+  Shown as plain text: nested more th…  
                                         
->>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> deep  
+  >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>     
+  deep                                  
                                         
-after                                   
-                                        
+  after                                 
                                         
                                         
                                         

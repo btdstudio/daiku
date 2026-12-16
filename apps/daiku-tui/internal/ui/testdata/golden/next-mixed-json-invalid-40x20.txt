@@ -1,8 +1,8 @@
 [Build]  Plan                           
-docs/invalid.json                       
-Shown as plain text: not valid JSON.    
+  docs/invalid.json                     
+  Shown as plain text: not valid JSON.  
                                         
-{"a": 1,}                               
+  {"a": 1,}                             
                                         
                                         
                                         

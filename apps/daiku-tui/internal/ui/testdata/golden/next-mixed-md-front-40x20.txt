@@ -1,11 +1,11 @@
 [Build]  Plan                           
-docs/front.md                           
-│ title: Front                          
-│ list: [a, b]                          
+  docs/front.md                         
+  │ title: Front                        
+  │ list: [a, b]                        
                                         
-▌ Body                                  
+  ▌ Body                                
                                         
-text                                    
+  text                                  
                                         
                                         
                                         

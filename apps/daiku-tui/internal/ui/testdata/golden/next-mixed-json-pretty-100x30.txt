@@ -1,25 +1,25 @@
 [Build]  Plan                                                                                       
-  ◐ In build (0)                        │docs/pretty.json                                           
-  ○ Ready (2)                           │{                                                          
-  ○ E-0001      Accounts                │  "name": "daiku",                                         
-  ○ S-0003      Sign out   published api│  "tags": [                                                
-  ◌ Draft (1)                           │    "a",                                                   
-> ◌ N-0001 Next Tidy the logs        api│    "b",                                                   
-  ● Done (1)                            │    {                                                      
-  ● S-0002      Sign in published frozen│      "deep": [                                            
-                                        │        1,                                                 
-                                        │        2.50,                                              
-                                        │        null,                                              
-                                        │        true                                               
-                                        │      ]                                                    
-                                        │    }                                                      
-                                        │  ],                                                       
-                                        │  "empty": {},                                             
-                                        │  "none": [],                                              
-                                        │  "text": "a long string value that wraps in a narrow pane 
-                                        │  so that the indent is kept on every line",               
-                                        │  "quote": "say \"hi\"\tand\\go"                           
-                                        │}                                                          
+  ◐ In build (0)                        │  docs/pretty.json                                         
+  ○ Ready (2)                           │  {                                                        
+  ○ E-0001      Accounts                │    "name": "daiku",                                       
+  ○ S-0003      Sign out   published api│    "tags": [                                              
+  ◌ Draft (1)                           │      "a",                                                 
+> ◌ N-0001 Next Tidy the logs        api│      "b",                                                 
+  ● Done (1)                            │      {                                                    
+  ● S-0002      Sign in published frozen│        "deep": [                                          
+                                        │          1,                                               
+                                        │          2.50,                                            
+                                        │          null,                                            
+                                        │          true                                             
+                                        │        ]                                                  
+                                        │      }                                                    
+                                        │    ],                                                     
+                                        │    "empty": {},                                           
+                                        │    "none": [],                                            
+                                        │    "text": "a long string value that wraps in a narrow    
+                                        │    pane so that the indent is kept on every line",        
+                                        │    "quote": "say \"hi\"\tand\\go"                         
+                                        │  }                                                        
                                         │                                                           
                                         │                                                           
                                         │                                                           

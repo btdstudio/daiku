@@ -1,18 +1,18 @@
 [Build]  Plan                                                                                       
-  ◐ In build (0)                        │docs/hostile.json                                          
-  ○ Ready (2)                           │{                                                          
-  ○ E-0001      Accounts                │  "key \u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041        
-  ○ S-0003      Sign out   published api│  \x1b[31m\u202e\a\x00\r\u2028": "value                    
-  ◌ Draft (1)                           │  \u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041             
-> ◌ N-0001 Next Tidy the logs        api│  \x1b[31m\u202e\a\x00\r\u2028",                           
-  ● Done (1)                            │  "list": [                                                
-  ● S-0002      Sign in published frozen│    "\u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041",        
-                                        │    "\x1b[31m\u202e\a\x00\r\u2028",                        
-                                        │    1,                                                     
-                                        │    true,                                                  
-                                        │    null                                                   
-                                        │  ]                                                        
-                                        │}                                                          
+  ◐ In build (0)                        │  docs/hostile.json                                        
+  ○ Ready (2)                           │  {                                                        
+  ○ E-0001      Accounts                │    "key \u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041      
+  ○ S-0003      Sign out   published api│    \x1b[31m\u202e\a\x00\r\u2028": "value                  
+  ◌ Draft (1)                           │    \u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041           
+> ◌ N-0001 Next Tidy the logs        api│    \x1b[31m\u202e\a\x00\r\u2028",                         
+  ● Done (1)                            │    "list": [                                              
+  ● S-0002      Sign in published frozen│      "\u202e\u2028\x7f\u0085\u200b\ufeff\U000e0041",      
+                                        │      "\x1b[31m\u202e\a\x00\r\u2028",                      
+                                        │      1,                                                   
+                                        │      true,                                                
+                                        │      null                                                 
+                                        │    ]                                                      
+                                        │  }                                                        
                                         │                                                           
                                         │                                                           
                                         │                                                           

@@ -607,7 +607,7 @@ func TestResizeKeepsStack(t *testing.T) {
 	writeFile(t, root, readyFile, strings.Repeat("word ", 400)+"\n"+lines(20))
 	openList(m, readyFile)
 	l := m.top()
-	if l.wrapW != 59 {
+	if l.wrapW != 55 {
 		t.Fatalf("wrapW %d at 100", l.wrapW)
 	}
 	n100 := len(l.wrapped)
@@ -616,14 +616,14 @@ func TestResizeKeepsStack(t *testing.T) {
 		t.Fatalf("off %d", l.off)
 	}
 	resize(m, 70, 30)
-	if len(m.stack) != 1 || l.wrapW != 70 || len(l.wrapped) >= n100 {
+	if len(m.stack) != 1 || l.wrapW != 66 || len(l.wrapped) >= n100 {
 		t.Errorf("70 wide: %d levels, wrapW %d, %d lines (was %d)", len(m.stack), l.wrapW, len(l.wrapped), n100)
 	}
 	if l.off > max(len(l.wrapped)-m.fileH(), 0) {
 		t.Errorf("off %d not clamped", l.off)
 	}
 	resize(m, 100, 30)
-	if l.wrapW != 59 || len(l.wrapped) != n100 || len(m.stack) != 1 {
+	if l.wrapW != 55 || len(l.wrapped) != n100 || len(m.stack) != 1 {
 		t.Errorf("back at 100: wrapW %d, %d lines", l.wrapW, len(l.wrapped))
 	}
 	resize(m, 30, 10)
@@ -631,7 +631,7 @@ func TestResizeKeepsStack(t *testing.T) {
 		t.Error("too small dropped the stack")
 	}
 	resize(m, 100, 30)
-	if len(m.stack) != 1 || l.wrapW != 59 || l.off > max(len(l.wrapped)-m.fileH(), 0) {
+	if len(m.stack) != 1 || l.wrapW != 55 || l.off > max(len(l.wrapped)-m.fileH(), 0) {
 		t.Errorf("after 30x10: %d levels, wrapW %d, off %d", len(m.stack), l.wrapW, l.off)
 	}
 

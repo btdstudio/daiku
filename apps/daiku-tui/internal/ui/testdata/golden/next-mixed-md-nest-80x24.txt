@@ -1,10 +1,10 @@
 [Build]  Plan                                                                   
-  ◐ In build (0)                │docs/nest.md                                   
-  ○ Ready (2)                   │Shown as plain text: nested more than 32 level…
+  ◐ In build (0)                │  docs/nest.md                                 
+  ○ Ready (2)                   │  Shown as plain text: nested more than 32 l…  
   ○ E-0001      Accounts        │                                               
-  ○ S-0003      Sign out        │>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> deep         
+  ○ S-0003      Sign out        │  >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> deep       
   ◌ Draft (1)                   │                                               
-> ◌ N-0001 Next Tidy the logs   │after                                          
+> ◌ N-0001 Next Tidy the logs   │  after                                        
   ● Done (1)                    │                                               
   ● S-0002      Sign in         │                                               
                                 │                                               

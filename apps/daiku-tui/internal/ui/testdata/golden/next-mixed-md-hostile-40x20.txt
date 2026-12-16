@@ -1,20 +1,20 @@
 [Build]  Plan                           
-docs/hostile.md                         
-│ k: x\x1b[31m\u202e\a\x00\r\u2028y     
+  docs/hostile.md                       
+  │ k: x\x1b[31m\u202e\a\x00\r\u2028y   
                                         
-▌ head x\x1b[31m\u202e\a\x00\r\u2028y   
+  ▌ head                                
+  x\x1b[31m\u202e\a\x00\r\u2028y        
                                         
-para x\x1b[31m\u202e\a\x00\r\u2028y end 
+  para x\x1b[31m\u202e\a\x00\r\u2028y   
+  end                                   
                                         
-span `x\x1b[31m\u202e\a\x00\r\u2028y`   
-done                                    
+  span                                  
+  `x\x1b[31m\u202e\a\x00\r\u2028y`      
+  done                                  
                                         
-  fence x\x1b[31m\u202e\a\x00\r\u2028y  
+    fence                               
+  x\x1b[31m\u202e\a\x00\r\u2028y        
                                         
- h1                             │ h2    
-────────────────────────────────┼───────
- x\x1b[31m\u202e\a\x00\r\u2028y │ ok    
-                                        
-│quote x\x1b[31m\u202e\a\x00\r\u2028y   
-                                        
+   h1                             │ h2  
+  ────────────────────────────────┼───  
  Next: start research for 3-billing · 5d

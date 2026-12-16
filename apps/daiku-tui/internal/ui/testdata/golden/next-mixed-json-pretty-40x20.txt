@@ -1,20 +1,20 @@
 [Build]  Plan                           
-docs/pretty.json                        
-{                                       
-  "name": "daiku",                      
-  "tags": [                             
-    "a",                                
-    "b",                                
-    {                                   
-      "deep": [                         
-        1,                              
-        2.50,                           
-        null,                           
-        true                            
-      ]                                 
-    }                                   
-  ],                                    
-  "empty": {},                          
-  "none": [],                           
-  "text": "a long string value that     
+  docs/pretty.json                      
+  {                                     
+    "name": "daiku",                    
+    "tags": [                           
+      "a",                              
+      "b",                              
+      {                                 
+        "deep": [                       
+          1,                            
+          2.50,                         
+          null,                         
+          true                          
+        ]                               
+      }                                 
+    ],                                  
+    "empty": {},                        
+    "none": [],                         
+    "text": "a long string value that   
  Next: start research for 3-billing · 5d
