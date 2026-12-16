@@ -105,8 +105,8 @@ func helpAt(t *testing.T, w, h int) *Model {
 func TestHelpScrollMoves(t *testing.T) {
 	m := helpAt(t, 40, 20)
 	top := helpMax(len(helpLines()), m.bodyH())
-	if top != 5 {
-		t.Fatalf("max = %d, want 5 at 40x20", top)
+	if top != 6 {
+		t.Fatalf("max = %d, want 6 at 40x20", top)
 	}
 	steps := []struct {
 		keys []key
@@ -134,7 +134,7 @@ func TestHelpScrollMoves(t *testing.T) {
 }
 
 func TestHelpPageSteps(t *testing.T) {
-	m := &Model{w: 40, h: 12} // bh 10, 23 rows, max 13, page 8
+	m := &Model{w: 40, h: 12} // bh 10, 24 rows, max 14, page 8
 	top := helpMax(len(helpLines()), m.bodyH())
 	for _, s := range []struct {
 		a   action
