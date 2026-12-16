@@ -199,7 +199,8 @@ An unknown change, or an unreadable state, is that command's own error.
     own, even for an empty column. `columns` holds
     `draft`, `ready`, `inBuild`, `done` and `closed`, each an ordered array of
     rows (empty when none). A row holds `ticket` (its path), `id`, `column`,
-    `kind`, `icon`, `holdsLock`, `title`, `type`, `repo`, `dependsOn`, `drifted`,
+    `kind`, `icon`, `holdsLock`, `title`, `type`, `repo`, `change` (the ticket's plan, empty for an inbox ticket),
+    `changeClosed` (that plan is closed), `dependsOn`, `drifted`,
     `published` and `frozen`. A ticket with an open build adds `phase`, `gate`,
     `gateKind` and `buildRepo`. A ticket in no column is left out.
   - `plan`: `plans` (open plans by name, each with `phase`, `gate`, `gateKind`,

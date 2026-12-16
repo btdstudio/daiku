@@ -138,7 +138,7 @@ func row(t views.TicketView, col string, builds map[string]BuildInfo) Row {
 	}
 	r := Row{
 		Ticket: t.Path, ID: t.ID, Column: col, Kind: kind, Icon: icon,
-		Title: t.Title, Type: t.Type, Repo: t.Repo, DependsOn: append([]string{}, deps...),
+		Title: t.Title, Type: t.Type, Repo: t.Repo, Change: t.Change, ChangeClosed: t.ChangeClosed, DependsOn: append([]string{}, deps...),
 		Drifted: t.Drifted, Published: t.Status == "published", Frozen: t.Frozen,
 	}
 	if info, ok := builds[t.ID]; ok {

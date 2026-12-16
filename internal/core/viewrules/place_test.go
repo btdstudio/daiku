@@ -246,11 +246,31 @@ func TestPlaceRowFields(t *testing.T) {
 	})}, status(nil)).Columns.Ready[0]
 	want := Row{
 		Ticket: "plan/specs/4-plan/tickets/S-3.md", ID: "S-3", Column: ColReady, Kind: KindReady, Icon: IconOpen,
-		Title: "Third", Type: "task", Repo: "api", DependsOn: []string{"S-1", "S-2"},
+		Title: "Third", Type: "task", Repo: "api", Change: "4-plan", DependsOn: []string{"S-1", "S-2"},
 		Drifted: true, Published: true, Frozen: true,
 	}
 	if !reflect.DeepEqual(r, want) {
 		t.Errorf("%+v\nwant %+v", r, want)
+	}
+}
+
+// R1: a row carries its plan and whether that plan is closed; an inbox row has no plan.
+func TestPlaceRowChange(t *testing.T) {
+	v := place([]views.TicketView{
+		tk("S-1"),
+		tk("S-2", func(v *views.TicketView) { v.Change, v.ChangeClosed = "5-old", true }),
+		tk("S-3", func(v *views.TicketView) { v.Change = "" }),
+	}, status(nil))
+	got := map[string]Row{}
+	for _, r := range v.Columns.All() {
+		got[r.ID] = r
+	}
+	for id, w := range map[string][2]any{
+		"S-1": {"4-plan", false}, "S-2": {"5-old", true}, "S-3": {"", false},
+	} {
+		if got[id].Change != w[0] || got[id].ChangeClosed != w[1] {
+			t.Errorf("%s: %q %v, want %v", id, got[id].Change, got[id].ChangeClosed, w)
+		}
 	}
 }
 

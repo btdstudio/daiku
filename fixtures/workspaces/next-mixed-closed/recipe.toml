@@ -1,0 +1,22 @@
+from = "next-mixed"
+steps = [
+  ["change", "close", "2-payments", "--reason", "superseded"],
+]
+
+[[files]]
+path = "plan/specs/2-payments/tickets/S-0004.md"
+text = """
+---
+schema: 1
+id: S-0004
+type: task
+title: Refund flow
+repo: api
+labels: []
+change: 2-payments
+status: draft
+---
+
+## Acceptance criteria
+- [ ] AC1: Given a charge, When refunded, Then the balance returns
+"""
