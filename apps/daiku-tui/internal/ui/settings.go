@@ -22,8 +22,8 @@ const (
 // loadSettings reads global ($XDG_CONFIG_HOME/daiku/tui.json or
 // ~/.config/daiku/tui.json) and project (<root>/.daiku/tui.json) settings.
 // Missing files are ignored; invalid JSON or unknown values fall back to
-// layoutLeft with a status bar warning.
-func (m *Model) loadSettings() (layoutMode, shown.Shown) {
+// defaults with a status bar warning.
+func (m *Model) loadSettings() (layoutMode, envValue, shown.Shown) {
 	var paths []string
 	cfg := m.env.Dirs.Config
 	if cfg == "" && m.env.Dirs.Home != "" {
@@ -37,38 +37,48 @@ func (m *Model) loadSettings() (layoutMode, shown.Shown) {
 	}
 
 	mode := layoutLeft
+	var editor envValue
 	for _, p := range paths {
 		data, err := os.ReadFile(p)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
-			return layoutLeft, noteJoin(shown.Lit("tui.json: "), shown.Show(err.Error()))
+			return layoutLeft, "", noteJoin(shown.Lit("tui.json: "), shown.Show(err.Error()))
 		}
 		var raw map[string]json.RawMessage
 		if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
-			return layoutLeft, shown.Lit("tui.json: invalid JSON")
+			return layoutLeft, "", shown.Lit("tui.json: invalid JSON")
 		}
-		v, ok := raw["layout"]
-		if !ok || string(v) == "null" {
-			continue
+		if v, ok := raw["layout"]; ok && string(v) != "null" {
+			var s string
+			if err := json.Unmarshal(v, &s); err != nil {
+				return layoutLeft, editor, shown.Lit("tui.json: layout must be a string")
+			}
+			switch s {
+			case "left":
+				mode = layoutLeft
+			case "right":
+				mode = layoutRight
+			case "top":
+				mode = layoutTop
+			default:
+				return layoutLeft, editor, noteJoin(shown.Lit("tui.json: unknown layout "), shown.Show(s))
+			}
 		}
-		var s string
-		if err := json.Unmarshal(v, &s); err != nil {
-			return layoutLeft, shown.Lit("tui.json: layout must be a string")
-		}
-		switch s {
-		case "left":
-			mode = layoutLeft
-		case "right":
-			mode = layoutRight
-		case "top":
-			mode = layoutTop
-		default:
-			return layoutLeft, noteJoin(shown.Lit("tui.json: unknown layout "), shown.Show(s))
+		if v, ok := raw["editor"]; ok && string(v) != "null" {
+			var s string
+			if err := json.Unmarshal(v, &s); err != nil {
+				return mode, "", shown.Lit("tui.json: editor must be a string")
+			}
+			argv, ok := words(envValue(s))
+			if !ok || len(argv) == 0 {
+				return mode, "", shown.Lit("tui.json: editor must be a command string")
+			}
+			editor = envValue(s)
 		}
 	}
-	return mode, shown.Lit("")
+	return mode, editor, shown.Lit("")
 }
 
 func (m *Model) cycleLayout() tea.Cmd {
