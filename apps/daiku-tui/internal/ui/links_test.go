@@ -177,15 +177,16 @@ func TestFileLinkGuards(t *testing.T) {
 	}
 }
 
-// The hostile target decodes back to the path (AC10 through the viewer).
+// The hostile target decodes back to the path (AC10 through the viewer). The
+// name is Windows-legal; "?" is covered in shown.
 func TestFileLinkRoundTrip(t *testing.T) {
 	root := t.TempDir()
-	writeFile(t, root, "docs/a b#c%?.md", "x")
-	got := fileLink(absPath(root), "docs/a b#c%?.md")
+	writeFile(t, root, "docs/a b#c%.md", "x")
+	got := fileLink(absPath(root), "docs/a b#c%.md")
 	if got == (shown.Target{}) {
 		t.Fatal("no link")
 	}
-	if got != shown.FileTarget(filepath.Join(root, "docs", "a b#c%?.md")) {
+	if got != shown.FileTarget(filepath.Join(root, "docs", "a b#c%.md")) {
 		t.Error("target differs from FileTarget")
 	}
 }

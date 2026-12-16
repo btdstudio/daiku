@@ -2,6 +2,7 @@ package shown
 
 import (
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -64,7 +65,7 @@ func TestFileTarget(t *testing.T) {
 func TestFileTargetRoundTrip(t *testing.T) {
 	abs := "/tmp/a b#c?d%e/é\\x.md"
 	u, err := url.Parse(FileTarget(abs).s)
-	if err != nil || u.Scheme != "file" || u.Host != "" || u.Path != abs {
+	if err != nil || u.Scheme != "file" || u.Host != "" || u.Path != filepath.ToSlash(abs) {
 		t.Errorf("round trip: %v %+v", err, u)
 	}
 }
