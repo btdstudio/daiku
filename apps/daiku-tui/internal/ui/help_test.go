@@ -94,7 +94,7 @@ func TestHelpMarkersAreDim(t *testing.T) {
 	}
 }
 
-// helpAt opens help at 40x20, where it overflows by four rows.
+// helpAt opens help at 40x20, where it overflows.
 func helpAt(t *testing.T, w, h int) *Model {
 	t.Helper()
 	m := open(t, copyFixture(t, "next-mixed"), w, h)
@@ -105,8 +105,8 @@ func helpAt(t *testing.T, w, h int) *Model {
 func TestHelpScrollMoves(t *testing.T) {
 	m := helpAt(t, 40, 20)
 	top := helpMax(len(helpLines()), m.bodyH())
-	if top != 4 {
-		t.Fatalf("max = %d, want 4 at 40x20", top)
+	if top != 5 {
+		t.Fatalf("max = %d, want 5 at 40x20", top)
 	}
 	steps := []struct {
 		keys []key
@@ -116,14 +116,14 @@ func TestHelpScrollMoves(t *testing.T) {
 		{[]key{"j"}, 1},
 		{[]key{"j"}, 2},
 		{[]key{"g"}, 0},
-		{[]key{"G"}, 4},
+		{[]key{"G"}, top},
 		{[]key{"pgup"}, 0},
-		{[]key{"pgdown"}, 4},
+		{[]key{"pgdown"}, top},
 		{[]key{"home"}, 0},
-		{[]key{"end"}, 4},
-		{[]key{"up"}, 3},
-		{[]key{"down"}, 4},
-		{[]key{"space"}, 4},
+		{[]key{"end"}, top},
+		{[]key{"up"}, top - 1},
+		{[]key{"down"}, top},
+		{[]key{"space"}, top},
 	}
 	for _, s := range steps {
 		press(m, s.keys...)
@@ -134,11 +134,12 @@ func TestHelpScrollMoves(t *testing.T) {
 }
 
 func TestHelpPageSteps(t *testing.T) {
-	m := &Model{w: 40, h: 12} // bh 10, 22 rows, max 12, page 8
+	m := &Model{w: 40, h: 12} // bh 10, 23 rows, max 13, page 8
+	top := helpMax(len(helpLines()), m.bodyH())
 	for _, s := range []struct {
 		a   action
 		off int
-	}{{actPageDown, 8}, {actPageDown, 12}, {actPageUp, 4}, {actPageUp, 0}, {actBottom, 12}, {actTop, 0}} {
+	}{{actPageDown, 8}, {actPageDown, top}, {actPageUp, top - 8}, {actPageUp, 0}, {actBottom, top}, {actTop, 0}} {
 		m.helpMove(s.a)
 		if m.helpOff != s.off {
 			t.Fatalf("action %v: off %d, want %d", s.a, m.helpOff, s.off)
@@ -218,7 +219,8 @@ func TestHelpFromListBoardDetail(t *testing.T) {
 		t.Fatal("no detail opened")
 	}
 	press(m, "?", "G")
-	if !m.help || m.helpOff != 4 {
+	wantTop := helpMax(len(helpLines()), m.bodyH())
+	if !m.help || m.helpOff != wantTop {
 		t.Errorf("detail: help %v off %d", m.help, m.helpOff)
 	}
 	press(m, "?")
@@ -278,9 +280,10 @@ func TestHelpStaysAtEnds(t *testing.T) {
 		}
 	}
 	press(m, "G")
+	wantTop := helpMax(len(helpLines()), m.bodyH())
 	for _, k := range []key{"j", "down", "G", "end", "pgdown", "space"} {
 		press(m, k)
-		if m.helpOff != 4 {
+		if m.helpOff != wantTop {
 			t.Errorf("%s at the end: off %d", k, m.helpOff)
 		}
 	}
@@ -333,7 +336,7 @@ func TestHelpShrinkFromLarge(t *testing.T) {
 		t.Errorf("shrink is not the top frame, off %d", m.helpOff)
 	}
 	press(m, "G")
-	send(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: len(helpLines()) + 2})
 	if m.helpOff != 0 || strings.Contains(plain(m), "more") {
 		t.Errorf("grow: off %d", m.helpOff)
 	}
