@@ -29,8 +29,9 @@ var renderHook func()
 
 // Markdown renders raw as styled terminal lines at most w cells wide. The
 // body is escaped first and only Glamour's output through filterSGR becomes
-// Shown. On a fallback it returns no lines.
-func Markdown(raw []byte, w int) (lines []Shown, fb Fallback) {
+// Shown. With links on, valid https links stay clickable. On a fallback it
+// returns no lines.
+func Markdown(raw []byte, w int, links bool) (lines []Shown, fb Fallback) {
 	defer func() {
 		if recover() != nil {
 			lines, fb = nil, FbFailed
@@ -64,7 +65,7 @@ func Markdown(raw []byte, w int) (lines []Shown, fb Fallback) {
 	if len(out) > maxRendered {
 		return nil, FbTooLarge
 	}
-	rest := filterSGR([]byte(out), w)
+	rest := filterSGR([]byte(out), w, links)
 	rest = trimEmpty(rest)
 	return append(frontLines(front, w), rest...), FbNone
 }

@@ -108,16 +108,39 @@ func dropRune(r rune) bool {
 	return false
 }
 
+// linkState is the open link: a zero target means none.
+type linkState struct {
+	t  Target
+	id int
+}
+
+// open is the sequence that restores l, or "" when none is open.
+func (l linkState) open() string {
+	if l.t.s == "" {
+		return ""
+	}
+	return osc8Open(l.id, l.t)
+}
+
+// linkTracker is the link state of one render. A nil tracker means links are
+// off and every OSC is dropped.
+type linkTracker struct {
+	cur linkState
+	n   int // ids handed out so far
+}
+
 type seg struct {
 	s   string
 	esc bool
 }
 
 // filterSGR keeps printable text, newlines and a small set of SGR sequences
-// from b, and drops every other escape, control or invalid byte. Each line
-// closes its open styles and the next re-opens them, drops trailing spaces,
-// and is cut to w cells (w < 1 counts as 1).
-func filterSGR(b []byte, w int) []Shown {
+// from b, and drops every other escape, control or invalid byte. With links
+// on it also keeps each OSC 8 pair whose target passes webTarget, rewritten
+// in the canonical form. Each line closes its open styles and links and the
+// next re-opens them, drops trailing spaces, and is cut to w cells (w < 1
+// counts as 1).
+func filterSGR(b []byte, w int, links bool) []Shown {
 	if w < 1 {
 		w = 1
 	}
@@ -128,7 +151,12 @@ func filterSGR(b []byte, w int) []Shown {
 		visible bool
 		st      sgrState // state now
 		lineSt  sgrState // state at the start of the line
+		lt      *linkTracker
+		lineLk  linkState // link at the start of the line
 	)
+	if links {
+		lt = &linkTracker{}
+	}
 	flush := func() {
 		if text.Len() > 0 {
 			segs = append(segs, seg{s: text.String()})
@@ -137,8 +165,8 @@ func filterSGR(b []byte, w int) []Shown {
 	}
 	endLine := func() {
 		flush()
-		out = append(out, finishLine(segs, visible, lineSt, st, w))
-		segs, visible, lineSt = nil, false, st
+		out = append(out, finishLine(segs, visible, lineSt, st, lineLk, curLink(lt), w))
+		segs, visible, lineSt, lineLk = nil, false, st, curLink(lt)
 	}
 	for i := 0; i < len(b); {
 		c := b[i]
@@ -147,7 +175,7 @@ func filterSGR(b []byte, w int) []Shown {
 			endLine()
 			i++
 		case c == 0x1b:
-			i = escape(b, i, &st, func(s string) {
+			i = escape(b, i, &st, lt, func(s string) {
 				flush()
 				segs = append(segs, seg{s: s, esc: true})
 			})
@@ -168,14 +196,22 @@ func filterSGR(b []byte, w int) []Shown {
 	}
 	flush()
 	if visible {
-		out = append(out, finishLine(segs, visible, lineSt, st, w))
+		out = append(out, finishLine(segs, visible, lineSt, st, lineLk, curLink(lt), w))
 	}
 	return out
 }
 
+func curLink(lt *linkTracker) linkState {
+	if lt == nil {
+		return linkState{}
+	}
+	return lt.cur
+}
+
 // escape handles the ESC at b[i] and returns the index after what it
-// consumed. A kept SGR sequence is passed to keep and applied to st.
-func escape(b []byte, i int, st *sgrState, keep func(string)) int {
+// consumed. A kept SGR sequence is passed to keep and applied to st. With a
+// non-nil lt, a valid OSC 8 is rewritten, passed to keep and applied to lt.
+func escape(b []byte, i int, st *sgrState, lt *linkTracker, keep func(string)) int {
 	if i+1 >= len(b) {
 		return i + 1
 	}
@@ -202,9 +238,11 @@ func escape(b []byte, i int, st *sgrState, keep func(string)) int {
 	case x == ']':
 		for j := i + 2; j < len(b); j++ {
 			if b[j] == 0x07 {
+				osc8(string(b[i+2:j]), lt, keep)
 				return j + 1
 			}
 			if b[j] == 0x1b && j+1 < len(b) && b[j+1] == '\\' {
+				osc8(string(b[i+2:j]), lt, keep)
 				return j + 2
 			}
 		}
@@ -215,9 +253,51 @@ func escape(b []byte, i int, st *sgrState, keep func(string)) int {
 	return i + 1
 }
 
-// finishLine joins one line's segments: trailing spaces gone, styles closed
-// and re-opened, then cut to w.
-func finishLine(segs []seg, visible bool, start, end sgrState, w int) Shown {
+// osc8 handles an OSC body (between ESC ] and its terminator). Only an
+// OSC 8 with empty or id=digits params is read: a valid open or a close of an
+// open link is rewritten to the canonical form; all else is dropped.
+func osc8(body string, lt *linkTracker, keep func(string)) {
+	if lt == nil {
+		return
+	}
+	parts := strings.SplitN(body, ";", 3)
+	if len(parts) != 3 || parts[0] != "8" || !idParam(parts[1]) {
+		return
+	}
+	if parts[2] == "" {
+		if lt.cur.t.s != "" {
+			keep(osc8Close())
+			lt.cur = linkState{}
+		}
+		return
+	}
+	t, ok := webTarget(parts[2])
+	if !ok {
+		return
+	}
+	if lt.cur.t.s != "" {
+		keep(osc8Close())
+	}
+	lt.n++
+	lt.cur = linkState{t: t, id: lt.n}
+	keep(osc8Open(lt.n, t))
+}
+
+// idParam reports whether p is empty or id= and 1 to 20 digits.
+func idParam(p string) bool {
+	if p == "" {
+		return true
+	}
+	d, ok := strings.CutPrefix(p, "id=")
+	if !ok || d == "" || len(d) > 20 {
+		return false
+	}
+	return strings.Trim(d, "0123456789") == ""
+}
+
+// finishLine joins one line's segments: trailing spaces gone, styles and
+// links closed and re-opened, then cut to w.
+func finishLine(segs []seg, visible bool, start, end sgrState, lkStart, lkEnd linkState, w int) Shown {
 	if !visible {
 		return Shown{}
 	}
@@ -231,8 +311,12 @@ func finishLine(segs []seg, visible bool, start, end sgrState, w int) Shown {
 	}
 	var b strings.Builder
 	b.WriteString(start.open())
+	b.WriteString(lkStart.open())
 	for _, s := range segs {
 		b.WriteString(s.s)
+	}
+	if lkEnd.t.s != "" {
+		b.WriteString(osc8Close())
 	}
 	if end.open() != "" {
 		b.WriteString("\x1b[m")

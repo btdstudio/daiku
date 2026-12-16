@@ -210,9 +210,9 @@ func TestRereadSameAndForce(t *testing.T) {
 	m, root := mdWorkspace(t, "docs/a.md")
 	calls := 0
 	old := renderMarkdown
-	renderMarkdown = func(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
+	renderMarkdown = func(raw []byte, w int, links bool) ([]shown.Shown, shown.Fallback) {
 		calls++
-		return old(raw, w)
+		return old(raw, w, links)
 	}
 	defer func() { renderMarkdown = old }()
 	openFile(m, "docs/a.md")

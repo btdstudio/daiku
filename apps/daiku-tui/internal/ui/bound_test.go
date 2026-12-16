@@ -241,8 +241,8 @@ func mdTimed(t *testing.T, m *Model, root, body string) (time.Duration, shown.Fa
 	m.tabs[m.tab].sel = draftFile
 	fb := shown.Fallback(-1)
 	old := renderMarkdown
-	renderMarkdown = func(raw []byte, w int) ([]shown.Shown, shown.Fallback) {
-		l, f := old(raw, w)
+	renderMarkdown = func(raw []byte, w int, links bool) ([]shown.Shown, shown.Fallback) {
+		l, f := old(raw, w, links)
 		fb = f
 		return l, f
 	}
