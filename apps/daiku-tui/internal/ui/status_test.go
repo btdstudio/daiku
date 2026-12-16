@@ -244,3 +244,187 @@ func TestStatusNoteCell(t *testing.T) {
 		t.Errorf("no note: %q", got)
 	}
 }
+
+// seg is a status line with the filter segment, on an empty nudge so the room
+// is easy to count: left is one cell, the right segment 15, two cell gaps.
+func seg(p, r string, extra statusIn, w int) string {
+	extra.v, extra.tab = nudgeView("", ""), shown.Lit("Build")
+	extra.fplan, extra.frepo = shown.Show(p), shown.Show(r)
+	got := status(extra, w)
+	if n := shown.Width(got); n != w {
+		return "WIDTH " + text(got, w)
+	}
+	return text(got, w)
+}
+
+// R12, R13, AC14, AC17: the segment's stages by width.
+func TestStatusFilterSegmentStages(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p, r string
+		w    int
+		want string // the segment text, "" when dropped
+	}{
+		{"whole", "4-plan", "api", 120, "plan: 4-plan, repo: api"},
+		{"whole at the exact room", "4-plan", "api", 42, "plan: 4-plan, repo: api"}, // 1+2+23, +2, +14
+		{"short labels", "4-plan", "api", 41, "p: 4-plan, r: api"},
+		{"short at 40", "4-plan", "api", 40, "p: 4-plan, r: api"},
+		{"unset value reads All", "4-plan", "All", 100, "plan: 4-plan, repo: All"},
+		{"cut longest first", "a-very-long-plan-name", "api", 40, "p: a-very-lo…, r: api"},
+		{"both cut", "a-very-long-plan-name", "another-long-repo", 40, "p: a-ver…, r: anothe…"},
+		{"floor of 4 each", "a-very-long-plan-name", "another-long-repo", 35, "p: a-v…, r: ano…"},
+		{"dropped", "a-very-long-plan-name", "another-long-repo", 34, ""},
+	} {
+		got := seg(c.p, c.r, statusIn{}, c.w)
+		if strings.HasPrefix(got, "WIDTH") {
+			t.Errorf("%s: %q", c.name, got)
+			continue
+		}
+		if c.want == "" {
+			if strings.Contains(got, "p: ") || strings.Contains(got, "plan:") {
+				t.Errorf("%s: kept: %q", c.name, got)
+			}
+		} else if !strings.Contains(got, " "+c.want+" ") {
+			t.Errorf("%s at %d: %q lacks %q", c.name, c.w, got, c.want)
+		}
+		if !strings.HasSuffix(got, "Build  ? help") {
+			t.Errorf("%s: right segment changed: %q", c.name, got)
+		}
+	}
+}
+
+// The segment never changes the nudge or the right segment, at any width.
+func TestStatusFilterSegmentWidths(t *testing.T) {
+	for _, v := range []viewrules.View{statusV, nudgeView("", ""), nudgeView("Next: start research for a long plan name here", "Next: 3-billing")} {
+		for w := 1; w < 160; w++ {
+			plain := status(statusIn{v: v, tab: shown.Lit("Build")}, w)
+			with := status(statusIn{v: v, tab: shown.Lit("Build"), fplan: shown.Show("4-plan"), frepo: shown.Show("a-long-repo-name")}, w)
+			if shown.Width(with) != shown.Width(plain) {
+				t.Fatalf("w=%d: width %d, want %d", w, shown.Width(with), shown.Width(plain))
+			}
+			a, b := text(plain, w), text(with, w)
+			nudge := strings.TrimRight(strings.SplitN(a, "  ", 2)[0], " ")
+			if !strings.HasPrefix(b, nudge) {
+				t.Fatalf("w=%d: nudge changed: %q vs %q", w, b, a)
+			}
+			if strings.HasSuffix(a, "? help") && !strings.HasSuffix(b, "? help") {
+				t.Fatalf("w=%d: right segment lost: %q", w, b)
+			}
+		}
+	}
+}
+
+// AC16: an alert shows as before and the segment only after it, if it fits; the
+// count is dropped before the segment.
+func TestStatusFilterSegmentPriority(t *testing.T) {
+	in := func(e statusIn) statusIn { return e }
+	// The note comes first, then the segment.
+	got := seg("4-plan", "api", in(statusIn{note: shown.Show("could not open")}), 120)
+	i, j := strings.Index(got, "could not open"), strings.Index(got, "plan: 4-plan")
+	if i < 0 || j < 0 || i > j {
+		t.Errorf("note then segment: %q", got)
+	}
+	// A reload error leaves the segment where it fits.
+	got = seg("4-plan", "api", in(statusIn{reloadErr: errors.New("disk gone")}), 120)
+	if !strings.Contains(got, "reload failed: disk gone  plan: 4-plan, repo: api") {
+		t.Errorf("reload error then segment: %q", got)
+	}
+	got = seg("4-plan", "api", in(statusIn{liveOff: true}), 120)
+	if !strings.Contains(got, "live updates off  plan: 4-plan, repo: api") {
+		t.Errorf("live off then segment: %q", got)
+	}
+	// Too narrow for both: the alert stays whole, the segment is dropped.
+	got = seg("4-plan", "api", in(statusIn{liveOff: true}), 40)
+	if !strings.Contains(got, "live updates off") || strings.Contains(got, "p: ") {
+		t.Errorf("narrow, live off: %q", got)
+	}
+	// The count uses what is left after the segment, and goes first.
+	got = seg("4-plan", "api", in(statusIn{warns: 3}), 120)
+	if !strings.Contains(got, "plan: 4-plan, repo: api  3 warnings") {
+		t.Errorf("segment then count: %q", got)
+	}
+	// At every width, a count that shows means the segment shows as it does without it.
+	for w := 20; w < 160; w++ {
+		with := seg("4-plan", "api", in(statusIn{warns: 3}), w)
+		without := seg("4-plan", "api", in(statusIn{}), w)
+		hasSeg := func(x string) string {
+			for _, m := range []string{"plan: 4-plan, repo: api", "p: 4-plan, r: api"} {
+				if strings.Contains(x, m) {
+					return m
+				}
+			}
+			return ""
+		}
+		if strings.Contains(with, "warning") && hasSeg(with) != hasSeg(without) {
+			t.Fatalf("w=%d: the count cost the segment: %q vs %q", w, with, without)
+		}
+	}
+}
+
+// AC15: with no filter values the bytes are unchanged.
+func TestStatusNoSegmentUnchanged(t *testing.T) {
+	for w := 1; w < 150; w++ {
+		a := status(statusIn{v: statusV, tab: shown.Lit("Build"), warns: 2, liveOff: true}, w)
+		b := status(statusIn{v: statusV, tab: shown.Lit("Build"), warns: 2, liveOff: true, fplan: shown.Lit(""), frepo: shown.Lit("")}, w)
+		if a != b {
+			t.Fatalf("w=%d changed", w)
+		}
+	}
+}
+
+// AC25: hostile names show as visible escapes at the window width.
+func TestStatusFilterSegmentHostile(t *testing.T) {
+	p, r := "pl\x1b[31m\nan界", "re\x07po\u202e"
+	for _, w := range []int{40, 80, 120} {
+		s := status(statusIn{v: statusV, tab: shown.Lit("Build"), fplan: shown.Show(p), frepo: shown.Show(r)}, w)
+		if shown.Width(s) > w {
+			t.Errorf("w=%d: width %d", w, shown.Width(s))
+		}
+		for _, bad := range []string{"\x1b[31m\n", "\a", "\u202e", "\n"} {
+			if strings.Contains(shown.Frame([]shown.Shown{s}, w, 1), bad) {
+				t.Errorf("w=%d: raw %q", w, bad)
+			}
+		}
+	}
+}
+
+// R12: which screens show the segment, and the values it gets.
+func TestFilterSegGate(t *testing.T) {
+	m := boardModel(fview(parityRows()...), 100, 30)
+	empty := func() bool { p, r := m.filterSeg(); return shown.Width(p) == 0 && shown.Width(r) == 0 }
+	if !empty() {
+		t.Error("shown with both All")
+	}
+	press(m, "p", "f")
+	p, r := m.filterSeg()
+	if text(p, 20) != "4-plan" || text(r, 20) != "api" {
+		t.Errorf("%q %q", text(p, 20), text(r, 20))
+	}
+	press(m, "x", "p")
+	if p, r = m.filterSeg(); text(p, 20) != "4-plan" || text(r, 20) != "All" {
+		t.Errorf("%q %q", text(p, 20), text(r, 20))
+	}
+	press(m, "p", "p")
+	if p, _ = m.filterSeg(); text(p, 20) != "Inbox" {
+		t.Errorf("%q", text(p, 20))
+	}
+	press(m, "x", "f", "f", "f")
+	if _, r = m.filterSeg(); text(r, 20) != "(no repo)" {
+		t.Errorf("%q", text(r, 20))
+	}
+	press(m, "v") // list
+	if !empty() {
+		t.Error("shown in the list")
+	}
+	press(m, "v", "tab") // plan tab
+	if !empty() {
+		t.Error("shown on the Plan tab")
+	}
+	press(m, "tab", "x", "enter") // detail open
+	if len(m.stack) == 0 {
+		t.Fatal("no detail")
+	}
+	if !empty() {
+		t.Error("shown with a detail open")
+	}
+}

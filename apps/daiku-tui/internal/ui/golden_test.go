@@ -544,3 +544,28 @@ func TestLiveGoldens(t *testing.T) {
 		})
 	}
 }
+
+// TestBoardGoldenFiltered covers the Build board with a plan filter (the status
+// segment shown) and one that leaves every column empty, at 40x20 and 80x24.
+func TestBoardGoldenFiltered(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		keys []key
+	}{
+		{"plan", []key{"p"}},
+		{"plan-repo", []key{"p", "f"}},
+		{"empty", []key{"p", "p", "f", "f"}},
+	} {
+		for _, sz := range []struct{ w, h int }{{40, 20}, {80, 24}} {
+			name := fmt.Sprintf("next-mixed-build-board-filter-%s-%dx%d", c.name, sz.w, sz.h)
+			t.Run(name, func(t *testing.T) {
+				m := open(t, copyFixture(t, "next-mixed"), sz.w, sz.h)
+				press(m, "v")
+				press(m, c.keys...)
+				got := plain(m)
+				checkWidths(t, name, got, sz.w, sz.h)
+				checkGolden(t, name, got)
+			})
+		}
+	}
+}

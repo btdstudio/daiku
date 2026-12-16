@@ -87,10 +87,49 @@ type statusIn struct {
 	note                shown.Shown // a hand-off message, ahead of the reload error
 	liveOff             bool
 	warns               int
+	fplan, frepo        shown.Shown // the Build board's filters, both empty when no segment
 }
 
 // minErrCells is the least reload error text worth showing.
 const minErrCells = 12
+
+// minSegCells is the floor each filter value is cut to.
+const minSegCells = 4
+
+// filterSegment lays out "plan: P, repo: R" in room cells: whole, then
+// "p: P, r: R", then the values cut, longest first, to minSegCells, else
+// nothing.
+func filterSegment(p, r shown.Shown, room int) shown.Shown {
+	build := func(pl, rl shown.Shown, p, r shown.Shown) shown.Shown {
+		return shown.Join(shown.Lit(""), pl, p, rl, r)
+	}
+	long := func(p, r shown.Shown) shown.Shown {
+		return build(shown.Lit("plan: "), shown.Lit(", repo: "), p, r)
+	}
+	short := func(p, r shown.Shown) shown.Shown {
+		return build(shown.Lit("p: "), shown.Lit(", r: "), p, r)
+	}
+	if s := long(p, r); shown.Width(s) <= room {
+		return s
+	}
+	if s := short(p, r); shown.Width(s) <= room {
+		return s
+	}
+	tp, tr := shown.Width(p), shown.Width(r)
+	for shown.Width(short(shown.Cut(p, tp), shown.Cut(r, tr))) > room {
+		switch {
+		case tp >= tr && tp > minSegCells:
+			tp--
+		case tr > minSegCells:
+			tr--
+		case tp > minSegCells:
+			tp--
+		default:
+			return shown.Lit("")
+		}
+	}
+	return short(shown.Cut(p, tp), shown.Cut(r, tr))
+}
 
 // status is the last line: the nudge, then the alert (the reload error, else
 // "live updates off"), then the tab name and "? help" when they fit, then the
@@ -153,6 +192,17 @@ func status(s statusIn, w int) shown.Shown {
 	}
 
 	rightOn := w-used-rw >= sep
+	// The filter segment, before the count, in the room before the right segment.
+	if shown.Width(s.fplan) > 0 {
+		room := w
+		if rightOn {
+			room = w - rw - sep
+		}
+		if seg := filterSegment(s.fplan, s.frepo, room-used-sep); shown.Width(seg) > 0 {
+			parts = append(parts, shown.Lit("  "), seg)
+			used += sep + shown.Width(seg)
+		}
+	}
 	// The count, whole, in the room left before the right segment.
 	if s.warns > 0 {
 		label := shown.Lit(" warnings")

@@ -1,0 +1,20 @@
+[Build]  Plan                           
+< Ready 2/5                            >
+[○ Ready (1)                           ]
+>○ S-0003                               
+>Sign out                               
+>story api published                    
+>dep: S-0002                            
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+                                        
+ Next: start research for 3-billing · 5d
