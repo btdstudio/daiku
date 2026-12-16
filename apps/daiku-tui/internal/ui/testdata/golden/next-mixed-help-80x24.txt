@@ -4,6 +4,7 @@
   Tab             switch Build and Plan                                         
   v               list or board                                                 
   z               zoom focused pane                                             
+  L               cycle layout                                                  
   h, Left         board: previous column                                        
   l, Right        board: next column                                            
   j, Down         move down                                                     
@@ -19,6 +20,5 @@
   p               cycle plan filter                                             
   f               cycle repo filter                                             
   x               clear both filters                                            
-  ?               show or close help                                            
   ↓ more                                                                        
  Next: start research for 3-billing · 5d                          Build  ? help 
