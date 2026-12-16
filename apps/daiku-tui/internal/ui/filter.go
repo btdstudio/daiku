@@ -1,6 +1,10 @@
 package ui
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+)
 
 type choiceKind int
 
@@ -147,4 +151,32 @@ func (m *Model) filterKey(a action) {
 		m.bf = boardFilter{}
 	}
 	m.refilter()
+}
+
+// Display texts for the unset and none choices (D11).
+const (
+	textAll    = "All"
+	textInbox  = "Inbox"
+	textNoRepo = "(no repo)"
+)
+
+// show is a choice's display text: a name is escaped, the rest are literals.
+func (c choice) show(none shown.Shown) shown.Shown {
+	switch c.kind {
+	case chNone:
+		return none
+	case chName:
+		return shown.Show(string(c.name))
+	}
+	return shown.Lit(textAll)
+}
+
+// filterSeg is the status line's filter values, or two empty values when no
+// segment shows: not the Build board, a detail open, or both filters All.
+func (m *Model) filterSeg() (p, r shown.Shown) {
+	ts := &m.tabs[tabBuild]
+	if m.tab != tabBuild || ts.mode != modeBoard || m.err != nil || len(m.stack) > 0 || m.bf.none() {
+		return shown.Lit(""), shown.Lit("")
+	}
+	return m.bf.plan.show(shown.Lit(textInbox)), m.bf.repo.show(shown.Lit(textNoRepo))
 }

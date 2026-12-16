@@ -31,6 +31,7 @@ func (m *Model) statusIn() statusIn {
 	if !m.good {
 		s.firstErr = m.err
 	}
+	s.fplan, s.frepo = m.filterSeg()
 	return s
 }
 

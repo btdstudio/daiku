@@ -1,0 +1,24 @@
+[Build]  Plan                                                                   
+< Ready 2/5                    >│ Enter opens the selected item                 
+[○ Ready (2)                   ]│                                               
+>○ E-0001                       │                                               
+>Accounts                       │                                               
+>epic published frozen          │                                               
+                                │                                               
+ ○ S-0003                       │                                               
+ Sign out                       │                                               
+ story api published            │                                               
+ dep: S-0002                    │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d  p: 1-auth-flow, r: All  Build  ? help 
