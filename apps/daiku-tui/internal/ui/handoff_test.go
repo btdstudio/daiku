@@ -548,6 +548,54 @@ func TestEEditorUnreadable(t *testing.T) {
 	}
 }
 
+func TestEConfiguredEditorOverridesEnv(t *testing.T) { // AC2
+	f := &fakeHost{}
+	m, root := handModel(t, f, "/tmp/n.sock", "vis", "ed", "linux", readyFile)
+	m.editor = envValue(`zed --wait`)
+	pressE(m)
+	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"zed", "--wait", abs(root, readyFile)}) {
+		t.Fatalf("fgs %v", f.fgs)
+	}
+	if len(f.runs)+len(f.starts) != 0 {
+		t.Fatalf("runs %v starts %v", f.runs, f.starts)
+	}
+}
+
+func TestEConfiguredEditorBadFallsBack(t *testing.T) { // AC4
+	f := &fakeHost{}
+	m, root := handModel(t, f, "", "", "vi -u NONE", "linux", readyFile)
+	m.editor = envValue(`"zed`)
+	pressE(m)
+	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"vi", "-u", "NONE", abs(root, readyFile)}) {
+		t.Fatalf("fgs %v", f.fgs)
+	}
+	if got := noteIs(m); got != "can't read tui.json editor" {
+		t.Fatalf("note %q", got)
+	}
+	if m.editor != "" {
+		t.Fatalf("editor not cleared: %q", m.editor)
+	}
+	_ = root
+}
+
+func TestEConfiguredEditorFailureReloads(t *testing.T) { // AC5
+	f := &fakeHost{fgErr: errors.New("exit status 1")}
+	m, _ := handModel(t, f, "", "", "vi", "linux", readyFile)
+	openList(m, readyFile)
+	sel, tab, depth, off := m.tabs[m.tab].sel, m.tab, len(m.stack), m.top().off
+	m.editor = envValue("zed --wait")
+	c := pressE(m)
+	if got := noteIs(m); got != "editor failed: exit status 1" {
+		t.Fatalf("note %q", got)
+	}
+	if c == nil || !m.viewBusy {
+		t.Fatal("no reload after configured editor failure")
+	}
+	if m.tabs[m.tab].sel != sel || m.tab != tab || len(m.stack) != depth || m.top().off != off || m.top().path != readyFile {
+		t.Error("selection moved")
+	}
+}
+
 func TestEEditorExitReloads(t *testing.T) { // AC16, AC17
 	f := &fakeHost{}
 	m, _ := handModel(t, f, "", "", "vi", "linux", readyFile)

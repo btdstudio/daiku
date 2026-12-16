@@ -73,6 +73,46 @@ func TestSettingsLayeredAndFallback(t *testing.T) {
 	}
 }
 
+func TestSettingsEditor(t *testing.T) {
+	root := copyFixture(t, "next-mixed")
+	cfg := t.TempDir()
+
+	// AC2: global editor is loaded.
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{"editor":"zed --wait"}`)
+	m := openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.editor != envValue("zed --wait") || shown.Width(m.note) != 0 {
+		t.Fatalf("global editor: editor=%q note=%q", m.editor, plainNote(m))
+	}
+
+	// AC3: workspace editor overrides global editor.
+	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":"code --wait"}`)
+	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.editor != envValue("code --wait") || shown.Width(m.note) != 0 {
+		t.Fatalf("workspace override editor: editor=%q note=%q", m.editor, plainNote(m))
+	}
+
+	// AC4: invalid editor type warns and leaves editor unset.
+	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":123}`)
+	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.editor != "" || !strings.Contains(plainNote(m), "editor must be a string") {
+		t.Fatalf("invalid editor type: editor=%q note=%q", m.editor, plainNote(m))
+	}
+
+	// AC4: unreadable quoting warns and leaves editor unset.
+	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":"\"zed"}`)
+	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.editor != "" || !strings.Contains(plainNote(m), "editor must be a command string") {
+		t.Fatalf("bad editor quoting: editor=%q note=%q", m.editor, plainNote(m))
+	}
+
+	// AC4: empty editor warns and leaves editor unset.
+	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":"   "}`)
+	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.editor != "" || !strings.Contains(plainNote(m), "editor must be a command string") {
+		t.Fatalf("empty editor: editor=%q note=%q", m.editor, plainNote(m))
+	}
+}
+
 func plainNote(m *Model) string {
 	return strings.TrimSpace(text(m.note, 200))
 }
