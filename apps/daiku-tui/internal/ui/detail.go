@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"math"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -38,6 +39,7 @@ type level struct {
 	tok   int // the initial read and markdown re-render token
 	rtok  int // the re-read token of a shown level, 0 when none
 	title shown.Shown
+	link  shown.Target // the title's file link, set by a read; zero when none
 
 	// Raw keys, for reads and notes. A level's source is change if set, else path.
 	path, ticket, change key
@@ -82,6 +84,7 @@ type fileRead struct {
 	err    error
 	sum    [32]byte
 	same   bool // the bytes equal the shown ones
+	link   shown.Target
 
 	json  bool
 	text  shown.Text // JSON: the indented text, or the plain text on a fallback
@@ -316,6 +319,7 @@ func (m *Model) readStrip(change key, tok int) tea.Cmd {
 // same before any JSON or markdown work (D9).
 func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 	root, p, md, js, w := m.root, string(fp), isMarkdown(fp), isJSON(fp), m.detailW()
+	links := m.host.Links
 	var old [32]byte
 	has := prev != nil
 	if has {
@@ -333,7 +337,10 @@ func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 		}
 		if md && err == nil && !c.TooLarge && !c.NotText {
 			r.md, r.w = true, w
-			r.lines, r.fb = renderMd(c.Text, w, false)
+			r.lines, r.fb = renderMd(c.Text, w, links)
+		}
+		if links && err == nil {
+			r.link = fileLink(absPath(root), fp)
 		}
 		if js && err == nil && !c.TooLarge && !c.NotText {
 			r.json = true
@@ -341,6 +348,22 @@ func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 		}
 		return r
 	}
+}
+
+// fileLink is the link target for the file at fp, or the zero Target when a
+// guard refuses it: the key is local and clean, no component is a symlink, no
+// control byte, and the file is regular and not executable (R12). It runs in
+// the read command, never in draw.
+func fileLink(root absPath, fp key) shown.Target {
+	abs, ok := pathGuard(root, fp)
+	if !ok || hasControl(abs) {
+		return shown.Target{}
+	}
+	fi, err := os.Lstat(string(abs))
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o111 != 0 {
+		return shown.Target{}
+	}
+	return shown.FileTarget(string(abs))
 }
 
 // reading is the level still waiting for token tok. A restarted note below
@@ -437,6 +460,9 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 	}
 	gone := l.gone
 	l.gone = false
+	if r.err == nil {
+		l.link = r.link
+	}
 	switch {
 	case gone && errors.Is(r.err, fs.ErrNotExist):
 		l.kind, l.msg, l.errFirst, l.gone = lvNote, goneNote(l.path), false, true
@@ -479,6 +505,9 @@ func (m *Model) refillFile(r fileRead) tea.Cmd {
 		return nil
 	}
 	l.force = false
+	if r.err == nil {
+		l.link = r.link
+	}
 	switch {
 	case errors.Is(r.err, fs.ErrNotExist):
 		l.kind, l.msg, l.errFirst, l.hasSum, l.gone = lvNote, goneNote(l.path), false, false, true
@@ -514,10 +543,10 @@ func (m *Model) refillFile(r fileRead) tea.Cmd {
 func (m *Model) reRender(l *level) tea.Cmd {
 	m.seq++
 	l.tok = m.seq
-	tok, raw, w := m.seq, l.raw, m.detailW()
+	tok, raw, w, links := m.seq, l.raw, m.detailW(), m.host.Links
 	return func() tea.Msg {
 		defer rethrow()
-		lines, fb := renderMd(raw, w, false)
+		lines, fb := renderMd(raw, w, links)
 		return mdRendered{tok: tok, w: w, lines: lines, fb: fb}
 	}
 }

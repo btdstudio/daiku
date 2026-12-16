@@ -101,3 +101,37 @@ func TestForegroundDir(t *testing.T) {
 		t.Errorf("empty dir set Dir = %q", c.Dir)
 	}
 }
+
+func TestLinksOn(t *testing.T) {
+	cases := []struct {
+		name string
+		e    linkEnv
+		want bool
+	}{
+		{"rex", linkEnv{termProgram: "rex"}, true},
+		{"ghostty", linkEnv{termProgram: "ghostty"}, true},
+		{"iterm", linkEnv{termProgram: "iTerm.app"}, true},
+		{"wezterm", linkEnv{termProgram: "WezTerm"}, true},
+		{"vscode", linkEnv{termProgram: "vscode"}, true},
+		{"kitty", linkEnv{kittyWindow: "1"}, true},
+		{"windows terminal", linkEnv{wtSession: "x"}, true},
+		{"apple terminal", linkEnv{termProgram: "Apple_Terminal"}, false},
+		{"case matters", linkEnv{termProgram: "Rex"}, false},
+		{"unset", linkEnv{}, false},
+		{"xterm", linkEnv{termProgram: "xterm"}, false},
+		{"rex in tmux", linkEnv{termProgram: "rex", tmux: "/tmp/t,1,0"}, false},
+		{"rex in zellij", linkEnv{termProgram: "rex", zellij: "0"}, false},
+		{"kitty in tmux", linkEnv{kittyWindow: "1", tmux: "x"}, false},
+		{"force on", linkEnv{override: "1"}, true},
+		{"force on in tmux", linkEnv{override: "1", tmux: "x", zellij: "0"}, true},
+		{"force off", linkEnv{termProgram: "rex", override: "0"}, false},
+		{"invalid override, listed", linkEnv{termProgram: "rex", override: "yes"}, true},
+		{"invalid override, unlisted", linkEnv{override: "yes"}, false},
+		{"invalid override, tmux", linkEnv{termProgram: "rex", tmux: "x", override: "true"}, false},
+	}
+	for _, c := range cases {
+		if got := linksOn(c.e); got != c.want {
+			t.Errorf("%s: linksOn = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
