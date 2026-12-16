@@ -3,6 +3,7 @@
                                         
   Tab             switch Build and Plan 
   v               list or board         
+  z               zoom focused pane     
   h, Left         board: previous column
   l, Right        board: next column    
   j, Down         move down             
@@ -15,6 +16,5 @@
   r               re-read everything    
   e               open in the editor    
   s               shell in the repo     
-  p               cycle plan filter     
   ↓ more                                
  Next: start research for 3-billing · 5d
