@@ -32,10 +32,42 @@ func systemHost() ui.Host {
 		RexBlock:    os.Getenv("REX_BLOCK"),
 		WezTermPane: os.Getenv("WEZTERM_PANE"),
 		GOOS:        runtime.GOOS,
-		Run:         runArgv,
-		Start:       startArgv,
-		Foreground:  foregroundArgv,
+		Links: linksOn(linkEnv{
+			termProgram: os.Getenv("TERM_PROGRAM"), kittyWindow: os.Getenv("KITTY_WINDOW_ID"),
+			wtSession: os.Getenv("WT_SESSION"), tmux: os.Getenv("TMUX"), zellij: os.Getenv("ZELLIJ"),
+			override: os.Getenv("DAIKU_TUI_LINKS"),
+		}),
+		Run:        runArgv,
+		Start:      startArgv,
+		Foreground: foregroundArgv,
 	}
+}
+
+// linkEnv holds the environment values that decide whether links are on.
+type linkEnv struct{ termProgram, kittyWindow, wtSession, tmux, zellij, override string }
+
+// linksTerms are the TERM_PROGRAM values known to open OSC 8 links.
+var linksTerms = []string{"rex", "ghostty", "iTerm.app", "WezTerm", "vscode"}
+
+// linksOn decides once whether the viewer writes OSC 8 links. DAIKU_TUI_LINKS
+// 1 or 0 forces it; any other value counts as unset. Otherwise a listed
+// terminal turns links on, unless tmux or zellij is running.
+func linksOn(e linkEnv) bool {
+	switch e.override {
+	case "1":
+		return true
+	case "0":
+		return false
+	}
+	if e.tmux != "" || e.zellij != "" {
+		return false
+	}
+	for _, t := range linksTerms {
+		if e.termProgram == t {
+			return true
+		}
+	}
+	return e.kittyWindow != "" || e.wtSession != ""
 }
 
 // runArgv runs a to completion with no terminal, or fails after runTimeout.

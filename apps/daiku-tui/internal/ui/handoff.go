@@ -167,6 +167,7 @@ type Host struct {
 	Shell, Comspec                      string                                       // SHELL, COMSPEC
 	Tmux, Zellij, RexBlock, WezTermPane string                                       // TMUX, ZELLIJ, REX_BLOCK, WEZTERM_PANE
 	GOOS                                string                                       // runtime.GOOS
+	Links                               bool                                         // write OSC 8 links (main decides once)
 	Run                                 func(Argv) error                             // to completion
 	Start                               func(Argv) error                             // no wait
 	Foreground                          func(Argv, Dir, func(error) tea.Msg) tea.Cmd // suspend, run in Dir, resume
@@ -275,17 +276,44 @@ func (m *Model) handoff() tea.Cmd {
 	}
 }
 
+// guardWhy is why guardPath refused a key.
+type guardWhy int
+
+const (
+	guardOK      guardWhy = iota
+	guardOutside          // not local, not clean, or "."
+	guardSymlink          // a component is a symlink
+)
+
+// guardPath applies the viewer's read guards (D12): k is local and clean and
+// no component under root is a symlink. It returns the absolute path.
+func guardPath(root absPath, k key) (absPath, guardWhy) {
+	rel := strings.ReplaceAll(string(k), `\`, "/")
+	if !filepath.IsLocal(filepath.FromSlash(rel)) || path.Clean(rel) != rel || rel == "." {
+		return "", guardOutside
+	}
+	if workspace.ThroughSymlink(string(root), rel) != "" {
+		return "", guardSymlink
+	}
+	return absPath(filepath.Join(string(root), filepath.FromSlash(rel))), guardOK
+}
+
+// pathGuard is guardPath as a yes or no.
+func pathGuard(root absPath, k key) (absPath, bool) {
+	abs, why := guardPath(root, k)
+	return abs, why == guardOK
+}
+
 // checkHandoff applies the viewer's read guards (D12), then checks the file
 // and, with NVIM set, tries the remote call. It runs off the update loop.
 func checkHandoff(root absPath, k key, h Host) handoffChecked {
-	rel := strings.ReplaceAll(string(k), `\`, "/")
-	if !filepath.IsLocal(filepath.FromSlash(rel)) || path.Clean(rel) != rel || rel == "." {
+	abs, why := guardPath(root, k)
+	switch why {
+	case guardOutside:
 		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteOutside))}
-	}
-	if workspace.ThroughSymlink(string(root), rel) != "" {
+	case guardSymlink:
 		return handoffChecked{note: noteJoin(shown.Show(string(k)), shown.Lit(noteSymlink))}
 	}
-	abs := absPath(filepath.Join(string(root), filepath.FromSlash(rel)))
 	fi, err := os.Lstat(string(abs))
 	switch {
 	case errors.Is(err, os.ErrNotExist):

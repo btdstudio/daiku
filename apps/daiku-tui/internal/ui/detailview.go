@@ -10,14 +10,14 @@ func detailLines(l *level, w, h int) []shown.Shown {
 	var out []shown.Shown
 	switch l.kind {
 	case lvReading:
-		out = append(out, shown.Cut(shown.Join(shown.Lit(""), shown.Paint(shown.Dim, shown.Lit("Reading ")), l.title), w))
+		out = append(out, shown.Cut(shown.Join(shown.Lit(""), shown.Paint(shown.Dim, shown.Lit("Reading ")), shown.Linked(l.link, l.title)), w))
 	case lvStrip:
 		for i := l.strip.scroll; i < len(l.strip.lines) && len(out) < h; i++ {
 			s := l.strip.lines[i]
 			out = append(out, fit(s, w, s.selectable && s.key == l.strip.sel))
 		}
 	case lvFile:
-		out = append(out, shown.Paint(shown.Header, shown.Cut(l.title, w)))
+		out = append(out, shown.Paint(shown.Header, shown.Cut(shown.Linked(l.link, l.title), w)))
 		for i := l.off; i < len(l.wrapped) && len(out) < h; i++ {
 			out = append(out, shown.Cut(l.wrapped[i], w))
 		}

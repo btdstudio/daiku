@@ -1,0 +1,24 @@
+[Build]  Plan                                                                   
+  ◐ In build (0)                │docs/links.md                                  
+  ○ Ready (2)                   │▌ Links                                        
+  ○ E-0001      Accounts        │                                               
+  ○ S-0003      Sign out        │See the docs https://example.com/docs and a    
+  ◌ Draft (1)                   │long link text that wraps over several lines in
+> ◌ N-0001 Next Tidy the logs   │a narrow pane https://example.com/long/path.   
+  ● Done (1)                    │                                               
+  ● S-0002      Sign in         │bad http://example.com and rel other.md.       
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d                          Build  ? help 

@@ -1,0 +1,24 @@
+[Build]  Plan                                                                   
+  ◐ In build (0)                │build/tickets/N-0001.md                        
+  ○ Ready (2)                   ││ schema: 1                                    
+  ○ E-0001      Accounts        ││ id: N-0001                                   
+  ○ S-0003      Sign out        ││ type: task                                   
+  ◌ Draft (1)                   ││ title: Tidy the logs                         
+> ◌ N-0001 Next Tidy the logs   ││ repo: api                                    
+  ● Done (1)                    ││ labels: []                                   
+  ● S-0002      Sign in         ││ status: draft                                
+                                │                                               
+                                │Remove the noisy debug lines.                  
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+                                │                                               
+ Next: start research for 3-billing · 5d                          Build  ? help 
