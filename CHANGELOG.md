@@ -4,6 +4,19 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.13.0
+
+Markdown in the terminal viewer is easier to read.
+
+### Terminal viewer
+
+- **Padded files.** A file's path line and its text keep 2 blank cells on each side,
+  for markdown, plain text and JSON. No padding below 40 columns.
+- **Spaced list items.** A blank line comes before each list item, bullets, numbered,
+  task and nested items alike.
+- **Hanging indents.** A list item's wrapped lines start under its text, not at the
+  list's edge.
+
 ## 0.12.0
 
 The terminal viewer gains Build board filters, clickable links and scrolling help.
