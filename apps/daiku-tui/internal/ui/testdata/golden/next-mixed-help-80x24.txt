@@ -15,10 +15,10 @@
   r               re-read everything                                            
   e               open in the editor                                            
   s               shell in the repo                                             
+  p               cycle plan filter                                             
+  f               cycle repo filter                                             
+  x               clear both filters                                            
   ?               show or close help                                            
   Esc             go back or close help                                         
   q, Ctrl-C       quit                                                          
-                                                                                
-                                                                                
-                                                                                
  Next: start research for 3-billing · 5d                          Build  ? help 

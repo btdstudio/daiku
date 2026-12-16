@@ -49,7 +49,8 @@ type tabState struct {
 
 	targets map[key]target
 	mode    viewMode
-	brd     board
+	brd     board // what is shown: full under the filters on the Build tab
+	full    board // every card, before the filters
 	bd      boardState
 }
 
@@ -67,6 +68,7 @@ type Model struct {
 	view    viewrules.View
 	err     error
 	tabs    [2]tabState
+	bf      boardFilter // the Build board's filters, in memory only
 
 	handing   bool  // a hand-off is in flight; e does nothing
 	viewBusy  bool  // a view read is in flight
@@ -199,8 +201,9 @@ func (m *Model) viewLoaded(msg loaded) tea.Cmd {
 // replaceView builds both tabs fresh from msg.
 func (m *Model) replaceView(msg loaded) {
 	m.done, m.view, m.err = true, msg.view, msg.err
-	m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err, msg.warns)}, brd: buildBoard(m.view, m.err), targets: buildTargets(m.view)}
-	m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, brd: planBoard(m.view, m.err), targets: planTargets(m.view)}
+	bfull, pfull := buildBoard(m.view, m.err), planBoard(m.view, m.err)
+	m.tabs[tabBuild] = tabState{rows: rows{lines: buildLines(m.view, m.err, msg.warns)}, full: bfull, brd: filterBoard(bfull, m.bf), targets: buildTargets(m.view)}
+	m.tabs[tabPlan] = tabState{rows: rows{lines: planLines(m.view, m.err)}, full: pfull, brd: pfull, targets: planTargets(m.view)}
 	for i := range m.tabs {
 		ts := &m.tabs[i]
 		ts.sel = firstKey(ts.lines)
@@ -267,6 +270,10 @@ func (m *Model) press(k key) tea.Cmd {
 		m.step(ts, m.bodyH(), m.pageStep(ts))
 	case actPageUp:
 		m.step(ts, -m.bodyH(), -m.pageStep(ts))
+	case actPlanFilter, actRepoFilter, actClearFilters:
+		if m.tab == tabBuild && board {
+			m.filterKey(a)
+		}
 	case actTop:
 		m.step(ts, -len(ts.lines), -ts.brd.colCards(ts.bd.focus))
 	case actBottom:

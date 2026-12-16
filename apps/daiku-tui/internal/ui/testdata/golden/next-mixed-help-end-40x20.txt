@@ -1,8 +1,5 @@
 [Build]  Plan                           
   ↑ more                                
-  Tab             switch Build and Plan 
-  v               list or board         
-  h, Left         board: previous column
   l, Right        board: next column    
   j, Down         move down             
   k, Up           move up               
@@ -14,6 +11,9 @@
   r               re-read everything    
   e               open in the editor    
   s               shell in the repo     
+  p               cycle plan filter     
+  f               cycle repo filter     
+  x               clear both filters    
   ?               show or close help    
   Esc             go back or close help 
   q, Ctrl-C       quit                  

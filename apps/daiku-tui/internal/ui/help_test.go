@@ -94,7 +94,7 @@ func TestHelpMarkersAreDim(t *testing.T) {
 	}
 }
 
-// helpAt opens help at 40x20, where it overflows by one row.
+// helpAt opens help at 40x20, where it overflows by four rows.
 func helpAt(t *testing.T, w, h int) *Model {
 	t.Helper()
 	m := open(t, copyFixture(t, "next-mixed"), w, h)
@@ -105,8 +105,8 @@ func helpAt(t *testing.T, w, h int) *Model {
 func TestHelpScrollMoves(t *testing.T) {
 	m := helpAt(t, 40, 20)
 	top := helpMax(len(helpLines()), m.bodyH())
-	if top != 1 {
-		t.Fatalf("max = %d, want 1 at 40x20", top)
+	if top != 4 {
+		t.Fatalf("max = %d, want 4 at 40x20", top)
 	}
 	steps := []struct {
 		keys []key
@@ -114,16 +114,16 @@ func TestHelpScrollMoves(t *testing.T) {
 	}{
 		{[]key{"k"}, 0},
 		{[]key{"j"}, 1},
-		{[]key{"j"}, 1},
+		{[]key{"j"}, 2},
 		{[]key{"g"}, 0},
-		{[]key{"G"}, 1},
+		{[]key{"G"}, 4},
 		{[]key{"pgup"}, 0},
-		{[]key{"pgdown"}, 1},
+		{[]key{"pgdown"}, 4},
 		{[]key{"home"}, 0},
-		{[]key{"end"}, 1},
-		{[]key{"up"}, 0},
-		{[]key{"down"}, 1},
-		{[]key{"space"}, 1},
+		{[]key{"end"}, 4},
+		{[]key{"up"}, 3},
+		{[]key{"down"}, 4},
+		{[]key{"space"}, 4},
 	}
 	for _, s := range steps {
 		press(m, s.keys...)
@@ -134,11 +134,11 @@ func TestHelpScrollMoves(t *testing.T) {
 }
 
 func TestHelpPageSteps(t *testing.T) {
-	m := &Model{w: 40, h: 12} // bh 10, 19 rows, max 9, page 8
+	m := &Model{w: 40, h: 12} // bh 10, 22 rows, max 12, page 8
 	for _, s := range []struct {
 		a   action
 		off int
-	}{{actPageDown, 8}, {actPageDown, 9}, {actPageUp, 1}, {actPageUp, 0}, {actBottom, 9}, {actTop, 0}} {
+	}{{actPageDown, 8}, {actPageDown, 12}, {actPageUp, 4}, {actPageUp, 0}, {actBottom, 12}, {actTop, 0}} {
 		m.helpMove(s.a)
 		if m.helpOff != s.off {
 			t.Fatalf("action %v: off %d, want %d", s.a, m.helpOff, s.off)
@@ -218,7 +218,7 @@ func TestHelpFromListBoardDetail(t *testing.T) {
 		t.Fatal("no detail opened")
 	}
 	press(m, "?", "G")
-	if !m.help || m.helpOff != 1 {
+	if !m.help || m.helpOff != 4 {
 		t.Errorf("detail: help %v off %d", m.help, m.helpOff)
 	}
 	press(m, "?")
@@ -280,7 +280,7 @@ func TestHelpStaysAtEnds(t *testing.T) {
 	press(m, "G")
 	for _, k := range []key{"j", "down", "G", "end", "pgdown", "space"} {
 		press(m, k)
-		if m.helpOff != 1 {
+		if m.helpOff != 4 {
 			t.Errorf("%s at the end: off %d", k, m.helpOff)
 		}
 	}
