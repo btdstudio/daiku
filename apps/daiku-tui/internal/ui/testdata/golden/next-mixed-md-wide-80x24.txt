@@ -1,12 +1,12 @@
 [Build]  Plan                                                                   
-  ◐ In build (0)                │docs/wide.md                                   
-  ○ Ready (2)                   │ Column one   │ Column two    │ Column t… │ C… 
-  ○ E-0001      Accounts        │──────────────┼───────────────┼───────────┼────
-  ○ S-0003      Sign out        │ a very long  │ another long  │ third     │ x  
-  ◌ Draft (1)                   │ cell with    │ cell value    │ long cell │    
-> ◌ N-0001 Next Tidy the logs   │ many words   │ here          │           │    
-  ● Done (1)                    │ in it        │               │           │    
-  ● S-0002      Sign in         │ 1            │ 2             │ 3         │ 4  
+  ◐ In build (0)                │  docs/wide.md                                 
+  ○ Ready (2)                   │   Column one   │ Column two   │ Column… │ …   
+  ○ E-0001      Accounts        │  ──────────────┼──────────────┼─────────┼───  
+  ○ S-0003      Sign out        │   a very long  │ another long │ third   │ x   
+  ◌ Draft (1)                   │   cell with    │ cell value   │ long    │     
+> ◌ N-0001 Next Tidy the logs   │   many words   │ here         │ cell    │     
+  ● Done (1)                    │   in it        │              │         │     
+  ● S-0002      Sign in         │   1            │ 2            │ 3       │ 4   
                                 │                                               
                                 │                                               
                                 │                                               

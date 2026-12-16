@@ -1,20 +1,20 @@
 [Build]  Plan                           
-docs/hostile.json                       
-{                                       
-  "key                                  
-  \u202e\u2028\x7f\u0085\u200b\ufeff\U00
-  0e0041 \x1b[31m\u202e\a\x00\r\u2028": 
-  "value                                
-  \u202e\u2028\x7f\u0085\u200b\ufeff\U00
-  0e0041 \x1b[31m\u202e\a\x00\r\u2028", 
-  "list": [                             
-    "\u202e\u2028\x7f\u0085\u200b\ufeff\
-    U000e0041",                         
-    "\x1b[31m\u202e\a\x00\r\u2028",     
-    1,                                  
-    true,                               
-    null                                
-  ]                                     
-}                                       
-                                        
+  docs/hostile.json                     
+  {                                     
+    "key                                
+    \u202e\u2028\x7f\u0085\u200b\ufeff  
+    \U000e0041                          
+    \x1b[31m\u202e\a\x00\r\u2028":      
+    "value                              
+    \u202e\u2028\x7f\u0085\u200b\ufeff  
+    \U000e0041                          
+    \x1b[31m\u202e\a\x00\r\u2028",      
+    "list": [                           
+      "\u202e\u2028\x7f\u0085\u200b\uf  
+      eff\U000e0041",                   
+      "\x1b[31m\u202e\a\x00\r\u2028",   
+      1,                                
+      true,                             
+      null                              
+    ]                                   
  Next: start research for 3-billing · 5d

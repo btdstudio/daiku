@@ -1,14 +1,14 @@
 [Build]  Plan                           
-build/tickets/N-0001.md                 
-│ schema: 1                             
-│ id: N-0001                            
-│ type: task                            
-│ title: Tidy the logs                  
-│ repo: api                             
-│ labels: []                            
-│ status: draft                         
+  build/tickets/N-0001.md               
+  │ schema: 1                           
+  │ id: N-0001                          
+  │ type: task                          
+  │ title: Tidy the logs                
+  │ repo: api                           
+  │ labels: []                          
+  │ status: draft                       
                                         
-Remove the noisy debug lines.           
+  Remove the noisy debug lines.         
                                         
                                         
                                         

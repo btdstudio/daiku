@@ -1,20 +1,20 @@
  Build  [Plan]                          
-plan/04_architecture/adr/0001-use-postg…
-▌ 0001 — Use Postgres                   
+  plan/04_architecture/adr/0001-use-p…  
+  ▌ 0001 — Use Postgres                 
                                         
-• Status: proposed                      
-• Date: 2026-01-15                      
-• Deciders: team                        
+  • Status: proposed                    
+  • Date: 2026-01-15                    
+  • Deciders: team                      
                                         
-▌▌ Context                              
+  ▌▌ Context                            
                                         
-We need a database.                     
+  We need a database.                   
                                         
-▌▌ Decision                             
+  ▌▌ Decision                           
                                         
-Postgres.                               
+  Postgres.                             
                                         
-▌▌ Consequences                         
+  ▌▌ Consequences                       
                                         
-One more service.                       
+  One more service.                     
  Nothing is waiting on you              

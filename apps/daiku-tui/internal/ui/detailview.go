@@ -10,16 +10,17 @@ func detailLines(l *level, w, h int) []shown.Shown {
 	var out []shown.Shown
 	switch l.kind {
 	case lvReading:
-		out = append(out, shown.Cut(shown.Join(shown.Lit(""), shown.Paint(shown.Dim, shown.Lit("Reading ")), shown.Linked(l.link, l.title)), w))
+		out = append(out, indent(shown.Cut(shown.Join(shown.Lit(""), shown.Paint(shown.Dim, shown.Lit("Reading ")), shown.Linked(l.link, l.title)), fileInner(w)), w))
 	case lvStrip:
 		for i := l.strip.scroll; i < len(l.strip.lines) && len(out) < h; i++ {
 			s := l.strip.lines[i]
 			out = append(out, fit(s, w, s.selectable && s.key == l.strip.sel))
 		}
 	case lvFile:
-		out = append(out, shown.Paint(shown.Header, shown.Cut(shown.Linked(l.link, l.title), w)))
+		in := fileInner(w)
+		out = append(out, indent(shown.Paint(shown.Header, shown.Cut(shown.Linked(l.link, l.title), in)), w))
 		for i := l.off; i < len(l.wrapped) && len(out) < h; i++ {
-			out = append(out, shown.Cut(l.wrapped[i], w))
+			out = append(out, indent(shown.Cut(l.wrapped[i], in), w))
 		}
 	case lvNote:
 		if l.errFirst {
@@ -39,4 +40,12 @@ func detailLines(l *level, w, h int) []shown.Shown {
 		out = append(out, shown.Lit(""))
 	}
 	return out[:h]
+}
+
+// indent puts a w-wide pane's file padding before s. An empty s stays empty.
+func indent(s shown.Shown, w int) shown.Shown {
+	if shown.Width(s) == 0 {
+		return s
+	}
+	return shown.Join(shown.Lit(""), shown.Pad(shown.Lit(""), filePad(w)), s)
 }

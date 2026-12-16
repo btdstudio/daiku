@@ -1,15 +1,15 @@
 [Build]  Plan                           
-docs/links.md                           
-▌ Links                                 
+  docs/links.md                         
+  ▌ Links                               
                                         
-See the docs https://example.com/docs   
-and a long link text that wraps over    
-several lines in a narrow pane          
-https://example.com/long/path.          
+  See the docs                          
+  https://example.com/docs and a long   
+  link text that wraps over several     
+  lines in a narrow pane                
+  https://example.com/long/path.        
                                         
-bad http://example.com and rel other.md.
-                                        
-                                        
+  bad http://example.com and rel        
+  other.md.                             
                                         
                                         
                                         

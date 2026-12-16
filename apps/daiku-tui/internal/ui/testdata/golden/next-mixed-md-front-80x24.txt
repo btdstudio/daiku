@@ -1,11 +1,11 @@
 [Build]  Plan                                                                   
-  ◐ In build (0)                │docs/front.md                                  
-  ○ Ready (2)                   ││ title: Front                                 
-  ○ E-0001      Accounts        ││ list: [a, b]                                 
+  ◐ In build (0)                │  docs/front.md                                
+  ○ Ready (2)                   │  │ title: Front                               
+  ○ E-0001      Accounts        │  │ list: [a, b]                               
   ○ S-0003      Sign out        │                                               
-  ◌ Draft (1)                   │▌ Body                                         
+  ◌ Draft (1)                   │  ▌ Body                                       
 > ◌ N-0001 Next Tidy the logs   │                                               
-  ● Done (1)                    │text                                           
+  ● Done (1)                    │  text                                         
   ● S-0002      Sign in         │                                               
                                 │                                               
                                 │                                               

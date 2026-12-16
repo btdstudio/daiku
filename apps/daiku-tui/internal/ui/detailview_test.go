@@ -164,7 +164,7 @@ func TestDetailPaneWidths(t *testing.T) {
 	if strings.Contains(strings.Join(rows, "\n"), paneSep) {
 		t.Error("60 wide shows a separator")
 	}
-	if strings.TrimRight(rows[0], " ") != string(p) || !strings.HasPrefix(rows[1], "word word") {
+	if strings.TrimRight(rows[0], " ") != "  "+string(p) || !strings.HasPrefix(rows[1], "  word word") {
 		t.Errorf("60 wide: %q, %q", rows[0], rows[1])
 	}
 	press(m, "esc")
@@ -255,7 +255,7 @@ func TestStripAndFileReachable(t *testing.T) {
 			press(m, "j")
 			note()
 		}
-		w := m.detailW()
+		_, w, _ := panes(m.w) // a strip uses the whole pane
 		for _, l := range st.strip.lines {
 			a, b := text(fit(l, w, false), w), text(fit(l, w, true), w)
 			if !anyHas(seen, a) && !anyHas(seen, b) {
@@ -291,19 +291,19 @@ func TestFilePageMatchesDrawing(t *testing.T) {
 		t.Fatalf("%d rows, bodyH %d, fileH %d", len(rows), m.bodyH(), m.fileH())
 	}
 	wt := wrappedText(l)
-	if last := strings.TrimRight(rows[len(rows)-1], " "); last != wt[m.fileH()-1] {
+	if last := unpad(rows[len(rows)-1]); last != wt[m.fileH()-1] {
 		t.Errorf("last row %q, want line %d %q", last, m.fileH()-1, wt[m.fileH()-1])
 	}
 	press(m, "pgdown")
 	if l.off != m.fileH() {
 		t.Fatalf("a page moved %d, want %d", l.off, m.fileH())
 	}
-	if got := strings.TrimRight(bodyRows(m)[1], " "); got != wt[l.off] {
+	if got := unpad(bodyRows(m)[1]); got != wt[l.off] {
 		t.Errorf("first text row %q, want line %d", got, l.off)
 	}
 	press(m, "G")
 	rows = bodyRows(m)
-	if got := strings.TrimRight(rows[len(rows)-1], " "); got != wt[len(wt)-1] {
+	if got := unpad(rows[len(rows)-1]); got != wt[len(wt)-1] {
 		t.Errorf("G: last row %q", got)
 	}
 }
@@ -449,4 +449,9 @@ func TestStripGateWordsAndColour(t *testing.T) {
 	if !strings.Contains(plain(m), "skipped") {
 		t.Error("no skipped in frame")
 	}
+}
+
+// unpad is a file row without the pane's padding.
+func unpad(row string) string {
+	return strings.TrimRight(strings.TrimPrefix(row, "  "), " ")
 }
