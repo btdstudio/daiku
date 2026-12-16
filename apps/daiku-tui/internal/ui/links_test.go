@@ -216,6 +216,32 @@ func TestLinksOffAndVisibleText(t *testing.T) {
 	}
 }
 
+// AC19: a ticket reading has the same visible text with links on and off.
+func TestLinksOffAndVisibleTextTicket(t *testing.T) {
+	for _, sz := range []size{{40, 20}, {80, 24}, {120, 40}} {
+		var frames [2]string
+		for i, on := range []bool{false, true} {
+			m := open(t, copyFixture(t, "next-mixed"), sz.w, sz.h)
+			m.WithHost(Host{Links: on})
+			openList(m, draftFile)
+			if m.top() == nil || m.top().kind != lvFile {
+				t.Fatalf("%dx%d: ticket not shown", sz.w, sz.h)
+			}
+			raw := m.View().Content
+			if !on && strings.Contains(raw, "\x1b]") {
+				t.Errorf("%dx%d: OSC with links off", sz.w, sz.h)
+			}
+			if on && !strings.Contains(raw, "\x1b]8;id=0;") {
+				t.Errorf("%dx%d: no title link", sz.w, sz.h)
+			}
+			frames[i] = plain(m)
+		}
+		if frames[0] != frames[1] {
+			t.Errorf("%dx%d: visible text differs with links on", sz.w, sz.h)
+		}
+	}
+}
+
 // AC16: a markdown link wraps over lines; each is closed, none crosses a border.
 func TestMarkdownLinksPerLineAndBorders(t *testing.T) {
 	for _, sz := range []size{{40, 20}, {80, 24}, {120, 40}} {

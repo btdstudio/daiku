@@ -275,3 +275,29 @@ func TestFilterLinkWidthsMatchPlain(t *testing.T) {
 		}
 	}
 }
+
+// AC17: Width, Cut and Pad of a linked line equal those of the same line with
+// the sequences removed, at every width.
+func TestLinkedLineEqualsPlain(t *testing.T) {
+	lines := []Shown{
+		Linked(FileTarget("/tmp/a.md"), Show("docs/a b.md")),
+		{"\x1b[1mab" + lkOpenN(1) + "cd\u00e9\u4e2d" + lkClose + "ef\x1b[m"},
+		{lkOpenN(1) + "x" + lkClose},
+	}
+	for _, a := range lines {
+		b := Shown{stripOSC(a.s)}
+		if Width(a) != Width(b) {
+			t.Errorf("%q: width %d vs %d", a.s, Width(a), Width(b))
+		}
+		for k := 0; k <= Width(a)+2; k++ {
+			ca, cb := Cut(a, k), Cut(b, k)
+			if Width(ca) != Width(cb) || Plain(ca.s) != Plain(cb.s) {
+				t.Errorf("%q cut %d: %q vs %q", a.s, k, ca.s, cb.s)
+			}
+			pa, pb := Pad(a, k), Pad(b, k)
+			if Width(pa) != Width(pb) || Plain(pa.s) != Plain(pb.s) {
+				t.Errorf("%q pad %d: %q vs %q", a.s, k, pa.s, pb.s)
+			}
+		}
+	}
+}

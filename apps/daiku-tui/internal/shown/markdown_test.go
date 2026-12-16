@@ -488,15 +488,15 @@ func stripOSC(s string) string {
 func TestMarkdownLinksRefused(t *testing.T) {
 	for _, tg := range []string{
 		"http://x", "file:///etc/passwd", "javascript:alert(1)", "data:text/html,x", "mailto:a@b",
-		"ftp://x", "other.md", "../x", "#top", "https:///nohost", "https://e.com/a%20b%00",
+		"ftp://x", "other.md", "../x", "#top", "https:///nohost",
 		"https://e.com/a\\b", "https://e.com/a\"b", "https://e.com/a<b>",
 	} {
 		l, fb := Markdown([]byte("[t]("+tg+")\n"), 80, true)
-		if fb != FbNone {
-			continue
-		}
 		s := mdSeqs(l)
-		if strings.Contains(s, "\x1b]8;id=") && !strings.Contains(tg, "%20") {
+		if fb != FbNone && strings.Contains(s, "\x1b]") {
+			t.Errorf("%q: fallback %d holds an OSC: %q", tg, fb, s)
+		}
+		if strings.Contains(s, "\x1b]8;id=") {
 			t.Errorf("%q linked: %q", tg, s)
 		}
 	}
@@ -508,10 +508,13 @@ func TestMarkdownLinksHostile(t *testing.T) {
 		"https://e.com/x\u202e", "https://e.com/x&#27;", "https://e.com/x&#10;y", "https://e.com/x\x1b",
 	} {
 		l, fb := Markdown([]byte("[t]("+tg+")\n[u](https://e.com/ok)\n"), 80, true)
+		s := mdSeqs(l)
 		if fb != FbNone {
+			if strings.Contains(s, "\x1b]") {
+				t.Errorf("%q: fallback %d holds an OSC: %q", tg, fb, s)
+			}
 			continue
 		}
-		s := mdSeqs(l)
 		stripped := stripOSC(s)
 		if strings.ContainsAny(stripped, "\a\u009c\u202e") || strings.Contains(stripped, "\x1b]") {
 			t.Errorf("%q leaked: %q", tg, s)
