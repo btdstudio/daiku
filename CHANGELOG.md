@@ -10,6 +10,14 @@ this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 
 - **Help scrolls when it does not fit.** `j`/`k`, PgUp/PgDn and `g`/`G` move through
   it, and a dim marker shows where rows are hidden. The `s` help text is shorter.
+- **Build board filters.** `p` cycles the plan filter and `f` the repo filter, each
+  back to All; `x` clears both. They narrow every column, and the status line shows
+  them. Filters apply to the Build board only and are not saved.
+
+### Commands
+
+- **`daiku view --json` Build rows add `change` and `changeClosed`.** They give the
+  ticket's plan (empty for an inbox ticket) and whether that plan is closed.
 
 ## 0.11.0
 
