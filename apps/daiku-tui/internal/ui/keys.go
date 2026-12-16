@@ -25,6 +25,9 @@ const (
 	actReload
 	actEdit
 	actShell
+	actPlanFilter
+	actRepoFilter
+	actClearFilters
 )
 
 // binding is one row of the key table: the key names it matches, what it does,
@@ -53,6 +56,9 @@ var bindings = []binding{
 	{[]key{"r"}, actReload, shown.Lit("r"), shown.Lit("re-read everything")},
 	{[]key{"e"}, actEdit, shown.Lit("e"), shown.Lit("open in the editor")},
 	{[]key{"s"}, actShell, shown.Lit("s"), shown.Lit("shell in the repo")},
+	{[]key{"p"}, actPlanFilter, shown.Lit("p"), shown.Lit("cycle plan filter")},
+	{[]key{"f"}, actRepoFilter, shown.Lit("f"), shown.Lit("cycle repo filter")},
+	{[]key{"x"}, actClearFilters, shown.Lit("x"), shown.Lit("clear both filters")},
 	{[]key{"?"}, actHelp, shown.Lit("?"), shown.Lit("show or close help")},
 	{[]key{"esc"}, actClose, shown.Lit("Esc"), shown.Lit("go back or close help")},
 	{[]key{"q", "ctrl+c"}, actQuit, shown.Lit("q, Ctrl-C"), shown.Lit("quit")},

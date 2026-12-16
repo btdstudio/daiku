@@ -104,3 +104,21 @@ func TestHelpListsTheTable(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyNamesUnique: no key name is bound twice, so p, f and x each have one row.
+func TestKeyNamesUnique(t *testing.T) {
+	seen := map[key]action{}
+	for _, b := range bindings {
+		for _, k := range b.keys {
+			if a, dup := seen[k]; dup {
+				t.Errorf("%q bound to %v and %v", k, a, b.action)
+			}
+			seen[k] = b.action
+		}
+	}
+	for _, k := range []key{"p", "f", "x"} {
+		if _, ok := seen[k]; !ok {
+			t.Errorf("%q is not bound", k)
+		}
+	}
+}

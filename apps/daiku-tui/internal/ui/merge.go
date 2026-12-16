@@ -9,10 +9,12 @@ func (m *Model) applyView(msg loaded) {
 		ts := tabState{mode: old.mode}
 		if tabID(i) == tabBuild {
 			ts.lines = buildLines(m.view, nil, msg.warns)
-			ts.brd, ts.targets = buildBoard(m.view, nil), buildTargets(m.view)
+			ts.full, ts.targets = buildBoard(m.view, nil), buildTargets(m.view)
+			ts.brd = filterBoard(ts.full, m.bf)
 		} else {
 			ts.lines = planLines(m.view, nil)
-			ts.brd, ts.targets = planBoard(m.view, nil), planTargets(m.view)
+			ts.full, ts.targets = planBoard(m.view, nil), planTargets(m.view)
+			ts.brd = ts.full
 		}
 		ts.rows = mergeRows(old.rows, ts.lines)
 		ts.bd = mergeBoard(old.brd, old.bd, ts.brd)

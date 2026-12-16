@@ -19,6 +19,11 @@ type card struct {
 	meta     []part // type, repo, badges
 	metaDrop []int  // indexes into meta, in the order they are dropped
 	deps     []shown.Shown
+
+	// Raw values the Build filters match on (never display text).
+	change       key  // the ticket's plan, empty for an inbox ticket
+	changeClosed bool // that plan is closed
+	repo         key  // the ticket's repo, empty when none
 }
 
 // column is one board column.
@@ -62,8 +67,9 @@ func buildCard(v viewrules.View, r viewrules.Row) card {
 		key:  key(r.Ticket),
 		icon: shown.Icon(r.Icon), iconRole: roleOf(statusKind(r.Kind)),
 		id: shown.Show(r.ID), title: shown.Show(r.Title),
-		next: v.Next.Ticket != "" && r.Ticket == v.Next.Ticket,
-		lock: r.HoldsLock,
+		next:   v.Next.Ticket != "" && r.Ticket == v.Next.Ticket,
+		lock:   r.HoldsLock,
+		change: key(r.Change), changeClosed: r.ChangeClosed, repo: key(r.Repo),
 	}
 	if r.Phase != "" {
 		c.build = []part{

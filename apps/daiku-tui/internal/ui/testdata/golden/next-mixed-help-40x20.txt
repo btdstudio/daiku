@@ -15,6 +15,6 @@
   r               re-read everything    
   e               open in the editor    
   s               shell in the repo     
-  ?               show or close help    
+  p               cycle plan filter     
   ↓ more                                
  Next: start research for 3-billing · 5d
