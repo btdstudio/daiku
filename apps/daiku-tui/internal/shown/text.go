@@ -94,3 +94,11 @@ func wrapLine(l string, w int) []string {
 	}
 	return parts
 }
+
+// Rule returns a Dim horizontal divider of w cells (empty when w <= 0).
+func Rule(w int) Shown {
+	if w <= 0 {
+		return Shown{}
+	}
+	return Paint(Dim, Shown{strings.Repeat("─", w)})
+}

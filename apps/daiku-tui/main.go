@@ -71,7 +71,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	home, _ := os.UserHomeDir()
-	e := env.Env{Now: time.Now, Process: readOnly{}, Dirs: env.Dirs{Home: home}}
+	e := env.Env{Now: time.Now, Process: readOnly{}, Dirs: env.Dirs{Home: home, Config: os.Getenv("XDG_CONFIG_HOME")}}
 
 	scrubTeaEnv()
 	// Bubble Tea's own handler would exit 0 on SIGTERM and ignore SIGHUP, so

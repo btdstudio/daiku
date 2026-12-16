@@ -105,7 +105,7 @@ func (c *column) index(k key) int {
 // colH is the lines a column has for cards: the body less the header row, and
 // less the nav line when columns are hidden.
 func (m *Model) colH(n int) int {
-	h := m.bodyH() - 1
+	h := m.listH() - 1
 	if visible(n, m.leftW()) < n {
 		h--
 	}

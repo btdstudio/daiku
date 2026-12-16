@@ -260,7 +260,7 @@ func (m *Model) top() *level {
 
 // detailW is the width the detail pane draws at.
 func (m *Model) detailW() int {
-	if m.zoom {
+	if m.zoom || m.layout == layoutTop {
 		return fileInner(m.w)
 	}
 	_, r, _ := panes(m.w)
@@ -285,7 +285,7 @@ const (
 func fileInner(w int) int { return max(w-2*filePad(w), 1) }
 
 // fileH is the lines a file shows under its path line.
-func (m *Model) fileH() int { return max(m.bodyH()-1, 1) }
+func (m *Model) fileH() int { return max(m.detailH()-1, 1) }
 
 // selectedKey is the key Enter acts on in the current tab, if any.
 func (m *Model) selectedKey(ts *tabState) (key, bool) {
@@ -414,7 +414,7 @@ func (m *Model) fillStrip(r stripRead) {
 	// A note turned back into a strip keeps its place by path (AC10).
 	l.kind = lvStrip
 	l.strip = mergeRows(l.strip, stripLines(r.list, r.warns, l.ticket))
-	l.strip.reveal(m.bodyH())
+	l.strip.reveal(m.detailH())
 }
 
 // rereadLevel is the level waiting for re-read token tok, anywhere in the stack.
@@ -438,7 +438,7 @@ func (m *Model) refillStrip(r stripRead) {
 		return
 	}
 	l.strip = mergeRows(l.strip, stripLines(r.list, r.warns, l.ticket))
-	l.strip.reveal(m.bodyH())
+	l.strip.reveal(m.detailH())
 }
 
 // rereadLevels restarts the reads of the open levels (D7 to D11). Reading
@@ -634,7 +634,7 @@ func (m *Model) refit() tea.Cmd {
 		l := &m.stack[i]
 		switch l.kind {
 		case lvStrip:
-			l.strip.reveal(m.bodyH())
+			l.strip.reveal(m.detailH())
 		case lvFile:
 			if l.md {
 				if l.wrapW != m.detailW() && !m.tooSmall() && i == len(m.stack)-1 {
@@ -664,6 +664,8 @@ func (m *Model) pressDetail(a action) tea.Cmd {
 		m.zoom = !m.zoom
 		m.relayout(&m.tabs[m.tab])
 		return m.refit()
+	case actLayout:
+		return m.cycleLayout()
 	case actClose:
 		if m.zoom {
 			m.zoom = false
@@ -703,9 +705,9 @@ func (m *Model) detailMove(l *level, dir int, page bool) {
 	case lvStrip:
 		n := dir
 		if page {
-			n *= m.bodyH()
+			n *= m.detailH()
 		}
-		l.strip.move(n, m.bodyH())
+		l.strip.move(n, m.detailH())
 	case lvFile:
 		n := dir
 		if page {
@@ -724,7 +726,7 @@ func (m *Model) detailEnd(l *level, last bool) {
 		if last {
 			n = len(l.strip.lines)
 		}
-		l.strip.move(n, m.bodyH())
+		l.strip.move(n, m.detailH())
 	case lvFile:
 		l.off = 0
 		if last {

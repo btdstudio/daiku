@@ -60,15 +60,16 @@ func (m *Model) body() []shown.Shown {
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
 		list = true
-		if _, _, split := panes(m.w); (m.zoom || !split) && m.top() != nil {
+		if _, _, split := panes(m.w); m.top() != nil && (m.zoom || (!split && m.layout != layoutTop)) {
 			return detailLines(m.top(), m.w, bh)
 		}
 		ts := &m.tabs[m.tab]
+		lh := m.listH()
 		if ts.mode == modeBoard && m.err == nil {
-			out = boardLines(&ts.brd, &ts.bd, m.leftW(), bh)
+			out = boardLines(&ts.brd, &ts.bd, m.leftW(), lh)
 			break
 		}
-		for i := ts.scroll; i < len(ts.lines) && len(out) < bh; i++ {
+		for i := ts.scroll; i < len(ts.lines) && len(out) < lh; i++ {
 			l := ts.lines[i]
 			out = append(out, fit(l, m.leftW(), l.selectable && l.key == ts.sel))
 		}
