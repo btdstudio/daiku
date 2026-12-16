@@ -321,6 +321,73 @@ def live_file(a, ws):
         run.close()
 
 
+OSC8_RE = re.compile(rb"\x1b\]8;[^\x1b]*(?:\x1b\\|\x07)")
+# Bubble Tea's renderer re-encodes the viewer's ST-terminated links with BEL, so
+# the pty output may end an OSC 8 with either.
+OSC8_OPEN_RE = re.compile(rb"\x1b\]8;id=[0-9]+;[\x21-\x7e]+(?:\x1b\\|\x07)")
+OSC8_CLOSES = (b"\x1b]8;;\x1b\\", b"\x1b]8;;\x07")
+LINK_URL = re.compile(rb";https://example\.com/p(?:\x1b\\|\x07)")
+LINK_FILE = b";file://"
+
+
+def links_scenario(links, code, keys=None, sig=None):
+    """Open the draft ticket, with an https link added, with DAIKU_TUI_LINKS
+    set to 1 or 0, then quit or signal. With links on every OSC must be the
+    allowed form and every link closed before the screen is restored (AC25);
+    with links off there is no OSC at all."""
+
+    def scenario(a, ws):
+        report = []
+        path = os.path.join(ws, LIVE_TICKET)
+        with open(path, "a") as f:
+            f.write("\nSee [the page](https://example.com/p) for more.\n")
+        run = Run(a.bin, ws, {"DAIKU_TUI_LINKS": "1" if links else "0"})
+        try:
+            ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+            check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+            if ok:
+                check(report, "output quiet after start", wait_quiet(run, QUIET_S, FIRST_FRAME_S))
+                run.send(b"Gk")
+                wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+                mark = len(run.out)
+                run.send(b"\r")
+                opened = run.wait_for(lambda out: b"noisy" in out[mark:], FIRST_FRAME_S)
+                check(report, "draft ticket opened", opened)
+                if opened:
+                    wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+                if sig is not None:
+                    os.kill(run.pid, sig)
+                else:
+                    run.send(keys)
+                run.wait_exit(EXIT_S)
+            check(report, "exited", run.status is not None)
+            check(report, "exit code %d" % code, run.exit_code() == code, "got %r" % run.exit_code())
+            if run.status is not None:
+                common_checks(run, report)
+                out = run.out
+                oscs = OSC8_RE.findall(out)
+                if links:
+                    opens = [o for o in oscs if OSC8_OPEN_RE.fullmatch(o)]
+                    closes = [o for o in oscs if o in OSC8_CLOSES]
+                    check(report, "every OSC is an allowed open or close",
+                          len(opens) + len(closes) == len(oscs) and out.count(b"\x1b]") == len(oscs))
+                    check(report, "https link written", LINK_URL.search(out) is not None)
+                    check(report, "file link written", LINK_FILE in out)
+                    check(report, "opens and closes match", len(opens) == len(closes),
+                          "%d opens, %d closes" % (len(opens), len(closes)))
+                    off = out.rfind(ALT_OFF)
+                    last = [m for m in OSC8_RE.finditer(out)]
+                    ok_end = (not last) or (last[-1].group(0) in OSC8_CLOSES and last[-1].end() <= off)
+                    check(report, "no link open when the screen is restored", off >= 0 and ok_end)
+                else:
+                    check(report, "no OSC 8 with links off", not oscs and b"\x1b]8" not in out)
+            return report, run.out
+        finally:
+            run.close()
+
+    return scenario
+
+
 def tree_listing(root):
     """Every path under root, relative, with dirs and files."""
     found = set()
@@ -391,6 +458,9 @@ SCENARIOS = {
     "panic-tea-env": (panic_tea_env, 0),
     "live-update": (live_update, 1),
     "live-file": (live_file, 1),
+    "links-quit": (links_scenario(True, 0, keys=b"q"), 1),
+    "links-sigterm": (links_scenario(True, 143, sig=signal.SIGTERM), 0),
+    "links-off": (links_scenario(False, 0, keys=b"q"), 1),
     "not-workspace": (not_workspace, 0),
 }
 

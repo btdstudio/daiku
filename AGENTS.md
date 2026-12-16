@@ -89,13 +89,25 @@ model) and `main`.
   need a reason); lipgloss, `x/ansi` and `internal/text` are imported only in
   `internal/shown`; no `os.Stdout`, `os.Stderr` or `fmt.Print*` outside `main.go`;
   `Frame` is called only in `ui/view.go`; `Plain` only in tests, `Fprintln` only in
-  `main.go`, `Panic` only in `ui`'s `rethrow`. Each rule has a planted-violation case.
+  `main.go`, `Panic` only in `ui`'s `rethrow`; no non-test string literal outside
+  `internal/shown` holds an OSC introducer (`ESC ]`). Each rule has a planted-violation case.
+- **Links (S-0056).** OSC 8 is the one non-SGR sequence the viewer writes, and only
+  `internal/shown` writes it (`Linked`, and `filterSGR` rewriting Glamour's links). Links
+  cover `https:` markdown links and the file path in a reading's title (`file://`, only for
+  a regular, non-executable file with no symlink in its path). `main` decides once
+  (`linksOn`, `Host.Links`): on for `TERM_PROGRAM` `rex`, `ghostty`, `iTerm.app`, `WezTerm`
+  or `vscode`, or `KITTY_WINDOW_ID` or `WT_SESSION` set; off under tmux or zellij.
+  `DAIKU_TUI_LINKS=1` forces them on, `0` off; any other value counts as unset. Links off
+  means byte-identical output. Bubble Tea's renderer re-encodes the pair with BEL on the
+  wire, so the pty harness accepts BEL or ST.
 - **Goldens** are in `internal/ui/testdata/golden/`, ANSI stripped, over copies of
   `fixtures/workspaces` and a fixed clock. `go test ./apps/daiku-tui/internal/ui -update`
   rewrites them; read the diff before committing. `.gitattributes` keeps them `-text`.
 - **Pty harness.** `python3 scripts/tui-pty-check.py --bin daiku-tui --panic-bin
   daiku-tui-panic --workspace <next-mixed tree>` runs start, quit, signals, panics and
-  not-a-workspace in a pty and checks the terminal is restored. Build the panic binary
+  not-a-workspace in a pty and checks the terminal is restored. The `links-*` scenarios
+  open a reading with an `https` link under `DAIKU_TUI_LINKS=1` (and `0`) and check every
+  OSC 8 is allowed and closed before the screen is restored. Build the panic binary
   with `-tags panictest`; only that tag compiles the `DAIKU_TUI_PANIC` trigger. macOS and
   Linux only; Windows runs the unit tests and goldens.
 - Build the workspace for the harness from a copy of `fixtures/workspaces`
