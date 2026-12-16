@@ -20,6 +20,9 @@ func panes(w int) (left, right int, split bool) {
 
 // leftW is the width the list or board gets.
 func (m *Model) leftW() int {
+	if m.zoom {
+		return m.w
+	}
 	l, _, _ := panes(m.w)
 	return l
 }
@@ -41,7 +44,7 @@ func (m *Model) rightLines(w, h int) []shown.Shown {
 // separator and the right pane.
 func (m *Model) splitBody(left []shown.Shown, bh int) []shown.Shown {
 	lw, rw, ok := panes(m.w)
-	if !ok {
+	if m.zoom || !ok {
 		return left
 	}
 	right := m.rightLines(rw, bh)

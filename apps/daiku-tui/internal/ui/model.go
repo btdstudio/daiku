@@ -61,6 +61,7 @@ type Model struct {
 
 	w, h    int
 	tab     tabID
+	zoom    bool
 	help    bool
 	helpOff int  // first help row shown
 	done    bool // a read landed
@@ -253,6 +254,14 @@ func (m *Model) press(k key) tea.Cmd {
 	case actView:
 		if m.done {
 			m.flip(ts)
+		}
+	case actZoom:
+		m.zoom = !m.zoom
+		m.relayout(ts)
+	case actClose:
+		if m.zoom {
+			m.zoom = false
+			m.relayout(ts)
 		}
 	case actLeft:
 		if board {

@@ -28,6 +28,7 @@ const (
 	actPlanFilter
 	actRepoFilter
 	actClearFilters
+	actZoom
 )
 
 // binding is one row of the key table: the key names it matches, what it does,
@@ -44,6 +45,7 @@ type binding struct {
 var bindings = []binding{
 	{[]key{"tab"}, actTab, shown.Lit("Tab"), shown.Lit("switch Build and Plan")},
 	{[]key{"v"}, actView, shown.Lit("v"), shown.Lit("list or board")},
+	{[]key{"z"}, actZoom, shown.Lit("z"), shown.Lit("zoom focused pane")},
 	{[]key{"h", "left"}, actLeft, shown.Lit("h, Left"), shown.Lit("board: previous column")},
 	{[]key{"l", "right"}, actRight, shown.Lit("l, Right"), shown.Lit("board: next column")},
 	{[]key{"j", "down"}, actDown, shown.Lit("j, Down"), shown.Lit("move down")},

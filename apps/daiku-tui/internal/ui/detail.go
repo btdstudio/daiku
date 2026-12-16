@@ -260,6 +260,9 @@ func (m *Model) top() *level {
 
 // detailW is the width the detail pane draws at.
 func (m *Model) detailW() int {
+	if m.zoom {
+		return fileInner(m.w)
+	}
 	_, r, _ := panes(m.w)
 	return fileInner(r)
 }
@@ -657,7 +660,16 @@ func (m *Model) pressDetail(a action) tea.Cmd {
 	switch a {
 	case actHelp:
 		m.help, m.helpOff = true, 0
+	case actZoom:
+		m.zoom = !m.zoom
+		m.relayout(&m.tabs[m.tab])
+		return m.refit()
 	case actClose:
+		if m.zoom {
+			m.zoom = false
+			m.relayout(&m.tabs[m.tab])
+			return m.refit()
+		}
 		m.stack = m.stack[:len(m.stack)-1]
 	case actReload:
 		return m.reload(true)
