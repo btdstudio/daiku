@@ -376,10 +376,9 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		return nil
 	}
 	h := m.host
-	spec, bad := envValue(""), shown.Lit("")
-	if m.editor != "" {
-		spec, bad = m.editor, shown.Lit(noteBadConfigEditor)
-	} else {
+	spec := m.editor
+	bad := shown.Lit(noteBadConfigEditor)
+	if spec == "" {
 		spec, bad = envValue(h.Visual), shown.Lit(noteBadVisual)
 		if spec == "" {
 			spec, bad = envValue(h.Editor), shown.Lit(noteBadEditor)
