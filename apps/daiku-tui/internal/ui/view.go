@@ -86,6 +86,9 @@ func (m *Model) body() []shown.Shown {
 func helpLines() []shown.Shown {
 	out := []shown.Shown{shown.Paint(shown.Header, shown.Lit(" Keys")), shown.Lit("")}
 	for _, b := range bindings {
+		if shown.Width(b.label) == 0 {
+			continue // covered by the row before
+		}
 		out = append(out, shown.Join(shown.Lit("  "), shown.Lit(""), shown.Pad(b.label, 14), b.help))
 	}
 	return out

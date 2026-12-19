@@ -33,7 +33,8 @@ const (
 )
 
 // binding is one row of the key table: the key names it matches, what it does,
-// and its help text.
+// and its help text. A row with an empty label is covered by the help row
+// before it, so the help fits 80x24.
 type binding struct {
 	keys   []key
 	action action
@@ -50,12 +51,12 @@ var bindings = []binding{
 	{[]key{"L", "shift+l"}, actLayout, shown.Lit("L"), shown.Lit("cycle layout")},
 	{[]key{"h", "left"}, actLeft, shown.Lit("h, Left"), shown.Lit("board: previous column")},
 	{[]key{"l", "right"}, actRight, shown.Lit("l, Right"), shown.Lit("board: next column")},
-	{[]key{"j", "down"}, actDown, shown.Lit("j, Down"), shown.Lit("move down")},
-	{[]key{"k", "up"}, actUp, shown.Lit("k, Up"), shown.Lit("move up")},
+	{[]key{"j", "down"}, actDown, shown.Lit("j/k, Down/Up"), shown.Lit("move down or up")},
+	{[]key{"k", "up"}, actUp, shown.Lit(""), shown.Lit("")},
 	{[]key{"pgdown", " ", "space"}, actPageDown, shown.Lit("PgDn, Space"), shown.Lit("page down")},
 	{[]key{"pgup"}, actPageUp, shown.Lit("PgUp"), shown.Lit("page up")},
-	{[]key{"g", "home"}, actTop, shown.Lit("g, Home"), shown.Lit("first row")},
-	{[]key{"G", "shift+g", "end"}, actBottom, shown.Lit("G, End"), shown.Lit("last row")},
+	{[]key{"g", "home"}, actTop, shown.Lit("g/G, Home/End"), shown.Lit("first or last row")},
+	{[]key{"G", "shift+g", "end"}, actBottom, shown.Lit(""), shown.Lit("")},
 	{[]key{"enter"}, actOpen, shown.Lit("Enter"), shown.Lit("open")},
 	{[]key{"r"}, actReload, shown.Lit("r"), shown.Lit("re-read everything")},
 	{[]key{"e"}, actEdit, shown.Lit("e"), shown.Lit("open in the editor")},
