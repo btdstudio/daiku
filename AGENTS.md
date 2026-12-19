@@ -113,7 +113,10 @@ model) and `main`.
   daiku-tui-panic --workspace <next-mixed tree>` runs start, quit, signals, panics and
   not-a-workspace in a pty and checks the terminal is restored. The `links-*` scenarios
   open a reading with an `https` link under `DAIKU_TUI_LINKS=1` (and `0`) and check every
-  OSC 8 is allowed and closed before the screen is restored. Build the panic binary
+  OSC 8 is allowed and closed before the screen is restored. The `resize` and
+  `resize-top` scenarios press `w` in a 100x30 pty (`resize-top` with
+  `{"layout":"top"}` in its temp copy's `.daiku/tui.json`) and check the cue appears
+  and the arrow and Enter redraw. Build the panic binary
   with `-tags panictest`; only that tag compiles the `DAIKU_TUI_PANIC` trigger. macOS and
   Linux only; Windows runs the unit tests and goldens.
 - Build the workspace for the harness from a copy of `fixtures/workspaces`
