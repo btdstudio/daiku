@@ -158,7 +158,7 @@ func TestLayoutRightTopCycleAndZoom(t *testing.T) {
 	m := openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
 
 	// AC2: right layout places viewer on left (rw) and list/board on right (lw).
-	lw, rw, _ := panes(m.w)
+	lw, rw, _ := m.panes(m.w)
 	rows := bodyRows(m)
 	at := strings.Index(rows[0], paneSep)
 	if at < 0 {

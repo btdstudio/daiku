@@ -263,7 +263,7 @@ func (m *Model) detailW() int {
 	if m.zoomed() || m.layout == layoutTop {
 		return fileInner(m.w)
 	}
-	_, r, _ := panes(m.w)
+	_, r, _ := m.panes(m.w)
 	return fileInner(r)
 }
 

@@ -62,6 +62,8 @@ type Model struct {
 	w, h    int
 	tab     tabID
 	layout  layoutMode
+	leftPct int  // the left pane's share while a split is visible
+	resize  bool // resize mode is active
 	zoom    bool
 	help    bool
 	helpOff int  // first help row shown
@@ -88,7 +90,7 @@ type Model struct {
 
 // New returns the model for the workspace at root.
 func New(root string, e env.Env) *Model {
-	m := &Model{root: root, env: e, w: 80, h: 24}
+	m := &Model{root: root, env: e, w: 80, h: 24, leftPct: 40}
 	m.layout, m.editor, m.note = m.loadSettings()
 	return m
 }
@@ -141,7 +143,7 @@ func (m *Model) splitV() (topH, bottomH int) {
 
 // canZoom is whether z changes the screen: the body is split in two.
 func (m *Model) canZoom() bool {
-	_, _, split := panes(m.w)
+	_, _, split := m.panes(m.w)
 	return split || m.layout == layoutTop
 }
 
@@ -172,7 +174,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
-		m.helpOff = min(m.helpOff, helpMax(len(helpLines()), m.bodyH()))
+		if m.resize && !m.canResize() {
+			m.resize = false
+		}
+		m.helpOff = min(m.helpOff, helpMax(len(m.helpRows()), m.bodyH()))
 		for i := range m.tabs {
 			m.reveal(&m.tabs[i])
 			m.relayout(&m.tabs[i])
@@ -275,6 +280,15 @@ func (m *Model) press(k key) tea.Cmd {
 		}
 		return nil
 	}
+	if a == actResize {
+		if m.canResize() {
+			m.resize = true
+		}
+		return nil
+	}
+	if m.resize {
+		return m.pressResize(k)
+	}
 	if len(m.stack) > 0 {
 		return m.pressDetail(a)
 	}
@@ -335,6 +349,62 @@ func (m *Model) press(k key) tea.Cmd {
 		m.step(ts, len(ts.lines), ts.brd.colCards(ts.bd.focus))
 	}
 	return nil
+}
+
+const resizeStep = 2
+
+// canResize is whether a split is visible to adjust.
+func (m *Model) canResize() bool {
+	_, _, split := m.panes(m.w)
+	return m.done && split && !m.zoomed() && m.layout != layoutTop
+}
+
+// resizeRange is the leftPct range that changes the left width at width w:
+// the lowest pct with w*pct/100 >= minColW, the highest with
+// w*pct/100 <= w-1-minColW.
+func resizeRange(w int) (lo, hi int) {
+	lo = (100*minColW + w - 1) / w
+	hi = (100*(w-minColW) - 1) / w
+	return max(lo, 0), min(hi, 100)
+}
+
+// clampPct keeps pct inside the effective range at width w.
+func clampPct(pct, w int) int {
+	lo, hi := resizeRange(w)
+	return max(min(pct, hi), lo)
+}
+
+// pressResize handles keys while resize mode is active. Arrows (and h, l)
+// move the separator visually; quit and help keep their priority in press.
+func (m *Model) pressResize(k key) tea.Cmd {
+	step := 0
+	switch k {
+	case "left", "h":
+		step = -resizeStep
+	case "right", "l":
+		step = resizeStep
+	case "enter", "esc":
+		m.resize = false
+		return nil
+	case "?":
+		m.help, m.helpOff = true, 0
+		return nil
+	default:
+		return nil
+	}
+	if m.layout == layoutRight {
+		step = -step // the list is right of the separator
+	}
+	before := m.leftPct
+	m.leftPct = clampPct(clampPct(m.leftPct, m.w)+step, m.w)
+	if m.leftPct == before {
+		return nil
+	}
+	for i := range m.tabs {
+		m.reveal(&m.tabs[i])
+		m.relayout(&m.tabs[i])
+	}
+	return m.refit()
 }
 
 // step moves the list selection by rows, or the board's by cards.

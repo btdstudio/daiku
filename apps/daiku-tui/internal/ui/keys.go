@@ -30,6 +30,7 @@ const (
 	actClearFilters
 	actZoom
 	actLayout
+	actResize
 )
 
 // binding is one row of the key table: the key names it matches, what it does,
@@ -49,12 +50,13 @@ var bindings = []binding{
 	{[]key{"v"}, actView, shown.Lit("v"), shown.Lit("list or board")},
 	{[]key{"z"}, actZoom, shown.Lit("z"), shown.Lit("zoom focused pane")},
 	{[]key{"L", "shift+l"}, actLayout, shown.Lit("L"), shown.Lit("cycle layout")},
+	{[]key{"w"}, actResize, shown.Lit("w"), shown.Lit("resize pane split")},
 	{[]key{"h", "left"}, actLeft, shown.Lit("h, Left"), shown.Lit("board: previous column")},
 	{[]key{"l", "right"}, actRight, shown.Lit("l, Right"), shown.Lit("board: next column")},
 	{[]key{"j", "down"}, actDown, shown.Lit("j/k, Down/Up"), shown.Lit("move down or up")},
 	{[]key{"k", "up"}, actUp, shown.Lit(""), shown.Lit("")},
-	{[]key{"pgdown", " ", "space"}, actPageDown, shown.Lit("PgDn, Space"), shown.Lit("page down")},
-	{[]key{"pgup"}, actPageUp, shown.Lit("PgUp"), shown.Lit("page up")},
+	{[]key{"pgdown", " ", "space"}, actPageDown, shown.Lit("PgDn/PgUp"), shown.Lit("page down or up, Space")},
+	{[]key{"pgup"}, actPageUp, shown.Lit(""), shown.Lit("")},
 	{[]key{"g", "home"}, actTop, shown.Lit("g/G, Home/End"), shown.Lit("first or last row")},
 	{[]key{"G", "shift+g", "end"}, actBottom, shown.Lit(""), shown.Lit("")},
 	{[]key{"enter"}, actOpen, shown.Lit("Enter"), shown.Lit("open")},

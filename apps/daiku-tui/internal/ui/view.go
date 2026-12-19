@@ -35,6 +35,8 @@ func (m *Model) statusIn() statusIn {
 	return s
 }
 
+const resizeCue = " Left/Right (h/l) move boundary, Enter/Esc done"
+
 func (m *Model) tabBar() shown.Shown {
 	b, p := shown.Lit(" Build "), shown.Lit(" Plan ")
 	if m.tab == tabBuild {
@@ -44,6 +46,11 @@ func (m *Model) tabBar() shown.Shown {
 	}
 	if m.zoomed() {
 		return shown.Join(shown.Lit(" "), b, p, shown.Paint(shown.Dim, shown.Lit("[zoom]")))
+	}
+	if m.resize {
+		return shown.Join(shown.Lit(" "), b, p,
+			shown.Paint(shown.Dim, shown.Lit("[resize]")),
+			shown.Paint(shown.Dim, shown.Lit(resizeCue)))
 	}
 	return shown.Join(shown.Lit(" "), b, p)
 }
@@ -55,12 +62,12 @@ func (m *Model) body() []shown.Shown {
 	list := false
 	switch {
 	case m.help:
-		return helpFrame(helpLines(), m.helpOff, bh)
+		return helpFrame(m.helpRows(), m.helpOff, bh)
 	case !m.done:
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
 		list = true
-		if _, _, split := panes(m.w); m.top() != nil && (m.zoomed() || (!split && m.layout != layoutTop)) {
+		if _, _, split := m.panes(m.w); m.top() != nil && (m.zoomed() || (!split && m.layout != layoutTop)) {
 			return detailLines(m.top(), m.w, bh)
 		}
 		ts := &m.tabs[m.tab]
@@ -83,15 +90,35 @@ func (m *Model) body() []shown.Shown {
 	return out[:bh]
 }
 
+func helpLine(label, help shown.Shown) shown.Shown {
+	return shown.Join(shown.Lit("  "), shown.Lit(""), shown.Pad(label, 14), help)
+}
+
 func helpLines() []shown.Shown {
 	out := []shown.Shown{shown.Paint(shown.Header, shown.Lit(" Keys")), shown.Lit("")}
 	for _, b := range bindings {
 		if shown.Width(b.label) == 0 {
 			continue // covered by the row before
 		}
-		out = append(out, shown.Join(shown.Lit("  "), shown.Lit(""), shown.Pad(b.label, 14), b.help))
+		out = append(out, helpLine(b.label, b.help))
 	}
 	return out
+}
+
+// helpRows is the key rows, with the resize section first while the mode is
+// active. The package helpLines stays unchanged for the key-table tests.
+func (m *Model) helpRows() []shown.Shown {
+	out := helpLines()
+	if !m.resize {
+		return out
+	}
+	return append([]shown.Shown{
+		shown.Paint(shown.Header, shown.Lit(" Resize")),
+		shown.Lit(""),
+		helpLine(shown.Lit("h, Left"), shown.Lit("move boundary left")),
+		helpLine(shown.Lit("l, Right"), shown.Lit("move boundary right")),
+		helpLine(shown.Lit("Enter, Esc"), shown.Lit("done")),
+		shown.Lit("")}, out...)
 }
 
 // Dim markers on the first or last help row when rows are hidden there.
@@ -124,7 +151,7 @@ func helpFrame(rows []shown.Shown, off, bh int) []shown.Shown {
 // helpMove scrolls the help for a move action, clamped to the rows.
 func (m *Model) helpMove(a action) {
 	bh := m.bodyH()
-	top := helpMax(len(helpLines()), bh)
+	top := helpMax(len(m.helpRows()), bh)
 	page := max(bh-2, 1)
 	switch a {
 	case actDown:

@@ -1,0 +1,24 @@
+[Build]  Plan                                                                                       
+  ○ In build (1)                            │ Enter opens the selected item                         
+> ○ B-00 Ticket B-00 with a title        api│                                                       
+  ○ Ready (1)                               │                                                       
+  ○ R-00 Ticket R-00 with a title        api│                                                       
+  ○ Draft (1)                               │                                                       
+  ○ D-00 Ticket D-00 with a title        api│                                                       
+  ○ Done (1)                                │                                                       
+  ○ X-00 Ticket X-00 with a title        api│                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                            │                                                       
+                                                                                      Build  ? help 

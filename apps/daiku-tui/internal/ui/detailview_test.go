@@ -24,7 +24,7 @@ func checkPanes(t *testing.T, name string, m *Model) {
 	if m.help {
 		return
 	}
-	lw, rw, split := panes(m.w)
+	lw, rw, split := m.panes(m.w)
 	for i, l := range bodyRows(m) {
 		if !split {
 			if n := shown.Width(shown.Show(l)); n > m.w {
@@ -255,7 +255,7 @@ func TestStripAndFileReachable(t *testing.T) {
 			press(m, "j")
 			note()
 		}
-		_, w, _ := panes(m.w) // a strip uses the whole pane
+		_, w, _ := m.panes(m.w) // a strip uses the whole pane
 		for _, l := range st.strip.lines {
 			a, b := text(fit(l, w, false), w), text(fit(l, w, true), w)
 			if !anyHas(seen, a) && !anyHas(seen, b) {

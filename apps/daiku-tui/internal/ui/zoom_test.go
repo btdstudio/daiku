@@ -58,7 +58,7 @@ func TestZoomListBoardAndDetail(t *testing.T) {
 	checkZoomFrame(t, "board-zoomed", m)
 
 	press(m, "esc")
-	lw, _, _ := panes(m.w)
+	lw, _, _ := m.panes(m.w)
 	if m.zoom || m.tabs[m.tab].mode != modeBoard || m.leftW() != lw {
 		t.Fatalf("board unzoom via Esc: zoom=%v mode=%v leftW=%d want %d", m.zoom, m.tabs[m.tab].mode, m.leftW(), lw)
 	}
@@ -117,7 +117,7 @@ func TestZoomSwitchAndResize(t *testing.T) {
 // [zoom], and a zoom set when wide does not take Esc once narrow.
 func TestZoomOnlyWhenSplit(t *testing.T) {
 	m := open(t, copyFixture(t, "next-mixed"), 60, 30)
-	if _, _, split := panes(m.w); split {
+	if _, _, split := m.panes(m.w); split {
 		t.Fatal("60 columns should not split")
 	}
 	press(m, "z")

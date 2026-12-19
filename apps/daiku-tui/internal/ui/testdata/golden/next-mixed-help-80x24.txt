@@ -5,11 +5,11 @@
   v               list or board                                                 
   z               zoom focused pane                                             
   L               cycle layout                                                  
+  w               resize pane split                                             
   h, Left         board: previous column                                        
   l, Right        board: next column                                            
   j/k, Down/Up    move down or up                                               
-  PgDn, Space     page down                                                     
-  PgUp            page up                                                       
+  PgDn/PgUp       page down or up, Space                                        
   g/G, Home/End   first or last row                                             
   Enter           open                                                          
   r               re-read everything                                            
