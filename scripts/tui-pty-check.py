@@ -479,10 +479,47 @@ def resize_mode(a, ws):
         run.close()
 
 
+def resize_top(a, ws):
+    """In the top layout (a temp tui.json), w shows [resize], Down redraws, Enter leaves."""
+    os.makedirs(os.path.join(ws, ".daiku"), exist_ok=True)
+    with open(os.path.join(ws, ".daiku", "tui.json"), "w") as f:
+        f.write('{"layout": "top"}')
+    report = []
+    run = Run(a.bin, ws, rows=30, cols=100)
+    try:
+        ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+        check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+        if ok:
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            mark = len(run.out)
+            run.send(b"w")
+            seen = run.wait_for(lambda out: b"Up/Down" in out[mark:], FIRST_FRAME_S)
+            check(report, "w shows the Up/Down cue", seen)
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            mark = len(run.out)
+            run.send(b"\x1b[B")
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            check(report, "Down redraws the frame", len(run.out) > mark)
+            mark = len(run.out)
+            run.send(b"\r")
+            gone = run.wait_for(lambda out: b"[resize]" not in out[mark:] and len(out) > mark, FIRST_FRAME_S)
+            check(report, "Enter redraws", gone)
+            run.send(b"q")
+            run.wait_exit(EXIT_S)
+        check(report, "exited", run.status is not None)
+        check(report, "exit code 0", run.exit_code() == 0, "got %r" % run.exit_code())
+        if run.status is not None:
+            common_checks(run, report)
+        return report, run.out
+    finally:
+        run.close()
+
+
 # name: (function, retries).
 SCENARIOS = {
     "start-q": (drawing(0, keys=b"q"), 1),
     "resize": (resize_mode, 1),
+    "resize-top": (resize_top, 1),
     "ctrl-c": (drawing(0, keys=b"\x03"), 0),
     "sigterm": (drawing(143, sig=signal.SIGTERM), 0),
     "sighup": (drawing(129, sig=signal.SIGHUP), 0),
