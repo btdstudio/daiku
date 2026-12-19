@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -71,7 +72,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	home, _ := os.UserHomeDir()
-	e := env.Env{Now: time.Now, Process: readOnly{}, Dirs: env.Dirs{Home: home, Config: os.Getenv("XDG_CONFIG_HOME")}}
+	e := env.Env{Now: time.Now, Process: readOnly{}, Dirs: env.Dirs{Home: home, Config: configDir()}}
 
 	scrubTeaEnv()
 	// Bubble Tea's own handler would exit 0 on SIGTERM and ignore SIGHUP, so
@@ -131,4 +132,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 func scrubTeaEnv() {
 	_ = os.Unsetenv("TEA_DEBUG")
 	_ = os.Unsetenv("TEA_TRACE")
+}
+
+// configDir is $XDG_CONFIG_HOME, or "" when it is unset or relative: the XDG
+// spec says to ignore a relative path.
+func configDir() string {
+	if d := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(d) {
+		return d
+	}
+	return ""
 }

@@ -111,3 +111,13 @@ func TestScrubTeaEnv(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigDirIgnoresRelative(t *testing.T) {
+	abs := filepath.Join(t.TempDir(), "cfg")
+	for _, c := range []struct{ in, want string }{{abs, abs}, {"rel/cfg", ""}, {"", ""}} {
+		t.Setenv("XDG_CONFIG_HOME", c.in)
+		if got := configDir(); got != c.want {
+			t.Errorf("XDG_CONFIG_HOME=%q: got %q, want %q", c.in, got, c.want)
+		}
+	}
+}
