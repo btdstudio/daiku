@@ -55,21 +55,51 @@ func TestSettingsLayeredAndFallback(t *testing.T) {
 		t.Fatalf("project override top: layout=%v note=%q", m.layout, plainNote(m))
 	}
 
-	// AC6: unknown layout falls back to left and shows status warning.
+	// AC6: an unknown layout is skipped with a status warning, keeping the
+	// global value.
 	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"layout":"diagonal"}`)
 	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
-	if m.layout != layoutLeft || !strings.Contains(plainNote(m), "unknown layout") {
+	if m.layout != layoutRight || !strings.Contains(plainNote(m), "unknown layout") {
 		t.Fatalf("unknown layout: layout=%v note=%q", m.layout, plainNote(m))
 	}
 	if !strings.Contains(plain(m), "unknown layout") {
 		t.Errorf("status bar missing warning:\n%s", plain(m))
 	}
 
-	// AC6: invalid JSON falls back to left and shows status warning.
+	// AC6: invalid JSON is skipped with a status warning, keeping the global
+	// value.
 	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{`)
 	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
-	if m.layout != layoutLeft || !strings.Contains(plainNote(m), "invalid JSON") {
+	if m.layout != layoutRight || !strings.Contains(plainNote(m), "invalid JSON") {
 		t.Fatalf("invalid JSON: layout=%v note=%q", m.layout, plainNote(m))
+	}
+}
+
+func TestSettingsBadValueKeepsReading(t *testing.T) {
+	root := copyFixture(t, "next-mixed")
+	cfg := t.TempDir()
+
+	// A broken global file does not stop the workspace file.
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{`)
+	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"layout":"top"}`)
+	m := openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.layout != layoutTop || !strings.Contains(plainNote(m), "invalid JSON") {
+		t.Fatalf("bad global JSON: layout=%v note=%q", m.layout, plainNote(m))
+	}
+
+	// A bad global editor does not stop the workspace layout.
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{"editor":123}`)
+	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.layout != layoutTop || m.editor != "" || !strings.Contains(plainNote(m), "editor must be a string") {
+		t.Fatalf("bad global editor: layout=%v editor=%q note=%q", m.layout, m.editor, plainNote(m))
+	}
+
+	// A bad layout does not drop the editor in the same file.
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{"layout":"diagonal","editor":"zed --wait"}`)
+	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{}`)
+	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+	if m.layout != layoutLeft || m.editor != envValue("zed --wait") || !strings.Contains(plainNote(m), "unknown layout") {
+		t.Fatalf("bad layout: layout=%v editor=%q note=%q", m.layout, m.editor, plainNote(m))
 	}
 }
 
@@ -84,29 +114,33 @@ func TestSettingsEditor(t *testing.T) {
 		t.Fatalf("global editor: editor=%q note=%q", m.editor, plainNote(m))
 	}
 
-	// AC3: workspace editor overrides global editor.
+	// A workspace editor is ignored with a warning: the workspace may be
+	// someone else's repo. The global editor stays.
 	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":"code --wait"}`)
 	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
-	if m.editor != envValue("code --wait") || shown.Width(m.note) != 0 {
-		t.Fatalf("workspace override editor: editor=%q note=%q", m.editor, plainNote(m))
+	if m.editor != envValue("zed --wait") || !strings.Contains(plainNote(m), "read only from the global") {
+		t.Fatalf("workspace editor: editor=%q note=%q", m.editor, plainNote(m))
+	}
+	if err := os.Remove(filepath.Join(root, ".daiku", "tui.json")); err != nil {
+		t.Fatal(err)
 	}
 
 	// AC4: invalid editor type warns and leaves editor unset.
-	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":123}`)
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{"editor":123}`)
 	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
 	if m.editor != "" || !strings.Contains(plainNote(m), "editor must be a string") {
 		t.Fatalf("invalid editor type: editor=%q note=%q", m.editor, plainNote(m))
 	}
 
 	// AC4: unreadable quoting warns and leaves editor unset.
-	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":"\"zed"}`)
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{"editor":"\"zed"}`)
 	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
 	if m.editor != "" || !strings.Contains(plainNote(m), "editor must be a command string") {
 		t.Fatalf("bad editor quoting: editor=%q note=%q", m.editor, plainNote(m))
 	}
 
 	// AC4: empty editor warns and leaves editor unset.
-	writeTUISettings(t, filepath.Join(root, ".daiku", "tui.json"), `{"editor":"   "}`)
+	writeTUISettings(t, filepath.Join(cfg, "daiku", "tui.json"), `{"editor":"   "}`)
 	m = openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
 	if m.editor != "" || !strings.Contains(plainNote(m), "editor must be a command string") {
 		t.Fatalf("empty editor: editor=%q note=%q", m.editor, plainNote(m))

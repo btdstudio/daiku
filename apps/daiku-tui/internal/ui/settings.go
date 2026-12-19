@@ -19,66 +19,92 @@ const (
 	layoutTop
 )
 
-// loadSettings reads global ($XDG_CONFIG_HOME/daiku/tui.json or
-// ~/.config/daiku/tui.json) and project (<root>/.daiku/tui.json) settings.
-// Missing files are ignored; invalid JSON or unknown values fall back to
-// defaults with a status bar warning.
+// Settings warnings (lint rule 1: Lit takes consts).
+const (
+	noteSettings        = "tui.json: "
+	noteSettingsJSON    = "tui.json: invalid JSON"
+	noteLayoutType      = "tui.json: layout must be a string"
+	noteLayoutUnknown   = "tui.json: unknown layout "
+	noteEditorType      = "tui.json: editor must be a string"
+	noteEditorWords     = "tui.json: editor must be a command string"
+	noteEditorWorkspace = "tui.json: editor is read only from the global tui.json"
+)
+
+// loadSettings reads the global tui.json ($XDG_CONFIG_HOME/daiku/tui.json or
+// ~/.config/daiku/tui.json), then the workspace's .daiku/tui.json, which
+// overrides it. A missing file is skipped. An unreadable file or a bad value
+// is skipped with a warning, and the value from before it stays; the first
+// warning is the one shown. editor comes only from the global file: a
+// workspace may be someone else's repo, and must not pick the program e runs.
 func (m *Model) loadSettings() (layoutMode, envValue, shown.Shown) {
-	var paths []string
+	type file struct {
+		path   string
+		global bool
+	}
+	var files []file
 	cfg := m.env.Dirs.Config
 	if cfg == "" && m.env.Dirs.Home != "" {
 		cfg = filepath.Join(m.env.Dirs.Home, ".config")
 	}
 	if cfg != "" {
-		paths = append(paths, filepath.Join(cfg, "daiku", "tui.json"))
+		files = append(files, file{filepath.Join(cfg, "daiku", "tui.json"), true})
 	}
 	if m.root != "" {
-		paths = append(paths, filepath.Join(m.root, ".daiku", "tui.json"))
+		files = append(files, file{filepath.Join(m.root, ".daiku", "tui.json"), false})
 	}
 
-	mode := layoutLeft
-	var editor envValue
-	for _, p := range paths {
-		data, err := os.ReadFile(p)
+	mode, editor, note := layoutLeft, envValue(""), shown.Lit("")
+	warn := func(n shown.Shown) {
+		if shown.Width(note) == 0 {
+			note = n
+		}
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f.path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			return layoutLeft, "", noteJoin(shown.Lit("tui.json: "), shown.Show(err.Error()))
+			warn(noteJoin(shown.Lit(noteSettings), shown.Show(err.Error())))
+			continue
 		}
 		var raw map[string]json.RawMessage
 		if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
-			return layoutLeft, "", shown.Lit("tui.json: invalid JSON")
+			warn(shown.Lit(noteSettingsJSON))
+			continue
 		}
 		if v, ok := raw["layout"]; ok && string(v) != "null" {
 			var s string
-			if err := json.Unmarshal(v, &s); err != nil {
-				return layoutLeft, editor, shown.Lit("tui.json: layout must be a string")
-			}
-			switch s {
-			case "left":
+			switch {
+			case json.Unmarshal(v, &s) != nil:
+				warn(shown.Lit(noteLayoutType))
+			case s == "left":
 				mode = layoutLeft
-			case "right":
+			case s == "right":
 				mode = layoutRight
-			case "top":
+			case s == "top":
 				mode = layoutTop
 			default:
-				return layoutLeft, editor, noteJoin(shown.Lit("tui.json: unknown layout "), shown.Show(s))
+				warn(noteJoin(shown.Lit(noteLayoutUnknown), shown.Show(s)))
 			}
 		}
 		if v, ok := raw["editor"]; ok && string(v) != "null" {
 			var s string
-			if err := json.Unmarshal(v, &s); err != nil {
-				return mode, "", shown.Lit("tui.json: editor must be a string")
+			switch {
+			case !f.global:
+				warn(shown.Lit(noteEditorWorkspace))
+			case json.Unmarshal(v, &s) != nil:
+				warn(shown.Lit(noteEditorType))
+			default:
+				if argv, ok := words(envValue(s)); ok && len(argv) > 0 {
+					editor = envValue(s)
+				} else {
+					warn(shown.Lit(noteEditorWords))
+				}
 			}
-			argv, ok := words(envValue(s))
-			if !ok || len(argv) == 0 {
-				return mode, "", shown.Lit("tui.json: editor must be a command string")
-			}
-			editor = envValue(s)
 		}
 	}
-	return mode, editor, shown.Lit("")
+	return mode, editor, note
 }
 
 func (m *Model) cycleLayout() tea.Cmd {
