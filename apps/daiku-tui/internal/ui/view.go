@@ -35,7 +35,10 @@ func (m *Model) statusIn() statusIn {
 	return s
 }
 
-const resizeCue = " Left/Right (h/l) move boundary, Enter/Esc done"
+const (
+	resizeCue    = " Left/Right (h/l) move boundary, Enter/Esc done"
+	resizeCueTop = " Up/Down (k/j) move boundary, Enter/Esc done"
+)
 
 func (m *Model) tabBar() shown.Shown {
 	b, p := shown.Lit(" Build "), shown.Lit(" Plan ")
@@ -48,9 +51,13 @@ func (m *Model) tabBar() shown.Shown {
 		return shown.Join(shown.Lit(" "), b, p, shown.Paint(shown.Dim, shown.Lit("[zoom]")))
 	}
 	if m.resize {
+		cue := shown.Lit(resizeCue)
+		if m.layout == layoutTop {
+			cue = shown.Lit(resizeCueTop)
+		}
 		return shown.Join(shown.Lit(" "), b, p,
 			shown.Paint(shown.Dim, shown.Lit("[resize]")),
-			shown.Paint(shown.Dim, shown.Lit(resizeCue)))
+			shown.Paint(shown.Dim, cue))
 	}
 	return shown.Join(shown.Lit(" "), b, p)
 }
@@ -112,13 +119,19 @@ func (m *Model) helpRows() []shown.Shown {
 	if !m.resize {
 		return out
 	}
-	return append([]shown.Shown{
-		shown.Paint(shown.Header, shown.Lit(" Resize")),
-		shown.Lit(""),
+	keys := []shown.Shown{
 		helpLine(shown.Lit("h, Left"), shown.Lit("move boundary left")),
 		helpLine(shown.Lit("l, Right"), shown.Lit("move boundary right")),
-		helpLine(shown.Lit("Enter, Esc"), shown.Lit("done")),
-		shown.Lit("")}, out...)
+	}
+	if m.layout == layoutTop {
+		keys = []shown.Shown{
+			helpLine(shown.Lit("k, Up"), shown.Lit("move boundary up")),
+			helpLine(shown.Lit("j, Down"), shown.Lit("move boundary down")),
+		}
+	}
+	sec := append([]shown.Shown{shown.Paint(shown.Header, shown.Lit(" Resize")), shown.Lit("")}, keys...)
+	sec = append(sec, helpLine(shown.Lit("Enter, Esc"), shown.Lit("done")), shown.Lit(""))
+	return append(sec, out...)
 }
 
 // Dim markers on the first or last help row when rows are hidden there.

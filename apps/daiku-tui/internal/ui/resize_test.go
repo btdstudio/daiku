@@ -6,6 +6,8 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 )
 
 func TestResizeModeActivation(t *testing.T) {
@@ -48,8 +50,8 @@ func TestResizeModeNoOpCases(t *testing.T) {
 	top := synthetic(boardView(1, 1, 1, 1, 1), 120, 24)
 	top.layout = layoutTop
 	press(top, "w")
-	if top.resize {
-		t.Error("resize entered in the top layout")
+	if !top.resize {
+		t.Error("resize did not enter in the top layout")
 	}
 }
 
@@ -234,9 +236,9 @@ func TestResizeNoFrameChange(t *testing.T) {
 			press(m, "z")
 			return m
 		}},
-		{"top", func() *Model {
-			m := synthetic(boardView(1, 1, 1, 1, 1), 100, 24)
-			m.layout = layoutTop
+		{"narrow right", func() *Model {
+			m := synthetic(boardView(1, 1, 1, 1, 1), 79, 24)
+			m.layout = layoutRight
 			return m
 		}},
 	}
@@ -383,4 +385,374 @@ func TestResizeHL(t *testing.T) {
 	if got := sepCol(m); got >= start {
 		t.Errorf("h in layoutRight moved the separator %d -> %d", start, got)
 	}
+}
+
+// topM is a loaded top-layout model at w x h.
+func topM(w, h int) *Model {
+	m := synthetic(boardView(2, 3, 2, 1, 1), w, h)
+	m.layout = layoutTop
+	return m
+}
+
+// ruleRow is the index of the rule among the body rows, which is the top
+// pane's height.
+func ruleRow(t *testing.T, m *Model) int {
+	t.Helper()
+	for i, l := range bodyRows(m) {
+		if l != "" && strings.Trim(l, "─") == "" {
+			return i
+		}
+	}
+	t.Fatal("no rule row in\n" + plain(m))
+	return -1
+}
+
+func TestSplitVDefaultMatchesOld(t *testing.T) {
+	for bh := 18; bh <= 120; bh++ {
+		top := max(bh*2/5, minTopH)
+		if top >= bh-1 {
+			top = max(bh/2, 1)
+		}
+		bot := max(bh-top-1, 1)
+		if gt, gb := splitV(bh, 40); gt != top || gb != bot {
+			t.Fatalf("bh %d: %d/%d, want %d/%d", bh, gt, gb, top, bot)
+		}
+	}
+}
+
+func TestSplitVFallbackBelow13(t *testing.T) {
+	for bh := 1; bh < 13; bh++ {
+		top := max(bh*2/5, minTopH)
+		if top >= bh-1 {
+			top = max(bh/2, 1)
+		}
+		bot := max(bh-top-1, 1)
+		for _, pct := range []int{0, 40, 100} {
+			if gt, gb := splitV(bh, pct); gt != top || gb != bot {
+				t.Fatalf("bh %d pct %d: %d/%d, want %d/%d", bh, pct, gt, gb, top, bot)
+			}
+		}
+	}
+}
+
+func TestSplitVClamps(t *testing.T) {
+	for _, bh := range []int{13, 18, 40, 100} {
+		for _, pct := range []int{-5, 0, 100, 150} {
+			top, bot := splitV(bh, pct)
+			if top < minTopH || bot < minBotH || top+1+bot != bh {
+				t.Errorf("bh %d pct %d: %d/%d", bh, pct, top, bot)
+			}
+		}
+	}
+}
+
+func TestRowsPctRoundTrip(t *testing.T) {
+	for bh := 18; bh <= 100; bh++ {
+		for rows := minTopH; rows <= bh-1-minBotH; rows++ {
+			pct := rowsPct(rows, bh)
+			if got, _ := splitV(bh, pct); got != rows {
+				t.Fatalf("bh %d rows %d: pct %d gives %d", bh, rows, pct, got)
+			}
+			if pct > 0 {
+				if got, _ := splitV(bh, pct-1); got >= rows {
+					t.Fatalf("bh %d rows %d: pct %d is not the smallest", bh, rows, pct)
+				}
+			}
+		}
+	}
+}
+
+func TestResizeTopSharesIndependent(t *testing.T) {
+	m := topM(100, 30)
+	if m.leftPct != 40 || m.topPct != 40 {
+		t.Fatalf("defaults %d/%d, want 40/40", m.leftPct, m.topPct)
+	}
+	press(m, "w", "down")
+	if m.topPct == 40 || m.leftPct != 40 {
+		t.Errorf("down: top %d left %d", m.topPct, m.leftPct)
+	}
+	m = synthetic(boardView(1, 1, 1, 1, 1), 100, 30)
+	press(m, "w", "right")
+	if m.leftPct != 42 || m.topPct != 40 {
+		t.Errorf("right: left %d top %d", m.leftPct, m.topPct)
+	}
+}
+
+func TestResizeTopCueAndHelp(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w")
+	frame := plain(m)
+	for _, want := range []string{"[resize]", "Up/Down (k/j) move boundary", "Enter/Esc done"} {
+		if !strings.Contains(frame, want) {
+			t.Errorf("cue lacks %q in\n%s", want, frame)
+		}
+	}
+	if strings.Contains(frame, "Left/Right") {
+		t.Error("top cue names Left/Right")
+	}
+	if n := shown.Width(shown.Show(strings.TrimRight(strings.Split(frame, "\n")[0], " "))); n > 80 {
+		t.Errorf("cue row is %d wide, want at most 80", n)
+	}
+	press(m, "?")
+	help := plain(m)
+	for _, want := range []string{"Resize", "k, Up", "move boundary up", "j, Down", "move boundary down"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("help lacks %q in\n%s", want, help)
+		}
+	}
+	if strings.Contains(help, "move boundary left") {
+		t.Error("top help names Left")
+	}
+	// the side-by-side cue stays unchanged
+	m = synthetic(boardView(1, 1, 1, 1, 1), 100, 30)
+	press(m, "w")
+	if f := plain(m); !strings.Contains(f, "Left/Right (h/l)") || strings.Contains(f, "Up/Down") {
+		t.Errorf("side-by-side cue changed:\n%s", f)
+	}
+}
+
+func TestResizeTopOneRowPerPress(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w")
+	r := ruleRow(t, m)
+	for _, c := range []struct {
+		k    key
+		want int
+	}{{"up", -1}, {"down", 1}, {"k", -1}, {"j", 1}, {"up", -1}, {"up", -1}, {"down", 1}} {
+		press(m, c.k)
+		got := ruleRow(t, m)
+		if got != r+c.want {
+			t.Fatalf("%s: rule %d -> %d, want %+d", c.k, r, got, c.want)
+		}
+		r = got
+	}
+	if top, bot := m.splitV(); top+1+bot != m.bodyH() || top != r {
+		t.Errorf("split %d/%d does not match rule %d", top, bot, r)
+	}
+}
+
+func TestResizeTopLeftRightInert(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w")
+	before, pct := plain(m), m.topPct
+	press(m, "left", "right", "h", "l")
+	if plain(m) != before || m.topPct != pct || m.leftPct != 40 {
+		t.Error("Left/Right/h/l changed the top layout")
+	}
+	// Up/Down do nothing side by side
+	s := synthetic(boardView(1, 1, 1, 1, 1), 100, 30)
+	press(s, "w")
+	before = plain(s)
+	press(s, "up", "down", "k", "j")
+	if plain(s) != before || s.leftPct != 40 || s.topPct != 40 {
+		t.Error("Up/Down changed the side-by-side layout")
+	}
+}
+
+func TestResizeTopEnds(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w")
+	for i := 0; i < 40; i++ {
+		press(m, "up")
+	}
+	if got := ruleRow(t, m); got != minTopH {
+		t.Fatalf("top end: rule %d, want %d", got, minTopH)
+	}
+	pct := m.topPct
+	if c := m.pressResize("up"); c != nil || m.topPct != pct {
+		t.Error("Up at the 6-row end changed something")
+	}
+	press(m, "down")
+	if got := ruleRow(t, m); got != minTopH+1 {
+		t.Errorf("first Down from the end: rule %d, want %d", got, minTopH+1)
+	}
+
+	for i := 0; i < 60; i++ {
+		press(m, "down")
+	}
+	bh := m.bodyH()
+	if got := ruleRow(t, m); got != bh-1-minBotH {
+		t.Fatalf("bottom end: rule %d, want %d", got, bh-1-minBotH)
+	}
+	pct = m.topPct
+	if c := m.pressResize("down"); c != nil || m.topPct != pct {
+		t.Error("Down at the 6-row end changed something")
+	}
+	press(m, "up")
+	if got := ruleRow(t, m); got != bh-2-minBotH {
+		t.Errorf("first Up from the end: rule %d, want %d", got, bh-2-minBotH)
+	}
+}
+
+func TestResizeTopSharedAcrossTabs(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w", "down", "down", "enter")
+	r := ruleRow(t, m)
+	press(m, "tab")
+	if got := ruleRow(t, m); got != r {
+		t.Errorf("Plan rule %d, want %d", got, r)
+	}
+	press(m, "tab")
+	if got := ruleRow(t, m); got != r {
+		t.Errorf("Build rule %d, want %d", got, r)
+	}
+}
+
+func TestResizeTopPlainReading(t *testing.T) {
+	root := copyFixture(t, "next-mixed")
+	m := open(t, root, 100, 30)
+	m.layout = layoutTop
+	m.relayout(&m.tabs[m.tab])
+	openPlain(t, m, root, draftFile, lines(100))
+	l := m.top()
+	if l == nil || l.kind != lvFile {
+		t.Fatal("no file reading open")
+	}
+	wrapW := l.wrapW
+	press(m, "w")
+	for i := 0; i < 5; i++ {
+		l.off = max(len(l.wrapped)-m.fileH(), 0)
+		h := m.detailH()
+		press(m, "up")
+		if m.detailH() != h+1 {
+			t.Fatalf("detail height %d, want %d", m.detailH(), h+1)
+		}
+		if l.wrapW != wrapW {
+			t.Errorf("wrap width %d, want %d", l.wrapW, wrapW)
+		}
+		if want := max(len(l.wrapped)-m.fileH(), 0); l.off > want {
+			t.Errorf("offset %d above %d", l.off, want)
+		}
+	}
+	// the pane draws its new height
+	if got := len(bodyRows(m)); got != m.bodyH() {
+		t.Errorf("%d body rows, want %d", got, m.bodyH())
+	}
+	if !strings.Contains(plain(m), "line 100") {
+		t.Error("last line not shown after the pane grew")
+	}
+}
+
+func TestResizeTopMarkdownReading(t *testing.T) {
+	m := open(t, copyFixture(t, "next-mixed"), 100, 30)
+	m.layout = layoutTop
+	m.relayout(&m.tabs[m.tab])
+	openList(m, draftFile)
+	l := m.top()
+	if l == nil || !l.md {
+		t.Fatal("no markdown reading open")
+	}
+	wrapW := l.wrapW
+	press(m, "w")
+	l.off = len(l.wrapped)
+	_, cmd := m.Update(keyMsg("up"))
+	feed(m, cmd)
+	l = m.top()
+	if l.wrapW != wrapW || m.detailW() != wrapW {
+		t.Errorf("wrap width %d (detail %d), want %d", l.wrapW, m.detailW(), wrapW)
+	}
+	if want := max(len(l.wrapped)-m.fileH(), 0); l.off > want {
+		t.Errorf("offset %d above %d", l.off, want)
+	}
+}
+
+func TestResizeTopBoardFollows(t *testing.T) {
+	m := topM(100, 30)
+	bs := &m.tabs[tabBuild]
+	press(m, "w")
+	h := m.colH(len(bs.brd.cols))
+	press(m, "down", "down")
+	if got := m.colH(len(bs.brd.cols)); got != h+2 {
+		t.Errorf("colH %d, want %d", got, h+2)
+	}
+	press(m, "up", "up", "up")
+	if got := m.colH(len(bs.brd.cols)); got != h-1 {
+		t.Errorf("colH %d, want %d", got, h-1)
+	}
+	if rows := bodyRows(m); len(rows) != m.bodyH() {
+		t.Errorf("%d body rows, want %d", len(rows), m.bodyH())
+	}
+}
+
+func TestResizeTopNarrow(t *testing.T) {
+	m := topM(79, 30)
+	press(m, "w")
+	if !m.resize {
+		t.Fatal("w did not enter at 79 columns")
+	}
+	r := ruleRow(t, m)
+	press(m, "down")
+	if got := ruleRow(t, m); got != r+1 {
+		t.Errorf("rule %d -> %d, want %d", r, got, r+1)
+	}
+	if n := shown.Width(shown.Show(strings.TrimRight(strings.Split(plain(m), "\n")[0], " "))); n > 79 {
+		t.Errorf("cue row is %d wide at 79", n)
+	}
+}
+
+func TestResizeLayoutKeyInertAndValuesKept(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w", "down", "down", "enter")
+	top := m.topPct
+	press(m, "w", "esc")
+	m.layout = layoutLeft
+	press(m, "w", "right", "enter")
+	left := m.leftPct
+	m.layout = layoutTop
+	press(m, "w")
+	before := plain(m)
+	press(m, "L")
+	if m.layout != layoutTop || plain(m) != before || !m.resize {
+		t.Error("L acted inside resize mode")
+	}
+	press(m, "enter")
+	for i := 0; i < 3; i++ {
+		press(m, "L")
+	}
+	if m.topPct != top || m.leftPct != left {
+		t.Errorf("after cycling top %d left %d, want %d %d", m.topPct, m.leftPct, top, left)
+	}
+}
+
+func TestResizeTopModeEnds(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w")
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 15}) // too small
+	if m.resize {
+		t.Error("mode stayed in a too-small window")
+	}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	if m.resize {
+		t.Error("growing back re-entered the mode")
+	}
+	press(m, "w")
+	m.zoom = true
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	if m.resize {
+		t.Error("mode stayed while zoomed")
+	}
+	// a layout that stops splitting ends the mode on the next resize
+	m = topM(100, 30)
+	press(m, "w")
+	m.layout = layoutLeft
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+	if m.resize {
+		t.Error("mode stayed once no split showed")
+	}
+}
+
+func TestGoldenResizeTopCue(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w")
+	got := plain(m)
+	checkGolden(t, "resize-top-cue-100x30", got)
+	checkWidths(t, "resize-top-cue-100x30", got, 100, 30)
+}
+
+func TestGoldenResizeTopMoved(t *testing.T) {
+	m := topM(100, 30)
+	press(m, "w", "down", "down", "down")
+	got := plain(m)
+	checkGolden(t, "resize-top-moved-100x30", got)
+	checkWidths(t, "resize-top-moved-100x30", got, 100, 30)
 }
