@@ -7,14 +7,14 @@
   L               cycle layout          
   h, Left         board: previous column
   l, Right        board: next column    
-  j, Down         move down             
-  k, Up           move up               
+  j/k, Down/Up    move down or up       
   PgDn, Space     page down             
   PgUp            page up               
-  g, Home         first row             
-  G, End          last row              
+  g/G, Home/End   first or last row     
   Enter           open                  
   r               re-read everything    
   e               open in the editor    
+  s               shell in the repo     
+  p               cycle plan filter     
   ↓ more                                
  Next: start research for 3-billing · 5d
