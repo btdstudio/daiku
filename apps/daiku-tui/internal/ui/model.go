@@ -139,8 +139,18 @@ func (m *Model) splitV() (topH, bottomH int) {
 	return topH, bottomH
 }
 
+// canZoom is whether z changes the screen: the body is split in two.
+func (m *Model) canZoom() bool {
+	_, _, split := panes(m.w)
+	return split || m.layout == layoutTop
+}
+
+// zoomed is whether the focused pane fills the body. A zoom set at a wider
+// size waits, unshown, until the body splits again.
+func (m *Model) zoomed() bool { return m.zoom && m.canZoom() }
+
 func (m *Model) listH() int {
-	if !m.zoom && m.layout == layoutTop {
+	if !m.zoomed() && m.layout == layoutTop {
 		t, _ := m.splitV()
 		return t
 	}
@@ -148,7 +158,7 @@ func (m *Model) listH() int {
 }
 
 func (m *Model) detailH() int {
-	if !m.zoom && m.layout == layoutTop {
+	if !m.zoomed() && m.layout == layoutTop {
 		_, b := m.splitV()
 		return b
 	}
@@ -288,12 +298,14 @@ func (m *Model) press(k key) tea.Cmd {
 			m.flip(ts)
 		}
 	case actZoom:
-		m.zoom = !m.zoom
-		m.relayout(ts)
+		if m.canZoom() {
+			m.zoom = !m.zoom
+			m.relayout(ts)
+		}
 	case actLayout:
 		return m.cycleLayout()
 	case actClose:
-		if m.zoom {
+		if m.zoomed() {
 			m.zoom = false
 			m.relayout(ts)
 		}

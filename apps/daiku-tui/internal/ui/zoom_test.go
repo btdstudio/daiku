@@ -112,3 +112,38 @@ func TestZoomSwitchAndResize(t *testing.T) {
 	}
 	checkZoomFrame(t, "zoomed-resized", m)
 }
+
+// TestZoomOnlyWhenSplit: below the split width z does nothing and shows no
+// [zoom], and a zoom set when wide does not take Esc once narrow.
+func TestZoomOnlyWhenSplit(t *testing.T) {
+	m := open(t, copyFixture(t, "next-mixed"), 60, 30)
+	if _, _, split := panes(m.w); split {
+		t.Fatal("60 columns should not split")
+	}
+	press(m, "z")
+	if m.zoom || strings.Contains(plain(m), "[zoom]") {
+		t.Fatalf("narrow z: zoom=%v\n%s", m.zoom, plain(m))
+	}
+	press(m, "enter", "z")
+	if m.zoom || len(m.stack) != 1 {
+		t.Fatalf("narrow detail z: zoom=%v stack=%d", m.zoom, len(m.stack))
+	}
+
+	send(m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	press(m, "z")
+	if !m.zoomed() {
+		t.Fatal("wide z did not zoom")
+	}
+	send(m, tea.WindowSizeMsg{Width: 60, Height: 30})
+	if m.zoomed() || strings.Contains(plain(m), "[zoom]") {
+		t.Fatalf("narrow after wide zoom: zoomed=%v", m.zoomed())
+	}
+	press(m, "esc")
+	if len(m.stack) != 0 {
+		t.Fatalf("Esc should close the detail, stack=%d", len(m.stack))
+	}
+	send(m, tea.WindowSizeMsg{Width: 120, Height: 40})
+	if !m.zoomed() {
+		t.Error("zoom lost after growing back")
+	}
+}

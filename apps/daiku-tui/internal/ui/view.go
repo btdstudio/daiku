@@ -42,7 +42,7 @@ func (m *Model) tabBar() shown.Shown {
 	} else {
 		p = shown.Paint(shown.Header, shown.Lit("[Plan]"))
 	}
-	if m.zoom {
+	if m.zoomed() {
 		return shown.Join(shown.Lit(" "), b, p, shown.Paint(shown.Dim, shown.Lit("[zoom]")))
 	}
 	return shown.Join(shown.Lit(" "), b, p)
@@ -60,7 +60,7 @@ func (m *Model) body() []shown.Shown {
 		out = []shown.Shown{shown.Lit(" Loading")}
 	default:
 		list = true
-		if _, _, split := panes(m.w); m.top() != nil && (m.zoom || (!split && m.layout != layoutTop)) {
+		if _, _, split := panes(m.w); m.top() != nil && (m.zoomed() || (!split && m.layout != layoutTop)) {
 			return detailLines(m.top(), m.w, bh)
 		}
 		ts := &m.tabs[m.tab]
