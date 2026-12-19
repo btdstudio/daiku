@@ -38,6 +38,9 @@ func (m *Model) statusIn() statusIn {
 const (
 	resizeCue    = " Left/Right (h/l) move boundary, Enter/Esc done"
 	resizeCueTop = " Up/Down (k/j) move boundary, Enter/Esc done"
+	// Short cues, used when the full bar is wider than the terminal.
+	resizeCueShort    = " Left/Right, Enter"
+	resizeCueTopShort = " Up/Down, Enter"
 )
 
 func (m *Model) tabBar() shown.Shown {
@@ -51,13 +54,19 @@ func (m *Model) tabBar() shown.Shown {
 		return shown.Join(shown.Lit(" "), b, p, shown.Paint(shown.Dim, shown.Lit("[zoom]")))
 	}
 	if m.resize {
-		cue := shown.Lit(resizeCue)
-		if m.layout == layoutTop {
-			cue = shown.Lit(resizeCueTop)
+		bar := func(cue shown.Shown) shown.Shown {
+			return shown.Join(shown.Lit(" "), b, p,
+				shown.Paint(shown.Dim, shown.Lit("[resize]")),
+				shown.Paint(shown.Dim, cue))
 		}
-		return shown.Join(shown.Lit(" "), b, p,
-			shown.Paint(shown.Dim, shown.Lit("[resize]")),
-			shown.Paint(shown.Dim, cue))
+		full, short := shown.Lit(resizeCue), shown.Lit(resizeCueShort)
+		if m.layout == layoutTop {
+			full, short = shown.Lit(resizeCueTop), shown.Lit(resizeCueTopShort)
+		}
+		if r := bar(full); shown.Width(r) <= m.w {
+			return r
+		}
+		return bar(short)
 	}
 	return shown.Join(shown.Lit(" "), b, p)
 }

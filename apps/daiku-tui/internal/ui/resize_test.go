@@ -756,3 +756,31 @@ func TestGoldenResizeTopMoved(t *testing.T) {
 	checkGolden(t, "resize-top-moved-100x30", got)
 	checkWidths(t, "resize-top-moved-100x30", got, 100, 30)
 }
+
+func TestResizeNarrowCue(t *testing.T) {
+	const short = "Up/Down, Enter"
+	for _, w := range []int{40, 50, 67} {
+		m := topM(w, 24)
+		press(m, "w")
+		first := strings.Split(plain(m), "\n")[0]
+		if !strings.Contains(first, "[resize]") || !strings.Contains(first, short) {
+			t.Errorf("w=%d first row %q lacks [resize] or the short cue", w, first)
+		}
+		if strings.Contains(first, "move boundary") {
+			t.Errorf("w=%d first row %q has the full cue", w, first)
+		}
+	}
+	for _, w := range []int{68, 100} {
+		m := topM(w, 24)
+		press(m, "w")
+		first := strings.Split(plain(m), "\n")[0]
+		if !strings.Contains(first, "[resize]") || !strings.Contains(first, "Up/Down (k/j) move boundary, Enter/Esc done") {
+			t.Errorf("w=%d first row %q lacks the full top cue", w, first)
+		}
+	}
+	m := synthetic(boardView(1, 1, 1, 1, 1), 80, 24)
+	press(m, "w")
+	if first := strings.Split(plain(m), "\n")[0]; !strings.Contains(first, "Left/Right (h/l) move boundary, Enter/Esc done") {
+		t.Errorf("80 cols side by side first row %q lacks the full cue", first)
+	}
+}
