@@ -6,13 +6,22 @@ this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 
 ## 0.14.0
 
-The terminal viewer can be rearranged and can open files in a chosen editor.
+The terminal viewer can zoom a pane, change its layout and open files in a chosen editor.
 
 ### Terminal viewer
 
-- **Zoom a pane.** `z` zooms the focused pane (list/board or viewer) to the full window; `z` again restores the split.
-- **Layout setting.** `tui.json` can set `"layout"` to `"left"` (default), `"right"` (viewer left, list/board right), or `"top"` (list/board above the viewer). `<workspace>/.daiku/tui.json` overrides `$XDG_CONFIG_HOME/daiku/tui.json`. `L` cycles layouts for the session.
-- **Editor setting.** `tui.json` can set `"editor"` to a command string (for example `"zed --wait"`, `"code --wait"`, `"nvim"`). When set, `e` runs that command with the selected file path appended. `<workspace>/.daiku/tui.json` overrides `$XDG_CONFIG_HOME/daiku/tui.json`. An invalid value shows a status warning and falls back to the usual editor/open behavior.
+- **Zoomed panes.** `z` zooms the focused pane (list, board or viewer) to fill the space
+  between the tab bar and the status line, and `[zoom]` shows in the tab bar. `z` or
+  `Esc` restores the split.
+- **Layout setting.** `"layout"` in `tui.json` places the list or board `"left"` of the
+  viewer (the default), `"right"` of it, or `"top"`, above it. `L` cycles layouts for the
+  session; it does not save.
+- **Editor setting.** `"editor"` in `tui.json` is the command `e` runs, with the file's
+  path appended, for example `"zed --wait"`. It takes precedence over `$NVIM`, `$VISUAL`
+  and `$EDITOR`.
+- **`tui.json`.** Read from `$XDG_CONFIG_HOME/daiku/tui.json` (or `~/.config/daiku/`),
+  then `<workspace>/.daiku/tui.json`, which overrides it. A bad value shows a warning on
+  the status line, and the default is used.
 
 ## 0.13.0
 
