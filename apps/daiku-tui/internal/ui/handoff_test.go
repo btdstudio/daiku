@@ -561,23 +561,6 @@ func TestEConfiguredEditorOverridesEnv(t *testing.T) { // AC2
 	}
 }
 
-func TestEConfiguredEditorBadFallsBack(t *testing.T) { // AC4
-	f := &fakeHost{}
-	m, root := handModel(t, f, "", "", "vi -u NONE", "linux", readyFile)
-	m.editor = envValue(`"zed`)
-	pressE(m)
-	if len(f.fgs) != 1 || !reflect.DeepEqual(f.fgs[0], Argv{"vi", "-u", "NONE", abs(root, readyFile)}) {
-		t.Fatalf("fgs %v", f.fgs)
-	}
-	if got := noteIs(m); got != "can't read tui.json editor" {
-		t.Fatalf("note %q", got)
-	}
-	if m.editor != "" {
-		t.Fatalf("editor not cleared: %q", m.editor)
-	}
-	_ = root
-}
-
 func TestEConfiguredEditorFailureReloads(t *testing.T) { // AC5
 	f := &fakeHost{fgErr: errors.New("exit status 1")}
 	m, _ := handModel(t, f, "", "", "vi", "linux", readyFile)

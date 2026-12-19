@@ -181,25 +181,24 @@ func (m *Model) WithHost(h Host) *Model {
 
 // Note texts (lint rule 1: Lit takes consts).
 const (
-	noteNothing         = "nothing to open"
-	noteNoHost          = "no way to open files here"
-	noteMissing         = " is missing"
-	noteFolder          = " is a folder"
-	noteNvimFailed      = "Neovim hand-off failed: "
-	noteStart           = "could not start "
-	noteColon           = ": "
-	noteEditorFail      = "editor failed: "
-	noteBadVisual       = "can't read $VISUAL"
-	noteBadEditor       = "can't read $EDITOR"
-	noteBadConfigEditor = "can't read tui.json editor"
-	noteChars           = "can't open a name with these characters here"
-	noteNoOpener        = "no opener for this system"
-	noteCtrl            = "path has a control character"
-	noteStatFail        = "cannot check "
-	noteOutside         = " is outside the workspace"
-	noteSymlink         = " goes through a symlink"
-	noteNotRegular      = " is not a regular file"
-	noteProgram         = "won't open a program; set $EDITOR"
+	noteNothing    = "nothing to open"
+	noteNoHost     = "no way to open files here"
+	noteMissing    = " is missing"
+	noteFolder     = " is a folder"
+	noteNvimFailed = "Neovim hand-off failed: "
+	noteStart      = "could not start "
+	noteColon      = ": "
+	noteEditorFail = "editor failed: "
+	noteBadVisual  = "can't read $VISUAL"
+	noteBadEditor  = "can't read $EDITOR"
+	noteChars      = "can't open a name with these characters here"
+	noteNoOpener   = "no opener for this system"
+	noteCtrl       = "path has a control character"
+	noteStatFail   = "cannot check "
+	noteOutside    = " is outside the workspace"
+	noteSymlink    = " goes through a symlink"
+	noteNotRegular = " is not a regular file"
+	noteProgram    = "won't open a program; set $EDITOR"
 )
 
 func noteJoin(parts ...shown.Shown) shown.Shown { return shown.Join(shown.Lit(""), parts...) }
@@ -207,12 +206,11 @@ func noteJoin(parts ...shown.Shown) shown.Shown { return shown.Join(shown.Lit(""
 // handoffChecked is the check command's result: a note to show, or the path
 // ready to open, and whether Neovim took it (done) or failed (nvimErr).
 type handoffChecked struct {
-	note      shown.Shown
-	abs       absPath
-	exe       bool // an execute bit was set (the opener refuses it on Linux and BSD)
-	done      bool
-	nvimErr   error
-	badEditor bool // configured tui.json editor was invalid; warn and fall back
+	note    shown.Shown
+	abs     absPath
+	exe     bool // an execute bit was set (the opener refuses it on Linux and BSD)
+	done    bool
+	nvimErr error
 }
 
 // editorDone is a foreground editor's exit.
@@ -270,23 +268,14 @@ func (m *Model) handoff() tea.Cmd {
 		m.note = shown.Lit(noteNoHost)
 		return nil
 	}
-	badEditor := false
 	if m.editor != "" {
-		if argv, ok := words(m.editor); !ok || len(argv) == 0 {
-			m.note = shown.Lit(noteBadConfigEditor)
-			m.editor = ""
-			badEditor = true
-		} else {
-			h.Nvim = ""
-		}
+		h.Nvim = "" // the configured editor comes before Neovim
 	}
 	root := absPath(m.root)
 	m.handing = true
 	return func() tea.Msg {
 		defer rethrow()
-		r := checkHandoff(root, k, h)
-		r.badEditor = badEditor
-		return r
+		return checkHandoff(root, k, h)
 	}
 }
 
@@ -367,32 +356,24 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		m.note = r.note
 		return nil
 	}
-	if r.badEditor {
-		m.note = shown.Lit(noteBadConfigEditor)
-	} else if r.nvimErr != nil {
-		m.note = noteJoin(shown.Lit(noteNvimFailed), shown.Show(r.nvimErr.Error()))
-	}
 	if r.done {
 		return nil
 	}
+	if r.nvimErr != nil {
+		m.note = noteJoin(shown.Lit(noteNvimFailed), shown.Show(r.nvimErr.Error()))
+	}
 	h := m.host
-	spec := m.editor
-	bad := shown.Lit(noteBadConfigEditor)
+	spec, bad := envValue(h.Visual), shown.Lit(noteBadVisual)
 	if spec == "" {
-		spec, bad = envValue(h.Visual), shown.Lit(noteBadVisual)
-		if spec == "" {
-			spec, bad = envValue(h.Editor), shown.Lit(noteBadEditor)
-		}
+		spec, bad = envValue(h.Editor), shown.Lit(noteBadEditor)
+	}
+	if m.editor != "" {
+		spec = m.editor // loadSettings checked it
 	}
 	if spec != "" {
 		argv, ok := words(spec)
 		if !ok || len(argv) == 0 {
 			m.note = bad
-			if m.editor != "" {
-				m.editor = ""
-				r.badEditor = false
-				return m.handoffChecked(r)
-			}
 			return nil
 		}
 		if h.Foreground == nil {
