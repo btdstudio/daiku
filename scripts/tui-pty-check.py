@@ -50,14 +50,14 @@ class Fail(Exception):
 class Run:
     """One program run in a pty."""
 
-    def __init__(self, binary, cwd, extra_env=None):
+    def __init__(self, binary, cwd, extra_env=None, rows=ROWS, cols=COLS):
         self.out = b""
         self.status = None
         self.slave = None
         # Open the slave before the fork and keep it: reads after exit see data,
         # not EIO, and the terminal modes can be inspected.
         self.master, self.slave = pty.openpty()
-        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
+        fcntl.ioctl(self.slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         pid = os.fork()
         if pid == 0:
             try:
@@ -178,11 +178,12 @@ def common_checks(run, report, early=False):
     check(report, "ECHO restored", bool(lf & termios.ECHO))
 
 
-def drawing(code, keys=None, sig=None, panic=None, binary="bin", at_start=False):
+def drawing(code, keys=None, sig=None, panic=None, binary="bin", at_start=False,
+            rows=ROWS, cols=COLS):
     """A scenario: wait for the first frame, then send keys or a signal, and
     expect the exit code. panic names a DAIKU_TUI_PANIC mode and needs the
     panic binary. at_start: the program dies on its own at start, so wait for
-    the exit, not for a frame."""
+    the exit, not for a frame. rows and cols set the pty size."""
 
     def scenario(a, ws):
         report = []
@@ -191,7 +192,7 @@ def drawing(code, keys=None, sig=None, panic=None, binary="bin", at_start=False)
             print("skip: needs --%s" % binary.replace("_", "-"))
             return report, b""
         extra = {"DAIKU_TUI_PANIC": panic} if panic else None
-        run = Run(path, ws, extra)
+        run = Run(path, ws, extra, rows=rows, cols=cols)
         try:
             if at_start:
                 ok = True
@@ -445,9 +446,43 @@ def not_workspace(a, ws):
         shutil.rmtree(empty, ignore_errors=True)
 
 
+def resize_mode(a, ws):
+    """w shows [resize] in a 100x30 split, Right redraws, Enter leaves, q quits."""
+    report = []
+    run = Run(a.bin, ws, rows=30, cols=100)
+    try:
+        ok = run.wait_for(has_first_frame, FIRST_FRAME_S)
+        check(report, "first frame within %gs" % FIRST_FRAME_S, ok)
+        if ok:
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            mark = len(run.out)
+            run.send(b"w")
+            seen = run.wait_for(lambda out: b"[resize]" in out[mark:], FIRST_FRAME_S)
+            check(report, "w shows [resize]", seen)
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            mark = len(run.out)
+            run.send(b"\x1b[C")
+            wait_quiet(run, QUIET_S, FIRST_FRAME_S)
+            check(report, "Right redraws the frame", len(run.out) > mark)
+            mark = len(run.out)
+            run.send(b"\r")
+            gone = run.wait_for(lambda out: b"[resize]" not in out[mark:] and len(out) > mark, FIRST_FRAME_S)
+            check(report, "Enter redraws", gone)
+            run.send(b"q")
+            run.wait_exit(EXIT_S)
+        check(report, "exited", run.status is not None)
+        check(report, "exit code 0", run.exit_code() == 0, "got %r" % run.exit_code())
+        if run.status is not None:
+            common_checks(run, report)
+        return report, run.out
+    finally:
+        run.close()
+
+
 # name: (function, retries).
 SCENARIOS = {
     "start-q": (drawing(0, keys=b"q"), 1),
+    "resize": (resize_mode, 1),
     "ctrl-c": (drawing(0, keys=b"\x03"), 0),
     "sigterm": (drawing(143, sig=signal.SIGTERM), 0),
     "sighup": (drawing(129, sig=signal.SIGHUP), 0),
