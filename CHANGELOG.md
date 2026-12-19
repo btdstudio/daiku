@@ -4,6 +4,23 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.14.1
+
+The terminal viewer's `editor` setting no longer comes from a workspace.
+
+### Terminal viewer
+
+- **`editor` comes only from the global `tui.json`.** A workspace's `.daiku/tui.json` can
+  be committed and cloned, so it can no longer choose the command `e` runs. Setting it
+  there shows a warning and is ignored. **An `editor` set in a workspace's `tui.json`
+  needs moving to `~/.config/daiku/tui.json`.**
+- **A bad `tui.json` value no longer hides the rest.** It is skipped with a warning, and
+  the global value, or the default, stays.
+- **Help fits 80x24 again.** `j`/`k` and `g`/`G` share a row each.
+- **`z` only zooms a split body.** Below the split width it does nothing and shows no
+  `[zoom]`, so `Esc` closes the file as before.
+- **A relative `XDG_CONFIG_HOME` is ignored**, as the XDG spec says.
+
 ## 0.14.0
 
 The terminal viewer can zoom a pane, change its layout and open files in a chosen editor.
