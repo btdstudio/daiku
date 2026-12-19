@@ -1,0 +1,24 @@
+[Build]  Plan  [resize]  Left/Right (h/l) move boundary, Enter/Esc done                             
+ Resize                                                                                             
+                                                                                                    
+  h, Left         move boundary left                                                                
+  l, Right        move boundary right                                                               
+  Enter, Esc      done                                                                              
+                                                                                                    
+ Keys                                                                                               
+                                                                                                    
+  Tab             switch Build and Plan                                                             
+  v               list or board                                                                     
+  z               zoom focused pane                                                                 
+  L               cycle layout                                                                      
+  w               resize pane split                                                                 
+  h, Left         board: previous column                                                            
+  l, Right        board: next column                                                                
+  j/k, Down/Up    move down or up                                                                   
+  PgDn/PgUp       page down or up, Space                                                            
+  g/G, Home/End   first or last row                                                                 
+  Enter           open                                                                              
+  r               re-read everything                                                                
+  e               open in the editor                                                                
+  ↓ more                                                                                            
+                                                                                      Build  ? help 

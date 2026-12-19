@@ -7,15 +7,22 @@ const splitW = 80
 
 const placeholder = " Enter opens the selected item"
 
-// panes splits a w-wide body. From splitW up the left pane is 2/5 of w (never
-// under minColW), then one separator cell, then the right pane. Below that
-// there is one pane of w.
-func panes(w int) (left, right int, split bool) {
+// panes splits a w-wide body. From splitW up the left pane is pct percent of w,
+// clamped to minColW on each side, then one separator cell. Below splitW there
+// is one pane of w.
+func panes(w int, pct int) (left, right int, split bool) {
 	if w < splitW {
 		return w, w, false
 	}
-	left = max(w*2/5, minColW)
+	pct = max(min(pct, 100), 0)
+	left = max(w*pct/100, minColW)
+	left = min(left, w-1-minColW)
 	return left, w - left - 1, true
+}
+
+// panes supplies the model's session split to the pure width calculation.
+func (m *Model) panes(w int) (left, right int, split bool) {
+	return panes(w, m.leftPct)
 }
 
 // leftW is the width the list or board gets.
@@ -23,7 +30,7 @@ func (m *Model) leftW() int {
 	if m.zoomed() || m.layout == layoutTop {
 		return m.w
 	}
-	l, _, _ := panes(m.w)
+	l, _, _ := m.panes(m.w)
 	return l
 }
 
@@ -62,7 +69,7 @@ func (m *Model) splitBody(left []shown.Shown, bh int) []shown.Shown {
 		}
 		return out
 	}
-	lw, rw, ok := panes(m.w)
+	lw, rw, ok := m.panes(m.w)
 	if !ok {
 		return left
 	}

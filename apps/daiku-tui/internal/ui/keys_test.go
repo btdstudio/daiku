@@ -48,6 +48,33 @@ func TestShellKeyListed(t *testing.T) {
 	}
 }
 
+func TestResizeKeyBound(t *testing.T) {
+	n := 0
+	for _, b := range bindings {
+		for _, k := range b.keys {
+			if k == "w" {
+				n++
+				if b.action != actResize {
+					t.Errorf("w does %v", b.action)
+				}
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d rows use w", n)
+	}
+	if a, ok := lookup("r"); !ok || a != actReload {
+		t.Errorf("r = %v, %v, want reload", a, ok)
+	}
+	var all string
+	for _, l := range helpLines() {
+		all += text(l, 80) + "\n"
+	}
+	if !strings.Contains(all, "resize pane split") {
+		t.Errorf("help lacks the w row:\n%s", all)
+	}
+}
+
 func TestEnterBound(t *testing.T) {
 	if a, ok := lookup("enter"); !ok || a != actOpen {
 		t.Errorf("enter = %v, %v", a, ok)
@@ -116,7 +143,7 @@ func TestKeyNamesUnique(t *testing.T) {
 			seen[k] = b.action
 		}
 	}
-	for _, k := range []key{"p", "f", "x"} {
+	for _, k := range []key{"p", "f", "x", "w"} {
 		if _, ok := seen[k]; !ok {
 			t.Errorf("%q is not bound", k)
 		}
