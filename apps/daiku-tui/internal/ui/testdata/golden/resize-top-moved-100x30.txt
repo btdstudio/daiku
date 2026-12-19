@@ -1,0 +1,30 @@
+[Build]  Plan  [resize]  Up/Down (k/j) move boundary, Enter/Esc done                                
+  ○ In build (2)                                                                                    
+> ○ B-00 Ticket B-00 with a title                                                                api
+  ○ B-01 Ticket B-01 with a title                                                                api
+  ○ Ready (3)                                                                                       
+  ○ R-00 Ticket R-00 with a title                                                                api
+  ○ R-01 Ticket R-01 with a title                                                                api
+  ○ R-02 Ticket R-02 with a title                                                                api
+  ○ Draft (2)                                                                                       
+  ○ D-00 Ticket D-00 with a title                                                                api
+  ○ D-01 Ticket D-01 with a title                                                                api
+  ○ Done (1)                                                                                        
+  ○ X-00 Ticket X-00 with a title                                                                api
+                                                                                                    
+                                                                                                    
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Enter opens the selected item                                                                      
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                      Build  ? help 

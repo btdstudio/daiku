@@ -63,6 +63,7 @@ type Model struct {
 	tab     tabID
 	layout  layoutMode
 	leftPct int  // the left pane's share while a split is visible
+	topPct  int  // the top pane's share of the body height in the top layout
 	resize  bool // resize mode is active
 	zoom    bool
 	help    bool
@@ -90,7 +91,7 @@ type Model struct {
 
 // New returns the model for the workspace at root.
 func New(root string, e env.Env) *Model {
-	m := &Model{root: root, env: e, w: 80, h: 24, leftPct: 40}
+	m := &Model{root: root, env: e, w: 80, h: 24, leftPct: 40, topPct: 40}
 	m.layout, m.editor, m.note = m.loadSettings()
 	return m
 }
@@ -129,16 +130,39 @@ func (m *Model) tooSmall() bool { return m.w < minW || m.h < minH }
 // bodyH is the rows between the tab bar and the status line.
 func (m *Model) bodyH() int { return max(m.h-2, 1) }
 
-const minTopH = 6
+const (
+	minTopH = 6
+	minBotH = 6
+)
 
-func (m *Model) splitV() (topH, bottomH int) {
-	bh := m.bodyH()
+// splitV is the top layout's rows for a bh-row body: topH is pct percent of
+// bh, clamped so each pane keeps its minimum, then one rule row. Below the
+// least body that fits both minimums the fixed 2/5 fallback stays.
+func splitV(bh, pct int) (topH, bottomH int) {
+	if bh >= minTopH+1+minBotH {
+		pct = max(min(pct, 100), 0)
+		topH = max(min(bh*pct/100, bh-1-minBotH), minTopH)
+		return topH, bh - topH - 1
+	}
 	topH = max(bh*2/5, minTopH)
 	if topH >= bh-1 {
 		topH = max(bh/2, 1)
 	}
 	bottomH = max(bh-topH-1, 1)
 	return topH, bottomH
+}
+
+// splitV supplies the model's session height share.
+func (m *Model) splitV() (topH, bottomH int) { return splitV(m.bodyH(), m.topPct) }
+
+// rowsPct is the smallest pct whose top pane reaches rows at body height bh.
+func rowsPct(rows, bh int) int {
+	for pct := 0; pct < 100; pct++ {
+		if t, _ := splitV(bh, pct); t >= rows {
+			return pct
+		}
+	}
+	return 100
 }
 
 // canZoom is whether z changes the screen: the body is split in two.
@@ -353,10 +377,11 @@ func (m *Model) press(k key) tea.Cmd {
 
 const resizeStep = 2
 
-// canResize is whether a split is visible to adjust.
+// canResize is whether a split is visible to adjust: the top layout at any
+// width, or a side-by-side split.
 func (m *Model) canResize() bool {
 	_, _, split := m.panes(m.w)
-	return m.done && split && !m.zoomed() && m.layout != layoutTop
+	return m.done && !m.tooSmall() && !m.zoomed() && (m.layout == layoutTop || split)
 }
 
 // resizeRange is the leftPct range that changes the left width at width w:
@@ -378,11 +403,16 @@ func clampPct(pct, w int) int {
 // move the separator visually; quit and help keep their priority in press.
 func (m *Model) pressResize(k key) tea.Cmd {
 	step := 0
+	row := 0
 	switch k {
 	case "left", "h":
 		step = -resizeStep
 	case "right", "l":
 		step = resizeStep
+	case "up", "k":
+		row = -1
+	case "down", "j":
+		row = 1
 	case "enter", "esc":
 		m.resize = false
 		return nil
@@ -392,13 +422,29 @@ func (m *Model) pressResize(k key) tea.Cmd {
 	default:
 		return nil
 	}
-	if m.layout == layoutRight {
-		step = -step // the list is right of the separator
-	}
-	before := m.leftPct
-	m.leftPct = clampPct(clampPct(m.leftPct, m.w)+step, m.w)
-	if m.leftPct == before {
-		return nil
+	if m.layout == layoutTop {
+		if row == 0 {
+			return nil
+		}
+		bh := m.bodyH()
+		cur, _ := m.splitV()
+		want := max(min(cur+row, bh-1-minBotH), minTopH)
+		if want == cur {
+			return nil
+		}
+		m.topPct = rowsPct(want, bh)
+	} else {
+		if step == 0 {
+			return nil
+		}
+		if m.layout == layoutRight {
+			step = -step // the list is right of the separator
+		}
+		before := m.leftPct
+		m.leftPct = clampPct(clampPct(m.leftPct, m.w)+step, m.w)
+		if m.leftPct == before {
+			return nil
+		}
 	}
 	for i := range m.tabs {
 		m.reveal(&m.tabs[i])
