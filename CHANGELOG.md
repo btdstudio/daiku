@@ -4,6 +4,24 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.15.0
+
+The terminal viewer's pane split can be resized from the keyboard.
+
+### Terminal viewer
+
+- **Resize mode.** `w` enters it whenever the body is split. Left/Right (`h`/`l`) move
+  the separator the way the arrow points, in the `left` and `right` layouts; in the `top`
+  layout, Up/Down (`k`/`j`) move the rule one row. Enter or Esc leaves.
+- **Sizes last for the session.** Build and Plan share them, and a restart brings back the
+  2/5 default. Nothing is written to `tui.json` or anywhere else.
+- **Both panes stay usable.** Side by side each keeps 24 columns, and in `top` each keeps
+  6 rows. The first press back from either end moves the boundary.
+- **The mode shows itself.** The tab bar shows `[resize]` and the keys, shortened when the
+  window is narrow, and help starts with a Resize section. The mode ends when the split
+  goes away: zoom, a too-small window, or a resize below 80 columns side by side.
+- **`PgDn/PgUp` share a help row**, so help still fits 80x24 with `w` added.
+
 ## 0.14.1
 
 The terminal viewer's `editor` setting no longer comes from a workspace.
