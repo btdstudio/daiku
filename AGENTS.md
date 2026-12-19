@@ -100,6 +100,12 @@ model) and `main`.
   `DAIKU_TUI_LINKS=1` forces them on, `0` off; any other value counts as unset. Links off
   means byte-identical output. Bubble Tea's renderer re-encodes the pair with BEL on the
   wire, so the pty harness accepts BEL or ST.
+- **Settings (`tui.json`).** `ui.loadSettings` reads `$XDG_CONFIG_HOME/daiku/tui.json`
+  (`~/.config/daiku/` when that is unset or relative), then `<workspace>/.daiku/tui.json`,
+  which overrides it. Keys: `layout` (`left`, `right`, `top`) and `editor` (the command `e`
+  runs, before `$NVIM`, `$VISUAL` and `$EDITOR`). `editor` is read only from the global
+  file, because a workspace can be someone else's repo. A bad file or value is skipped
+  with a warning on the status line. The viewer never writes the file.
 - **Goldens** are in `internal/ui/testdata/golden/`, ANSI stripped, over copies of
   `fixtures/workspaces` and a fixed clock. `go test ./apps/daiku-tui/internal/ui -update`
   rewrites them; read the diff before committing. `.gitattributes` keeps them `-text`.
