@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { stripCspMeta } from "../vite.csp";
 
 /** Each directive that governs script, with the CSP3 fallback chain it reads. */
 const SCRIPT_DIRECTIVES: Record<string, string[]> = {
@@ -50,6 +51,42 @@ function scriptPolicyProblems(csp: string): string[] {
 
 const TODAY =
   "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'";
+
+const INDEX_POLICY =
+  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'";
+
+function indexPolicies(): string[] {
+  const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+  return [...html.matchAll(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/g)].map((m) => m[1]);
+}
+
+describe("index.html csp", () => {
+  it("has exactly one CSP meta, equal to the pinned policy", () => {
+    expect(indexPolicies()).toEqual([INDEX_POLICY]);
+  });
+
+  it("allows no inline, eval or outside script", () => {
+    expect(scriptPolicyProblems(indexPolicies()[0])).toEqual([]);
+  });
+
+  it("sets base-uri, form-action and object-src to 'none'", () => {
+    const d = directives(indexPolicies()[0]);
+    for (const name of ["base-uri", "form-action", "object-src"]) {
+      expect(d.get(name), name).toEqual(["'none'"]);
+    }
+  });
+});
+
+describe("stripCspMeta", () => {
+  it("removes the CSP meta and leaves the rest of index.html", () => {
+    const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
+    const out = stripCspMeta(html);
+    expect(out).not.toContain("Content-Security-Policy");
+    expect(out).toContain('<meta charset="UTF-8" />');
+    expect(out).toContain("<title>daiku</title>");
+    expect(out).toContain('<script type="module" src="/src/main.tsx"></script>');
+  });
+});
 
 describe("csp", () => {
   it("is unchanged (no font-src, no data: for fonts)", () => {
