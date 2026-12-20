@@ -114,6 +114,36 @@ func TestTermStartUnknownStream(t *testing.T) {
 	}
 }
 
+// After EndTerminals, TermStart for an open root with a registered stream
+// returns ErrClosed and never spawns.
+func TestTermStartAfterEndTerminals(t *testing.T) {
+	s := viewstate.Isolated()
+	s.Allow("/r")
+	var spawns atomic.Int32
+	d := NewDesktop(nil, s)
+	d.spawn = func(string, uint16, uint16, func(*int)) (*terminal.Session, error) {
+		spawns.Add(1)
+		return nil, errors.New("must not spawn")
+	}
+	conn := newFakeConn()
+	defer conn.close()
+	go d.serveStream(conn)
+	waitStream(t, d)
+	d.streamMu.Lock()
+	var id uint32
+	for k := range d.streams {
+		id = uint32(k)
+	}
+	d.streamMu.Unlock()
+	EndTerminals(d)
+	if _, err := d.TermStart("/r", 80, 24, id); !errors.Is(err, terminal.ErrClosed) {
+		t.Fatalf("got %v, want ErrClosed", err)
+	}
+	if spawns.Load() != 0 {
+		t.Fatal("spawned after EndTerminals")
+	}
+}
+
 // The handler sends the hello first, and unregisters on close.
 func TestStreamHelloAndUnregister(t *testing.T) {
 	d := NewDesktop(nil, viewstate.Isolated())
