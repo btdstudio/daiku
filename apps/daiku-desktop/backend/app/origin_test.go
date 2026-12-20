@@ -43,6 +43,39 @@ func TestOriginGuardedPaths(t *testing.T) {
 	}
 }
 
+func originServeReferer(referer, method, target string) (code int, called bool) {
+	h := OriginMiddleware(Origins(""))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	req := httptest.NewRequest(method, target, nil)
+	req.Header.Set("Referer", referer)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec.Code, called
+}
+
+func TestOriginNoOriginReferer(t *testing.T) {
+	cases := []struct {
+		referer, method, target string
+		pass                    bool
+	}{
+		{"wails://localhost/index.html", http.MethodPost, "/wails/runtime", true},
+		{"wails://localhost/index.html", http.MethodGet, "/wails/stream/poll", true},
+		{"https://evil.example/x", http.MethodPost, "/wails/runtime", false},
+		{"https://evil.example/x", http.MethodGet, "/wails/stream/poll", false},
+		{"wails://localhost.evil.example/x", http.MethodGet, "/wails/stream/poll", false},
+		{"", http.MethodGet, "/wails/stream/poll", false},
+		{"%zz", http.MethodPost, "/wails/runtime", false},
+	}
+	for _, c := range cases {
+		code, called := originServeReferer(c.referer, c.method, c.target)
+		if c.pass != (code == http.StatusOK && called) || (!c.pass && code != http.StatusForbidden) {
+			t.Errorf("%s %s referer %q: code %d called %v, want pass=%v", c.method, c.target, c.referer, code, called, c.pass)
+		}
+	}
+}
+
 func TestOriginUnguardedPaths(t *testing.T) {
 	for _, p := range []string{"/index.html", "/wails/runtime.js", "/wails/streamx"} {
 		code, called := originServe("", http.MethodGet, p)

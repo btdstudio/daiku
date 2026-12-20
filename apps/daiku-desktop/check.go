@@ -10,11 +10,17 @@ package main
 //   - transport: stream 100 MiB to the page with credit, and probe that an
 //     inline script is blocked by the CSP. Print "transport ok ..." or
 //     "transport fail ...".
+//   - guard: load a page that checks the bound call, the hash and pushState, then
+//     navigates to https://example.com/. The page reports back with a POST. Print
+//     "guard ok ..." when the report is guard:hash=1:push=1:call=1, else
+//     "guard fail ...". The refusal itself is counted by purego-check.sh, which
+//     looks for the guard's stderr line.
 
 import (
 	"embed"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -36,6 +42,8 @@ const (
 	creditHigh       = 1_000_000 // block above this many unacked bytes
 	creditLow        = 250_000   // resume at or below this many
 	transportTimeout = 90 * time.Second
+	guardTimeout     = 20 * time.Second
+	guardReportWant  = "guard:hash=1:push=1:call=1"
 )
 
 var (
@@ -63,17 +71,23 @@ func (w *statusWriter) Flush() {
 	}
 }
 
-// checkMiddleware records each response status, and in transport mode serves
-// /__check/* from the embedded check folder.
+// checkMiddleware records each response status, and in transport and guard modes
+// serves /__check/* from the embedded check folder. In guard mode it also takes
+// the page's POST /__check/report.
 func checkMiddleware() application.Middleware {
 	return func(next http.Handler) http.Handler {
 		sub, _ := fs.Sub(checkFS, "check")
 		files := http.StripPrefix("/__check/", http.FileServer(http.FS(sub)))
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-			if checkMode == "transport" && strings.HasPrefix(r.URL.Path, "/__check/") {
+			switch {
+			case checkMode == "guard" && r.Method == http.MethodPost && r.URL.Path == "/__check/report":
+				body, _ := io.ReadAll(io.LimitReader(r.Body, 1024))
+				sw.WriteHeader(http.StatusNoContent)
+				guardReported(string(body))
+			case (checkMode == "transport" || checkMode == "guard") && strings.HasPrefix(r.URL.Path, "/__check/"):
 				files.ServeHTTP(sw, r)
-			} else {
+			default:
 				next.ServeHTTP(sw, r)
 			}
 			if !strings.HasPrefix(r.URL.Path, "/wails/") {
@@ -108,11 +122,32 @@ func installCheck(a *application.App, win *application.WebviewWindow) {
 			fmt.Printf("transport fail timeout after %s\n", transportTimeout)
 			os.Exit(1)
 		}()
+	case "guard":
+		win.SetURL("/__check/guard.html")
+		guardApp = a
+		go func() {
+			time.Sleep(guardTimeout)
+			fmt.Printf("guard fail no report after %s\n", guardTimeout)
+			os.Exit(1)
+		}()
 	case "":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown DAIKU_APP_CHECK %q\n", checkMode)
 		os.Exit(2)
 	}
+}
+
+var guardApp *application.App
+
+// guardReported prints the guard result for the page's report and quits.
+func guardReported(report string) {
+	if report == guardReportWant {
+		fmt.Printf("guard ok report=%s\n", report)
+	} else {
+		checkFailed.Store(true)
+		fmt.Printf("guard fail report=%s\n", report)
+	}
+	guardApp.Quit()
 }
 
 // runTransport sends transportTotal bytes with credit and reads the page's acks
