@@ -39,6 +39,12 @@ changing code.
 - `apps/daiku-desktop`: the desktop app, a Tauri crate that runs the `daiku` binary as
   a sidecar. Building it with `DAIKU_SIDECAR_VERSION=vX.Y.Z` stamps the sidecar's
   version; it is unset by default.
+- `apps/daiku-desktop` also holds the desktop's Go packages (Wails v3, purego, no cgo):
+  `main` and `backend/...`. Build tags: `purego` (the default build), `production` (the
+  bundle and the check script) and `check` (the AC4 self-test). Name the packages
+  `./apps/daiku-desktop` and `./apps/daiku-desktop/backend/...`, never
+  `./apps/daiku-desktop/...` (`node_modules` holds a Go package). `internal/deps_test.go`
+  has a `desktop` kind for them. See `apps/daiku-desktop/README.md`.
 - `apps/daiku-tui`: the read-only terminal viewer (Bubble Tea v2, Lip Gloss v2). See
   The terminal viewer below.
 - `scripts/tui-pty-check.py`: the pty harness for `daiku-tui` (stdlib Python).
