@@ -20,6 +20,10 @@ const (
 // ErrNotOpen is returned for a root that is not an open workspace.
 var ErrNotOpen = errors.New("not an open workspace")
 
+// ErrClosed is returned by StartOrAttach once EndAll has begun. The app is
+// quitting, so no session starts or re-attaches.
+var ErrClosed = errors.New("the app is quitting")
+
 // Sink receives encoded frames. It must be comparable (a pointer), because
 // Detach matches sinks by identity. A Sink may keep the slice it is given.
 type Sink interface{ Send(frame []byte) error }
