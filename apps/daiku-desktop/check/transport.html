@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>daiku transport check</title>
+  </head>
+  <body>
+    <p id="status">running</p>
+    <!-- The CSP must block this inline script. -->
+    <script>
+      window.inlineRan = true;
+    </script>
+    <script type="module" src="transport.js"></script>
+  </body>
+</html>
