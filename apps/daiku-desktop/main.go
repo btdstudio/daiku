@@ -33,7 +33,6 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	_ = app.Config{Themes: themes}
 
 	// Wails' asset server proxies to FRONTEND_DEVSERVER_URL, so the origin and
 	// /wails/* stay the same as in a built app. No CSP header in dev: Vite's
@@ -45,12 +44,15 @@ func main() {
 
 	// Loading reads the saved file only: no probe, no write (R11).
 	var store *viewstate.Store
-	if dir, err := viewstate.Dir(); err != nil {
+	dir, err := viewstate.Dir()
+	if err != nil {
+		dir = ""
 		store = viewstate.Isolated()
 	} else {
 		store = viewstate.Load(dir)
 	}
 	desktop := app.NewDesktop(sidecar.Resolve(), store)
+	app.SetConfig(desktop, app.Config{Themes: themes, Dir: dir})
 	origins := app.Origins(devURL(os.Getenv, production))
 	lc := app.NewLifecycle(desktop, store)
 
@@ -75,6 +77,7 @@ func main() {
 	})
 	a.HandleStream("terminal", app.TerminalStream(desktop))
 	app.SetEmitter(desktop, a.Event.Emit)
+	app.WatchSettings(desktop)
 	a.Menu.Set(app.Menu(a))
 	win := a.Window.NewWithOptions(app.WindowOptions(store.Current().Window))
 	app.Install(a, win, lc, store, origins)

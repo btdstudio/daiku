@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/settings"
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/sidecar"
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/terminal"
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/viewstate"
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/watchers"
 )
 
 // Runner runs `daiku <args>` in root and returns the one envelope it prints.
@@ -43,18 +45,32 @@ type Desktop struct {
 	emit  func(name string, data ...any) bool
 	// shell is the native helpers (D11). Nil until SetShell.
 	shell Shell
+	// settingsDir and themes come from SetConfig. settingsWatch is set by
+	// WatchSettings. watchers is the workspace watcher set (a seam for tests).
+	settingsDir   string
+	themes        []string
+	settingsWatch *settings.Watcher
+	watchers      watchSet
+}
+
+// watchSet is the part of *watchers.Registry the service uses.
+type watchSet interface {
+	Sync(roots []string)
+	StopAll()
 }
 
 // NewDesktop returns the service over a runner and a store. A nil store
 // refuses every read.
 func NewDesktop(r Runner, s Store) *Desktop {
-	return &Desktop{
+	d := &Desktop{
 		runner:  r,
 		store:   s,
 		terms:   terminal.NewRegistry(),
 		streams: map[uint32]terminal.Sink{},
 		spawn:   loginSpawn,
 	}
+	d.watchers = watchers.New(d.workspaceChanged)
+	return d
 }
 
 // read refuses a root that isn't open, else runs

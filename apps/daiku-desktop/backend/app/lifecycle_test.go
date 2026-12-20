@@ -9,7 +9,7 @@ func recorded() (*Lifecycle, *[]string) {
 	var got []string
 	rec := func(n string) func() { return func() { got = append(got, n) } }
 	return &Lifecycle{
-		hide: rec("hide"), hideTerms: rec("hideTerms"), endTerms: rec("endTerms"),
+		hide: rec("hide"), hideTerms: rec("hideTerms"), endTerms: rec("endTerms"), stopWatch: rec("stopWatch"),
 		flush: rec("flush"), show: rec("show"), recordSize: rec("recordSize"),
 	}, &got
 }
@@ -37,7 +37,7 @@ func TestLifecycleCloseWhileQuitting(t *testing.T) {
 func TestLifecycleShutdownOrder(t *testing.T) {
 	l, got := recorded()
 	l.Shutdown()
-	want := []string{"endTerms", "flush"}
+	want := []string{"endTerms", "stopWatch", "flush"}
 	if !reflect.DeepEqual(*got, want) {
 		t.Errorf("order = %v, want %v", *got, want)
 	}
