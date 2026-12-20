@@ -1,0 +1,59 @@
+// Command daiku-desktop is the Wails desktop app.
+package main
+
+import (
+	"embed"
+	"fmt"
+	"io/fs"
+	"os"
+
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/app"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+//go:embed all:dist
+var dist embed.FS
+
+//go:embed src/theme/themes/themes.json
+var themes []byte
+
+// devURL is the Vite dev server URL, honoured in non-production builds only.
+func devURL(getenv func(string) string, production bool) string {
+	if production {
+		return ""
+	}
+	return getenv("DAIKU_APP_DEV_URL")
+}
+
+func main() {
+	assets, err := fs.Sub(dist, "dist")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	_ = app.Config{Themes: themes}
+
+	// Wails' asset server proxies to FRONTEND_DEVSERVER_URL, so the origin and
+	// /wails/* stay the same as in a built app. No CSP header in dev: Vite's
+	// React preamble is an inline script.
+	dev := devURL(os.Getenv, production) != ""
+	if dev {
+		os.Setenv("FRONTEND_DEVSERVER_URL", devURL(os.Getenv, production))
+	}
+
+	a := application.New(application.Options{
+		Name: "daiku",
+		Assets: application.AssetOptions{
+			Handler: application.BundledAssetFileServer(assets),
+			Middleware: application.ChainMiddleware(
+				app.CSPMiddleware(!dev),
+				checkMiddleware(),
+			),
+		},
+	})
+	a.Menu.Set(app.Menu(a))
+	win := a.Window.NewWithOptions(app.WindowOptions())
+	installCheck(a, win)
+
+	os.Exit(checkExit(a.Run()))
+}

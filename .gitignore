@@ -2,6 +2,7 @@
 __pycache__/
 /apps/daiku-desktop/node_modules/
 /apps/daiku-desktop/dist/
+/apps/daiku-desktop/build/
 /apps/daiku-desktop/src-tauri/target/
 /apps/daiku-desktop/src-tauri/gen/
 .DS_Store
