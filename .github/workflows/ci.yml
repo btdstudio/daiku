@@ -64,6 +64,20 @@ jobs:
           race=""
           if [ "$RUNNER_OS" != "Windows" ]; then race="-race"; fi
           go test $race $GO_PKGS
+      # The desktop app (S-0060) only compiles and vets on Windows, with no native code.
+      # go:embed needs a dist/ with a file, so a stub stands in for the built page.
+      - name: desktop app compiles (Windows)
+        if: runner.os == 'Windows'
+        env:
+          GOOS: windows
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p apps/daiku-desktop/dist
+          echo '<!doctype html>' > apps/daiku-desktop/dist/index.html
+          pkgs="./apps/daiku-desktop ./apps/daiku-desktop/backend/..."
+          go vet $pkgs
+          go build -buildvcs=false -o "$RUNNER_TEMP/daiku-desktop.exe" ./apps/daiku-desktop
+          go build -buildvcs=false ./apps/daiku-desktop/backend/...
       - name: build the Go daiku
         run: |
           exe=""
