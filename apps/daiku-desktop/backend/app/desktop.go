@@ -41,6 +41,8 @@ type Desktop struct {
 	// spawn and emit are seams for tests.
 	spawn func(root string, cols, rows uint16, onExit func(*int)) (*terminal.Session, error)
 	emit  func(name string, data ...any) bool
+	// shell is the native helpers (D11). Nil until SetShell.
+	shell Shell
 }
 
 // NewDesktop returns the service over a runner and a store. A nil store

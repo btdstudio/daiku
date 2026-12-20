@@ -463,8 +463,8 @@ func TestDesktopExportsOnlyPageMethods(t *testing.T) {
 		got = append(got, typ.Method(i).Name)
 	}
 	want := []string{
-		"AdrList", "Artifacts", "IdeaList", "Next", "ProbeWorkspace", "ReadArtifact", "ReadText",
-		"ReadTicket", "Status", "SyncSessions", "TermAck", "TermResize", "TermSetHidden",
+		"AdrList", "Artifacts", "ClipboardRead", "ClipboardWrite", "IdeaList", "Next", "OpenFolder",
+		"OpenURL", "ProbeWorkspace", "ReadArtifact", "ReadText", "ReadTicket", "Status", "SyncSessions", "TermAck", "TermResize", "TermSetHidden",
 		"TermStart", "TermWrite", "TermWriteBytes", "TicketsList", "View", "ViewStateLoad",
 		"ViewStateSave",
 	}
