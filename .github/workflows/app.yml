@@ -90,6 +90,7 @@ jobs:
           scripts/bundle-macos.sh
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
+          apps/daiku-desktop/scripts/purego-check.sh --launches 3
       # The frontend is built first: tauri::generate_context! needs ../dist.
       - name: Rust
         working-directory: apps/daiku-desktop/src-tauri

@@ -74,7 +74,8 @@ and has no backend yet. The Tauri app above is still the one to run.
   the `daiku` sidecar into `apps/daiku-desktop/build/macos/daiku.app`. It is unsigned.
   On first launch, use Open Anyway, as in First launch above.
 - Purego check: `scripts/purego-check.sh [--cgo] [--launches N]` builds a `check` build,
-  streams 100 MiB with credit, probes that the CSP blocks an inline script, and
+  streams 100 MiB with credit, probes that the CSP blocks an inline script, checks
+  the navigation guard (a navigation to https://example.com/ is refused), and
   cold-launches the app 50 times (or N). Run it on a Mac with an awake display. `--cgo`
   builds with cgo instead, the fallback if purego fails.
 

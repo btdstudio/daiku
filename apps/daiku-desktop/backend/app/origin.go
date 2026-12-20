@@ -54,11 +54,15 @@ func guarded(path string) bool {
 	return path == "/wails/runtime" || strings.HasPrefix(path, "/wails/stream/")
 }
 
-// allowNoOrigin decides a guarded request that carries no Origin header. It
-// refuses. A same-origin GET or HEAD fallback goes here only if the app's own
-// stream poll turns out to send no Origin.
-func allowNoOrigin(_ *http.Request) bool {
-	return false
+// allowNoOrigin decides a guarded request that carries no Origin header. The
+// WKWebView sends no Origin and no Sec-Fetch-Site on the packaged app's custom
+// scheme, for the runtime call and the stream poll alike, so the spec's
+// Sec-Fetch-Site fallback never matches. It passes only when the Referer is on
+// an allowed origin: a page cannot set Referer, and the guard keeps the webview
+// on the allowed origins. A request with no Referer, or a foreign one, is refused.
+func allowNoOrigin(r *http.Request, allow func(*url.URL) bool) bool {
+	u, err := url.Parse(r.Header.Get("Referer"))
+	return err == nil && allow(u)
 }
 
 // OriginMiddleware refuses a request to /wails/runtime or /wails/stream/*
@@ -74,7 +78,7 @@ func OriginMiddleware(origins []string) application.Middleware {
 			}
 			h := r.Header.Get("Origin")
 			if h == "" {
-				if allowNoOrigin(r) {
+				if allowNoOrigin(r, allow) {
 					next.ServeHTTP(w, r)
 					return
 				}
