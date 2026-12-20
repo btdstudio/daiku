@@ -798,8 +798,8 @@ workspace commands use). The first two serve input; the rest manage the session.
 ### The Go backend's stream flow
 
 This is the Go backend (`apps/daiku-desktop/backend/app`). The page doesn't use
-it yet. The Tauri app still runs until S-0066. The quit and close-to-hide hooks
-are wired by S-0065.
+it yet. The Tauri app still runs until S-0066. Quit and close-to-hide are in
+The Go backend's window, below.
 
 - **One stream,** named `terminal`, serves every session.
 - **Hello frame.** The first frame has sid 0 and carries the stream id. The page
@@ -811,6 +811,31 @@ are wired by S-0065.
 - **Hidden and reattach** work as in Output and hidden sessions: a hidden session
   keeps running, and starting again repaints it.
 - **`TermWriteBytes`** takes base64, since Wails binds JSON.
+
+### The Go backend's window
+
+Public Wails API for the lifecycle, and purego (no cgo) for the macOS hooks, in
+`backend/native`. Other platforms get no-op files.
+
+- **Opening.** The window is created hidden at the saved size, and shown once the
+  app has started.
+- **Close** hides the window and every session, and flushes view state.
+- **Dock click** shows the window again.
+- **Quit** (Cmd+Q or Dock Quit): the terminal registry refuses new starts and
+  re-attach, ends every shell, then view state flushes. Wails waits for this before
+  the process exits.
+- **Navigation guard.** A policy method added at run time to Wails' navigation
+  delegate keeps the window on `wails://localhost` (plus the dev URL in dev builds).
+  Hash and history navigation still work. New windows are refused. It relies on
+  Wails `v3.1.0`'s delegate, so the `check` build's `guard` mode tests it in CI
+  (`scripts/purego-check.sh`).
+- **Origin check.** Requests to `/wails/runtime` and `/wails/stream/*` need an
+  allowed `Origin`. WKWebView sends no `Origin` on `wails://`, so a request without
+  one passes only when its `Referer` is on an allowed origin.
+- **Traffic lights** sit at x 16, y 20 (tao's inset), which matches Tauri's light
+  centers. They are re-applied synchronously on resize and on leaving full screen.
+- **Not yet:** moving the window by its title area. The page's drag region is still
+  Tauri's until S-0066.
 
 ### Closing the window
 
