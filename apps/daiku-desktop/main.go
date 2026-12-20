@@ -51,15 +51,23 @@ func main() {
 		store = viewstate.Load(dir)
 	}
 	desktop := app.NewDesktop(sidecar.Resolve(), store)
+	origins := app.Origins(devURL(os.Getenv, production))
+	lc := app.NewLifecycle(desktop, store)
 
 	a := application.New(application.Options{
 		Name: "daiku",
 		Services: []application.Service{
 			application.NewService(desktop),
 		},
+		ShouldQuit: lc.BeginQuit,
+		OnShutdown: lc.Shutdown,
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+		},
 		Assets: application.AssetOptions{
 			Handler: application.BundledAssetFileServer(assets),
 			Middleware: application.ChainMiddleware(
+				app.OriginMiddleware(origins),
 				app.CSPMiddleware(!dev),
 				checkMiddleware(),
 			),
@@ -68,7 +76,9 @@ func main() {
 	a.HandleStream("terminal", app.TerminalStream(desktop))
 	app.SetEmitter(desktop, a.Event.Emit)
 	a.Menu.Set(app.Menu(a))
-	win := a.Window.NewWithOptions(app.WindowOptions())
+	win := a.Window.NewWithOptions(app.WindowOptions(store.Current().Window))
+	app.Install(a, win, lc, store, origins)
+	app.SetShell(desktop, app.NewShell(a))
 	installCheck(a, win)
 
 	os.Exit(checkExit(a.Run()))
