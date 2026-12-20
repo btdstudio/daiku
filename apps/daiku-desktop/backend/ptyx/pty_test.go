@@ -78,6 +78,22 @@ func TestEndKillsAfterTheGrace(t *testing.T) {
 	}
 }
 
+func TestEndAllSharesOneGrace(t *testing.T) {
+	grace := 300 * time.Millisecond
+	gone, stuck := &fake{aliveFor: 0}, &fake{aliveFor: -1}
+	start := time.Now()
+	EndAll([]Pty{gone, stuck}, grace)
+	d := time.Since(start)
+	if d < grace-50*time.Millisecond || d > grace+250*time.Millisecond {
+		t.Fatalf("EndAll took %v, want about one grace (%v)", d, grace)
+	}
+	for i, f := range []*fake{gone, stuck} {
+		if got, want := f.order(), "Hangup,Kill,Wait,Close"; got != want {
+			t.Fatalf("fake %d calls = %s, want %s", i, got, want)
+		}
+	}
+}
+
 func TestSharedFilesHaveNoUnixCalls(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
