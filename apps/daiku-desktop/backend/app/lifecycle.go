@@ -76,8 +76,9 @@ func NewLifecycle(d *Desktop, store *viewstate.Store) *Lifecycle {
 
 // Install binds the window and app events to l. It shows the window on
 // ApplicationStarted, hides it on close, shows it on reopen, records the size
-// on resize, installs the navigation guard on the first runtime-ready event
-// and keeps the traffic lights in place. Call it after the window exists.
+// on resize (not in full screen), installs the navigation guard on the first
+// of runtime-ready or the first finished navigation, and keeps the traffic
+// lights in place with native observers. Call it after the window exists.
 func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, store *viewstate.Store, origins []string) {
 	l.hide = func() { win.Hide() }
 	l.show = func() {
@@ -86,6 +87,10 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 		win.Focus()
 	}
 	l.recordSize = func() {
+		// A full-screen size is not the windowed size: keep the last one.
+		if win.IsFullscreen() {
+			return
+		}
 		w, h := win.Size()
 		if w > 0 && h > 0 {
 			store.SetWindow(viewstate.Size{Width: float64(w), Height: float64(h)})
