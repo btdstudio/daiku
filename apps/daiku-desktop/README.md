@@ -37,6 +37,47 @@ Other scripts: `npm run gen:types` writes `src/generated/` from
 use the usual `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
 `cargo test`.
 
+## Go app (in progress)
+
+A Wails v3 app is being built beside the Tauri one (S-0060). It shows the same page
+and has no backend yet. The Tauri app above is still the one to run.
+
+- Prerequisites: Go at the version `go.mod` names, and the page built with `npm run
+  build` (Go embeds `dist/`). No Xcode and no Rust. There is no cgo: the build uses
+  Wails' `purego` backend.
+- Build and run, from the repo root:
+
+  ```sh
+  CGO_ENABLED=0 go build -tags purego,production -o daiku-desktop ./apps/daiku-desktop
+  ```
+
+  - Use `production` for any build you run as an app. Without it, Wails turns on the
+    Web Inspector and loads the page from `FRONTEND_DEVSERVER_URL` when set. Keep the
+    plain `-tags purego` build for the dev loop below.
+
+- Always name the Go packages `./apps/daiku-desktop` and
+  `./apps/daiku-desktop/backend/...`. `./apps/daiku-desktop/...` reaches
+  `node_modules`, which holds a Go package.
+- Dev loop: run `npm run dev` in one shell. In another, from the repo root:
+
+  ```sh
+  DAIKU_APP_DEV_URL=http://localhost:1420 CGO_ENABLED=0 go run -tags purego ./apps/daiku-desktop
+  ```
+
+  - Unset, the app serves the embedded `dist/`.
+  - Ignored in `production` builds (the bundle and the check script).
+  - Dev serves no CSP: Vite's React preamble is an inline script. `npm run dev` strips
+    the CSP meta from `index.html`; the built page keeps it.
+  - HMR is best effort. Vite's client falls back to a direct socket.
+- Bundle: run `bundle-macos.sh` from the repo's top-level `scripts` folder, at the repo
+  root. It builds the page, the app and
+  the `daiku` sidecar into `apps/daiku-desktop/build/macos/daiku.app`. It is unsigned.
+  On first launch, use Open Anyway, as in First launch above.
+- Purego check: `scripts/purego-check.sh [--cgo] [--launches N]` builds a `check` build,
+  streams 100 MiB with credit, probes that the CSP blocks an inline script, and
+  cold-launches the app 50 times (or N). Run it on a Mac with an awake display. `--cgo`
+  builds with cgo instead, the fallback if purego fails.
+
 ## First launch
 
 The app isn't signed. The first time you open it, macOS blocks it. Open System
