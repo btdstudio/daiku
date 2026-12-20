@@ -369,3 +369,28 @@ func TestHangupAfterReapSignalsNothing(t *testing.T) {
 		t.Error("TreeAlive after reap with no groups")
 	}
 }
+
+func TestArgv0(t *testing.T) {
+	p, err := Start(Spec{
+		Program: "/bin/sh",
+		Argv0:   "-sh",
+		Args:    []string{"-c", "echo zero:$0"},
+		Dir:     t.TempDir(),
+		Env:     append(os.Environ(), "TERM=dumb"),
+		Cols:    200,
+		Rows:    24,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { End(p, time.Second) })
+	var c collector
+	go c.drain(p)
+	deadline := time.Now().Add(6 * time.Second)
+	for !c.has("zero:-sh") && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !c.has("zero:-sh") {
+		t.Fatalf("output %q lacks zero:-sh", c.text())
+	}
+}

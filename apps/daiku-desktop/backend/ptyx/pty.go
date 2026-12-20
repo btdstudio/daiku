@@ -11,6 +11,7 @@ import (
 type Spec struct {
 	Program    string   // required; the caller picks the shell
 	Args       []string // e.g. a login flag
+	Argv0      string   // the program's own name (argv[0]); "" = Program
 	Dir        string   // "" = current dir
 	Env        []string // KEY=VAL; nil = inherit
 	Cols, Rows uint16
@@ -48,13 +49,30 @@ const EndGrace = 400 * time.Millisecond
 
 // End hangs up the session, waits until its tree is gone or grace passes, then
 // kills, reaps and closes it.
-func End(p Pty, grace time.Duration) {
-	_ = p.Hangup()
+func End(p Pty, grace time.Duration) { EndAll([]Pty{p}, grace) }
+
+// EndAll hangs up every session, waits until all trees are gone or one shared
+// grace passes, then kills, reaps and closes each.
+func EndAll(ps []Pty, grace time.Duration) {
+	for _, p := range ps {
+		_ = p.Hangup()
+	}
 	deadline := time.Now().Add(grace)
-	for p.TreeAlive() && time.Now().Before(deadline) {
+	for time.Now().Before(deadline) && anyAlive(ps) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	_ = p.Kill()
-	_, _ = p.Wait()
-	_ = p.Close()
+	for _, p := range ps {
+		_ = p.Kill()
+		_, _ = p.Wait()
+		_ = p.Close()
+	}
+}
+
+func anyAlive(ps []Pty) bool {
+	for _, p := range ps {
+		if p.TreeAlive() {
+			return true
+		}
+	}
+	return false
 }

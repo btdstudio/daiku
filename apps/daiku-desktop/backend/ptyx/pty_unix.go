@@ -37,6 +37,9 @@ func Start(s Spec) (Pty, error) {
 	}
 	cmd := exec.Command(s.Program, s.Args...)
 	cmd.Dir, cmd.Env = s.Dir, s.Env
+	if s.Argv0 != "" {
+		cmd.Args[0] = s.Argv0
+	}
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: s.Cols, Rows: s.Rows})
 	if err != nil {
 		return nil, err
