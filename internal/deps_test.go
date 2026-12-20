@@ -87,6 +87,7 @@ var desktopModules = []string{
 	"github.com/go-ole/go-ole",     // wails on Windows: COM
 	"golang.org/x/sys",             // wails: syscalls on macOS and Windows
 	"golang.org/x/term",            // wails: terminal checks
+	"github.com/creack/pty",        // PTYs on Unix (backend/ptyx), no cgo
 }
 
 // desktopInternal are the packages of this module a desktop package may import
@@ -244,6 +245,10 @@ func TestAllowedClassifier(t *testing.T) {
 		{"desktop", "golang.org/x/sys/unix", false, false, true},
 		{"desktop", "github.com/evil/module", false, false, false},
 		{"desktop", "charm.land/bubbletea/v2", false, false, false},
+		{"desktop", "github.com/creack/pty", false, false, true},
+		{"core", "github.com/creack/pty", false, false, false},
+		{"cli", "github.com/creack/pty", false, false, false},
+		{"tui", "github.com/creack/pty", false, false, false},
 		{"core", "github.com/wailsapp/wails/v3/pkg/application", false, false, false},
 		{"cli", "github.com/wailsapp/wails/v3/pkg/application", false, true, false},
 		{"tui", "github.com/wailsapp/wails/v3/pkg/application", false, false, false},
