@@ -9,6 +9,7 @@ on:
       - "go.mod"
       - "go.sum"
       - "docs/json-schema/**"
+      - "scripts/bundle-macos.sh"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - "go.mod"
       - "go.sum"
       - "docs/json-schema/**"
+      - "scripts/bundle-macos.sh"
       - ".github/workflows/app.yml"
 
 permissions:
@@ -71,6 +73,23 @@ jobs:
           scripts/cold-start.test.sh
           scripts/terminal/idle-cost.test.sh
           scripts/check-no-probe.sh
+      # The Go app (S-0060). The page is built above: go:embed needs dist/. No cgo, so
+      # no -race. The patterns name the desktop's packages, never apps/daiku-desktop/...
+      # (node_modules holds a Go package).
+      - name: Go app
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          pkgs="./apps/daiku-desktop ./apps/daiku-desktop/backend/..."
+          test -z "$(gofmt -l apps/daiku-desktop/*.go apps/daiku-desktop/backend)"
+          for tags in purego purego,check; do
+            go vet -tags "$tags" $pkgs
+            go tool staticcheck -tags "$tags" $pkgs
+          done
+          go test -tags purego $pkgs
+          scripts/bundle-macos.sh
+          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
+          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
       # The frontend is built first: tauri::generate_context! needs ../dist.
       - name: Rust
         working-directory: apps/daiku-desktop/src-tauri
