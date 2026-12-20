@@ -13,8 +13,9 @@ import (
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/viewstate"
 )
 
-// Traffic light offset. lightsY is calibrated against a Tauri screenshot (T8).
-const lightsX, lightsY = 16, 24
+// Traffic light offset. Calibrated against a Tauri screenshot: the lights
+// center at (23, 22) pt in both.
+const lightsX, lightsY = 16, 20
 
 // Lifecycle holds the close and quit ordering rules. Every func field may be
 // nil. Install fills hide, show and recordSize from the window.
@@ -91,9 +92,16 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 		}
 	}
 
-	lights := func() {
-		application.InvokeAsync(func() {
-			native.InsetTrafficLights(win.NativeWindow(), lightsX, lightsY)
+	// The lights are kept in place by native observers that re-apply the inset
+	// inside AppKit's own resize notification, so there is no late frame. They
+	// install once, on the first of the show, runtime-ready and navigation
+	// events, whichever arrives first.
+	var lightsOnce sync.Once
+	keepLights := func() {
+		lightsOnce.Do(func() {
+			application.InvokeAsync(func() {
+				native.KeepTrafficLights(win.NativeWindow(), lightsX, lightsY)
+			})
 		})
 	}
 
@@ -108,10 +116,14 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 	})
 	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
 		call(l.recordSize)
-		lights()
 	})
-	win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(*application.WindowEvent) { lights() })
-	win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { lights() })
+	win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) {
+		keepLights()
+		// AppKit may reset the buttons on show: apply the inset again.
+		application.InvokeAsync(func() {
+			native.InsetTrafficLights(win.NativeWindow(), lightsX, lightsY)
+		})
+	})
 
 	// The guard installs once, on the first of these: the runtime announces
 	// itself only on a page that loads /wails/runtime.js, while the first
@@ -130,8 +142,11 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 		})
 	}
 	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-		lights()
+		keepLights()
 		guard()
 	})
-	win.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) { guard() })
+	win.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) {
+		keepLights()
+		guard()
+	})
 }
