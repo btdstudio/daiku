@@ -3,6 +3,7 @@
 package terminal
 
 import (
+	"errors"
 	"os"
 	"sync"
 	"sync/atomic"
@@ -271,5 +272,78 @@ func TestABlockedSinkDoesNotBlockEndAllOrSync(t *testing.T) {
 	}
 	if !waitFor(func() bool { return !alive(apid) }) {
 		t.Fatal("/a survived EndAll")
+	}
+}
+
+func TestEndAllRefusesLaterStarts(t *testing.T) {
+	r := NewRegistry()
+	r.EndAll()
+	var called atomic.Bool
+	_, err := r.StartOrAttach("/r", 80, 24, newCollector(), openAll,
+		func() (*Session, error) { called.Store(true); return nil, nil })
+	if !errors.Is(err, ErrClosed) {
+		t.Fatalf("err %v, want ErrClosed", err)
+	}
+	if called.Load() {
+		t.Fatal("spawn was called")
+	}
+}
+
+func TestEndAllRefusesReattach(t *testing.T) {
+	r := NewRegistry()
+	start(t, r, "/r", "sleep 60")
+	r.EndAll()
+	var called atomic.Bool
+	_, err := r.StartOrAttach("/r", 80, 24, newCollector(), openAll,
+		func() (*Session, error) { called.Store(true); return nil, nil })
+	if !errors.Is(err, ErrClosed) {
+		t.Fatalf("err %v, want ErrClosed", err)
+	}
+	if called.Load() {
+		t.Fatal("spawn was called")
+	}
+}
+
+func TestEndAllEndsAnInFlightStart(t *testing.T) {
+	r := NewRegistry()
+	release := make(chan struct{})
+	entered := make(chan struct{})
+	var started *Session
+	type res struct {
+		sid uint32
+		err error
+	}
+	startDone := make(chan res, 1)
+	go func() {
+		sid, err := r.StartOrAttach("/r", 80, 24, newCollector(), openAll,
+			func() (*Session, error) {
+				close(entered)
+				<-release
+				s, err := spawner(t, "sleep 60")()
+				started = s
+				return s, err
+			})
+		startDone <- res{sid, err}
+	}()
+	<-entered
+	endDone := make(chan struct{})
+	go func() { r.EndAll(); close(endDone) }()
+	select {
+	case <-endDone:
+		t.Fatal("EndAll returned before the in-flight start finished")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	got := <-startDone
+	if got.err != nil {
+		t.Fatalf("start: %v", got.err)
+	}
+	select {
+	case <-endDone:
+	case <-time.After(6 * time.Second):
+		t.Fatal("EndAll never returned")
+	}
+	if started == nil || !started.Closed() {
+		t.Fatal("the in-flight session was not ended")
 	}
 }
