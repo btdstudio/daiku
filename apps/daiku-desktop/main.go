@@ -65,6 +65,8 @@ func main() {
 			),
 		},
 	})
+	a.HandleStream("terminal", app.TerminalStream(desktop))
+	app.SetEmitter(desktop, a.Event.Emit)
 	a.Menu.Set(app.Menu(a))
 	win := a.Window.NewWithOptions(app.WindowOptions())
 	installCheck(a, win)
