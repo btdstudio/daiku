@@ -90,10 +90,10 @@ func quoteValue(v any) string {
 	return quote(strings.TrimSuffix(buf.String(), "\n"))
 }
 
-// readCapped reads the file through a limit of cap+1 bytes, so a file that grew
+// ReadCapped reads the file through a limit of cap+1 bytes, so a file that grew
 // after a size check is never read whole. The bool is false when it holds more
 // than cap.
-func readCapped(path string, cap int64) ([]byte, bool, error) {
+func ReadCapped(path string, cap int64) ([]byte, bool, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, false, err
@@ -131,7 +131,7 @@ func Load(dir string, themes []string) Loaded {
 	if info.Size() > MaxBytes {
 		return overCap()
 	}
-	b, ok, err := readCapped(path, MaxBytes)
+	b, ok, err := ReadCapped(path, MaxBytes)
 	if err != nil {
 		return unreadable(err)
 	}

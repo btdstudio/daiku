@@ -49,22 +49,22 @@ func TestReadCappedAllowsTheCapAndRefusesMore(t *testing.T) {
 	if err := os.WriteFile(f, []byte("0123456789"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if b, ok, err := readCapped(f, 10); err != nil || !ok || len(b) != 10 {
+	if b, ok, err := ReadCapped(f, 10); err != nil || !ok || len(b) != 10 {
 		t.Fatalf("cap 10: %d %v %v", len(b), ok, err)
 	}
-	if _, ok, err := readCapped(f, 9); err != nil || ok {
+	if _, ok, err := ReadCapped(f, 9); err != nil || ok {
 		t.Fatalf("cap 9: %v %v", ok, err)
 	}
-	if _, ok, err := readCapped(f, 0); err != nil || ok {
+	if _, ok, err := ReadCapped(f, 0); err != nil || ok {
 		t.Fatalf("cap 0: %v %v", ok, err)
 	}
 	if err := os.WriteFile(f, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if b, ok, err := readCapped(f, 0); err != nil || !ok || len(b) != 0 {
+	if b, ok, err := ReadCapped(f, 0); err != nil || !ok || len(b) != 0 {
 		t.Fatalf("empty: %d %v %v", len(b), ok, err)
 	}
-	if _, _, err := readCapped(filepath.Join(filepath.Dir(f), "missing"), 10); err == nil {
+	if _, _, err := ReadCapped(filepath.Join(filepath.Dir(f), "missing"), 10); err == nil {
 		t.Fatal("a missing file must error")
 	}
 }
