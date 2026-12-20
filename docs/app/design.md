@@ -795,6 +795,23 @@ workspace commands use). The first two serve input; the rest manage the session.
   output, so those answers don't reach the shell. The person's own input is never
   dropped.
 
+### The Go backend's stream flow
+
+This is the Go backend (`apps/daiku-desktop/backend/app`). The page doesn't use
+it yet. The Tauri app still runs until S-0066. The quit and close-to-hide hooks
+are wired by S-0065.
+
+- **One stream,** named `terminal`, serves every session.
+- **Hello frame.** The first frame has sid 0 and carries the stream id. The page
+  passes that id to `TermStart`.
+- **Frames** are `[u32 LE sid][bytes]`. The sid says which session the bytes are for.
+- **`TermStart(root, cols, rows, stream)`** starts or re-attaches to the root's
+  session and returns its sid.
+- **Acks** come from the page through `TermAck`, with the bytes it has parsed.
+- **Hidden and reattach** work as in Output and hidden sessions: a hidden session
+  keeps running, and starting again repaints it.
+- **`TermWriteBytes`** takes base64, since Wails binds JSON.
+
 ### Closing the window
 
 - Closing the window hides it and hides every session. The shells keep running.
