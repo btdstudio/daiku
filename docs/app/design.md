@@ -803,6 +803,30 @@ workspace commands use). The first two serve input; the rest manage the session.
 - Cmd+Q ends the app and the shells.
 - No window sets `backgroundThrottling`, and a test pins that.
 
+### Windows (designed, not yet run)
+
+Designed from a spike, not yet run on a Windows host. The code compiles there
+(`Start` returns "not supported"), and nothing else is claimed.
+
+- **Shell order:** a settings override (an absolute `.exe`), then `pwsh.exe` on
+  PATH, then `%COMSPEC%`, then `powershell.exe`. No login flag. The program never
+  comes from the workspace.
+- **Killing the tree:** the shell joins a Job Object made with
+  `KILL_ON_JOB_CLOSE`. `TerminateJobObject` ends the shell and every job it started.
+  A crash of the app ends them too.
+- **Hangup:** closing the pseudoconsole, the nearest thing to SIGHUP. A program that
+  ignores it is caught by the kill.
+- **Redraw:** ConPTY has no signal. The terminal resizes to `cols+1`, then back, and
+  ConPTY repaints.
+- **Exit codes:** a normal exit reports its real code. `Signaled` is true only when
+  our kill ended the shell, and then `Code` is -1.
+- **Library:** `charmbracelet/x/conpty` is planned and will be pinned to a version.
+  `UserExistsError/conpty` is the fallback.
+- **Needs Windows 10 1809 or later,** the first release with ConPTY. The backend is to
+  refuse older ones with a clear error.
+- **A real Windows run comes first:** start, resize, redraw, and kill of the tree.
+  Until then Windows is not claimed.
+
 ### Keys
 
 The terminal takes every key except these:
