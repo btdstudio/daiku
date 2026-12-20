@@ -193,3 +193,46 @@ func TestCloseStopsTheWatcher(t *testing.T) {
 		t.Fatal("onChange ran after Close returned")
 	}
 }
+
+func TestARewriteFiresWithinOneSecond(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cfg")
+	s := newSink()
+	w, err := Watch(dir, s.call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	file := filepath.Join(dir, File)
+
+	// Retry the create until the watch is live, then let it go quiet.
+	fired := false
+	for i, end := 1, time.Now().Add(eventually); time.Now().Before(end) && !fired; i++ {
+		if err := os.WriteFile(file, []byte(fmt.Sprintf(`{"a":%d}`, i)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-s.ch:
+			fired = true
+		case <-time.After(2 * time.Second):
+		}
+	}
+	if !fired {
+		t.Fatal("create: no call")
+	}
+	s.drain(quiet)
+
+	t0 := time.Now()
+	if err := os.WriteFile(file, []byte(`{"theme":"tokyo-night"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-s.ch:
+		got := time.Since(t0)
+		t.Logf("rewrite latency %v", got)
+		if got > time.Second {
+			t.Fatalf("rewrite took %v, want within 1s", got)
+		}
+	case <-time.After(eventually):
+		t.Fatalf("rewrite: no call within %v", eventually)
+	}
+}

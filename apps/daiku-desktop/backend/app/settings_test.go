@@ -1,9 +1,12 @@
 package app
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -101,4 +104,34 @@ func TestSettingsChangedIsEmittedByName(t *testing.T) {
 	if got := e.got(); len(got) == 0 || got[0] != "settings-changed" {
 		t.Errorf("emits %v", got)
 	}
+}
+
+func TestWatchSettingsStartFailureIsLoggedAndTheAppGoesOn(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(f, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	d := NewDesktop(nil, nil)
+	SetConfig(d, Config{Themes: []byte(testThemes), Dir: filepath.Join(f, "sub")})
+	WatchSettings(d)
+	if d.settingsWatch != nil {
+		t.Error("a watcher started")
+	}
+	if !strings.Contains(buf.String(), "settings watcher not started") {
+		t.Errorf("log %q", buf.String())
+	}
+	// A path under a file is not "missing": Load says it can't be read, and
+	// still gives the defaults.
+	got := d.SettingsLoad()
+	if want := settings.Defaults(); got.Theme != want.Theme || got.FontSize != want.FontSize {
+		t.Errorf("got %+v, want defaults", got)
+	}
+	if len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "can't be read") {
+		t.Errorf("warnings %q", got.Warnings)
+	}
+	StopWatchers(d)
 }
