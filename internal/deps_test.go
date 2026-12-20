@@ -88,6 +88,7 @@ var desktopModules = []string{
 	"golang.org/x/sys",             // wails: syscalls on macOS and Windows
 	"golang.org/x/term",            // wails: terminal checks
 	"github.com/creack/pty",        // PTYs on Unix (backend/ptyx), no cgo
+	"github.com/fsnotify/fsnotify", // linked by internal/watch and backend/settings (ADR-0023)
 }
 
 // desktopInternal are the packages of this module a desktop package may import
