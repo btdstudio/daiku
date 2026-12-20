@@ -113,9 +113,11 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 	win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(*application.WindowEvent) { lights() })
 	win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { lights() })
 
+	// The guard installs once, on the first of these: the runtime announces
+	// itself only on a page that loads /wails/runtime.js, while the first
+	// finished navigation fires on any page.
 	var once sync.Once
-	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-		lights()
+	guard := func() {
 		once.Do(func() {
 			application.InvokeAsync(func() {
 				err := native.InstallNavGuard(win.NativeWindow(), AllowOrigin(origins), func(u string) {
@@ -126,5 +128,10 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 				}
 			})
 		})
+	}
+	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		lights()
+		guard()
 	})
+	win.OnWindowEvent(events.Mac.WebViewDidFinishNavigation, func(*application.WindowEvent) { guard() })
 }
