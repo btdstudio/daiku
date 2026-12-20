@@ -3,8 +3,10 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"sync"
 
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/sidecar"
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/terminal"
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/viewstate"
 )
 
@@ -29,12 +31,28 @@ type Store interface {
 type Desktop struct {
 	runner Runner
 	store  Store
+
+	terms *terminal.Registry
+	// streams maps a stream id to its connection (D12). Its mutex is never
+	// held across a call into terms.
+	streamMu   sync.Mutex
+	streams    map[uint32]terminal.Sink
+	streamNext uint32
+	// spawn and emit are seams for tests.
+	spawn func(root string, cols, rows uint16, onExit func(*int)) (*terminal.Session, error)
+	emit  func(name string, data ...any) bool
 }
 
 // NewDesktop returns the service over a runner and a store. A nil store
 // refuses every read.
 func NewDesktop(r Runner, s Store) *Desktop {
-	return &Desktop{runner: r, store: s}
+	return &Desktop{
+		runner:  r,
+		store:   s,
+		terms:   terminal.NewRegistry(),
+		streams: map[uint32]terminal.Sink{},
+		spawn:   loginSpawn,
+	}
 }
 
 // read refuses a root that isn't open, else runs

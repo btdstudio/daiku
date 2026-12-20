@@ -464,7 +464,9 @@ func TestDesktopExportsOnlyPageMethods(t *testing.T) {
 	}
 	want := []string{
 		"AdrList", "Artifacts", "IdeaList", "Next", "ProbeWorkspace", "ReadArtifact", "ReadText",
-		"ReadTicket", "Status", "TicketsList", "View", "ViewStateLoad", "ViewStateSave",
+		"ReadTicket", "Status", "SyncSessions", "TermAck", "TermResize", "TermSetHidden",
+		"TermStart", "TermWrite", "TermWriteBytes", "TicketsList", "View", "ViewStateLoad",
+		"ViewStateSave",
 	}
 	sort.Strings(got)
 	if !slices.Equal(got, want) {
