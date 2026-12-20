@@ -23,6 +23,7 @@ type Lifecycle struct {
 	hide       func()
 	hideTerms  func()
 	endTerms   func()
+	stopWatch  func()
 	flush      func()
 	show       func()
 	recordSize func()
@@ -56,11 +57,11 @@ func (l *Lifecycle) BeginQuit() bool {
 	return true
 }
 
-// Shutdown ends the terminal sessions, then flushes the view state. It suits
-// application.Options.OnShutdown.
+// Shutdown ends the terminal sessions, stops the file watchers, then flushes
+// the view state. It suits application.Options.OnShutdown.
 func (l *Lifecycle) Shutdown() {
 	call(l.endTerms)
-	// S-0062: stop the file watchers here, before the final flush.
+	call(l.stopWatch)
 	call(l.flush)
 }
 
@@ -70,6 +71,7 @@ func NewLifecycle(d *Desktop, store *viewstate.Store) *Lifecycle {
 	return &Lifecycle{
 		hideTerms: func() { HideTerminals(d) },
 		endTerms:  func() { EndTerminals(d) },
+		stopWatch: func() { StopWatchers(d) },
 		flush:     store.Flush,
 	}
 }
