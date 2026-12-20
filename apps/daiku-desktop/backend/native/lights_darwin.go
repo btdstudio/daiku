@@ -3,6 +3,7 @@
 package native
 
 import (
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
@@ -24,6 +25,15 @@ var (
 	selFrame       = objc.RegisterName("frame")
 	selSetFrame    = objc.RegisterName("setFrame:")
 	selSetFrameOrg = objc.RegisterName("setFrameOrigin:")
+
+	selDefaultCenter = objc.RegisterName("defaultCenter")
+	selAddObserver   = objc.RegisterName("addObserverForName:object:queue:usingBlock:")
+	selStringUTF8    = objc.RegisterName("stringWithUTF8String:")
+)
+
+var (
+	keepLightsOnce   sync.Once
+	keepLightsBlocks []objc.Block // kept for the life of the process, never released
 )
 
 // NSWindowButton values: close, miniaturize, zoom.
@@ -69,4 +79,33 @@ func InsetTrafficLights(win unsafe.Pointer, x, y float64) {
 		origin.X = x + float64(i)*spacing
 		b.Send(selSetFrameOrg, origin)
 	}
+}
+
+// KeepTrafficLights insets the traffic lights now and again, synchronously,
+// whenever AppKit resets them: on every resize and on leaving full screen. The
+// observers run on the posting (main) thread inside the notification, so the
+// buttons never show a reset frame, as with tao's windowDidResize. Only the
+// first call has an effect. It must run on the main thread. It does nothing
+// when win is nil.
+func KeepTrafficLights(win unsafe.Pointer, x, y float64) {
+	if win == nil {
+		return
+	}
+	keepLightsOnce.Do(func() {
+		InsetTrafficLights(win, x, y)
+		w := objc.ID(uintptr(win))
+		center := objc.ID(objc.GetClass("NSNotificationCenter")).Send(selDefaultCenter)
+		nsStr := objc.ID(objc.GetClass("NSString"))
+		for _, name := range []string{
+			"NSWindowDidResizeNotification",
+			"NSWindowDidEndLiveResizeNotification",
+			"NSWindowDidExitFullScreenNotification",
+		} {
+			blk := objc.NewBlock(func(objc.Block, objc.ID) {
+				InsetTrafficLights(win, x, y)
+			})
+			keepLightsBlocks = append(keepLightsBlocks, blk)
+			center.Send(selAddObserver, nsStr.Send(selStringUTF8, name), w, objc.ID(0), blk)
+		}
+	})
 }
