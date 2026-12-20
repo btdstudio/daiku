@@ -183,7 +183,6 @@ func TestSaveWritesNothingUnderAWorkspace(t *testing.T) {
 	equal(t, names(t, ws), []string{"a"})
 }
 
-// The LoadReply half of the Rust test, which also reloads, is added in T5.
 func TestAllowsOnlyOpenOrOpenedRoots(t *testing.T) {
 	dir := t.TempDir()
 	ws := workspace(t, dir, "ws")
@@ -195,6 +194,7 @@ func TestAllowsOnlyOpenOrOpenedRoots(t *testing.T) {
 	if !store.Allows(ws) || store.Allows("/") {
 		t.Fatal("Allow didn't allow exactly ws")
 	}
+	store.LoadReply()
 	other := workspace(t, dir, "other")
 	v := store.Current()
 	v.Open = []string{other}
@@ -205,7 +205,6 @@ func TestAllowsOnlyOpenOrOpenedRoots(t *testing.T) {
 	}
 }
 
-// The LoadReply half (32 open after a reply) is added in T5.
 func TestOpenCapTruncatesToThirtyTwo(t *testing.T) {
 	cfg, ws := t.TempDir(), t.TempDir()
 	v := Default()
@@ -215,6 +214,9 @@ func TestOpenCapTruncatesToThirtyTwo(t *testing.T) {
 	writeView(t, cfg, v)
 	got := Load(cfg).Current().Open
 	equal(t, got, v.Open[:32])
+	if n := len(Load(cfg).LoadReply().State.Open); n != 32 {
+		t.Fatalf("open after a reply = %d", n)
+	}
 }
 
 // Added for AC17: 40 open and 15 recent keep 32 and 10, in order, deduped.
@@ -236,13 +238,16 @@ func TestRecentsCapAndDedupe(t *testing.T) {
 	equal(t, got.Selected, ptr("/o/0"))
 }
 
-// The LoadReply half (empty open after a reply) is added in T5.
 func TestLoadDoesNotProbeFilesystem(t *testing.T) {
 	cfg := t.TempDir()
 	v := Default()
 	v.Open = []string{"/non/existent/path/ws"}
 	writeView(t, cfg, v)
-	equal(t, Load(cfg).Current().Open, []string{"/non/existent/path/ws"})
+	store := Load(cfg)
+	equal(t, store.Current().Open, []string{"/non/existent/path/ws"})
+	if got := store.LoadReply().State.Open; len(got) != 0 {
+		t.Fatalf("open after a reply = %v", got)
+	}
 }
 
 func TestIsolatedStoreNeverReadsOrWritesFile(t *testing.T) {

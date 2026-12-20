@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 )
 
 const (
@@ -29,6 +30,19 @@ type Store struct {
 	trusted []string
 	held    []string
 	logf    func(format string, args ...any)
+
+	probing  *probeSet // probes in flight, with its own mutex (design D9)
+	deadline time.Duration
+	limit    int
+	probe    probeFunc
+}
+
+// newStore sets the probe defaults.
+func newStore(path string, state ViewState, held []string) *Store {
+	return &Store{
+		path: path, state: state, held: held, logf: log.Printf,
+		probing: &probeSet{}, deadline: probeDeadline, limit: probeLimit, probe: Probe,
+	}
 }
 
 // Dir is the app config dir: the OS user config dir plus com.btdstudio.daiku,
@@ -43,7 +57,7 @@ func Dir() (string, error) {
 
 // Isolated is an in-memory store that never reads or writes a file.
 func Isolated() *Store {
-	return &Store{state: Default(), logf: log.Printf}
+	return newStore("", Default(), nil)
 }
 
 // Load reads <dir>/view-state.json. A missing, unreadable or unparseable file
@@ -62,7 +76,7 @@ func Load(dir string) *Store {
 	state.Recents = capped(dedupe(state.Recents), recentsCap)
 	state.Selected = firstIfNotOpen(state.Selected, state.Open)
 	held := dedupe(append(slices.Clone(state.Open), state.Recents...))
-	return &Store{path: path, state: state, held: held, logf: log.Printf}
+	return newStore(path, state, held)
 }
 
 // dedupe drops repeats and keeps first-seen order. It never returns nil.
