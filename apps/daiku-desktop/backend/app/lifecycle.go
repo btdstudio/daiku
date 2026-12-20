@@ -1,0 +1,130 @@
+package app
+
+import (
+	"fmt"
+	"os"
+	"sync"
+	"sync/atomic"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/native"
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/viewstate"
+)
+
+// Traffic light offset. lightsY is calibrated against a Tauri screenshot (T8).
+const lightsX, lightsY = 16, 24
+
+// Lifecycle holds the close and quit ordering rules. Every func field may be
+// nil. Install fills hide, show and recordSize from the window.
+type Lifecycle struct {
+	hide       func()
+	hideTerms  func()
+	endTerms   func()
+	flush      func()
+	show       func()
+	recordSize func()
+	quitting   atomic.Bool
+}
+
+func call(f func()) {
+	if f != nil {
+		f()
+	}
+}
+
+// Close handles a window close. While quitting it does nothing and the window
+// closes. Otherwise it cancels the close and hides the window, hides the
+// terminal sessions, records the size and flushes the view state.
+func (l *Lifecycle) Close(cancel func()) {
+	if l.quitting.Load() {
+		return
+	}
+	call(cancel)
+	call(l.hide)
+	call(l.hideTerms)
+	call(l.recordSize)
+	call(l.flush)
+}
+
+// BeginQuit marks the app as quitting and returns true, so it suits
+// application.Options.ShouldQuit.
+func (l *Lifecycle) BeginQuit() bool {
+	l.quitting.Store(true)
+	return true
+}
+
+// Shutdown ends the terminal sessions, then flushes the view state. It suits
+// application.Options.OnShutdown.
+func (l *Lifecycle) Shutdown() {
+	call(l.endTerms)
+	// S-0062: stop the file watchers here, before the final flush.
+	call(l.flush)
+}
+
+// NewLifecycle returns a Lifecycle wired to the desktop's terminals and the
+// view-state store. Install adds the window parts.
+func NewLifecycle(d *Desktop, store *viewstate.Store) *Lifecycle {
+	return &Lifecycle{
+		hideTerms: func() { HideTerminals(d) },
+		endTerms:  func() { EndTerminals(d) },
+		flush:     store.Flush,
+	}
+}
+
+// Install binds the window and app events to l. It shows the window on
+// ApplicationStarted, hides it on close, shows it on reopen, records the size
+// on resize, installs the navigation guard on the first runtime-ready event
+// and keeps the traffic lights in place. Call it after the window exists.
+func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, store *viewstate.Store, origins []string) {
+	l.hide = func() { win.Hide() }
+	l.show = func() {
+		win.Show()
+		win.UnMinimise()
+		win.Focus()
+	}
+	l.recordSize = func() {
+		w, h := win.Size()
+		if w > 0 && h > 0 {
+			store.SetWindow(viewstate.Size{Width: float64(w), Height: float64(h)})
+		}
+	}
+
+	lights := func() {
+		application.InvokeAsync(func() {
+			native.InsetTrafficLights(win.NativeWindow(), lightsX, lightsY)
+		})
+	}
+
+	win.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		l.Close(e.Cancel)
+	})
+	a.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) {
+		call(l.show)
+	})
+	a.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		win.Show()
+	})
+	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) {
+		call(l.recordSize)
+		lights()
+	})
+	win.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(*application.WindowEvent) { lights() })
+	win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { lights() })
+
+	var once sync.Once
+	win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		lights()
+		once.Do(func() {
+			application.InvokeAsync(func() {
+				err := native.InstallNavGuard(win.NativeWindow(), AllowOrigin(origins), func(u string) {
+					fmt.Fprintf(os.Stderr, "daiku: navigation refused: %s\n", u)
+				})
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "daiku: navigation guard not installed: %v\n", err)
+				}
+			})
+		})
+	})
+}
