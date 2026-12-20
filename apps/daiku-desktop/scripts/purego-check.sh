@@ -6,7 +6,10 @@
 # Builds the page and the check build, then:
 #   1. runs the transport check once (100 MiB over a stream with credit, plus
 #      the inline-script probe), cap 120 s;
-#   2. cold-launches the app N times (default 50), cap 15 s each.
+#   2. runs the guard check once (S-0065: bound call, hash and pushState pass,
+#      a navigation to https://example.com/ is refused), cap 30 s, one retry
+#      (Wails #6698);
+#   3. cold-launches the app N times (default 50), cap 15 s each.
 # Prints one line per run and a summary. Exits 1 on any failure.
 #
 # --cgo builds with cgo instead (CGO_ENABLED=1, no purego tag): the fallback if
@@ -74,6 +77,26 @@ else
 fi
 echo "transport: ${line:-none}"
 
+# The guard check passes when the page reports guard:hash=1:push=1:call=1 and the
+# guard logged a refusal of https://example.com/ on stderr.
+guard="FAIL"
+for attempt in 1 2; do
+  run guard 30 "guard "
+  status=$?
+  if [ "$status" -eq 0 ] && [ "${line#guard ok }" != "$line" ] &&
+    grep -q "^daiku: navigation refused: https://example.com/" "$tmp/err"; then
+    guard="ok"
+    break
+  fi
+  [ "$attempt" -eq 1 ] && echo "guard: retry after (exit $status) ${line:-no result line}"
+done
+if [ "$guard" != "ok" ]; then
+  fail=1
+  guard="FAIL (exit $status) ${line:-no result line}"
+  tail -n 5 "$tmp/err" >&2
+fi
+echo "guard: ${line:-none}"
+
 ok=0
 for i in $(seq 1 "$launches"); do
   run launch 15 "loaded "
@@ -88,5 +111,5 @@ for i in $(seq 1 "$launches"); do
   fi
 done
 
-echo "summary: backend=$backend transport=$transport launches=$ok/$launches"
+echo "summary: backend=$backend transport=$transport guard=$guard launches=$ok/$launches"
 exit "$fail"
