@@ -8,6 +8,8 @@ import (
 	"os"
 
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/app"
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/sidecar"
+	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/viewstate"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -41,8 +43,20 @@ func main() {
 		os.Setenv("FRONTEND_DEVSERVER_URL", devURL(os.Getenv, production))
 	}
 
+	// Loading reads the saved file only: no probe, no write (R11).
+	var store *viewstate.Store
+	if dir, err := viewstate.Dir(); err != nil {
+		store = viewstate.Isolated()
+	} else {
+		store = viewstate.Load(dir)
+	}
+	desktop := app.NewDesktop(sidecar.Resolve(), store)
+
 	a := application.New(application.Options{
 		Name: "daiku",
+		Services: []application.Service{
+			application.NewService(desktop),
+		},
 		Assets: application.AssetOptions{
 			Handler: application.BundledAssetFileServer(assets),
 			Middleware: application.ChainMiddleware(
