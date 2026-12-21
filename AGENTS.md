@@ -331,7 +331,7 @@ CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for every pull r
 and push to `main`. Its separate `macos` job runs on push to `main` and on
 `workflow_dispatch` only, not on pull requests: macOS runners share a small pool and
 queue for minutes. The `macos` job runs `go test` for every package, the
-`internal/watch` race test and the pty harness; dispatch a branch to get it on a pull
+`internal/watch` race test, the fixture cases and the pty harness; dispatch a branch to get it on a pull
 request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
 checked from then on; there's no list to add it to.
 
@@ -348,8 +348,8 @@ checked from then on; there's no list to add it to.
 
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and import rule on
 Ubuntu, and vets and builds it on Windows, for every pull request and push to `main`. The
-macOS job builds the bundle and runs `check-no-probe.sh` and `purego-check.sh --launches 3`
-on push to `main` and on `workflow_dispatch` only (`gh workflow run App --ref <branch>`).
+macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,
+and repeats the Go checks, because only macOS compiles the `_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only (`gh workflow run App --ref <branch>`).
 
 ## Releases
 
