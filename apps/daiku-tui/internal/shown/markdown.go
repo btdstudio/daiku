@@ -91,15 +91,14 @@ const (
 const minHang = 10
 
 // listItems lays out the list items in the renderer's w-wide output and drops
-// the marks. A blank line comes before each item that follows text, and an
-// item's wrapped lines start under its text. Hard line breaks inside an item
-// become spaces.
+// the marks. An item's wrapped lines start under its text. Hard line breaks
+// inside an item become spaces.
 func listItems(out string, w int) string {
 	if !strings.Contains(out, itemMark) {
 		return out
 	}
 	lines := strings.Split(out, "\n")
-	res := make([]string, 0, len(lines)*2)
+	res := make([]string, 0, len(lines))
 	for i := 0; i < len(lines); i++ {
 		l := lines[i]
 		m := strings.Index(l, itemMark)
@@ -108,11 +107,6 @@ func listItems(out string, w int) string {
 			continue
 		}
 		lead := itemLead(l[:m])
-		// The blank line keeps the lead, so a quote's bar runs on; a line of
-		// only the lead counts as blank.
-		if n := len(res); n > 0 && bare(res[n-1]) != bare(lead) {
-			res = append(res, strings.TrimRight(lead, " "))
-		}
 		t := strings.Index(l, textMark)
 		if t < m {
 			res = append(res, unmark(l))
@@ -187,9 +181,6 @@ func trimPad(l string) string {
 		return l
 	}
 }
-
-// bare is s's visible text without surrounding spaces.
-func bare(s string) string { return strings.TrimSpace(ansi.Strip(s)) }
 
 func unmark(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, itemMark, ""), textMark, "")
