@@ -2,7 +2,7 @@
 
 The daiku CLI, in Go. It was Go up to `v0.2.0` (`5aa7a78`), Rust from `v0.3.0` to
 `v0.9.x`, and is Go again from `v0.10.0`; both earlier CLIs are in this repo's history.
-The only Rust left is the desktop app's crate. The fixture cases in `fixtures/cases/`
+No Rust is left. The fixture cases in `fixtures/cases/`
 are the CLI's expected behaviour, and CI requires every one to pass. Read this before
 changing code.
 
@@ -34,17 +34,17 @@ changing code.
   notes (`scripts/changelog-section.py`).
 - `docs/migration.md`: moving a machine from the Rust CLI's `~/.cargo/bin` install to the new one.
 - `docs/json.md`: the `--json` contract.
-- `docs/app/design.md`: the desktop app's design (stack, architecture, screens, and
-  what it needs from the CLI's packages).
-- `apps/daiku-desktop`: the desktop app, a Tauri crate that runs the `daiku` binary as
-  a sidecar. Building it with `DAIKU_SIDECAR_VERSION=vX.Y.Z` stamps the sidecar's
-  version; it is unset by default.
-- `apps/daiku-desktop` also holds the desktop's Go packages (Wails v3, purego, no cgo):
-  `main` and `backend/...`. Build tags: `purego` (the default build), `production` (the
-  bundle and the check script) and `check` (the AC4 self-test). Name the packages
-  `./apps/daiku-desktop` and `./apps/daiku-desktop/backend/...`, never
-  `./apps/daiku-desktop/...` (`node_modules` holds a Go package). `internal/deps_test.go`
-  has a `desktop` kind for them. See `apps/daiku-desktop/README.md`.
+- `docs/app/design.md`: the desktop app's design (stack, architecture, screens, the
+  terminal, and its interfaces).
+- `apps/daiku-desktop`: the desktop app, Go on Wails v3 with purego (no cgo), around a
+  Vite and React page. It runs the `daiku` binary as a sidecar for reads and watches
+  in process. The Go packages are `main` and `backend/...`. Build tags: `purego` (the
+  default build), `production` (the bundle and the check script), `check` (the AC4
+  self-test) and `measure` (the measure bundle, for `scripts/measure.sh`). Name the
+  packages `./apps/daiku-desktop` and `./apps/daiku-desktop/backend/...`, never
+  `./apps/daiku-desktop/...` (`node_modules` holds a Go package).
+  `internal/deps_test.go` has a `desktop` kind for them. See
+  `apps/daiku-desktop/README.md`.
 - `apps/daiku-tui`: the read-only terminal viewer (Bubble Tea v2, Lip Gloss v2). See
   The terminal viewer below.
 - `scripts/tui-pty-check.py`: the pty harness for `daiku-tui` (stdlib Python).
@@ -60,7 +60,8 @@ changing code.
   print warnings. A new message is a new error with the same style as its neighbours.
 - **Import allowlist (ADR-0019).** `internal/deps_test.go` enforces it: core imports the
   standard library and itself only. `internal/watch` and `internal/cli` may add
-  `fsnotify`. Adding a dependency needs an ADR.
+  `fsnotify`. Adding a dependency needs an ADR. ADR-0023 amends this for the `desktop`
+  kind (`apps/daiku-desktop`), which has its own module list in the same test.
 - **No process state in core.** Time, processes and directories come through the `Env`
   the caller passes in (`internal/core/env`), so tests and other clients can replace
   them. Core never reads the process environment or the clock, and never spawns a
