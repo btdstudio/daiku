@@ -18,6 +18,13 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 fail=0
 
+# The caller's relative path must survive the cd below.
+binary=${1:-}
+case "$binary" in
+  "" | /*) ;;
+  *) binary=$PWD/$binary ;;
+esac
+
 cd "$app_dir" || exit 1
 if ! log=$(unset VITE_DAIKU_MEASURE; npx vite build --outDir "$out" --emptyOutDir 2>&1); then
   echo "$log" >&2
@@ -33,20 +40,20 @@ done
 echo "checked: default frontend bundle ($(find "$out" -type f | wc -l | tr -d ' ') files) for ${names[*]}"
 
 if [ $# -ge 1 ]; then
-  if [ ! -f "$1" ]; then
-    echo "FAIL: no binary at $1" >&2
+  if [ ! -f "$binary" ]; then
+    echo "FAIL: no binary at $binary" >&2
     exit 1
   fi
   # Read the strings once: `strings | grep -q` under pipefail reports a match as a
   # failure (grep exits early and strings gets SIGPIPE).
-  found=$(strings "$1")
+  found=$(strings "$binary")
   for n in "${binary_names[@]}"; do
     if grep -q -- "$n" <<<"$found"; then
-      echo "FAIL: '$n' found in $1" >&2
+      echo "FAIL: '$n' found in $binary" >&2
       fail=1
     fi
   done
-  echo "checked: strings of $1 for ${binary_names[*]}"
+  echo "checked: strings of $binary for ${binary_names[*]}"
 fi
 [ "$fail" -eq 0 ] && echo "ok: no probe in the default build"
 exit "$fail"

@@ -4,6 +4,7 @@ package app
 
 import (
 	"bytes"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -18,14 +19,14 @@ type fakes struct {
 	after    func()
 }
 
-// swap replaces the seams and resets the run state; the returned func restores.
 // measureOnlyMethods are the Desktop methods only a measure build has.
 var measureOnlyMethods = []string{"MeasureFailed", "MeasureReady", "MeasureReport", "MeasureShown"}
 
+// swap replaces the seams and resets the run state. The test's cleanup restores them.
 func swap(t *testing.T, stay bool) *fakes {
 	t.Helper()
 	f := &fakes{}
-	oOut, oErr, oExit, oNow, oAfter, oStay := measureOut, measureErr, measureExit, measureNow, measureAfter, stayMode
+	oOut, oErr, oIn, oExit, oNow, oAfter, oStay := measureOut, measureErr, measureStdin, measureExit, measureNow, measureAfter, stayMode
 	measureOut, measureErr = &f.out, &f.err
 	measureExit = func(c int) { f.exits = append(f.exits, c) }
 	measureNow = func() time.Time { return time.UnixMilli(42) }
@@ -33,7 +34,7 @@ func swap(t *testing.T, stay bool) *fakes {
 	stayMode = func() bool { return stay }
 	finished.Store(false)
 	t.Cleanup(func() {
-		measureOut, measureErr, measureExit, measureNow, measureAfter, stayMode = oOut, oErr, oExit, oNow, oAfter, oStay
+		measureOut, measureErr, measureStdin, measureExit, measureNow, measureAfter, stayMode = oOut, oErr, oIn, oExit, oNow, oAfter, oStay
 		finished.Store(false)
 	})
 	return f
@@ -167,6 +168,11 @@ func TestMeasureRoot(t *testing.T) {
 	t.Setenv("DAIKU_APP_MEASURE_ROOT", "/ws")
 	if got := d.MeasureRoot(); got == nil || *got != "/ws" {
 		t.Errorf("got %v", got)
+	}
+	// Setenv above restores the variable when the test ends.
+	os.Unsetenv("DAIKU_APP_MEASURE_ROOT")
+	if got := d.MeasureRoot(); got != nil {
+		t.Errorf("unset: got %q, want nil", *got)
 	}
 }
 
