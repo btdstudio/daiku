@@ -1,10 +1,9 @@
 import { type Query, type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/bridge";
 import { useEffect, useRef } from "react";
 import type { Changed } from "@/generated/Changed";
 
-/** The event one root's watcher emits (`apps/daiku-desktop/src-tauri/src/watch.rs`). */
+/** The event one root's watcher emits (`apps/daiku-desktop/backend/watchers`). */
 const EVENT = "workspace-changed";
 
 /** What a changed path means for the views, as the watcher sends it: the root that

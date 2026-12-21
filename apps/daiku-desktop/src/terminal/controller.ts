@@ -1,6 +1,4 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { available, Channel, invoke, listen, readText, writeText } from "@/lib/bridge";
 import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebglAddon } from "@xterm/addon-webgl";
@@ -136,9 +134,9 @@ async function loadFont(fontFamily: string): Promise<void> {
   }
 }
 
-/** The real dependencies, or null outside the Tauri webview (unit tests, a browser). */
+/** The real dependencies, or null outside the Wails webview (unit tests, a browser). */
 export function defaultDeps(): TerminalDeps | null {
-  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return null;
+  if (!available()) return null;
   return {
     createTerminal: (o) => new Terminal(o) as unknown as TerminalLike,
     createWebgl: () => new WebglAddon(),
