@@ -99,8 +99,15 @@ jobs:
           go test "$shown"
           go test -run '^TestBound' "$tui/ui"
       - name: go test
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && matrix.part != 'tui'
         run: go test $GO_PKGS
+      # To cache a pass, go test checks again each repo file the tests opened. The ui tests
+      # open them over 60,000 times, which is slow on Windows. -count=1 turns caching off.
+      # Keep this one command: on its own, the daiku-tui test ends so fast that go can't
+      # delete its .exe yet, and fails.
+      - name: go test (Windows, tui)
+        if: matrix.part == 'tui'
+        run: go test -count=1 $GO_PKGS
       - name: go test -race on the file watcher (macOS)
         if: runner.os == 'macOS'
         run: go test -race ./internal/watch/...
