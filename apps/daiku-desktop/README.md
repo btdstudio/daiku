@@ -117,11 +117,12 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 
 ## Measurements
 
-The measure scripts measure the Go app. The Tauri rows below are a baseline,
-measured from commit `feafe0ad`, the last commit where the Tauri app runs (S-0066
-moved the page to the Go backend). The Go rows are pending (T8).
+The measure scripts measure the Go app. The Tauri rows below are its earlier
+recorded runs. Each Go row also gives a fresh Tauri figure, measured the same day from
+commit `feafe0ad`, the last commit where the Tauri app runs (S-0066 moved the page to
+the Go backend).
 
-To reproduce the baseline, use that commit's own scripts:
+To measure Tauri again, use that commit's own scripts:
 
 ```
 git worktree add --detach <dir> feafe0ad
@@ -140,11 +141,11 @@ A median worse than twice its target is called out here.
 | Cold start, Tauri (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready <ms> raf` once the first `status` data is rendered in a painted frame, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 551, 344, 333, 334, 349 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 344 ms | 2 s |
 | Watcher delay, Tauri (median of 10) | `src-tauri/examples/watch_probe.rs` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from just before the command runs to the probe's `event` line. Runs: 25, 19, 17, 18, 20, 20, 20, 20, 17, 17 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 19 ms | 1 s |
 | `.app` size, Tauri | `du -sk` of `daiku.app`: default build 15828 KB, measure build 15824 KB | macOS 27.2.1, Apple M4 | 2026-11-28 | 15.5 MB | none |
-| Cold start, Go (median of 5) | `scripts/bundle-macos.sh --measure` bundle; same method as the Tauri row | pending (T8) | pending (T8) | pending (T8) | 2 s |
-| Watcher delay, Go (median of 10) | `backend/watchprobe` (`fsnotify`, raw, no debounce) on a copy of the workspace; same method as the Tauri row | pending (T8) | pending (T8) | pending (T8) | 1 s |
-| `.app` size, Go | `du -sk` of `build/macos/daiku.app`, default and measure builds | pending (T8) | pending (T8) | pending (T8) | none |
+| Cold start, Go (median of 5) | `scripts/bundle-macos.sh --measure` bundle; same method as the Tauri row. Runs: 709, 381, 358, 363, 431 ms | macOS 27.3, Apple M4 | 2026-12-20 | 381 ms (Tauri 373 ms, +2%) | 2 s |
+| Watcher delay, Go (median of 10) | `backend/watchprobe` (`fsnotify`, raw, no debounce) on a copy of the workspace; same method as the Tauri row. Runs: 14, 14, 13, 15, 13, 14, 14, 14, 14, 15 ms | macOS 27.3, Apple M4 | 2026-12-20 | 14 ms (Tauri 24 ms, -42%) | 1 s |
+| `.app` size, Go | `du -sk` of `build/macos/daiku.app`, default build 28032 KB, measure build 28052 KB | macOS 27.3, Apple M4 | 2026-12-20 | 27.4 MB (Tauri 22.9 MB) | none |
 
-Neither median is over twice its target. The watcher delay is timed from just before
+No median is over twice its target. The watcher delay is timed from just before
 `daiku gate` runs. This is the raw watcher; the production watcher (S-0019) adds its own
 debounce on top. The bundle includes every subset of the Inter and JetBrains Mono fonts.
 
@@ -221,18 +222,24 @@ Results:
 | What | App | Method | Machine | Pane and font | Date | Result | Target |
 |---|---|---|---|---|---|---|---|
 | N1 keystroke latency, idle | Tauri | `latency.sh`, 300 samples, app and Ghostty | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | daiku p50 28.4, p95 41.4 ms; Ghostty p50 27.8, p95 39.0 ms; +0.6 and +2.4 ms. Pass | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
-| N1 keystroke latency, idle | Go | as the Tauri row | pending (T8) | pending (T8) | pending (T8) | pending (T8) | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
+| N1 keystroke latency, idle | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | p50 21.0, p95 33.5 ms; Ghostty p50 27.0, p95 29.6 ms; -6.0 and +3.9 ms. Tauri p50 26.9, p95 35.8 ms. Pass | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
 | N1 keystroke latency, `yes` in a hidden workspace | Tauri | `latency.sh`, 300 samples, default build, two workspaces open | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | p50 27.5, p95 39.3 ms; -0.3 and +0.3 ms against Ghostty idle. Pass | as above |
-| N1 keystroke latency, `yes` in a hidden workspace | Go | as the Tauri row | pending (T8) | pending (T8) | pending (T8) | pending (T8) | as above |
+| N1 keystroke latency, `yes` in a hidden workspace | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | p50 18.5, p95 26.6 ms; -8.5 and -3.0 ms against Ghostty idle. Tauri p50 24.6, p95 33.0 ms. Pass | as above |
 | N2 throughput, plain 100 MB | Tauri | `time cat`, median of 5; Ghostty's time and ratio recorded | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | 1.219 s (runs 1.187 to 1.251). Ghostty 0.382 s, ratio 3.2x. Pass | 1.4 s |
-| N2 throughput, plain 100 MB | Go | as the Tauri row | pending (T8) | pending (T8) | pending (T8) | pending (T8) | 1.4 s |
+| N2 throughput, plain 100 MB | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | 1.419 s (runs 1.400 to 1.441). Ghostty 0.374 s, ratio 3.8x. Tauri 1.393 s, ratio 1.02x. Miss by 19 ms, accepted for v1 | 1.4 s |
 | N2 throughput, coloured 100 MB | Tauri | as above | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | 1.269 s (runs 1.250 to 1.301). Ghostty 0.568 s, ratio 2.2x. Pass | 1.3 s |
-| N2 throughput, coloured 100 MB | Go | as the Tauri row | pending (T8) | pending (T8) | pending (T8) | pending (T8) | 1.3 s |
+| N2 throughput, coloured 100 MB | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | 1.282 s (runs 1.268 to 1.299). Ghostty 0.529 s, ratio 2.4x. Tauri 1.288 s, ratio 1.00x. Pass | 1.3 s |
 | N2 frames and Ctrl+C | Tauri | `probe.sh` over 100.8 s while both floods ran and the ticket list scrolled; Ctrl+C on `yes` | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | frame n=6043, p50 17.0, p95 18.0, p99 23.0, max 59.0 ms, 1 frame over 50 ms; timer drift p99 7.0 ms. Ctrl+C on `yes`: output stopped at once, by eye. Pass | frame p99 under 50 ms; output stops within 200 ms |
-| N2 frames and Ctrl+C | Go | as the Tauri row | pending (T8) | pending (T8) | pending (T8) | pending (T8) | frame p99 under 50 ms; output stops within 200 ms |
+| N2 frames and Ctrl+C | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | frame n=5157, p50 17.0, p95 18.0, p99 18.0, max 36.0 ms, none over 50 ms; timer p99 6.0 ms. Tauri frame p99 18.0 and 20.0 ms (two recordings). Frames pass. Ctrl+C time not recorded | frame p99 under 50 ms; output stops within 200 ms |
 | N4 idle cost | Tauri | `claude` idle 5 min, `idle-cost.sh 300`, against the app with no session | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | CPU 0.0% both; footprint 180 MB against 171 MB, +9 MB (RSS +41 MiB). Pass | CPU under 1%, footprint under 150 MB added |
-| N4 idle cost | Go | as the Tauri row | pending (T8) | pending (T8) | pending (T8) | pending (T8) | CPU under 1%, footprint under 150 MB added |
+| N4 idle cost | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | With `claude` idle and two workspaces open, after the floods: CPU 0.1%, footprint 367 MB, RSS 947 MiB. Tauri 0.0%, 341 MB, 858 MiB. The run with no session was not made, so the added cost is not known | CPU under 1%, footprint under 150 MB added |
 | N3 an hour of Claude Code | Tauri | fullscreen mode on and off; notes on flicker, redraws, key, paste and mouse | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | One hour: no slowness, stutter, flicker or mouse problems noted. Pass | no problems noted |
+
+Notes on the 2026-12-20 runs (Go, with Tauri from `feafe0ad`):
+
+- Plain throughput misses its 1.4 s bar by 19 ms. It is accepted for v1 and left for a later tuning round.
+- Tauri's plain flood was also slower than on 2026-12-05 (1.393 s against 1.219 s), so compare figures from the same day.
+- Still to measure: idle cost with no session, and the time Ctrl+C takes to stop `yes`.
 
 Notes on the 2026-12-05 runs (Tauri):
 
