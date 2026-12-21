@@ -109,11 +109,6 @@ describe("command table", () => {
     expect(h.byName).toHaveBeenCalledWith(`${DESKTOP}.${method}`, ...expected);
   });
 
-  it("measure_root resolves null with no Go call", async () => {
-    await expect(invoke("measure_root")).resolves.toBeNull();
-    expect(h.byName).not.toHaveBeenCalled();
-  });
-
   it("rejects an unknown command with no call", async () => {
     await expect(invoke("nope")).rejects.toBe("unknown command: nope");
     expect(h.byName).not.toHaveBeenCalled();
@@ -371,5 +366,46 @@ describe("native helpers", () => {
   it("an OpenURL error rejects with its text", async () => {
     h.byName.mockRejectedValue(new Error("only https links"));
     await expect(openUrl("http://a")).rejects.toBe("only https links");
+  });
+});
+
+describe("measure commands", () => {
+  it("measure_root calls MeasureRoot with no args and maps nil to null", async () => {
+    h.byName.mockResolvedValueOnce(undefined);
+    await expect(invoke("measure_root")).resolves.toBeNull();
+    expect(h.byName).toHaveBeenLastCalledWith(`${DESKTOP}.MeasureRoot`);
+    h.byName.mockResolvedValueOnce(null);
+    await expect(invoke("measure_root")).resolves.toBeNull();
+    h.byName.mockResolvedValueOnce("/ws");
+    await expect(invoke("measure_root")).resolves.toBe("/ws");
+  });
+
+  it("measure_shown, measure_ready and measure_failed call their methods", async () => {
+    await invoke("measure_shown");
+    expect(h.byName).toHaveBeenLastCalledWith(`${DESKTOP}.MeasureShown`);
+    await invoke("measure_ready");
+    expect(h.byName).toHaveBeenLastCalledWith(`${DESKTOP}.MeasureReady`);
+    await invoke("measure_failed", { reason: "boom" });
+    expect(h.byName).toHaveBeenLastCalledWith(`${DESKTOP}.MeasureFailed`, "boom");
+  });
+
+  it("measure_report is unknown without the flag", async () => {
+    await expect(invoke("measure_report", { text: "x" })).rejects.toBe(
+      "unknown command: measure_report",
+    );
+    expect(h.byName).not.toHaveBeenCalled();
+  });
+
+  it("measure_report calls MeasureReport with the flag set", async () => {
+    vi.stubEnv("VITE_DAIKU_MEASURE", "1");
+    vi.resetModules();
+    try {
+      const mod = await import("./bridge");
+      await mod.invoke("measure_report", { text: "frames" });
+      expect(h.byName).toHaveBeenLastCalledWith(`${DESKTOP}.MeasureReport`, "frames");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

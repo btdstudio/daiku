@@ -53,6 +53,15 @@ const TABLE: Record<string, Entry> = {
   term_resize: m("TermResize", (a) => [a.root, a.cols, a.rows]),
   term_ack: m("TermAck", (a) => [a.root, a.bytes]),
   term_set_hidden: m("TermSetHidden", (a) => [a.root, a.hidden]),
+  // Go returns nil for a default build, which arrives as null (the page's contract).
+  measure_root: m("MeasureRoot", () => [], (r) => r ?? null),
+  measure_shown: m("MeasureShown"),
+  measure_ready: m("MeasureReady"),
+  measure_failed: m("MeasureFailed", (a) => [a.reason]),
+  // A default bundle must not hold this name (scripts/check-no-probe.sh).
+  ...(import.meta.env.VITE_DAIKU_MEASURE === "1"
+    ? { measure_report: m("MeasureReport", (a) => [a.text]) }
+    : {}),
 };
 
 /** Calls a Go method by name and rejects with the error text, as a string. */
@@ -190,8 +199,6 @@ async function termStart(args: Args): Promise<number> {
  */
 export async function invoke<T = unknown>(cmd: string, args: Args = {}): Promise<T> {
   if (cmd === "term_start") return (await termStart(args)) as T;
-  // S-0067 replaces this with the Go measure method.
-  if (cmd === "measure_root") return null as T;
   const entry = TABLE[cmd];
   if (!entry) throw `unknown command: ${cmd}`;
   const r = await callGo<unknown>(entry.method, ...entry.args(args));
