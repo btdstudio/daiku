@@ -332,7 +332,8 @@ harness on macOS and Linux. A case added to `fixtures/cases/` is checked from th
 there's no list to add it to.
 
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
-  fixture checks).
+  fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
+  is slow on Windows.
 - `gofmt` runs on Linux only.
 - `-race` runs on Linux, except for `apps/daiku-tui/internal/shown`, and on macOS for
   `internal/watch` only. If `shown` starts a goroutine, add it back.
