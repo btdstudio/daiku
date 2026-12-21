@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Runs scripts/check-macos.sh before a push that changes Go code or fixtures, because
+# pull requests don't run on macOS in CI. Checks the working tree, so it skips a ref
+# that isn't checked out. Skip it with git push --no-verify.
+[ "$(uname)" = Darwin ] || exit 0
+if ! command -v go >/dev/null 2>&1; then
+  echo "pre-push: go not found, skipping the macOS checks" >&2
+  exit 0
+fi
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+head=$(git rev-parse HEAD)
+core=
+desktop=
+while read -r _ local_sha remote_ref remote_sha; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac # a deleted ref
+  # A new ref, or a remote commit we don't have: compare with main.
+  base=$remote_sha
+  if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    base=$(git merge-base origin/main "$local_sha" 2>/dev/null) ||
+      base=$(git hash-object -t tree /dev/null)
+  fi
+  c=
+  d=
+  while IFS= read -r file; do
+    case "$file" in
+      go.mod | go.sum | internal/* | scripts/check-macos.sh) c=core d=desktop ;;
+      apps/daiku-desktop/*.go) d=desktop ;;
+      apps/daiku/* | apps/daiku-fixtures/* | apps/daiku-tui/* | fixtures/* | scripts/tui-pty-check.py) c=core ;;
+    esac
+  done < <(git diff --name-only --no-renames "$base" "$local_sha")
+  [ -n "$c$d" ] || continue
+  if [ "$(git rev-parse "$local_sha^{commit}")" != "$head" ]; then
+    echo "pre-push: $remote_ref isn't checked out, skipping its macOS checks" >&2
+    continue
+  fi
+  core=${core:-$c}
+  desktop=${desktop:-$d}
+done
+[ -n "$core$desktop" ] || exit 0
+
+[ -z "$(git status --porcelain)" ] ||
+  echo "pre-push: uncommitted changes are included in the checks" >&2
+echo "pre-push: macOS checks (${core:+$core }${desktop:+$desktop }); skip with --no-verify" >&2
+# Git sets GIT_DIR and others for a hook; the tests run git in their own repos.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+# shellcheck disable=SC2086
+scripts/check-macos.sh $core $desktop >&2

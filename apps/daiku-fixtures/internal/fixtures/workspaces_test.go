@@ -295,6 +295,15 @@ func TestToolsLimitPathToOneFolder(t *testing.T) {
 	}
 }
 
+func TestAnEmptyToolsListEmptiesPath(t *testing.T) {
+	skipOnWindows(t)
+	f := newFx(t)
+	f.newCase("none", script(step("env"))+"tools = []\n")
+	if out := runOK(t, f.load("none")).StdoutText(); !strings.Contains(out, "PATH={HOME}/.fixture-bin\n") {
+		t.Errorf("stdout %s", out)
+	}
+}
+
 func TestAMissingToolFailsTheRun(t *testing.T) {
 	skipOnWindows(t)
 	f := newFx(t)

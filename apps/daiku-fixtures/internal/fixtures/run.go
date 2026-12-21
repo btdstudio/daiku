@@ -235,7 +235,7 @@ func RunCaseWithTimeout(bin string, c Case, timeout time.Duration) (Observation,
 	if err := copySources(c, sb); err != nil {
 		return Observation{}, err
 	}
-	if len(c.Spec.Tools) > 0 {
+	if c.Spec.Tools != nil { // tools = [] means an empty PATH
 		if err := sb.limitTools(c.Spec.Tools); err != nil {
 			return Observation{}, errAt(c.Dir, err)
 		}
