@@ -24,14 +24,17 @@ Screens, below, gives the layout and the look of every view.
 
 ## Stack
 
-The app is built with **Tauri 2** and a **React + TypeScript** frontend
-(ADR-0007).
+The app is built with **Wails v3** (Go) and a **React + TypeScript** frontend
+(ADR-0023, which supersedes ADR-0007).
 
-- **The `daiku` sidecar.** The app runs the `daiku` CLI as a subprocess for every read
-  and for live updates, and links no daiku library. `build.rs` builds the CLI from the
-  same commit (see The daiku sidecar).
-- **Terminals.** xterm.js runs in the webview (ADR-0013). The shell runs in
-  a PTY the app owns, through `portable-pty` in the app crate (see The terminal).
+- **The `daiku` sidecar.** The app runs the `daiku` CLI as a subprocess for every
+  read. `scripts/bundle-macos.sh` builds the CLI from the same commit (see The daiku
+  sidecar). Live updates run in process, on the `internal/watch` package the CLI's
+  `daiku watch` uses (see Live updates).
+- **No cgo.** The app builds with `CGO_ENABLED=0` and `-tags purego`. The macOS hooks
+  (navigation guard, traffic lights, CoreText fonts) call the system through purego.
+- **Terminals.** xterm.js runs in the webview (ADR-0013). The shell runs in a PTY the
+  app owns, through `backend/ptyx`, which uses `creack/pty` on Unix (see The terminal).
 - **Later phases.** The webview also reaches the components phases 3 and 4 need:
   CodeMirror for markdown, and tldraw or Excalidraw for whiteboards. tldraw and
   Excalidraw are React components, which is why the frontend is React.
@@ -43,20 +46,21 @@ The app is built with **Tauri 2** and a **React + TypeScript** frontend
 - **Diagrams.** Mermaid draws the fenced `mermaid` blocks in markdown. It is imported
   on first use, so it stays out of the main bundle (ADR-0016). A diagram opens larger
   in a dialog (`src/components/ui/dialog.tsx`, over `radix-ui`).
-- **Packaging.** Phase one ships as a local, unsigned macOS build: `npm run tauri build
-  -- --bundles app` in `apps/daiku-desktop/` makes `daiku.app`. The minimum is macOS 13.3, which
-  Tailwind v4 needs. There is no signing, notarization, `.dmg`, updater or release.
-  Other platforms are for later.
+- **Packaging.** Phase one ships as a local, unsigned macOS build:
+  `scripts/bundle-macos.sh` makes `apps/daiku-desktop/build/macos/daiku.app`. The
+  minimum is macOS 13.3 (`LSMinimumSystemVersion` in the script), which Tailwind v4
+  needs. There is no signing, notarization, `.dmg`, updater or release. Other
+  platforms are for later.
 
 Rejected:
 
 | Option | Why not |
 |---|---|
 | GPUI | Native and fast, but terminals, rich markdown editing and a whiteboard would all be built by hand. Its docs are thin, its API moves with Zed's, and its support outside macOS is younger. |
-| Wails v3 | Its backend is Go. The app was first built on the Rust core. (The desktop idea preferred Wails when core was Go.) |
+| Tauri 2 | The first build used it, and it was the last Rust in a Go project (ADR-0017). Wails v3 has Streams, close and quit hooks and a macOS backend without cgo, so the app moved to Go (ADR-0023). |
 | Iced, egui, Slint | The same gaps as GPUI, with weaker text and editor widgets. |
 | Electron | It ships its own browser engine and a Node backend. |
-| Dioxus desktop | The same system webview as Tauri, but the UI is written in Rust, so React components can't be used directly. |
+| Dioxus desktop | A system webview too, but the UI is written in Rust, so React components can't be used directly. |
 
 The decision is worth reopening if GPUI gains reusable terminal and editor
 components, or if WebKitGTK proves unusable on Linux for phases 2 to 4.
@@ -66,7 +70,7 @@ components, or if WebKitGTK proves unusable on Linux for phases 2 to 4.
 ### Where the code lives
 
 ```
-apps/daiku-desktop/      the React + TypeScript frontend (Vite)
+apps/daiku-desktop/      the React + TypeScript frontend (Vite) and the Go app
   src/frame/             title bar, workspaces rail, status bar, folding, view state,
                          and the panes: panes.ts (size rules), SplitPanes.tsx (seams)
   src/terminal/          the terminal pane, its controller and its keys
@@ -79,61 +83,80 @@ apps/daiku-desktop/      the React + TypeScript frontend (Vite)
   src/theme/             design tokens
   src/assets/fonts/      the vendored Symbols Nerd Font Mono and its licences
   src/components/ui/     the shadcn/ui components
-  src/lib/               the command call, the envelope types and small helpers
+  src/lib/               the bridge to the Go methods (bridge.ts), the envelope types
+                         and small helpers
   src/generated/         types generated from the JSON schemas
-  src-tauri/             the daiku-desktop crate: its own Cargo workspace and lockfile
-    build.rs             builds the daiku sidecar with `go build`
-    src/lib.rs           Tauri setup and the command list (main.rs calls it)
-    src/commands.rs      the Tauri commands
-    src/sidecar.rs       finds and runs the daiku sidecar (see The daiku sidecar)
-    src/envelope.rs      the envelopes the app makes itself, escaped
-    src/text.rs          ADR-0008 escaping for the app's own strings
-    src/view_state.rs    view-state.json
-    src/watch.rs         supervises `daiku watch` (see Live updates)
-    src/terminal.rs      the PTY sessions and the term_* commands (see The terminal)
-    src/terminal/modes.rs  tracks the terminal modes a program sets, for repaints
+  main.go                Wails setup: the embedded page, middleware, window, quit hooks
+  dev.go, prod.go        the `production` constant (the dev URL is honoured only when false)
+  check.go, check/       the `check` build's self-test, run by scripts/purego-check.sh
+  backend/app/           the bound `Desktop` service, window, menu, quit and close rules,
+                         and the CSP and origin middleware
+  backend/native/        macOS hooks through purego: navigation guard, traffic lights,
+                         CoreText font lookup
+  backend/ptyx/          the PTY behind an interface, and the hangup, grace, kill sequence
+  backend/terminal/      sessions: flow control, hidden queue, replay, mode tracking
+  backend/settings/      reads settings.json and watches it
+  backend/sidecar/       finds and runs the daiku sidecar, and the envelopes the app makes
+  backend/viewstate/     view-state.json and the open-root allowlist
+  backend/watchers/      one supervised `internal/watch` run per open workspace
+  backend/watchprobe/    times the raw OS watcher, for scripts/measure.sh
+  scripts/               measure and check scripts (see the app README)
 ```
 
-The app is outside the root Cargo workspace, which has `exclude = ["apps/daiku-desktop"]`
-(ADR-0010). It doesn't depend on `daiku-core`: it runs the `daiku` binary. So the CLI's
-`cargo` commands, CI and release don't build the app or its Tauri dependencies, and
-core's dependency allowlist (ADR-0005) covers core and the CLI, not the app.
+The desktop is part of the `daiku` Go module (ADR-0023, which amends ADR-0010 and
+ADR-0012: there is no Cargo workspace, and the app is Go packages under
+`apps/daiku-desktop/`). Only `main.go` and `backend/app` import Wails. Reads go through
+the `daiku` binary. The app links only `internal/watch`, `internal/text` and
+`internal/jsonout`. `internal/deps_test.go` gives the `desktop` kind its own module
+list (ADR-0019, as amended by ADR-0023), and keeps core, the CLI and the TUI from
+importing those modules. The CLI's releases build `apps/daiku` and `apps/daiku-tui`
+only.
 
 The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml), on
-macOS. It runs on pull requests and pushes to `main` that touch `apps/daiku-desktop/`,
-the Go CLI (`apps/daiku/`, `internal/`, `go.mod`, `go.sum`), `crates/daiku-core/`,
-`docs/json-schema/` or the workflow. It sets up Go, installs the frontend,
-regenerates the types and fails if they differ, typechecks, lints, tests and builds
-it, then runs `cargo fmt --check`, clippy, tests and a build in `apps/daiku-desktop/src-tauri`
-(the build and the tests use the sidecar that `build.rs` makes).
+macOS. It runs on pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
+`apps/daiku/**`, `internal/**`, `go.mod`, `go.sum`, `docs/json-schema/**`,
+`scripts/bundle-macos.sh` or the workflow. It sets up Go and Node, then runs:
+
+- **Frontend:** `npm ci`, regenerates the types and fails if they differ, then
+  `tsc -b`, lint, tests and the build.
+- **Measure script checks:** `cold-start.test.sh`, `idle-cost.test.sh` and
+  `check-no-probe.sh`.
+- **Go app:** `gofmt`; `go vet` and staticcheck for the `purego`, `purego,check` and
+  `purego,measure` tags; tests for `purego` and `purego,measure`; the bundle; then
+  `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`.
+
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) also vets and builds the
+desktop on Windows. Linux has no desktop CI.
 
 ### How the UI gets data
 
-The frontend invokes Tauri commands. A command that reads a workspace runs the
-`daiku` sidecar in that workspace's folder and returns the envelope it prints (see
-The daiku sidecar).
+The frontend calls methods of the Go `Desktop` service (`backend/app`) through
+`src/lib/bridge.ts`, which maps each page command, such as `tickets_list`, to its
+method and arguments. A method that reads a workspace runs the `daiku` sidecar in that
+workspace's folder and returns the envelope it prints (see The daiku sidecar).
 
-| Command | Runs |
+| Method | Runs |
 |---|---|
-| `status` | `daiku status --json --escape` |
-| `tickets_list` | `daiku tickets list --json --escape` |
-| `next` | `daiku next --json --escape`; the page no longer calls it |
-| `view` | `daiku view --json --escape` |
-| `artifacts(change)` | `daiku artifacts --json --escape <change>` |
-| `idea_list` | `daiku idea list --json --escape` |
-| `adr_list` | `daiku adr list --json --escape` |
-| `read_text(path)` | `daiku read --json --escape <path>`; the frontend doesn't call it |
-| `read_artifact(change, path)` | `daiku read --json --escape --change <change> <path>` |
-| `read_ticket(path)` | `daiku read --json --escape --ticket <path>` |
+| `Status` | `daiku status --json --escape` |
+| `TicketsList` | `daiku tickets list --json --escape` |
+| `Next` | `daiku next --json --escape`; the page no longer calls it |
+| `View` | `daiku view --json --escape` |
+| `Artifacts(root, change)` | `daiku artifacts --json --escape <change>` |
+| `IdeaList` | `daiku idea list --json --escape` |
+| `AdrList` | `daiku adr list --json --escape` |
+| `ReadText(root, rel)` | `daiku read --json --escape <rel>`; the frontend doesn't call it |
+| `ReadArtifact(root, change, path)` | `daiku read --json --escape --change <change> <path>` |
+| `ReadTicket(root, path)` | `daiku read --json --escape --ticket <path>` |
 
 The frontend reads files only through `read_artifact` and `read_ticket`, so it can
 name a file only as a listing shows it: the CLI matches the path against its own
-listing. The reading commands refuse a file over 1 MiB. Every command in the table
-reads only a workspace the person has opened. `probe_workspace`, `view_state_load`,
-`view_state_save` and `sync_watchers` serve the app itself (see Opening a workspace,
-View state and Live updates).
+listing. The reading commands refuse a file over 1 MiB. Every method in the table
+reads only a workspace the person has opened, else it answers `NotOpen`. The other
+methods serve the app itself: `ProbeWorkspace`, `ViewStateLoad`, `ViewStateSave`,
+`SyncWatchers`, the settings and font methods, the terminal methods and the native
+helpers (see Opening a workspace, View state, Live updates and Interfaces).
 
-Each command in the table returns the `--json` envelope (see
+Each method in the table returns the `--json` envelope (see
 [`--json` output](../json.md)), as the CLI printed it with every string and key
 escaped (see Workspace text), or a `Failure` the app builds for its own kinds (see
 Errors). The frontend holds the results in TanStack Query, keyed by workspace root,
@@ -146,38 +169,36 @@ that reads `--json` can use the same types.
 
 ### The daiku sidecar
 
-- **Built with the app.** `build.rs` runs `go build` on `./apps/daiku` and writes
-  `src-tauri/binaries/daiku-<target>`, the file Tauri's `externalBin` expects. Every
-  `cargo` run, including tests and `tauri dev`, therefore has a CLI from the same
-  commit.
-  It needs `go` on the build machine. The binary is git-ignored, and a CLI built this
-  way reports a development version.
+- **Built with the bundle.** `scripts/bundle-macos.sh` runs `go build` on `./apps/daiku`
+  with `CGO_ENABLED=0` and writes `Contents/MacOS/daiku`, from the same commit as the
+  app. The script stamps no version. A `go run` or dev build has no `daiku` beside it,
+  so set `DAIKU_BIN` to a built one.
 - **Found once.** `DAIKU_BIN` when set and not empty, else the `daiku` beside the
-  app's executable (`Contents/MacOS/daiku` in the bundle). `DAIKU_BIN` must be an
-  absolute path, or every command fails with `Internal`. The app never searches
-  `PATH`, so a `daiku` earlier on `PATH` can't stand in for it. A path that doesn't
-  exist is kept, and each command then fails with `Internal`, naming it. Nothing is
-  spawned at startup.
-- **Run with an argument array.** `std::process::Command` with the workspace as the
+  app's executable (`Contents/MacOS/daiku` in the bundle, `daiku.exe` on Windows).
+  `DAIKU_BIN` must be an absolute path, or every command fails with `Internal`. The app
+  never searches `PATH`, so a `daiku` earlier on `PATH` can't stand in for it. A path
+  that doesn't exist is kept, and each command then fails with `Internal`, naming it.
+  Nothing is spawned at startup.
+- **Run with an argument array.** `exec.CommandContext` with the workspace as the
   working directory, no stdin, and the environment inherited. Page strings are single
-  elements, never joined into a shell line. Stderr is dropped, and printed in debug
-  builds.
+  elements, never joined into a shell line. Stdout and stderr are read into buffers.
+  Stderr is never shown or logged.
 - **Failures.** The app trusts only a valid envelope: one JSON value, `schema` 1, and
   `data` or an `error` with a string `kind`. Anything else is `Internal`, naming the
-  cause: a spawn error, a signal or exit status, empty or non-JSON output, more than
-  one value, or the wrong shape. A `Usage` failure is also `Internal`
+  cause and the process state: a start error, empty or non-JSON output, more than one
+  value, or the wrong shape. A `Usage` failure is also `Internal`
   (`bad daiku command: ...`), because the app made the mistake. Any other valid
   envelope is returned unchanged, whatever the exit code.
-- **Bounded.** A read is killed and reaped after 10 s and answers `Internal`
-  (`daiku <command> timed out after 10 s`). Other roots' reads aren't held up.
+- **Bounded.** A read gets 10 s. It is then killed and answers `Internal`
+  (`daiku <command> timed out after 10 s`). After the child ends, the app waits at most
+  1 s for its pipes. Other roots' reads aren't held up.
 - **No version check.** The binary comes from the same build, so the app and the CLI
   can't drift. A `DAIKU_BIN` from another version is the person's choice.
 
 ### Threads
 
-Each command runs the sidecar through `tauri::async_runtime::spawn_blocking`, so a
-slow disk never blocks the UI thread. Each run reads stdout and stderr on its own
-threads, so a full pipe never stalls the child.
+Wails runs each bound call on its own goroutine, so a slow read never blocks the UI
+thread or another call. A panic inside a read becomes an `Internal` envelope.
 
 ### Errors
 
@@ -205,8 +226,8 @@ Titles, names, reasons and file bodies are shown through the rule of ADR-0008, t
 one the CLI applies to its output, so a control character or an invalid byte in a
 workspace file shows as an escape in both clients and can't act on the view. The
 CLI applies it, in document mode, to every string and key of the envelope with
-`--escape`; newlines and tabs stay. The app applies the same rule (`text.rs`) to the
-envelopes it makes itself.
+`--escape`; newlines and tabs stay. The app applies the same rule
+(`internal/jsonout`, called from `backend/sidecar`) to the envelopes it makes itself.
 
 ### Themes and settings
 
@@ -217,8 +238,10 @@ The terminal surface, cursor and selection follow each theme's upstream terminal
 (Ghostty), not the palette's darkest shade. The `daiku` theme keeps its own.
 
 **The file.** `settings.json` sits in the app config folder, beside `view-state.json`:
-on macOS `~/Library/Application Support/com.btdstudio.daiku/settings.json`. It is
-optional. The app never creates or writes it. Every key is optional, and unknown keys
+the OS user config folder plus `com.btdstudio.daiku`, which on macOS is
+`~/Library/Application Support/com.btdstudio.daiku/settings.json`. It is optional.
+The app never creates or writes the file. Its watcher creates the folder if it is
+missing. Every key is optional, and unknown keys
 are ignored.
 
 ```json
@@ -234,16 +257,19 @@ are ignored.
 | `terminal.fontFamily` | One installed family name, 1 to 128 characters | The bundled font |
 | `terminal.fontSize` | A number from 8 to 32 | 12 |
 
-**Fallbacks and warnings.** The app crate reads and validates the file
-(`src-tauri/src/settings.rs`). Each key is checked alone, so a bad value costs only
-that key.
+**Fallbacks and warnings.** The Go backend reads and validates the file
+(`backend/settings`). The page never reads it. Each key is checked alone, so a bad
+value costs only that key.
 
 - A missing file uses the defaults, silently.
 - A file over 64 KiB, unreadable, not UTF-8, not valid JSON, or not an object uses all
   the defaults, with one warning that says why.
 - An unknown `theme` uses `daiku`. The warning names the value and lists the valid ones.
+- A `terminal` that is not an object is dropped with a warning, and the default
+  terminal font stays.
 - A `fontFamily` that is not a string, has a quote, backslash, semicolon, brace, angle
-  bracket or control character, or is the wrong length, is dropped with a warning.
+  bracket or control character, or is the wrong length (after trimming), is dropped
+  with a warning.
 - A `fontSize` that is not a number from 8 to 32 uses 12. The warning names the value.
 - A font that CoreText can't find, or that is over the size caps, is dropped, and the
   warning names it.
@@ -263,14 +289,14 @@ saved theme before its first render.
 **The terminal font.** `fontFamily` goes first in xterm's font list, quoted, followed by
 the bundled fonts, so Nerd Font icons still render (ADR-0015).
 
-- WKWebView hides user-installed fonts (`~/Library/Fonts`) from web content, so the app
-  crate finds the family's files through CoreText (`src-tauri/src/fonts.rs`) and the
-  page registers their bytes with `FontFace`. The page never sends a path.
+- WKWebView hides user-installed fonts (`~/Library/Fonts`) from web content, so the
+  backend finds the family's files through CoreText (`backend/native`, called through
+  purego) and the page registers their bytes with `FontFace`. The page never sends a
+  path.
 - It takes the regular, bold, italic and bold italic faces the family has. Only `.ttf`,
-  `.otf` and `.ttc` files are read: 16 MiB a file and 64 MiB a family at most. A `.ttc`
-  that the page can't see already loads its first face only.
-- A font the page already sees (such as Menlo) is not loaded. On other systems the name
-  alone works.
+  `.otf` and `.ttc` files are read: 16 MiB a file and 64 MiB a family at most.
+- A font the page already sees is not loaded. Off macOS the lookup finds nothing, so
+  only such a font works there.
 - Faces load once per change of family. The terminal waits for them at start-up, and the
   window does not. A font that can't be found or loaded gives a warning that names it,
   and the bundled font is used.
@@ -287,9 +313,9 @@ the bundled fonts, so Nerd Font icons still render (ADR-0015).
 
 **The themes.** Each non-default theme is `src/theme/themes/<name>.css`, a
 `:root[data-theme="<name>"]` block that defines every colour token and sets
-`color-scheme: dark`. `themes.json` lists the names, and Rust reads it to validate
-`theme`. `src/theme/themes/README.md` records each palette's source, commit and licence.
-Surfaces and ANSI colours are upstream's. Only the inks, `--status-*` and
+`color-scheme: dark`. `themes.json` lists the names, and the Go backend embeds it
+(`main.go`) to validate `theme`. `src/theme/themes/README.md` records each palette's
+source, commit and licence. Surfaces and ANSI colours are upstream's. Only the inks, `--status-*` and
 `--attention-ink` may be nudged to pass the contrast tests, each with a comment giving
 the upstream value, the new value and the ratio.
 
@@ -309,11 +335,25 @@ the upstream value, the new value and the ratio.
 
 ### View state
 
-The app keeps only view state, in `view-state.json` in Tauri's app config folder: the
-open workspaces, up to 10 recent ones, the selected one, the tab, the focus, the
-narrow window's pane, the window size, and the panes' saved widths and collapsed flags
-(see Panes and folds). The app writes nothing under a workspace and
-never caches workspace data on disk.
+The app keeps only view state, in `view-state.json` in the app config folder (the same
+folder as `settings.json`): the open workspaces (up to 32), up to 10 recent ones, the
+selected one, the tab, the focus, the narrow window's pane, the window size, and the
+panes' saved widths and collapsed flags (see Panes and folds). The app writes nothing
+under a workspace and never caches workspace data on disk.
+
+- **Load** reads the file once and never writes. A file the app can't read or parse
+  gives the defaults and is left as it is. A file the Tauri app saved still loads.
+- **Saved roots start held.** A load probe checks each one: `.daiku/settings.json` is a
+  regular file (no process starts). Probes share a 500 ms deadline. A root that passes
+  is no longer held, and an open one can be read. One that fails is dropped. One that
+  misses the deadline stays held: it is kept in the file, hidden from the page, until
+  the person opens it or a later load checks it.
+- **Save** replaces the state, except the window size. The page can't add trust: an open
+  root is kept only if the person picked it this session or a probe passed it. Held
+  roots keep their slots.
+- **Writes** go to a temporary file that is renamed over the old one. The app saves
+  when the page asks, and flushes when the window closes and on quit. A failed write
+  is logged and ignored.
 
 ## What phase one shows
 
@@ -387,6 +427,9 @@ open) and the board takes the rest. The panes share the width and run full heigh
   beside the board. Its state is `panes.board`, apart from List's terminal, and starts
   collapsed. Below 1000px the board fills the window with no strip. Clicking a card
   returns to List with the item open in the viewer (the Viewer tab when narrow).
+- **Window chrome.** The title bar is hidden, and the title bar and the app name are
+  drag regions (`--wails-draggable`). The traffic lights sit at x 16, y 20, and the
+  backend re-applies that inset on show, on resize and on leaving full screen.
 - **No create actions.** Phase one has no "+" to create tickets, plans or ideas,
   because creating is a write (phase 3). The rail's "+" opens a workspace and is the
   exception.
@@ -549,9 +592,9 @@ or resizing it in Board never changes List's terminal. Narrow Board has no strip
 - **Saved widths.** The terminal's and the list's widths and the three collapsed flags
   live in view state, with Board's terminal in `panes.board`. A file without
   `panes.board` loads it collapsed. They are saved when a drag is released or a key is
-  pressed, never on every frame. `view_state.rs` checks each field on load: a width is rounded
-  to whole pixels and kept only from its minimum (360 terminal, 260 list) to 4000,
-  else it goes back to the fold's default. `normalizePanes` in `panes.ts` applies the
+  pressed, never on every frame. `backend/viewstate` checks each field on load: a
+  width is rounded to whole pixels and kept only from its minimum (360 terminal, 260
+  list) to 4000, else it goes back to the fold's default. `normalizePanes` in `panes.ts` applies the
   same rules.
 - **Shared widths.** Both resizable folds use the same saved widths. A change of fold
   mounts the split again (it is keyed by fold) and lays it out from the saved widths,
@@ -675,16 +718,19 @@ are lucide's outlines, at 1.8px stroke.
 
 ## Live updates
 
-The watching is done by `daiku watch --json --escape`, one child per open workspace,
-so the app and the CLI agree on what a change means. The app only supervises it.
+The watching is done in process. `backend/watchers` runs one `watch.Run` per open
+workspace, the same watcher as the CLI's `daiku watch` (`internal/watch`), so the app
+and the CLI agree on what a change means. The app only supervises it.
 
-1. The frontend passes the open workspaces to `sync_watchers`, which keeps one child
-   for each, started in that workspace's folder with its stdin open.
+1. The frontend passes the open workspaces to `SyncWatchers`, which keeps one worker
+   (a goroutine) for each, watching that workspace's folder. A root the person hasn't
+   opened is dropped. A root that is already watched is left alone.
 2. An agent or the CLI changes files. For example, gating a build rewrites
-   `STATE.json` and `LOG.md`. The child debounces (150 ms of quiet, at most 1 s) and
-   prints one JSON line per batch: `{"schema":1,"data":{"changed":[...],"reloadAll":false}}`.
-3. The app turns each line into one `workspace-changed` event with the workspace's
-   root and the `changed` values as printed. The UI re-queries only what they affect:
+   `STATE.json` and `LOG.md`. `watch.Run` debounces (150 ms of quiet, at most 1 s) and
+   reports one event per batch: `changed` and `reloadAll`.
+3. The app turns each event into one `workspace-changed` event with the workspace's
+   root and the `changed` values. Strings are escaped as `daiku watch --escape` does,
+   and the root stays raw. The UI re-queries only what they affect:
 
    | `Changed` | Queries refreshed |
    |---|---|
@@ -698,17 +744,15 @@ so the app and the CLI agree on what a change means. The app only supervises it.
    | `Settings` | `status`, `adr_list`, `view` |
    | `Reference`, `Scaffold` | none |
 
-4. The event asks for every query of the workspace to be refreshed instead when the
-   child says so (it starts, registers or loses a watched folder, reports lost
-   events, or sees the root, `plan`, `plan/specs`, `build` or `build/tickets`
-   created, removed or renamed), and when the app can't use a line: it isn't JSON,
-   it is an error envelope, or it has the wrong shape.
-5. A child that ends is started again after a backoff of 1 s, doubling to 30 s, and
-   reset once a child has lived 60 s. Its first line asks for a full refresh. A child
-   that can't start gives one full refresh, then backs off.
-6. Closing a workspace, or quitting, closes the child's stdin, which ends it. A
-   reaper kills it if it hasn't exited after 1 s. The child also ends if the app
-   dies, because its stdin closes.
+4. The event asks for every query of the workspace to be refreshed instead (`reloadAll`)
+   when a run starts (its first event always does), registers or loses a watched
+   folder, reports lost events, or sees the root, `plan`, `plan/specs`, `build` or
+   `build/tickets` created, removed or renamed.
+5. A run that ends is started again after a backoff of 1 s, doubling to 30 s, and reset
+   once a run that emitted has lasted 60 s. A run that fails before its first event
+   gives one full refresh per streak of failures, then backs off.
+6. Closing a workspace, or quitting, stops its worker. Nothing is emitted after that.
+   Quitting waits up to 1 s for the workers. There is no child process to reap.
 7. Bringing the window to the front also refetches the queries on screen.
 8. daiku writes files in place, so a read can see a half-written file. A read that
    fails keeps the view's last data, shows the error, and runs again on the next
@@ -718,15 +762,16 @@ so the app and the CLI agree on what a change means. The app only supervises it.
 sequenceDiagram
     participant Agent
     participant FS as Workspace files
-    participant D as daiku watch
-    participant W as daiku-desktop
+    participant W as backend/watchers (internal/watch)
+    participant App as Desktop service
     participant UI
+    participant D as daiku sidecar
     Agent->>FS: write STATE.json and a ticket
-    FS-->>D: file events
-    D-->>W: line: changed State, Ticket{id}
-    W-->>UI: workspace-changed {State, Ticket}
-    UI->>W: invoke the affected queries, such as status, view, tickets_list
-    W->>D: daiku status, view, tickets list (one run each, on the blocking pool)
+    FS-->>W: file events
+    W-->>App: one debounced event: changed State, Ticket{id}
+    App-->>UI: workspace-changed {root, changed: State, Ticket}
+    UI->>App: call the affected methods, such as Status, View, TicketsList
+    App->>D: daiku status, view, tickets list (one run each)
     D-->>UI: Success envelope (or Failure)
 ```
 
@@ -734,7 +779,7 @@ sequenceDiagram
 
 The terminal sits left of the viewer. Each open workspace has one, in that
 workspace's root. The shell is a real PTY the app owns, shown by xterm.js in the
-webview.
+webview. The Go side is `backend/terminal` (sessions) over `backend/ptyx` (the PTY).
 
 ### The pane
 
@@ -751,99 +796,77 @@ webview.
 ### Sessions
 
 - **One session per open workspace root**, owned by the app. The PTY comes from
-  `portable-pty` (`src-tauri/src/terminal.rs`). The app doesn't use `herdr-core`.
-- **Started** on the first show, by `term_start`. **Kept** while the workspace is
-  open. **Ended** by `sync_sessions` when the workspace leaves the open set, and by
+  `backend/ptyx` (`creack/pty` on Unix). The app doesn't use `herdr-core`.
+- **Started** on the first show, by `TermStart`. **Kept** while the workspace is
+  open. **Ended** by `SyncSessions` when the workspace leaves the open set, and by
   quitting the app.
-- **When the shell exits**, the pane says "Session ended (exit N). Press Enter to
-  start a new one."
+- **When the shell exits** on its own, the backend emits `terminal-exit` with the root
+  and the exit code (null when a signal killed it). The pane says "Session ended
+  (exit N). Press Enter to start a new one."
 - **Nothing is logged.** Input and output are never logged or written to disk.
-- **The shell** is the person's login shell, started in the workspace root. The
-  program never comes from the workspace: it is `$SHELL` if `/etc/shells` lists it,
-  else the account's shell.
-- **Environment:** `TERM=xterm-256color`, `COLORTERM=truecolor` and
-  `TERM_PROGRAM=daiku`.
+- **The shell** is a login shell, started in the workspace root with `-` before its
+  name in argv[0]. The program never comes from the workspace: it is `$SHELL` if it
+  is an absolute path that `/etc/shells` lists, else `/bin/zsh` if that exists, else
+  `/bin/sh`.
+- **Environment:** the app's own, with `SHELL` set to the chosen shell, then
+  `TERM=xterm-256color`, `COLORTERM=truecolor` and `TERM_PROGRAM=daiku`. It drops
+  `DAIKU_BIN`, `FRONTEND_DEVSERVER_URL` and every `DAIKU_APP_*` variable.
 
 ### Commands
 
-Each command refuses a root that isn't an open workspace (the same `refuse()` the
-workspace commands use). The first two serve input; the rest manage the session.
+Each method acts only on an open workspace: `TermStart` returns an error ("not an open
+workspace") for any other root, and the rest do nothing. The first three serve input;
+the rest manage the session.
 
-| Command | What it does |
+| Method | What it does |
 |---|---|
-| `term_start` | starts the root's session, or re-attaches to it, and streams its output down a `Channel` |
-| `term_write` | sends typed or pasted text to the shell |
-| `term_write_bytes` | sends raw bytes (xterm's binary input, such as legacy mouse reports) |
-| `term_resize` | sets the PTY's columns and rows |
-| `term_ack` | tells the backend how many output bytes the page has parsed |
-| `term_set_hidden` | tells the backend the terminal was shown or hidden |
-| `sync_sessions` | ends the sessions whose root is no longer open |
+| `TermStart(root, cols, rows, stream)` | starts the root's session, or re-attaches to it, streams its output to the connection that announced `stream`, and returns the session id |
+| `TermWrite(root, data)` | sends typed or pasted text to the shell |
+| `TermWriteBytes(root, data)` | sends raw bytes (xterm's binary input, such as legacy mouse reports); `data` is base64 on the wire, since Wails binds JSON |
+| `TermResize(root, cols, rows)` | sets the PTY's columns and rows (0 means 80 by 24, and each is capped at 1000) |
+| `TermAck(root, bytes)` | tells the backend how many output bytes the page has parsed |
+| `TermSetHidden(root, hidden)` | tells the backend the terminal was shown or hidden |
+| `SyncSessions(open)` | ends the sessions whose root is no longer open |
 
 ### Output and hidden sessions
 
-- **Flow control.** The reader thread sends output in chunks, at most 4 ms apart, so a
-  flood coalesces and the first chunk after idle goes out at once. The page acks what
-  it has parsed. The reader blocks when 1,000,000 bytes are sent and not acked, and
-  resumes once that falls under 250,000.
+- **One stream,** named `terminal`, serves every session. Its first frame is the hello:
+  sid 0 and the stream id. The page passes that id to `TermStart`. Every later frame is
+  `[u32 LE sid][bytes]`, and the sid says which session the bytes are for. When the
+  stream closes, its sessions keep running and a later `TermStart` re-attaches them.
+- **Flow control.** The reader goroutine queues output, and a sender goroutine sends it
+  in frames of at most 262,144 bytes, at least 4 ms apart, so a flood coalesces and
+  the first chunk after idle goes out at once. The page acks what it has parsed, through
+  `TermAck`. The reader waits when queued plus sent-and-unacked bytes reach 1,000,000,
+  and resumes once that falls to 250,000.
 - **Hidden sessions** keep running, and the reader never blocks on them. A hidden
   session queues at most 8 MiB for the page. Past that, the queue is dropped.
-- **Replay.** Each session keeps about 1.5 MB of recent output.
+- **Replay.** Each session keeps its recent output: at least 1.5 MB, cut back to that
+  once it passes 3 MB. A cut can leave the replay starting mid-line, and the repaint
+  then starts at the next line.
 - **Repaint.** Showing a session whose queue was dropped repaints it: reset, replay,
-  then the terminal modes the program had set (tracked in `terminal/modes.rs`). Then
-  the program is told to redraw.
+  then the terminal modes the program had set (tracked in `backend/terminal/modes.go`).
+  Then the program is told to redraw. Starting again on a live session (a re-attach)
+  repaints it the same way.
 - **While it repaints,** the page drops what xterm itself answers to the repainted
   output, so those answers don't reach the shell. The person's own input is never
   dropped.
 
-### The Go backend's stream flow
-
-This is the Go backend (`apps/daiku-desktop/backend/app`). The page doesn't use
-it yet. The Tauri app still runs until S-0066. Quit and close-to-hide are in
-The Go backend's window, below.
-
-- **One stream,** named `terminal`, serves every session.
-- **Hello frame.** The first frame has sid 0 and carries the stream id. The page
-  passes that id to `TermStart`.
-- **Frames** are `[u32 LE sid][bytes]`. The sid says which session the bytes are for.
-- **`TermStart(root, cols, rows, stream)`** starts or re-attaches to the root's
-  session and returns its sid.
-- **Acks** come from the page through `TermAck`, with the bytes it has parsed.
-- **Hidden and reattach** work as in Output and hidden sessions: a hidden session
-  keeps running, and starting again repaints it.
-- **`TermWriteBytes`** takes base64, since Wails binds JSON.
-
-### The Go backend's window
-
-Public Wails API for the lifecycle, and purego (no cgo) for the macOS hooks, in
-`backend/native`. Other platforms get no-op files.
-
-- **Opening.** The window is created hidden at the saved size, and shown once the
-  app has started.
-- **Close** hides the window and every session, and flushes view state.
-- **Dock click** shows the window again.
-- **Quit** (Cmd+Q or Dock Quit): the terminal registry refuses new starts and
-  re-attach, ends every shell, then view state flushes. Wails waits for this before
-  the process exits.
-- **Navigation guard.** A policy method added at run time to Wails' navigation
-  delegate keeps the window on `wails://localhost` (plus the dev URL in dev builds).
-  Hash and history navigation still work. New windows are refused. It relies on
-  Wails `v3.1.0`'s delegate, so the `check` build's `guard` mode tests it in CI
-  (`scripts/purego-check.sh`).
-- **Origin check.** Requests to `/wails/runtime` and `/wails/stream/*` need an
-  allowed `Origin`. WKWebView sends no `Origin` on `wails://`, so a request without
-  one passes only when its `Referer` is on an allowed origin.
-- **Traffic lights** sit at x 16, y 20 (tao's inset), which matches Tauri's light
-  centers. They are re-applied synchronously on resize and on leaving full screen.
-- **Not yet:** moving the window by its title area. The page's drag region is still
-  Tauri's until S-0066.
-
 ### Closing the window
 
-- Closing the window hides it and hides every session. The shells keep running.
+The lifecycle uses Wails' public API, and purego for the macOS hooks in
+`backend/native`. Other platforms get no-op files.
+
+- The window is created hidden at the saved size (1440 by 900 when there is none, and
+  never under 720 by 480), and shown once the app has started.
+- Closing the window hides it and hides every session. The shells keep running. It
+  also records the size and flushes view state.
 - Clicking the Dock icon shows the window again. The page then sends "shown" to the
   selected workspace's session, which was hidden on close.
-- Cmd+Q ends the app and the shells.
-- No window sets `backgroundThrottling`, and a test pins that.
+- Cmd+Q ends the app and the shells. The terminal registry first refuses new starts
+  and re-attaches, ends every shell (hangup, then a 400 ms grace, then kill), the
+  workspace watchers stop, and view state flushes. Wails runs this in its shutdown hook
+  before the process exits.
 
 ### Windows (designed, not yet run)
 
@@ -868,6 +891,8 @@ Designed from a spike, not yet run on a Windows host. The code compiles there
   refuse older ones with a clear error.
 - **A real Windows run comes first:** start, resize, redraw, and kill of the tree.
   Until then Windows is not claimed.
+- **Packaging** is deferred. Only macOS has a bundle script. CI vets and builds the
+  desktop on Windows.
 
 ### Keys
 
@@ -895,7 +920,7 @@ The table is `SHORTCUTS` in `src/terminal/keys.ts`.
 ### The engine
 
 - xterm.js in the webview, with the WebGL renderer, and a PTY the app owns behind the
-  `term_*` commands (ADR-0013).
+  `Term*` methods (ADR-0013).
 - The engine was spiked and measured against Ghostty before it was chosen. A native
   pane was not spiked: it needs Zig and full Xcode, and libghostty isn't meant for
   outside apps.
@@ -905,171 +930,86 @@ The table is `SHORTCUTS` in `src/terminal/keys.ts`.
 
 ## Interfaces
 
-These are the additions made to daiku's Rust core for the app, kept here for
-reference. The Go CLI mirrors them and prints the same JSON. All of them add no
-dependency, print nothing and stay synchronous. The app doesn't call them: it gets
-every read and every watch event from the `daiku` sidecar.
+These are the app's own interfaces. The app reads every workspace shape from the
+`daiku` sidecar, so it has no Go types for them. The shapes are in
+[`--json` output](../json.md) and [`docs/json-schema/`](../json-schema/), and the code
+that makes them is in `internal/core/` (`changed`, `ticket`, `next`, `artifacts`) and
+`internal/watch`.
 
-### `watch_paths` and `classify`
+### Bound methods
 
-The core sketches below name the old Rust crate. The code now lives in the Go packages under `internal/`.
+The `Desktop` service in `backend/app`. Every exported method is bound, and
+`src/lib/bridge.ts` calls them by name.
 
-```rust
-// crates/daiku-core/src/watch.rs, re-exported from the crate root.
-pub struct WatchPath { pub path: PathBuf, pub recursive: bool }
+- **Reads** (see How the UI gets data): `Status(root)`, `TicketsList(root)`,
+  `Next(root)`, `View(root)`, `IdeaList(root)`, `AdrList(root)`,
+  `Artifacts(root, change)`, `ReadText(root, rel)`, `ReadArtifact(root, change, path)`
+  and `ReadTicket(root, path)`. Each returns the envelope as raw JSON.
+- **Workspaces and view state:** `ProbeWorkspace(root) (WorkspaceRef, error)`,
+  `ViewStateLoad() LoadReply`, `ViewStateSave(state)` and `SyncWatchers(roots)`. The
+  first three return plain values, not envelopes.
+- **Settings and fonts:** `SettingsLoad() Loaded`, `FontFaces(family) ([]FaceInfo, error)`
+  and `FontFace(family, index) ([]byte, error)`.
+- **Terminal** (see The terminal): `TermStart(root, cols, rows, stream) (uint32, error)`,
+  `TermWrite(root, data)`, `TermWriteBytes(root, data)`, `TermResize(root, cols, rows)`,
+  `TermAck(root, bytes)`, `TermSetHidden(root, hidden)` and `SyncSessions(open)`.
+- **Native helpers:** `OpenFolder() (string, error)` (the folder picker; "" when
+  cancelled), `ClipboardRead() string`, `ClipboardWrite(text) error` and
+  `OpenURL(url) error` (https links with a host only).
+- **Measure builds:** `MeasureRoot`, `MeasureShown`, `MeasureReady`, `MeasureFailed` and
+  `MeasureReport`. A default build answers `MeasureRoot` with nil and holds no probe
+  (`scripts/check-no-probe.sh` checks that).
 
-impl Workspace {
-    /// What a client watches: the root non-recursively (STATE.json, REPOS.json,
-    /// LOG.md, AGENTS.md), and `.daiku`, `plan`, `build`, `ideas` and
-    /// `references` recursively. A missing folder is still listed, so the client
-    /// can watch for it. No I/O.
-    pub fn watch_paths(&self) -> Vec<WatchPath>;
-}
+### The terminal stream
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-#[non_exhaustive]
-pub enum Changed {
-    State,                                          // STATE.json, .daiku/active, LOG.md
-    Ticket { id: String, change: Option<String> },  // plan/specs/<c>/tickets/<id>.md, build/tickets/<id>.md
-    PlanArtifact { change: String },                // other files under plan/specs/<c>/, plan/<room>/<c>/…,
-                                                    // and plan/00_intake/<n>.md (see below)
-    BuildArtifact { repo: String, change: String }, // build/<repo>/changes/<c>/…
-    Idea { id: i64 },                               // ideas/<n>-<slug>/…
-    Adr,                                            // plan/04_architecture/adr/…
-    Repos,                                          // REPOS.json, .daiku/paths.json
-    Settings,                                       // .daiku/settings.json
-    Reference,                                      // references/…
-    Scaffold,                                       // AGENTS.md, room context, persona and template files
-}
+One Wails stream, `terminal`, carries output. The first frame is `[u32 LE 0][u32 LE
+stream id]`. Every later frame is `[u32 LE sid][bytes]`. The page sends nothing on it.
+Input, resize and acks are the bound methods above. `bridge.ts` routes frames to each
+session's channel, and holds up to 1,762,144 bytes (the replay cap plus one chunk) for a
+session whose `TermStart` hasn't returned.
 
-/// What a change at `rel` (relative to the root, either separator) means.
-/// No I/O. `None` for paths daiku doesn't read (`.git`, `.DS_Store`, editor
-/// swap files).
-pub fn classify(rel: &Path) -> Option<Changed>;
-```
+### Events
 
-`classify` depends on the path alone, so it's cheap to call on every event and
-can be tested with a table of paths. A plan change's files live in more than one
-room: its spec, architecture and tickets under `plan/specs/<change>/`, its explore
-notes under `plan/02_explore/<change>/`, and its intake at `plan/00_intake/<n>.md`.
-All of them are `PlanArtifact`, except tickets, which are `Ticket`. An intake's path
-has only the change's number, so `classify` returns that number as `change`, and
-the client matches it to the plan change whose name starts with `<n>-`. Room files
-that belong to no change (`context.md`, `personas/`, `templates/`) are `Scaffold`.
+| Event | Payload | When |
+|---|---|---|
+| `workspace-changed` | `{root, changed, reloadAll}` ([`WatchEvent`](../json-schema/WatchEvent.json) plus the root) | a watcher batch (see Live updates) |
+| `settings-changed` | none | `settings.json` changed, after a 150 ms debounce |
+| `terminal-exit` | `{root, code}` | a shell exited on its own; `code` is null if a signal killed it |
 
-### `tickets_list` and `TicketView`
+### Environment variables
 
-```rust
-// crates/daiku-core/src/tickets.rs
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct TicketView {
-    pub id: String,
-    #[serde(rename = "type")]
-    pub typ: String,
-    pub title: String,
-    pub repo: String,
-    pub change: String, // "" for an inbox ticket
-    pub change_closed: bool, // `changeClosed` in JSON: the ticket's plan is closed
-    pub inbox: bool,
-    pub path: String,
-    pub status: String,
-    pub depends_on: Vec<String>,
-    pub parent: String,
-    pub requirements: Vec<String>,
-    pub labels: Vec<String>,
-    pub external: BTreeMap<String, String>,
-    pub drifted: bool,
-    pub frozen: bool,
-    pub body: crate::text::Text, // keeps non-UTF-8 bytes, as idea summaries do
-}
+| Variable | Read by | Meaning |
+|---|---|---|
+| `DAIKU_BIN` | the sidecar lookup | the `daiku` to run, an absolute path (see The daiku sidecar) |
+| `DAIKU_APP_DEV_URL` | `main.go`, non-production builds only | the Vite dev server's URL. It becomes `FRONTEND_DEVSERVER_URL`, and its origin joins the allowed origins |
+| `DAIKU_APP_CHECK` | `check` builds only | selects the self-test mode (`launch`, `transport` or `guard`) |
+| `DAIKU_APP_MEASURE_ROOT`, `DAIKU_APP_MEASURE_STAY` | `measure` builds only | the workspace to open; and, when `1`, keep running after the ready line |
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct TicketList {
-    pub tickets: Vec<TicketView>,
-    pub unreadable: Vec<Problem>,
-}
+Shells the app starts don't get `DAIKU_BIN`, `FRONTEND_DEVSERVER_URL` or any
+`DAIKU_APP_*` variable.
 
-impl Workspace {
-    /// Every plan change's tickets and the inbox's, sorted by id then path, and
-    /// the files that couldn't be read.
-    pub fn tickets_list(&self) -> Result<Outcome<TicketList>, Error>;
-}
-```
+### What `classify` returns for an intake
 
-`daiku tickets list` prints the same list, with `--json` or as one
-`id  status  repo  title` line per ticket.
-
-### `next`
-
-```rust
-// crates/daiku-core/src/next.rs
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-#[non_exhaustive]
-pub enum NextItem {
-    /// A gate at await-approval.
-    Approve { change: String, r#loop: String, phase: String, active: bool, since: Option<String> },
-    /// The change's next phase hasn't started.
-    Start { change: String, r#loop: String, phase: String, active: bool, since: Option<String> },
-    /// A ticket ready to build.
-    Build { ticket: String, title: Text, repo: String, change: String, since: Option<String> },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct NextList { pub items: Vec<NextItem> }
-
-impl Workspace {
-    /// What is waiting on the person, first to last (see The nudge). It writes
-    /// nothing and reads no clock; a bad ticket file or registry is a warning.
-    pub fn next(&self) -> Result<Outcome<NextList>, Error>;
-}
-```
-
-`since` is a change's `updatedAt`. For a ticket it's the latest `updatedAt` of its
-dependencies' builds, else its plan's, else none. `daiku next` prints the list, with
-`--json` or as one line per item.
-
-### `artifacts` and `read_text`
-
-```rust
-// crates/daiku-core/src/artifacts.rs
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Artifact { pub phase: String, pub path: String } // relative to the root, '/'
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ArtifactList {
-    pub change: Change,
-    pub phases: Vec<String>,      // the machine's phase names, in order
-    pub artifacts: Vec<Artifact>, // existing files only, in phase order then path
-    pub other: Vec<String>,       // files no phase lists, bytewise, at most 1000
-}
-
-impl Workspace {
-    /// A change's files by phase. An unknown change is `UnknownChange`.
-    pub fn artifacts(&self, change: &str) -> Result<Outcome<ArtifactList>, Error>;
-    /// The bytes of the workspace file `rel`. A path that is empty, absolute or has
-    /// a `.` or `..` segment is `ReadOutside`; a symlink below the root is
-    /// `ReadThroughSymlink`; a missing or unreadable file is `CannotRead`.
-    pub fn read_text(&self, rel: &str) -> Result<Text, Error>;
-}
-```
-
-`daiku artifacts <change>` prints the list, with `--json` or as `phase  path` lines.
-`read_text` has no CLI form: its equivalent is the file.
+`classify` (`changed.Classify`) depends on the path alone, so it's cheap to call on
+every event and can be tested with a table of paths. A plan change's files live in more
+than one room: its spec, architecture and tickets under `plan/specs/<change>/`, its
+explore notes under `plan/02_explore/<change>/`, and its intake at
+`plan/00_intake/<n>.md`. All of them are `PlanArtifact`, except tickets, which are
+`Ticket`. An intake's path has only the change's number, so `classify` returns that
+number as `change`, and the client matches it to the plan change whose name starts
+with `<n>-`. Room files that belong to no change (`context.md`, `personas/`,
+`templates/`) are `Scaffold`.
 
 ## Security notes
 
-- **Page compromise is shell access.** `term_write` and `term_write_bytes` type into
-  the person's own shell, so script running in the page can run commands.
-- **The CSP and the markdown rule are load-bearing.** The CSP allows no inline or eval
-  script. Markdown is rendered without raw HTML (`skipHtml` in `Markdown.tsx`, and
-  `rehype-raw` stays off). Neither may be loosened. It also sets `base-uri` and
+- **Page compromise is shell access.** `TermWrite` and `TermWriteBytes` type into
+  the person's own shell, so script running in the page can run commands. Wails has no
+  capability list for page calls, so the open-root check below is the whole boundary.
+- **The CSP and the markdown rule are load-bearing.** Go sends the CSP as a header on
+  every response of a built app (`CSPMiddleware`), and `index.html` carries the same
+  string in a meta tag. The dev server gets neither, because Vite's refresh preamble is
+  an inline script. The CSP allows no inline or eval script. Markdown is rendered
+  without raw HTML (`skipHtml` in `Markdown.tsx`, and `rehype-raw` stays off). Neither may be loosened. It also sets `base-uri` and
   `form-action` to `'none'`, since neither falls back to `default-src`, and narrows
   `object-src` from `default-src`'s `'self'` to `'none'`.
 - **Diagram text becomes an inert image (ADR-0016).** Mermaid runs strict, with
@@ -1079,24 +1019,40 @@ impl Workspace {
   cover it. The viewer then shows the SVG only as a `data:` image in `<img>`, where
   no script runs, no link works and nothing loads. `skipHtml` and `rehype-raw` are
   unchanged, and so is the CSP, which this now relies on.
-- **Four tests guard the CSP,** in `src/csp.test.ts`:
-  - "is unchanged (no font-src, no data: for fonts)" pins the exact string.
+- **Tests guard the CSP.** In `src/csp.test.ts`:
+  - "has exactly one CSP meta, equal to the pinned policy" pins the exact string.
   - "allows no inline, eval or outside script" fails if a script policy (`script-src`,
     its `-elem` and `-attr` forms, or `worker-src`, each through its fallbacks) gains
     an `unsafe-` keyword or any host or scheme source (such as `https:`, `data:`,
     `blob:`, `cdn.example.com` or `*`). Only quoted keywords such as `'self'` pass.
     Style sources are not judged.
-  - "sets no other security option" fails if `app.security` gains a key besides `csp`
-    (such as `devCsp`) or `withGlobalTauri` is set.
   - "sets base-uri, form-action and object-src to 'none'" fails if any of the three is
     dropped or given another source.
-- **Webviews stay on the app's origin.** They only navigate within `tauri://localhost`
-  (`http(s)://tauri.localhost` on other platforms, `devUrl` under `tauri dev`). The
-  `nav-guard` plugin refuses the rest, with no scheme exceptions, and logs only the
-  scheme and host (N-0054).
-- **Roots are allow-listed.** Terminal commands and workspace commands act only on a
-  root the person opened (`refuse()`). The shell is their login shell, never a
+
+  In `backend/app/csp_test.go`:
+  - `TestCSPMatchesIndexHTMLMeta` fails if the header and the meta differ, or if there
+    isn't exactly one meta.
+  - `TestCSPNoInlineScript` fails if the policy has `unsafe-eval` or a `script-src`, or
+    if `'unsafe-inline'` is allowed anywhere but `style-src`.
+  - `TestCSPHeaderOn` and `TestCSPHeaderOff` check that the middleware sets the header
+    when on, and leaves it off for the dev server.
+- **The window stays on the app's origin.** The navigation guard (`backend/native`) is a
+  policy method added at run time to Wails' navigation delegate. It lets the web view
+  go only to `wails://localhost`, plus the dev URL's origin in a non-production build,
+  matched exactly with no userinfo. Hash and history navigation still work. A
+  navigation with no target frame (a new window) is refused. A refusal prints the URL
+  to stderr. The guard relies on the delegate class of Wails `v3.1.0`, so the `check`
+  build's `guard` mode tests it in CI (`scripts/purego-check.sh`).
+- **Page requests need an allowed origin.** `OriginMiddleware` refuses requests to
+  `/wails/runtime` and `/wails/stream/*` with 403 unless their `Origin` is one of the
+  same allowed origins. WKWebView sends no `Origin` on `wails://`, so a request without
+  one passes only when its `Referer` is on an allowed origin.
+- **Roots are allow-listed.** Reads, terminal methods and watchers act only on a
+  root the person opened this session, or a saved root that a load probe passed and
+  that is still open (`Store.Allows`). The shell is their login shell, never a
   program from the workspace.
+- **Links open only as https.** `OpenURL` refuses any other scheme, a missing host and
+  userinfo.
 
 ## A Herdr mod
 
@@ -1111,7 +1067,7 @@ designed here.
 Choices here that later phases rely on:
 
 - Writes (phase 3) go through the CLI, never straight to files from the frontend.
-- Terminals are built with xterm.js and a PTY the app owns (`portable-pty`), with no
+- Terminals are built with xterm.js and a PTY the app owns (`backend/ptyx`), with no
   `herdr-core`.
 - Whiteboard files (phase 4) live in the workspace, so agents can read them.
 
