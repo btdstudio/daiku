@@ -14,7 +14,7 @@ binary=$1
 workspace=$2
 run=$3
 
-# MEASURE_FALLBACK (3 s, src-tauri/src/commands.rs) is the app's own wait for a
+# measureFallback (3 s, backend/app/measure.go) is the app's own wait for a
 # frame. Keep this cap well above it plus start-up.
 cap_s=10
 

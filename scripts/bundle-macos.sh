@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
 # Builds an unsigned daiku.app for macOS from the Go desktop app (S-0060).
 #
-#   scripts/bundle-macos.sh
+#   scripts/bundle-macos.sh [--measure]
+#
+# --measure adds the measure build tag. That bundle is for scripts/measure.sh
+# and probe.sh only; never ship it.
 #
 # Output: apps/daiku-desktop/build/macos/daiku.app, with the app and the daiku
 # sidecar in Contents/MacOS. No cgo, no signing: the Go linker's ad-hoc
 # signature is enough to run it on arm64.
 set -euo pipefail
+
+tags=purego,production
+case "${1:-}" in
+  "") ;;
+  --measure) tags=$tags,measure ;;
+  *)
+    echo "usage: bundle-macos.sh [--measure]" >&2
+    exit 2
+    ;;
+esac
+if [ $# -gt 1 ]; then
+  echo "usage: bundle-macos.sh [--measure]" >&2
+  exit 2
+fi
 
 # Build from this module only: a go.work above the repo must not change the build.
 export GOWORK=off
@@ -26,7 +43,7 @@ npm run build
 cd "$root"
 mkdir -p "$out/Contents/MacOS" "$out/Contents/Resources"
 
-CGO_ENABLED=0 go build -tags purego,production -o "$out/Contents/MacOS/daiku-desktop" ./apps/daiku-desktop
+CGO_ENABLED=0 go build -tags "$tags" -o "$out/Contents/MacOS/daiku-desktop" ./apps/daiku-desktop
 CGO_ENABLED=0 go build -o "$out/Contents/MacOS/daiku" ./apps/daiku
 
 cp "$app/src-tauri/icons/icon.icns" "$out/Contents/Resources/icon.icns"
