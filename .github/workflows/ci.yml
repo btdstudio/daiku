@@ -86,15 +86,18 @@ jobs:
           go tool staticcheck -tags panictest ./apps/daiku-tui/...
       # Linux runs the race detector, except on internal/shown: it starts no goroutines,
       # and -race makes it over 10 times slower. macOS runs it on internal/watch only,
-      # for the macOS file watcher. The ui tests' time limits apply only without -race.
+      # for the macOS file watcher. The ui tests' time limits apply only without -race, so
+      # Linux runs the TestBound tests, which check them, in a run of their own.
       - name: go test (Linux, with -race)
         if: runner.os == 'Linux'
         run: |
-          shown=github.com/btdstudio/daiku/apps/daiku-tui/internal/shown
+          tui=github.com/btdstudio/daiku/apps/daiku-tui/internal
+          shown=$tui/shown
           pkgs=$(go list $GO_PKGS)
           grep -qxF "$shown" <<<"$pkgs"
-          go test -race $(grep -vxF "$shown" <<<"$pkgs")
+          go test -race -skip '^TestBound' $(grep -vxF "$shown" <<<"$pkgs")
           go test "$shown"
+          go test -run '^TestBound' "$tui/ui"
       - name: go test
         if: runner.os != 'Linux'
         run: go test $GO_PKGS

@@ -336,6 +336,9 @@ there's no list to add it to.
 - `gofmt` runs on Linux only.
 - `-race` runs on Linux, except for `apps/daiku-tui/internal/shown`, and on macOS for
   `internal/watch` only. If `shown` starts a goroutine, add it back.
+- On Linux the `TestBound*` tests run without `-race`, which turns their time limits off.
+  Only `apps/daiku-tui/internal/ui` has them: name no test `TestBound*` elsewhere, or
+  Linux skips it.
 - `ci.yml` doesn't run when only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change.
 
 `app.yml` builds and tests the desktop app on macOS, checks its import rule, and vets and
