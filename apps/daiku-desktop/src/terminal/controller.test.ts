@@ -9,6 +9,9 @@ import {
   type TerminalLike,
   type WebglLike,
 } from "./controller";
+import { available } from "@/lib/bridge";
+
+vi.mock("@/lib/bridge", async () => (await import("@/test/bridgeMock")).bridgeMock());
 
 const ready = vi.hoisted(() => ({ promise: Promise.resolve() as Promise<void> }));
 vi.mock("@/settings/settings", async (importOriginal) => ({
@@ -477,7 +480,7 @@ describe("createController", () => {
 
 describe("theme and font settings (N-0047)", () => {
   it("the real loadFonts waits for the person's font to be registered", async () => {
-    vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+    vi.mocked(available).mockReturnValue(true);
     vi.stubGlobal("ResizeObserver", class {});
     vi.stubGlobal("requestAnimationFrame", () => 0);
     let release!: () => void;
@@ -494,6 +497,7 @@ describe("theme and font settings (N-0047)", () => {
       expect(done).toBe(true);
     } finally {
       ready.promise = Promise.resolve();
+      vi.mocked(available).mockReturnValue(false);
       vi.unstubAllGlobals();
     }
   });

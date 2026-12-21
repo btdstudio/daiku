@@ -2,10 +2,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
+vi.mock("@/lib/bridge", async () => (await import("@/test/bridgeMock")).bridgeMock());
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/bridge";
 import { fail, idea } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { IdeaPanel } from "./IdeaPanel";

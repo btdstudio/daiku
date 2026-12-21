@@ -3,9 +3,9 @@ import { cleanup, render, renderHook, screen, waitFor, within } from "@testing-l
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@/lib/bridge", async () => (await import("@/test/bridgeMock")).bridgeMock());
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/bridge";
 import { BuildBoard } from "@/board/BuildBoard";
 import { building, fail, makeView, ok, row, ticket, ticketsOk } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
