@@ -1,5 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { invoke, openFolder } from "@/lib/bridge";
 import type { Action, WorkspaceRef } from "./viewState";
 
 /**
@@ -18,7 +17,7 @@ export async function openRoot(root: string, dispatch: (a: Action) => void): Pro
 /** The system folder picker, then [`openRoot`]. */
 export async function pickAndOpen(dispatch: (a: Action) => void): Promise<void> {
   try {
-    const chosen = await open({ directory: true });
+    const chosen = await openFolder();
     if (typeof chosen === "string") await openRoot(chosen, dispatch);
   } catch (err) {
     console.error("folder picker failed", err);

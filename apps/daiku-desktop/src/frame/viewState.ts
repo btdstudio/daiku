@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/bridge";
 import { useCallback, useEffect, useReducer } from "react";
 import type { Focus } from "./fold";
 import { defaultPanes, normalizePanes, type PaneId, type Panes } from "./panes";
@@ -15,7 +15,7 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
-/** What `view-state.json` holds (src-tauri/src/view_state.rs). Roots are raw. */
+/** What `view-state.json` holds (backend/viewstate). Roots are raw. */
 export interface ViewState {
   schema: number;
   open: string[];

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/bridge";
 import { fontInstalled } from "./fontInstalled";
 
 /** One face the app crate found for a family (`font_faces`). */

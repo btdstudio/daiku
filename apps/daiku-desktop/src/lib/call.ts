@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/bridge";
 import type { Envelope } from "@/lib/envelope";
 
 /** A failure of the call itself, in the shape of a core `Failure`. */
@@ -7,8 +7,8 @@ export function internalFailure(err: unknown): Envelope<never> {
 }
 
 /**
- * Invokes a command that returns an envelope. Always resolves: a rejection (the IPC
- * bridge, an unregistered command, a denied capability) becomes an `Internal` Failure.
+ * Invokes a command that returns an envelope. Always resolves: a rejection (the bridge,
+ * an unknown command, a Go error) becomes an `Internal` Failure.
  */
 export async function call<T>(
   cmd: string,

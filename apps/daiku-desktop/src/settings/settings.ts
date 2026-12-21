@@ -1,5 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { available, invoke, listen } from "@/lib/bridge";
 import { useSyncExternalStore } from "react";
 import { registerFont, unregisterFonts } from "./fontLoader";
 
@@ -65,8 +64,6 @@ function publish(next: Settings) {
   for (const l of listeners) l();
 }
 
-const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
 function setThemeAttribute(theme: string) {
   const root = document.documentElement;
   if (theme === DEFAULT_THEME) root.removeAttribute("data-theme");
@@ -87,7 +84,7 @@ async function fetchLoaded(): Promise<Loaded> {
 
 /** Reads the settings, applies `data-theme`, checks the font and publishes the result. */
 export async function loadSettings(): Promise<Settings> {
-  if (!inTauri()) return state;
+  if (!available()) return state;
   ensureListening();
   const mine = ++seq;
   let loaded: Loaded;
