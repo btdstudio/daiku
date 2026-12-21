@@ -27,6 +27,16 @@ func devURL(getenv func(string) string, production bool) string {
 	return getenv("DAIKU_APP_DEV_URL")
 }
 
+// storeFor picks the view-state store and the config dir. A measure build, or a
+// failed dir lookup, gets an isolated store and no dir, so a run neither reads
+// nor writes the config dir (R2) and settings fall back to defaults.
+func storeFor(measuring bool, dir string, err error) (*viewstate.Store, string) {
+	if measuring || err != nil {
+		return viewstate.Isolated(), ""
+	}
+	return viewstate.Load(dir), dir
+}
+
 func main() {
 	assets, err := fs.Sub(dist, "dist")
 	if err != nil {
@@ -43,14 +53,8 @@ func main() {
 	}
 
 	// Loading reads the saved file only: no probe, no write (R11).
-	var store *viewstate.Store
-	dir, err := viewstate.Dir()
-	if err != nil {
-		dir = ""
-		store = viewstate.Isolated()
-	} else {
-		store = viewstate.Load(dir)
-	}
+	viewDir, viewErr := viewstate.Dir()
+	store, dir := storeFor(app.Measuring, viewDir, viewErr)
 	desktop := app.NewDesktop(sidecar.Resolve(), store)
 	app.SetConfig(desktop, app.Config{Themes: themes, Dir: dir})
 	origins := app.Origins(devURL(os.Getenv, production))
@@ -64,7 +68,8 @@ func main() {
 		ShouldQuit: lc.BeginQuit,
 		OnShutdown: lc.Shutdown,
 		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: false,
+			// A measure run ends by closing its window.
+			ApplicationShouldTerminateAfterLastWindowClosed: app.Measuring,
 		},
 		Assets: application.AssetOptions{
 			Handler: application.BundledAssetFileServer(assets),
@@ -77,6 +82,7 @@ func main() {
 	})
 	a.HandleStream("terminal", app.TerminalStream(desktop))
 	app.SetEmitter(desktop, a.Event.Emit)
+	app.StartMeasure(desktop)
 	app.WatchSettings(desktop)
 	a.Menu.Set(app.Menu(a))
 	win := a.Window.NewWithOptions(app.WindowOptions(store.Current().Window))
