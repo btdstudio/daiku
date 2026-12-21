@@ -4,7 +4,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "src/generated", "src-tauri"] },
+  { ignores: ["dist", "src/generated"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -21,8 +21,6 @@ export default tseslint.config(
         {
           patterns: [
             { group: ["@wailsio/runtime", "@wailsio/runtime/*"], message: "Import from @/lib/bridge instead." },
-            // S-0068 drops this pattern with the @tauri-apps packages.
-            { group: ["@tauri-apps/*"], message: "Import from @/lib/bridge instead." },
           ],
         },
       ],
@@ -31,16 +29,6 @@ export default tseslint.config(
   {
     // The bridge is the one file that may import @wailsio/runtime.
     files: ["src/lib/bridge.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            // S-0068 drops this pattern with the @tauri-apps packages.
-            { group: ["@tauri-apps/*"], message: "Import from @/lib/bridge instead." },
-          ],
-        },
-      ],
-    },
+    rules: { "no-restricted-imports": "off" },
   },
 );
