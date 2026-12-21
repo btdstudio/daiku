@@ -126,8 +126,9 @@ on pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
 - **Desktop import rule:** the desktop's test in `internal/deps_test.go`.
 
 A second job vets and builds the desktop on Windows. The macOS job builds the bundle,
-runs `check-no-probe.sh` on the bundled binary, then `purego-check.sh --launches 3`. It
-runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
+runs `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`, then
+repeats the vet, staticcheck and test steps, because only macOS compiles the `_darwin.go`
+files. It runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
 run it on a pull request, dispatch its branch (`gh workflow run App --ref <branch>`).
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) doesn't run when only the
 desktop changes.

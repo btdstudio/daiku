@@ -1,8 +1,9 @@
 name: App
 
 # Pull requests run the page, script and Go checks on Ubuntu and the compile on
-# Windows. The bundle and launch checks need macOS; to avoid the macOS runner queue
-# they run on push to main and when this workflow is dispatched on a branch:
+# Windows. The bundle, the launch checks and the macOS-only Go files need macOS; to
+# avoid the macOS runner queue they run on push to main and when this workflow is
+# dispatched on a branch:
 #   gh workflow run App --ref <branch>
 on:
   pull_request:
@@ -140,3 +141,15 @@ jobs:
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
           apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
           apps/daiku-desktop/scripts/purego-check.sh --launches 3
+      # Ubuntu skips the *_darwin.go files and their tests. bundle-macos.sh built dist/.
+      - name: Go checks
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          pkgs="./apps/daiku-desktop ./apps/daiku-desktop/backend/..."
+          for tags in purego purego,check purego,measure; do
+            go vet -tags "$tags" $pkgs
+            go tool staticcheck -tags "$tags" $pkgs
+          done
+          go test -tags purego $pkgs
+          go test -tags purego,measure $pkgs
