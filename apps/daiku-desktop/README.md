@@ -7,81 +7,88 @@ The daiku app is a desktop window onto a daiku workspace. It reads the same fold
 the CLI does, through the `daiku` sidecar, and shows what the CLI's `--json` shows. See
 [docs/app/design.md](../../docs/app/design.md) for what the app is meant to become.
 
-The app is a Tauri 2 shell around a Vite, React and TypeScript frontend. Its Rust
-crate, `src-tauri/`, is its own Cargo workspace. The CLI's Go build, CI and releases
-don't build it.
+The app is Go on Wails v3 (ADR-0023), around a Vite, React and TypeScript frontend. It
+is part of the repo's Go module: the backend is `main.go` and `backend/`, and Go embeds
+the built page from `dist/`. There is no cgo and no Rust. The CLI's releases don't
+build or ship it.
 
 ## Prerequisites
 
-- macOS 13.3 or later. Only macOS is supported for now.
-- Command Line Tools (`xcode-select --install`). Xcode itself isn't needed.
+- macOS 13.3 or later. macOS is the only platform that runs the app. Windows compiles
+  in CI, but the app isn't run or packaged there yet.
+- Go, at the version `go.mod` names. No Xcode is needed.
 - node 26 and npm 11, as `.nvmrc` says. Vite needs node 20.19 or 22.12 at least; an
   older node fails at `npm run dev` with an error about `styleText`. With nvm, run
   `nvm use` here (or `nvm install` first).
-- Rust, at the version `src-tauri/rust-toolchain.toml` pins. `rustup` installs it.
 
 ## Build and run
 
-From this folder:
+Go embeds `dist/`, so build the page first, from this folder:
 
 ```sh
 npm ci
-npm run tauri dev                          # run with hot reload
-npm run tauri build -- --bundles app       # build an unsigned daiku.app
+npm run build
 ```
 
-The `.app` lands in `src-tauri/target/release/bundle/macos/daiku.app`.
+Always name the Go packages `./apps/daiku-desktop` and `./apps/daiku-desktop/backend/...`.
+`./apps/daiku-desktop/...` reaches `node_modules`, which holds a Go package.
 
-Other scripts: `npm run gen:types` writes `src/generated/` from
-`docs/json-schema/`, `npm run lint`, `npm test` and `npm run build`. In `src-tauri/`,
-use the usual `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
-`cargo test`.
+**Dev loop.** Run `npm run dev` in one shell. In another, from the repo root:
 
-## Go app (in progress)
+```sh
+CGO_ENABLED=0 go build -o daiku ./apps/daiku
+DAIKU_BIN="$PWD/daiku" DAIKU_APP_DEV_URL=http://localhost:1420 CGO_ENABLED=0 go run -tags purego ./apps/daiku-desktop
+```
 
-A Wails v3 app is being built beside the Tauri one (S-0060). It shows the same page
-and has no backend yet. The Tauri app above is still the one to run.
+- `go run` has no `daiku` beside the app, so `DAIKU_BIN` must name a built one, as an
+  absolute path.
+- Without `DAIKU_APP_DEV_URL`, the app serves the embedded `dist/`.
+- `DAIKU_APP_DEV_URL` is ignored in `production` builds (the bundle and the check script).
+- Dev serves no CSP: Vite's React preamble is an inline script. `npm run dev` strips
+  the CSP meta from `index.html`; the built page keeps it.
+- HMR is best effort. Vite's client falls back to a direct socket.
 
-- Prerequisites: Go at the version `go.mod` names, and the page built with `npm run
-  build` (Go embeds `dist/`). No Xcode and no Rust. There is no cgo: the build uses
-  Wails' `purego` backend.
-- Build and run, from the repo root:
+**Bundle.** From this folder, `../../scripts/bundle-macos.sh` builds the page, the app and
+the `daiku` sidecar into `apps/daiku-desktop/build/macos/daiku.app`. It is unsigned.
+On first launch, use Open Anyway, as in First launch below.
 
-  ```sh
-  CGO_ENABLED=0 go build -tags purego,production -o daiku-desktop ./apps/daiku-desktop
-  ```
-
-  - Use `production` for any build you run as an app. Without it, Wails turns on the
-    Web Inspector and loads the page from `FRONTEND_DEVSERVER_URL` when set. Keep the
-    plain `-tags purego` build for the dev loop below.
-
-- Always name the Go packages `./apps/daiku-desktop` and
-  `./apps/daiku-desktop/backend/...`. `./apps/daiku-desktop/...` reaches
-  `node_modules`, which holds a Go package.
-- Dev loop: run `npm run dev` in one shell. In another, from the repo root:
-
-  ```sh
-  DAIKU_APP_DEV_URL=http://localhost:1420 CGO_ENABLED=0 go run -tags purego ./apps/daiku-desktop
-  ```
-
-  - Unset, the app serves the embedded `dist/`.
-  - Ignored in `production` builds (the bundle and the check script).
-  - Dev serves no CSP: Vite's React preamble is an inline script. `npm run dev` strips
-    the CSP meta from `index.html`; the built page keeps it.
-  - HMR is best effort. Vite's client falls back to a direct socket.
-- Bundle: run `bundle-macos.sh` from the repo's top-level `scripts` folder, at the repo
-  root. It builds the page, the app and
-  the `daiku` sidecar into `apps/daiku-desktop/build/macos/daiku.app`. It is unsigned.
-  On first launch, use Open Anyway, as in First launch above.
-- Measure bundle: `../../scripts/bundle-macos.sh --measure` adds the `measure` tag and writes
-  to the same `build/macos/daiku.app`. Set `VITE_DAIKU_MEASURE=1` for the frame-time
-  probe. Never ship it: `scripts/measure.sh` rebuilds the default bundle last, and
-  `scripts/check-no-probe.sh [binary]` checks that a default build holds no probe.
+- To build the app binary alone, use `CGO_ENABLED=0 go build -tags purego,production -o
+  daiku-desktop ./apps/daiku-desktop`. Use `production` for any build you run as an
+  app. Without it, Wails turns on the Web Inspector and loads the page from
+  `FRONTEND_DEVSERVER_URL` when set.
+- Measure bundle: `../../scripts/bundle-macos.sh --measure` adds the `measure` tag and
+  writes to the same `build/macos/daiku.app`. Set `VITE_DAIKU_MEASURE=1` for the
+  frame-time probe. Never ship it: `scripts/measure.sh` rebuilds the default bundle
+  last, and `scripts/check-no-probe.sh [binary]` checks that a default build holds no
+  probe.
 - Purego check: `scripts/purego-check.sh [--cgo] [--launches N]` builds a `check` build,
   streams 100 MiB with credit, probes that the CSP blocks an inline script, checks
   the navigation guard (a navigation to https://example.com/ is refused), and
   cold-launches the app 50 times (or N). Run it on a Mac with an awake display. `--cgo`
   builds with cgo instead, the fallback if purego fails.
+
+**Checks.** The App workflow runs these. From this folder:
+
+```sh
+npm run gen:types   # writes src/generated/ from docs/json-schema/
+npx tsc -b
+npm run lint
+npm test
+npm run build
+```
+
+From the repo root, with the page built:
+
+```sh
+export CGO_ENABLED=0
+gofmt -l apps/daiku-desktop/*.go apps/daiku-desktop/backend     # prints nothing
+go vet -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+go tool staticcheck -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+go test -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+```
+
+CI also vets and lints the `purego,check` and `purego,measure` tags, and tests
+`purego,measure`.
 
 ## First launch
 
@@ -91,8 +98,8 @@ Settings, go to Privacy & Security, and choose Open Anyway next to daiku. Then c
 
 ## macOS floor
 
-`bundle.macOS.minimumSystemVersion` in `src-tauri/tauri.conf.json` is `13.3`. Tailwind
-v4 needs Safari 16.4 or later ([Tailwind's compatibility notes](https://tailwindcss.com/docs/compatibility)).
+`LSMinimumSystemVersion` in `../../scripts/bundle-macos.sh` is `13.3`. Tailwind v4
+needs Safari 16.4 or later ([Tailwind's compatibility notes](https://tailwindcss.com/docs/compatibility)).
 [Tauri's webview versions page](https://v2.tauri.app/reference/webview-versions/) lists
 macOS 13.3 with WebKit 615.1.26.11.22, which is Safari 16.4. So 13.3 meets the floor
 and stays. Checked on 2026-11-23.
@@ -101,26 +108,30 @@ and stays. Checked on 2026-11-23.
 
 - `app-icon.svg` is the source of truth: the btdstudio simple mark on the macOS icon
   grid, made from the btdstudio logo kit. The kit isn't needed to regenerate.
-- Edit the SVG, then run these from this folder (macOS only, ADR-0010):
+- Edit the SVG, then run these from this folder (macOS only; `sips` and `iconutil` ship
+  with macOS):
 
 ```sh
 sips -s format png app-icon.svg --out app-icon.png
-npm run tauri icon
-rm -rf src-tauri/icons/android src-tauri/icons/ios
+mkdir icon.iconset
+for s in 16 32 128 256 512; do
+  sips -z $s $s app-icon.png --out icon.iconset/icon_${s}x${s}.png
+  sips -z $((s * 2)) $((s * 2)) app-icon.png --out icon.iconset/icon_${s}x${s}@2x.png
+done
+iconutil -c icns icon.iconset -o icon.icns
+rm -r icon.iconset
 ```
 
-- Commit `app-icon.png` and `src-tauri/icons/`. The `rm` drops the Android and iOS
-  icons, which the app doesn't use.
-- `npm run tauri dev` bakes the icon into the binary when it compiles, but Cargo
-  doesn't rebuild when only the icons change. Run
-  `cargo clean -p daiku-desktop` in `src-tauri/` first, or dev keeps the old icon.
+- Commit `app-icon.png` and `icon.icns`. `../../scripts/bundle-macos.sh` copies `icon.icns`
+  into the bundle.
+- A Windows `.ico` is for later packaging: make it from `app-icon.png`.
 
 ## Measurements
 
-The measure scripts measure the Go app. The Tauri rows below are its earlier
-recorded runs. Each Go row also gives a fresh Tauri figure, measured the same day from
-commit `feafe0ad`, the last commit where the Tauri app runs (S-0066 moved the page to
-the Go backend).
+The measure scripts measure the Go app. The Tauri app was removed in S-0068. The Tauri
+rows below are its earlier recorded runs, and commit `feafe0ad` reproduces them. Each
+Go row also gives a fresh Tauri figure, measured the same day from that commit, the
+last one where the Tauri app runs (S-0066 moved the page to the Go backend).
 
 To measure Tauri again, use that commit's own scripts:
 
@@ -129,7 +140,7 @@ git worktree add --detach <dir> feafe0ad
 cd <dir>/apps/daiku-desktop && npm ci && npm run measure -- <workspace>
 ```
 
-For the terminal measurements, build a default Tauri app there with
+For the terminal measurements, build a default Tauri app in that worktree with
 `npm run tauri build -- --bundles app`. Run `scripts/terminal/probe.sh <workspace>`
 there for frame times.
 
@@ -139,7 +150,7 @@ A median worse than twice its target is called out here.
 | What | Method | Machine | Date | Result | Target |
 |---|---|---|---|---|---|
 | Cold start, Tauri (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready <ms> raf` once the first `status` data is rendered in a painted frame, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 551, 344, 333, 334, 349 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 344 ms | 2 s |
-| Watcher delay, Tauri (median of 10) | `src-tauri/examples/watch_probe.rs` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from just before the command runs to the probe's `event` line. Runs: 25, 19, 17, 18, 20, 20, 20, 20, 17, 17 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 19 ms | 1 s |
+| Watcher delay, Tauri (median of 10) | `src-tauri/examples/watch_probe.rs` at `feafe0ad` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from just before the command runs to the probe's `event` line. Runs: 25, 19, 17, 18, 20, 20, 20, 20, 17, 17 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 19 ms | 1 s |
 | `.app` size, Tauri | `du -sk` of `daiku.app`: default build 15828 KB, measure build 15824 KB | macOS 27.2.1, Apple M4 | 2026-11-28 | 15.5 MB | none |
 | Cold start, Go (median of 5) | `../../scripts/bundle-macos.sh --measure` bundle; same method as the Tauri row. Runs: 709, 381, 358, 363, 431 ms | macOS 27.3, Apple M4, built-in display at 120 Hz | 2026-12-20 | 381 ms (Tauri 373 ms, +2%) | 2 s |
 | Watcher delay, Go (median of 10) | `backend/watchprobe` (`fsnotify`, raw, no debounce) on a copy of the workspace; same method as the Tauri row. Runs: 14, 14, 13, 15, 13, 14, 14, 14, 14, 15 ms | macOS 27.3, Apple M4, built-in display at 120 Hz | 2026-12-20 | 14 ms (Tauri 24 ms, -42%) | 1 s |
@@ -154,7 +165,7 @@ Go app. It reads that workspace and changes only a copy of it.
 
 - The Go measure build is `../../scripts/bundle-macos.sh --measure`, at `build/macos/daiku.app`.
 - The watcher probe is `backend/watchprobe` (`fsnotify`) for Go. The Tauri baseline
-  used `src-tauri/examples/watch_probe.rs` (`notify`). Both time the raw watcher.
+  used `src-tauri/examples/watch_probe.rs` at `feafe0ad` (`notify`). Both time the raw watcher.
   The app's in-view delay is about the raw delay plus 150 ms (the `Debounce` in
   `internal/watch`), plus the page's render.
 
@@ -165,8 +176,8 @@ Go app. It reads that workspace and changes only a copy of it.
 The production watcher's figure (S-0019 AC1: `daiku gate` to the visible update,
 target 1 s) is **unverified** as of 2026-11-24: it needs a release `.app` with a
 window open and a person watching the view change, which a terminal-only
-environment (macOS 27.2.1, Apple M4) cannot do. The method for that run: build with
-`npm run tauri build -- --bundles app`, open a workspace at a plan phase awaiting
+environment (macOS 27.2.1, Apple M4) cannot do. The method for that run: build the
+Go bundle with `../../scripts/bundle-macos.sh`, open a workspace at a plan phase awaiting
 approval, run `daiku gate <phase> await-approval`, and time from the command's exit
 to the status bar and the views showing the new gate state; 10 runs, median. Until
 then the raw-watcher row above stays the recorded baseline, and it bounds the event
