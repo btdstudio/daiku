@@ -73,7 +73,7 @@ and has no backend yet. The Tauri app above is still the one to run.
   root. It builds the page, the app and
   the `daiku` sidecar into `apps/daiku-desktop/build/macos/daiku.app`. It is unsigned.
   On first launch, use Open Anyway, as in First launch above.
-- Measure bundle: `scripts/bundle-macos.sh --measure` adds the `measure` tag and writes
+- Measure bundle: `../../scripts/bundle-macos.sh --measure` adds the `measure` tag and writes
   to the same `build/macos/daiku.app`. Set `VITE_DAIKU_MEASURE=1` for the frame-time
   probe. Never ship it: `scripts/measure.sh` rebuilds the default bundle last, and
   `scripts/check-no-probe.sh [binary]` checks that a default build holds no probe.
@@ -141,9 +141,9 @@ A median worse than twice its target is called out here.
 | Cold start, Tauri (median of 5) | Release `.app` built with `--features measure`; time from just before launching the binary to the app printing `ready <ms> raf` once the first `status` data is rendered in a painted frame, with the workspace named by `DAIKU_APP_MEASURE_ROOT`. Runs: 551, 344, 333, 334, 349 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 344 ms | 2 s |
 | Watcher delay, Tauri (median of 10) | `src-tauri/examples/watch_probe.rs` (`notify`, recursive) on a copy of the workspace; `daiku gate` and `daiku reopen` alternate, 2 s apart; time from just before the command runs to the probe's `event` line. Runs: 25, 19, 17, 18, 20, 20, 20, 20, 17, 17 ms | macOS 27.2.1, Apple M4 | 2026-11-28 | 19 ms | 1 s |
 | `.app` size, Tauri | `du -sk` of `daiku.app`: default build 15828 KB, measure build 15824 KB | macOS 27.2.1, Apple M4 | 2026-11-28 | 15.5 MB | none |
-| Cold start, Go (median of 5) | `scripts/bundle-macos.sh --measure` bundle; same method as the Tauri row. Runs: 709, 381, 358, 363, 431 ms | macOS 27.3, Apple M4 | 2026-12-20 | 381 ms (Tauri 373 ms, +2%) | 2 s |
-| Watcher delay, Go (median of 10) | `backend/watchprobe` (`fsnotify`, raw, no debounce) on a copy of the workspace; same method as the Tauri row. Runs: 14, 14, 13, 15, 13, 14, 14, 14, 14, 15 ms | macOS 27.3, Apple M4 | 2026-12-20 | 14 ms (Tauri 24 ms, -42%) | 1 s |
-| `.app` size, Go | `du -sk` of `build/macos/daiku.app`, default build 28032 KB, measure build 28052 KB | macOS 27.3, Apple M4 | 2026-12-20 | 27.4 MB (Tauri 22.9 MB) | none |
+| Cold start, Go (median of 5) | `../../scripts/bundle-macos.sh --measure` bundle; same method as the Tauri row. Runs: 709, 381, 358, 363, 431 ms | macOS 27.3, Apple M4, built-in display at 120 Hz | 2026-12-20 | 381 ms (Tauri 373 ms, +2%) | 2 s |
+| Watcher delay, Go (median of 10) | `backend/watchprobe` (`fsnotify`, raw, no debounce) on a copy of the workspace; same method as the Tauri row. Runs: 14, 14, 13, 15, 13, 14, 14, 14, 14, 15 ms | macOS 27.3, Apple M4, built-in display at 120 Hz | 2026-12-20 | 14 ms (Tauri 24 ms, -42%) | 1 s |
+| `.app` size, Go | `du -sk` of `build/macos/daiku.app`, default build 28032 KB, measure build 28052 KB | macOS 27.3, Apple M4, built-in display at 120 Hz | 2026-12-20 | 27.4 MB (Tauri 22.9 MB) | none |
 
 No median is over twice its target. The watcher delay is timed from just before
 `daiku gate` runs. This is the raw watcher; the production watcher (S-0019) adds its own
@@ -152,7 +152,7 @@ debounce on top. The bundle includes every subset of the Inter and JetBrains Mon
 To measure again: `npm run measure -- <path to a daiku workspace>`. It measures the
 Go app. It reads that workspace and changes only a copy of it.
 
-- The Go measure build is `scripts/bundle-macos.sh --measure`, at `build/macos/daiku.app`.
+- The Go measure build is `../../scripts/bundle-macos.sh --measure`, at `build/macos/daiku.app`.
 - The watcher probe is `backend/watchprobe` (`fsnotify`) for Go. The Tauri baseline
   used `src-tauri/examples/watch_probe.rs` (`notify`). Both time the raw watcher.
   The app's in-view delay is about the raw delay plus 150 ms (the `Debounce` in
@@ -184,7 +184,7 @@ Run conditions:
 - The app is frontmost for every run (WebKit may slow frame callbacks in the background).
 - Pane: 1448x480, JetBrains Mono 12px, as in the spike. Record the machine model, macOS and display refresh rate.
 - The N1 bar is one display frame: 8.3 ms at 120 Hz, 16.7 ms at 60 Hz. State which applies.
-- Use a default bundle (`scripts/bundle-macos.sh`, at `build/macos/daiku.app`) for latency, flood and idle cost. Only the probe needs a measure build. For the Tauri baseline, use a default build in the `feafe0ad` worktree.
+- Use a default bundle (`../../scripts/bundle-macos.sh`, at `build/macos/daiku.app`) for latency, flood and idle cost. Only the probe needs a measure build. For the Tauri baseline, use a default build in the `feafe0ad` worktree.
 - Re-measure Ghostty in the same session as both apps, on the same Mac. Don't reuse an old Ghostty figure.
 - Compare footprint, not RSS (ADR-0013). Record RSS beside it.
 
@@ -205,10 +205,10 @@ Run conditions:
 
 `scripts/terminal/probe.sh <workspace> [--no-build]` (N2, frame times):
 
-- Builds a measure build with the probe and runs it on the workspace with `DAIKU_APP_MEASURE_STAY=1`. That is `VITE_DAIKU_MEASURE=1 scripts/bundle-macos.sh --measure`. It stays up after `ready`. Needs a terminal for stdin.
+- Builds a measure build with the probe and runs it on the workspace with `DAIKU_APP_MEASURE_STAY=1`. That is `VITE_DAIKU_MEASURE=1 ../../scripts/bundle-macos.sh --measure`. It stays up after `ready`. Needs a terminal for stdin.
 - Press Enter in that terminal to start recording, click daiku, run a `cat` flood while scrolling the ticket list, press Ctrl+C in the pane, then press Enter again to stop.
 - Output on stdout, saved to a log it names: `probe frame n= p50= p95= p99= max= over50ms=`, a `probe timer` line and `probe bar frame p99 < 50 ms: PASS|FAIL`. Bar: frame p99 under 50 ms.
-- The bundle is then a measure build at `build/macos/daiku.app`. Rebuild the default with `scripts/bundle-macos.sh`.
+- The bundle is then a measure build at `build/macos/daiku.app`. Rebuild the default with `../../scripts/bundle-macos.sh`.
 - A default build holds no probe: `scripts/check-no-probe.sh [binary]` checks the frontend bundle, and the binary if given (a Go binary is also searched for the Go measure names).
 
 `scripts/terminal/idle-cost.sh <seconds> [daiku-path-substring] [ghostty-comm]` (N4, idle cost):
@@ -222,7 +222,7 @@ Results:
 | What | App | Method | Machine | Pane and font | Date | Result | Target |
 |---|---|---|---|---|---|---|---|
 | N1 keystroke latency, idle | Tauri | `latency.sh`, 300 samples, app and Ghostty | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | daiku p50 28.4, p95 41.4 ms; Ghostty p50 27.8, p95 39.0 ms; +0.6 and +2.4 ms. Pass | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
-| N1 keystroke latency, idle | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | p50 21.0, p95 33.5 ms; Ghostty p50 27.0, p95 29.6 ms; -6.0 and +3.9 ms. Tauri p50 26.9, p95 35.8 ms. Pass | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
+| N1 keystroke latency, idle | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | p50 21.0, p95 33.5 ms; Ghostty (714x925 pt) p50 27.0, p95 29.6 ms; -6.0 and +3.9 ms. Tauri p50 26.9, p95 35.8 ms. Pass | p50 and p95 within one frame of Ghostty (8.3 ms at 120 Hz, 16.7 ms at 60 Hz) |
 | N1 keystroke latency, `yes` in a hidden workspace | Tauri | `latency.sh`, 300 samples, default build, two workspaces open | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | p50 27.5, p95 39.3 ms; -0.3 and +0.3 ms against Ghostty idle. Pass | as above |
 | N1 keystroke latency, `yes` in a hidden workspace | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | p50 18.5, p95 26.6 ms; -8.5 and -3.0 ms against Ghostty idle. Tauri p50 24.6, p95 33.0 ms. Pass | as above |
 | N2 throughput, plain 100 MB | Tauri | `time cat`, median of 5; Ghostty's time and ratio recorded | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | 1.219 s (runs 1.187 to 1.251). Ghostty 0.382 s, ratio 3.2x. Pass | 1.4 s |
