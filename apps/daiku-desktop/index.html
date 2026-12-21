@@ -4,13 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!--
-      Same policy as the Go app's header (backend/app/csp.go), plus the Tauri IPC
-      sources in connect-src. Tauri enforces this meta beside its own CSP, so the
-      app people run still needs them. S-0066 drops ipc: and http://ipc.localhost.
+      Same policy as the Go app's header (backend/app/csp.go). The test in
+      backend/app/csp_test.go keeps the two in step.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
     />
     <title>daiku</title>
   </head>
