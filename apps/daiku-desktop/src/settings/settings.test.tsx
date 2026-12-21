@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe("loadSettings", () => {
-  it("gives defaults and no warning outside Tauri", async () => {
+  it("gives defaults and no warning outside the app", async () => {
     vi.mocked(available).mockReturnValue(false);
     const s = await loadSettings();
     expect(invoke).not.toHaveBeenCalled();

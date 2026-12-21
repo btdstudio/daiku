@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Flow control and buffer sizes, ported from terminal.rs.
+// Flow control and buffer sizes.
 const (
 	Coalesce  = 4 * time.Millisecond // least gap between sends
 	MaxChunk  = 262_144              // most bytes in one frame payload

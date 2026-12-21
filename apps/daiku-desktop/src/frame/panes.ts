@@ -38,7 +38,7 @@ function width(v: unknown, min: number): number | null {
   return w >= min && w <= MAX_WIDTH ? w : null;
 }
 
-/** Same per-field rules as Rust's view_state.rs. The terminal and the viewer are never both collapsed. */
+/** Per-field rules, as the backend applies them. The terminal and the viewer are never both collapsed. */
 export function normalizePanes(v: unknown): Panes {
   const p = isObj(v) ? v : {};
   const t = isObj(p.terminal) ? p.terminal : {};

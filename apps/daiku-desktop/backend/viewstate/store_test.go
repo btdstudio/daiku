@@ -415,7 +415,7 @@ func TestDirIsTheAppConfigDir(t *testing.T) {
 	equal(t, d, filepath.Join(base, "com.btdstudio.daiku"))
 }
 
-// Added: held roots keep their slots through a save (merge_held, view_state.rs:634).
+// Added: held roots keep their slots through a save.
 func TestMergeHeld(t *testing.T) {
 	held := []string{"h"}
 	equal(t, mergeHeld([]string{"h", "a"}, held, []string{"b", "a"}, 32), []string{"h", "b", "a"})

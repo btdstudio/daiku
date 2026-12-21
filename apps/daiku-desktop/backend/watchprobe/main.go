@@ -1,6 +1,5 @@
 // Command watchprobe times the raw OS watcher under internal/watch (fsnotify,
-// no debounce), as watch_probe.rs timed the raw notify watcher. It watches a
-// folder tree, prints "ready <epoch-ms>" once every folder is added, then
+// no debounce). It watches a folder tree, prints "ready <epoch-ms>" once every folder is added, then
 // "event <epoch-ms>" for the first event after at least 500 ms of quiet.
 // scripts/measure.sh pairs each event line with a daiku gate. It exits 0 when
 // stdin closes.

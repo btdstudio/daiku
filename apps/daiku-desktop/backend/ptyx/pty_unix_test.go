@@ -106,8 +106,8 @@ func pidAfter(t *testing.T, c *collector, tag string) int {
 	return pid
 }
 
-// stubborn is an interactive shell whose foreground job ignores SIGHUP
-// (terminal.rs stubborn). It returns the job's pid.
+// stubborn is an interactive shell whose foreground job ignores SIGHUP.
+// It returns the job's pid.
 func stubborn(t *testing.T) (*unixPty, int) {
 	t.Helper()
 	p, c := start(t, "-i")
@@ -179,7 +179,6 @@ func TestReadEndsWithEOF(t *testing.T) {
 	}
 }
 
-// terminal.rs end_kills_a_background_job_in_the_shells_group.
 func TestEndKillsABackgroundJobInTheShellsGroup(t *testing.T) {
 	p, c := start(t, "-c", "sleep 60 & echo bg:$!; wait")
 	var bg int
@@ -200,7 +199,6 @@ func TestEndKillsABackgroundJobInTheShellsGroup(t *testing.T) {
 	}
 }
 
-// terminal.rs end_kills_a_foreground_job_that_ignores_hangup_after_the_grace.
 func TestEndKillsAForegroundJobThatIgnoresHangupAfterTheGrace(t *testing.T) {
 	p, job := stubborn(t)
 	if !alive(job) {
@@ -219,7 +217,6 @@ func TestEndKillsAForegroundJobThatIgnoresHangupAfterTheGrace(t *testing.T) {
 	}
 }
 
-// terminal.rs a_shell_that_exits_on_hangup_ends_well_before_the_grace.
 func TestAShellThatExitsOnHangupEndsWellBeforeTheGrace(t *testing.T) {
 	p, _ := start(t, "-c", "sleep 60")
 	d := ended(p)
@@ -229,7 +226,6 @@ func TestAShellThatExitsOnHangupEndsWellBeforeTheGrace(t *testing.T) {
 	}
 }
 
-// terminal.rs ending_a_shell_that_already_exited_signals_nothing.
 func TestEndingAShellThatAlreadyExitedSignalsNothing(t *testing.T) {
 	p, _ := start(t, "-c", "exit 0")
 	if !waitFor(func() bool { return !p.TreeAlive() }) {
@@ -248,8 +244,7 @@ func TestEndingAShellThatAlreadyExitedSignalsNothing(t *testing.T) {
 	}
 }
 
-// terminal.rs an_exit_reports_its_code_and_the_next_start_spawns_a_new_shell
-// (the exit part).
+// An exit reports its code.
 func TestAnExitReportsItsCode(t *testing.T) {
 	p, _ := start(t, "-c", "exit 3")
 	e, err := p.Wait()
@@ -258,7 +253,6 @@ func TestAnExitReportsItsCode(t *testing.T) {
 	}
 }
 
-// terminal.rs a_killed_shell_reports_no_code.
 func TestAKilledShellReportsSignaled(t *testing.T) {
 	p, _ := start(t, "-c", "exec sleep 60")
 	if err := syscall.Kill(p.Pid(), syscall.SIGKILL); err != nil {
@@ -270,8 +264,7 @@ func TestAKilledShellReportsSignaled(t *testing.T) {
 	}
 }
 
-// terminal.rs showing_after_an_overflow_sends_sigwinch_to_the_program (the
-// signal part): the job is in its own group, so Redraw must reach it.
+// The job is in its own group, so Redraw must reach it.
 func TestRedrawReachesTheForegroundGroup(t *testing.T) {
 	p, c := start(t, "-i")
 	_, _ = p.Write([]byte("sh -c 'trap \"echo gotwinch\" WINCH; echo job:$$; while :; do sleep 0.1; done'\n"))

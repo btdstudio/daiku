@@ -21,7 +21,7 @@ export function TextView({ text }: { text: string }) {
 }
 
 /**
- * The characters ADR-0008 shows as escapes (crates/daiku-core/src/text.rs `escaped`),
+ * The characters ADR-0008 shows as escapes,
  * less C0, which JSON.stringify already escapes.
  */
 const HIDDEN = /[\u007f-\u009f\u061c\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;

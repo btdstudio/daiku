@@ -1,7 +1,7 @@
 import { invoke } from "@/lib/bridge";
 import { fontInstalled } from "./fontInstalled";
 
-/** One face the app crate found for a family (`font_faces`). */
+/** One face the backend found for a family (`font_faces`). */
 interface FaceInfo {
   index: number;
   weight: number;
@@ -51,7 +51,7 @@ const notFound = (family: string) => `Terminal font not found: ${family}. Using 
 
 /**
  * Makes `family` usable by the page (N-0047 D17). WKWebView hides fonts in `~/Library/Fonts`
- * from web content, so a font the page can't see is found by the app crate (CoreText), and
+ * from web content, so a font the page can't see is found by the backend (CoreText), and
  * its bytes are registered with `FontFace`. Returns a warning when that fails, else null.
  * Faces registered for an earlier family are removed first.
  */
@@ -93,7 +93,7 @@ async function doRegister(family: string, deps: LoaderDeps): Promise<string | nu
     return null;
   } catch (e) {
     removeAdded(deps.fonts);
-    // The app crate's refusals (caps, names) are already worded for the person.
+    // The backend's refusals (caps, names) are already worded for the person.
     return typeof e === "string" ? e : notFound(family);
   }
 }

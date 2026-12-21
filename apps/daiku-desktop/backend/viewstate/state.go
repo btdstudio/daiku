@@ -1,6 +1,6 @@
 // Package viewstate keeps the desktop app's view-state.json: the open
 // workspaces, recents, selection, tab, focus, window size and pane sizes. The
-// file is shared with the Tauri app, so the JSON matches what serde wrote.
+// file format is the one the Tauri app wrote with serde, so files it saved still load.
 package viewstate
 
 import (
@@ -151,7 +151,7 @@ func encode(v any, indent string) ([]byte, error) {
 	return bytes.TrimRight(b.Bytes(), "\n"), nil
 }
 
-// UnmarshalJSON decodes as the Rust app did (design D8). schema, open,
+// UnmarshalJSON decodes as the Tauri app did, so its files load. schema, open,
 // recents, selected and window are strict: a bad value fails the decode.
 // tab, focus, pane and panes are lenient: a bad value gives that field's
 // default. Absent fields take their defaults, and unknown keys are ignored.

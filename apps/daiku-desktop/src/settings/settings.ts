@@ -2,7 +2,7 @@ import { available, invoke, listen } from "@/lib/bridge";
 import { useSyncExternalStore } from "react";
 import { registerFont, unregisterFonts } from "./fontLoader";
 
-/** The settings the page uses: what Rust validated, after the font check. */
+/** The settings the page uses: what the backend validated, after the font check. */
 export interface Settings {
   theme: string;
   terminal: { fontFamily: string | null; fontSize: number };
@@ -29,7 +29,7 @@ const EVENT = "settings-changed";
 const BUNDLED = '"JetBrains Mono", "Symbols Nerd Font Mono", ui-monospace, monospace';
 
 /** xterm's `fontFamily`: the person's font first, then the bundled ones (D10). The name is
- *  safe to quote because Rust refused quotes, backslashes and control characters. */
+ *  safe to quote because the backend refused quotes, backslashes and control characters. */
 export function fontStack(family: string | null): string {
   return family ? `"${family}", ${BUNDLED}` : BUNDLED;
 }

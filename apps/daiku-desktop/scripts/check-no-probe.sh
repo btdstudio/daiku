@@ -4,8 +4,8 @@
 #   scripts/check-no-probe.sh [binary]
 #
 # Builds the frontend with VITE_DAIKU_MEASURE unset and searches it for the probe's
-# names. With a binary (a default build's daiku-desktop, Go in build/macos/daiku.app
-# or Tauri), searches its strings too, for the Go measure names as well.
+# names. With a binary (a default build's daiku-desktop, in build/macos/daiku.app),
+# searches its strings too, for the Go measure names as well.
 set -uo pipefail
 
 app_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)

@@ -110,7 +110,7 @@ describe("registerFont", () => {
     expect(r.set.size).toBe(4);
   });
 
-  it("warns, naming the font, when the app crate has no faces", async () => {
+  it("warns, naming the font, when the backend has no faces", async () => {
     const r = rig();
     expect(await registerFont("Ghost", r.deps)).toBe(
       "Terminal font not found: Ghost. Using the bundled font.",
@@ -118,7 +118,7 @@ describe("registerFont", () => {
     expect(r.set.size).toBe(0);
   });
 
-  it("returns the app crate's own text when it refuses", async () => {
+  it("returns the backend's own text when it refuses", async () => {
     const r = rig();
     r.deps.invoke = async () => {
       throw "Terminal font Big can't be loaded (a file is over 16 MiB). Using the bundled font.";

@@ -1,7 +1,7 @@
 // Package agents builds a workspace's AGENTS.md. The file is assembled from a
 // root fragment, which every workspace has, plus one fragment per room the
 // workspace has, and merged into the person's file by `##` section, so their own
-// sections and notes survive (ADR-0007).
+// sections and notes survive.
 package agents
 
 import (

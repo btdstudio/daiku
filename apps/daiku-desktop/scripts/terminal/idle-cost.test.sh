@@ -14,7 +14,7 @@ fi
 fail=0
 for path in \
   /Applications/daiku.app/Contents/MacOS/daiku-desktop \
-  /x/apps/daiku-desktop/src-tauri/target/release/bundle/macos/daiku.app/Contents/MacOS/daiku-desktop; do
+  /x/apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop; do
   case $path in
     *"$match"*) ;;
     *) echo "FAIL: match '$match' is not in $path"; fail=1 ;;

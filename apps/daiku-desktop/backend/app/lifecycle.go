@@ -13,8 +13,7 @@ import (
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/viewstate"
 )
 
-// Traffic light offset. Calibrated against a Tauri screenshot: the lights
-// center at (23, 22) pt in both.
+// Traffic light offset, in points. The lights center at (23, 22) pt.
 const lightsX, lightsY = 16, 20
 
 // Lifecycle holds the close and quit ordering rules. Every func field may be

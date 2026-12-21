@@ -9,7 +9,7 @@ export function stripCspMeta(html: string): string {
 
 /**
  * Dev only: the React refresh preamble is an inline script, which the CSP blocks.
- * The built index.html keeps the meta. Tauri dev loads without a CSP too.
+ * The built index.html keeps the meta.
  */
 export const stripCspInDev: Plugin = {
   name: "daiku:strip-csp-in-dev",
