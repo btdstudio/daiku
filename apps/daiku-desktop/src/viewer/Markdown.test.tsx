@@ -5,7 +5,10 @@ import { FrontMatter } from "./FrontMatter";
 import { Markdown } from "./Markdown";
 
 const openUrl = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
+vi.mock("@/lib/bridge", async () => ({
+  ...(await import("@/test/bridgeMock")).bridgeMock(),
+  openUrl,
+}));
 
 const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
 vi.mock("mermaid", () => ({ default: mermaid }));

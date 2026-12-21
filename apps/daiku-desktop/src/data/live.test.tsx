@@ -1,14 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Event } from "@tauri-apps/api/event";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
+vi.mock("@/lib/bridge", async () => (await import("@/test/bridgeMock")).bridgeMock());
 
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { invoke, listen } from "@/lib/bridge";
 import { statusKey } from "./hooks";
 import { useLiveUpdates, type WorkspaceChanged } from "./live";
 
@@ -22,8 +19,8 @@ beforeEach(() => {
   unlisten.mockReset();
   deliver = null;
   vi.mocked(listen).mockImplementation(async (_event, cb) => {
-    const handler = cb as unknown as (e: Event<WorkspaceChanged>) => void;
-    deliver = (payload) => handler({ event: "workspace-changed", id: 1, payload });
+    const handler = cb as unknown as (e: { payload: WorkspaceChanged }) => void;
+    deliver = (payload) => handler({ payload });
     return unlisten;
   });
 });

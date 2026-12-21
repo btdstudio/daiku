@@ -3,8 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { useReducer, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
+vi.mock("@/lib/bridge", async () => (await import("@/test/bridgeMock")).bridgeMock());
 
 const store = vi.hoisted(() => ({ warnings: [] as string[] }));
 vi.mock("@/settings/settings", async (importOriginal) => ({
@@ -17,7 +16,7 @@ vi.mock("@/settings/settings", async (importOriginal) => ({
   }),
 }));
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/lib/bridge";
 import { makeView, ok, status } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import { Frame } from "./Frame";

@@ -6,13 +6,17 @@ const listen = vi.fn<(event: string, cb: () => void) => Promise<() => void>>(() 
 );
 const register = vi.fn<(family: string) => Promise<string | null>>();
 const unregister = vi.fn();
-vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: unknown[]) => invoke(...a) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: (e: string, cb: () => void) => listen(e, cb) }));
+vi.mock("@/lib/bridge", async () => ({
+  ...(await import("@/test/bridgeMock")).bridgeMock(),
+  invoke: (...a: unknown[]) => invoke(...a),
+  listen: (e: string, cb: () => void) => listen(e, cb),
+}));
 vi.mock("./fontLoader", () => ({
   registerFont: (f: string) => register(f),
   unregisterFonts: () => unregister(),
 }));
 
+import { available } from "@/lib/bridge";
 import { currentSettings, fontReady, fontStack, loadSettings, resetSettingsForTests } from "./settings";
 
 const loaded = (over: Record<string, unknown> = {}) => ({
@@ -24,7 +28,7 @@ const loaded = (over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
-  (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+  vi.mocked(available).mockReturnValue(true);
   resetSettingsForTests();
   invoke.mockReset();
   listen.mockClear();
@@ -33,14 +37,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+  vi.mocked(available).mockReturnValue(false);
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 describe("loadSettings", () => {
   it("gives defaults and no warning outside Tauri", async () => {
-    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+    vi.mocked(available).mockReturnValue(false);
     const s = await loadSettings();
     expect(invoke).not.toHaveBeenCalled();
     expect(s.theme).toBe("daiku");
