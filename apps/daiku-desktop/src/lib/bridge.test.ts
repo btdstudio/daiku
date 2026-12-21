@@ -32,6 +32,7 @@ type Fake = {
   onerror: (() => void) | null;
   push: (sid: number, bytes: number[]) => void;
   hello: (id: number) => void;
+  close: ReturnType<typeof vi.fn>;
 };
 
 let fake: Fake;
@@ -51,6 +52,7 @@ function makeFake(): Fake {
     onerror: null,
     push: (sid, bytes) => f.onmessage?.({ data: buf([...u32(sid), ...bytes]) }),
     hello: (id) => f.onmessage?.({ data: buf([...u32(0), ...u32(id)]) }),
+    close: vi.fn(),
   };
   return f;
 }
@@ -245,6 +247,58 @@ describe("terminal router", () => {
     fake.hello(2);
     await p2;
     expect(h.stream).toHaveBeenCalledTimes(2);
+  });
+
+  it("a frame on a closed socket reaches no channel, even a later one with the same sid", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const p1 = start("/a", new Channel(), 5);
+    fake.hello(1);
+    await p1;
+    const old = fake;
+    old.onclose?.();
+    fake = makeFake();
+    const b = new Channel();
+    const gb = collect(b);
+    const p2 = start("/a", b, 5);
+    fake.hello(2);
+    await p2;
+    old.push(5, [9]);
+    expect(gb).toEqual([]);
+    fake.push(5, [1]);
+    expect(gb).toEqual([[1]]);
+  });
+
+  it("shutdown closes the socket, and a throwing close is caught", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const p1 = start("/a", new Channel(), 5);
+    fake.hello(1);
+    await p1;
+    fake.close.mockImplementation(() => {
+      throw new Error("x");
+    });
+    fake.onerror?.();
+    expect(fake.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects term_start when the stream closes while TermStart is pending", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const a = new Channel();
+    const ga = collect(a);
+    let release!: (n: number) => void;
+    h.byName.mockReturnValueOnce(new Promise<number>((r) => (release = r)));
+    const p = invoke("term_start", { root: "/a", cols: 80, rows: 24, onOutput: a });
+    const old = fake;
+    old.hello(1);
+    await flush();
+    old.onclose?.();
+    release(5);
+    await expect(p).rejects.toBe("terminal stream closed");
+    fake = makeFake();
+    const p2 = start("/b", new Channel(), 6);
+    fake.hello(2);
+    await p2;
+    fake.push(5, [1]);
+    expect(ga).toEqual([]);
   });
 
   it("rejects term_start when the stream closes before Hello", async () => {

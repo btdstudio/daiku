@@ -74,6 +74,7 @@ type Sock = {
   onmessage: ((ev: { data: unknown }) => void) | null;
   onclose: (() => void) | null;
   onerror: (() => void) | null;
+  close(): void;
 };
 
 let stream: Sock | null = null;
@@ -115,9 +116,15 @@ function openStream(): Promise<number> {
     stream = null;
     streamId = null;
     if (!helloed) rejectId(new Error(`terminal stream ${why} before hello`));
+    try {
+      s.close();
+    } catch {
+      // already closed
+    }
   };
 
   s.onmessage = (ev) => {
+    if (stream !== s) return;
     const buf = ev.data as ArrayBuffer;
     if (!helloed) {
       const v = new DataView(buf);
@@ -161,8 +168,10 @@ function openStream(): Promise<number> {
 async function termStart(args: Args): Promise<number> {
   const root = args.root as string;
   const onOutput = args.onOutput as Channel;
-  const id = await openStream();
+  const idp = openStream();
+  const id = await idp;
   const sid = await callGo<number>("TermStart", root, args.cols, args.rows, id);
+  if (streamId !== idp) throw "terminal stream closed";
   const old = rootSid.get(root);
   if (old !== undefined) routes.delete(old);
   routes.set(sid, onOutput);
