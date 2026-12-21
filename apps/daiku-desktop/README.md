@@ -230,7 +230,7 @@ Results:
 | N2 throughput, coloured 100 MB | Tauri | as above | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | 1.269 s (runs 1.250 to 1.301). Ghostty 0.568 s, ratio 2.2x. Pass | 1.3 s |
 | N2 throughput, coloured 100 MB | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | 1.282 s (runs 1.268 to 1.299). Ghostty 0.529 s, ratio 2.4x. Tauri 1.288 s, ratio 1.00x. Pass | 1.3 s |
 | N2 frames and Ctrl+C | Tauri | `probe.sh` over 100.8 s while both floods ran and the ticket list scrolled; Ctrl+C on `yes` | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | frame n=6043, p50 17.0, p95 18.0, p99 23.0, max 59.0 ms, 1 frame over 50 ms; timer drift p99 7.0 ms. Ctrl+C on `yes`: output stopped at once, by eye. Pass | frame p99 under 50 ms; output stops within 200 ms |
-| N2 frames and Ctrl+C | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | frame n=5157, p50 17.0, p95 18.0, p99 18.0, max 36.0 ms, none over 50 ms; timer p99 6.0 ms. Tauri frame p99 18.0 and 20.0 ms (two recordings). Frames pass. Ctrl+C time not recorded | frame p99 under 50 ms; output stops within 200 ms |
+| N2 frames and Ctrl+C | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | frame n=5157, p50 17.0, p95 18.0, p99 18.0, max 36.0 ms, none over 50 ms; timer p99 6.0 ms. Tauri frame p99 18.0 and 20.0 ms (two recordings). Ctrl+C on `yes`: output stopped at once, by eye. Pass | frame p99 under 50 ms; output stops within 200 ms |
 | N4 idle cost | Tauri | `claude` idle 5 min, `idle-cost.sh 300`, against the app with no session | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | CPU 0.0% both; footprint 180 MB against 171 MB, +9 MB (RSS +41 MiB). Pass | CPU under 1%, footprint under 150 MB added |
 | N4 idle cost | Go | as the Tauri row | Mac16,1 (Apple M4), macOS 27.3, built-in display at 120 Hz; Ghostty 1.4.0 | 720x925 pt window | 2026-12-20 | With `claude` idle and two workspaces open, after the floods: CPU 0.1%, footprint 367 MB, RSS 947 MiB. Tauri 0.0%, 341 MB, 858 MiB. The run with no session was not made, so the added cost is not known | CPU under 1%, footprint under 150 MB added |
 | N3 an hour of Claude Code | Tauri | fullscreen mode on and off; notes on flicker, redraws, key, paste and mouse | Mac16,1 (Apple M4), macOS 27.2.1, built-in display at 120 Hz; Ghostty 1.4.0, xterm.js 6.0 | about 102x70 cells (approximate), JetBrains Mono 12px | 2026-12-05 | One hour: no slowness, stutter, flicker or mouse problems noted. Pass | no problems noted |
@@ -239,7 +239,7 @@ Notes on the 2026-12-20 runs (Go, with Tauri from `feafe0ad`):
 
 - Plain throughput misses its 1.4 s bar by 19 ms. It is accepted for v1 and left for a later tuning round.
 - Tauri's plain flood was also slower than on 2026-12-05 (1.393 s against 1.219 s), so compare figures from the same day.
-- Still to measure: idle cost with no session, and the time Ctrl+C takes to stop `yes`.
+- Still to measure: idle cost with no session.
 
 Notes on the 2026-12-05 runs (Tauri):
 
