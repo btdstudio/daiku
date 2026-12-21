@@ -1,9 +1,19 @@
 name: CI
 
+# Skipped when only the desktop app, its docs or the changelog change. app.yml covers
+# the desktop, including its import rule and the Windows compile.
 on:
   pull_request:
+    paths-ignore:
+      - "apps/daiku-desktop/**"
+      - "docs/app/**"
+      - "CHANGELOG.md"
   push:
     branches: [main]
+    paths-ignore:
+      - "apps/daiku-desktop/**"
+      - "docs/app/**"
+      - "CHANGELOG.md"
 
 permissions:
   contents: read
@@ -18,16 +28,29 @@ jobs:
   # Lints and tests the Go packages, then checks the Go daiku against every case
   # with the Go fixtures runner. On Linux, npm ci puts node_modules (which holds a Go
   # package) in place, so vet and staticcheck prove GO_PKGS stays off it. The rule
-  # doesn't depend on the OS, so one OS is enough.
+  # doesn't depend on the OS, so one OS is enough. Windows is the slowest, so two jobs
+  # share it: tui has apps/daiku-tui, core has the rest and the fixture checks.
   go:
-    name: go (${{ matrix.os }})
+    name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        include:
+          - os: macos-latest
+            part: all
+            pkgs: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+          - os: ubuntu-latest
+            part: all
+            pkgs: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+          - os: windows-latest
+            part: core
+            pkgs: ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
+          - os: windows-latest
+            part: tui
+            pkgs: ./apps/daiku-tui/...
     env:
-      GO_PKGS: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+      GO_PKGS: ${{ matrix.pkgs }}
     defaults:
       run:
         shell: bash
@@ -50,63 +73,69 @@ jobs:
         working-directory: apps/daiku-desktop
         run: npm ci
       - name: gofmt
+        if: runner.os == 'Linux'
         run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal)"
       - name: go vet
         run: go vet $GO_PKGS
       - name: staticcheck
         run: go tool staticcheck $GO_PKGS
       - name: vet and staticcheck with the panictest tag
+        if: matrix.part != 'core'
         run: |
           go vet -tags panictest ./apps/daiku-tui/...
           go tool staticcheck -tags panictest ./apps/daiku-tui/...
+      # Linux runs the race detector, except on internal/shown: it starts no goroutines,
+      # and -race makes it over 10 times slower. macOS runs it on internal/watch only,
+      # for the macOS file watcher. The ui tests' time limits apply only without -race.
+      - name: go test (Linux, with -race)
+        if: runner.os == 'Linux'
+        run: |
+          shown=github.com/btdstudio/daiku/apps/daiku-tui/internal/shown
+          pkgs=$(go list $GO_PKGS)
+          grep -qxF "$shown" <<<"$pkgs"
+          go test -race $(grep -vxF "$shown" <<<"$pkgs")
+          go test "$shown"
       - name: go test
-        run: |
-          race=""
-          if [ "$RUNNER_OS" != "Windows" ]; then race="-race"; fi
-          go test $race $GO_PKGS
-      # The desktop app (S-0060) only compiles and vets on Windows, with no native code.
-      # go:embed needs a dist/ with a file, so a stub stands in for the built page.
-      - name: desktop app compiles (Windows)
-        if: runner.os == 'Windows'
-        env:
-          GOOS: windows
-          CGO_ENABLED: "0"
-        run: |
-          mkdir -p apps/daiku-desktop/dist
-          echo '<!doctype html>' > apps/daiku-desktop/dist/index.html
-          pkgs="./apps/daiku-desktop ./apps/daiku-desktop/backend/..."
-          go vet $pkgs
-          go build -buildvcs=false -o "$RUNNER_TEMP/daiku-desktop.exe" ./apps/daiku-desktop
-          go build -buildvcs=false ./apps/daiku-desktop/backend/...
+        if: runner.os != 'Linux'
+        run: go test $GO_PKGS
+      - name: go test -race on the file watcher (macOS)
+        if: runner.os == 'macOS'
+        run: go test -race ./internal/watch/...
       - name: build the Go daiku
+        if: matrix.part != 'tui'
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           mkdir -p "$RUNNER_TEMP/bin"
           CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/bin/daiku$exe" ./apps/daiku
       - name: build the fixtures runner
+        if: matrix.part != 'tui'
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           mkdir -p "$RUNNER_TEMP/bin"
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures$exe" ./apps/daiku-fixtures
       - name: check the cases
+        if: matrix.part != 'tui'
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/cases
       - name: check the --json cases
+        if: matrix.part != 'tui'
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" check --bin "$RUNNER_TEMP/bin/daiku$exe" --cases fixtures/json-cases
       - name: every command and verb has a case
+        if: matrix.part != 'tui'
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
           "$RUNNER_TEMP/bin/daiku-fixtures$exe" coverage --cases fixtures/cases
       # Its own folder: tui-not-found fails if daiku-tui sits beside daiku.
       - name: build daiku-tui
+        if: matrix.part != 'core'
         run: |
           exe=""
           if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
