@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -158,5 +159,31 @@ func TestAllowOrigin(t *testing.T) {
 		if AllowOrigin(Origins(""))(u) {
 			t.Errorf("dev origin %s allowed in production list", u)
 		}
+	}
+}
+
+func TestLogRefused(t *testing.T) {
+	const prefix = "daiku: navigation refused: "
+	cases := []struct{ name, raw, want string }{
+		{"full", "https://user:pw@example.com/a?token=x#y", "https://example.com"},
+		{"data", "data:text/html,x", "data:"},
+		{"file", "file:///etc/x", "file:"},
+		{"empty host", "https://:8443/a", "https:"},
+		{"empty", "", "unreadable URL"},
+		{"no scheme", "example.com/a?token=x", "unreadable URL"},
+		{"scheme-relative", "//example.com/a", "unreadable URL"},
+		{"bad escape", "%zz", "unreadable URL"},
+		{"port", "https://user:pw@example.com:8443/a?token=x", "https://example.com:8443"},
+		{"ipv6", "https://[::1]:8443/a", "https://[::1]:8443"},
+		{"control char", "https://a%C2%9Bb/x", "https://a%C2%9Bb"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logRefused(&buf, c.raw)
+			if want := prefix + c.want + "\n"; buf.String() != want {
+				t.Errorf("logRefused(%q) = %q, want %q", c.raw, buf.String(), want)
+			}
+		})
 	}
 }

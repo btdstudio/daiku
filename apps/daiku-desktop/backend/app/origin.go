@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,6 +37,21 @@ func Origins(dev string) []string {
 // originOf returns scheme://host[:port] with the scheme and host lowercased.
 func originOf(u *url.URL) string {
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+// logRefused writes one line to w for a refused navigation. It names only the
+// scheme and host[:port] of raw: the rest can hold a token.
+func logRefused(w io.Writer, raw string) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		fmt.Fprintln(w, "daiku: navigation refused: unreadable URL")
+		return
+	}
+	safe := url.URL{Scheme: u.Scheme}
+	if u.Hostname() != "" {
+		safe.Host = u.Host
+	}
+	fmt.Fprintf(w, "daiku: navigation refused: %s\n", safe.String())
 }
 
 // AllowOrigin returns a check that is true when u has no userinfo and its
