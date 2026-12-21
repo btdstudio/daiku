@@ -111,6 +111,7 @@ var desktopConfigs = []struct {
 	{"darwin", "purego"},
 	{"darwin", "purego,production"},
 	{"darwin", "purego,check"},
+	{"darwin", "purego,measure"},
 	{"windows", ""},
 	{"windows", "production"},
 }
