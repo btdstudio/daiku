@@ -50,9 +50,9 @@ func Probe(root string) WorkspaceRef {
 	}
 }
 
-// fileName is the last path element as Rust's Path::file_name sees it: "." and
-// empty elements are skipped, and the whole root is used when there is no
-// last normal element ("/", "", or a path ending in "..").
+// fileName is the last path element: "." and empty elements are skipped, and
+// the whole root is used when there is no last normal element ("/", "", or a
+// path ending in "..").
 func fileName(root string) string {
 	rest := filepath.ToSlash(root)
 	rest = rest[min(len(filepath.VolumeName(root)), len(rest)):]

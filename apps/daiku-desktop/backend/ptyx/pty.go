@@ -44,7 +44,7 @@ type Pty interface {
 	Pid() int
 }
 
-// EndGrace is how long Hangup gets before Kill (terminal.rs END_GRACE).
+// EndGrace is how long Hangup gets before Kill.
 const EndGrace = 400 * time.Millisecond
 
 // End hangs up the session, waits until its tree is gone or grace passes, then

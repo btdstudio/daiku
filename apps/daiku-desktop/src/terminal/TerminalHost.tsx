@@ -35,7 +35,7 @@ interface Props {
   /** Every open workspace: each keeps its terminal for as long as it is open. */
   open: WorkspaceRef[];
   selected: string | null;
-  /** Undefined means the real ones (inert outside Tauri); null means inert. */
+  /** Undefined means the real ones (inert outside the app); null means inert. */
   deps?: TerminalDeps | null;
   /** For tests: stands in for `createController`. */
   create?: typeof realCreateController;

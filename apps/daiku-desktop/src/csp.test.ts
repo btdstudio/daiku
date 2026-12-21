@@ -35,7 +35,7 @@ function loosens(source: string): boolean {
 /**
  * One message per way the script policy is loosened, empty when clean. Each script directive
  * is judged through its fallback chain (CSP3), so style-src does not count.
- * `csp` is read as a string: the pin below fails if Tauri's object form is used.
+ * `csp` is read as a string: the pin below fails if an object form is used.
  */
 function scriptPolicyProblems(csp: string): string[] {
   const d = directives(csp);

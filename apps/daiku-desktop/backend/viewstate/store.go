@@ -45,8 +45,7 @@ func newStore(path string, state ViewState, held []string) *Store {
 	}
 }
 
-// Dir is the app config dir: the OS user config dir plus com.btdstudio.daiku,
-// as Tauri's app_config_dir.
+// Dir is the app config dir: the OS user config dir plus com.btdstudio.daiku.
 func Dir() (string, error) {
 	d, err := os.UserConfigDir()
 	if err != nil {

@@ -108,8 +108,7 @@ func (p *unixPty) foreground() int {
 	return g
 }
 
-// Redraw sends SIGWINCH to the foreground group, else to the shell
-// (terminal.rs winch).
+// Redraw sends SIGWINCH to the foreground group, else to the shell.
 func (p *unixPty) Redraw() error {
 	g := p.foreground()
 	if g == 0 {
@@ -122,7 +121,7 @@ func (p *unixPty) Redraw() error {
 }
 
 // Hangup records the shell's group and the foreground group, then sends them
-// SIGHUP. After the shell is reaped it does nothing (terminal.rs hangup).
+// SIGHUP. After the shell is reaped it does nothing.
 func (p *unixPty) Hangup() error {
 	if p.gone() {
 		return nil // the pid may be reused
@@ -186,8 +185,7 @@ func (p *unixPty) Wait() (Exit, error) {
 	return p.exit, p.werr
 }
 
-// groupAlive reports whether any process is left in g. EPERM counts as alive
-// (terminal.rs group_alive).
+// groupAlive reports whether any process is left in g. EPERM counts as alive.
 func groupAlive(g int) bool {
 	return syscall.Kill(-g, 0) != syscall.ESRCH
 }
