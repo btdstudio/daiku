@@ -28,6 +28,8 @@ type Lifecycle struct {
 	show       func()
 	recordSize func()
 	quitting   atomic.Bool
+	// realClose lets a close happen: a measure build exits by closing.
+	realClose bool
 }
 
 func call(f func()) {
@@ -37,10 +39,16 @@ func call(f func()) {
 }
 
 // Close handles a window close. While quitting it does nothing and the window
-// closes. Otherwise it cancels the close and hides the window, hides the
-// terminal sessions, records the size and flushes the view state.
+// closes. With realClose it only flushes the view state and lets the close
+// happen (a measure build exits by closing). Otherwise it cancels the close
+// and hides the window, hides the terminal sessions, records the size and
+// flushes the view state.
 func (l *Lifecycle) Close(cancel func()) {
 	if l.quitting.Load() {
+		return
+	}
+	if l.realClose {
+		call(l.flush)
 		return
 	}
 	call(cancel)
@@ -73,6 +81,7 @@ func NewLifecycle(d *Desktop, store *viewstate.Store) *Lifecycle {
 		endTerms:  func() { EndTerminals(d) },
 		stopWatch: func() { StopWatchers(d) },
 		flush:     store.Flush,
+		realClose: Measuring,
 	}
 }
 

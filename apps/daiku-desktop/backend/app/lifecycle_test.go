@@ -34,6 +34,15 @@ func TestLifecycleCloseWhileQuitting(t *testing.T) {
 	}
 }
 
+func TestLifecycleRealClose(t *testing.T) {
+	l, got := recorded()
+	l.realClose = true
+	l.Close(func() { *got = append(*got, "cancel") })
+	if want := []string{"flush"}; !reflect.DeepEqual(*got, want) {
+		t.Errorf("calls = %v, want %v", *got, want)
+	}
+}
+
 func TestLifecycleShutdownOrder(t *testing.T) {
 	l, got := recorded()
 	l.Shutdown()

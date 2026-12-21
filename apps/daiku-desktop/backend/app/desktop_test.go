@@ -463,11 +463,13 @@ func TestDesktopExportsOnlyPageMethods(t *testing.T) {
 		got = append(got, typ.Method(i).Name)
 	}
 	want := []string{
-		"AdrList", "Artifacts", "ClipboardRead", "ClipboardWrite", "FontFace", "FontFaces", "IdeaList", "Next", "OpenFolder",
+		"AdrList", "Artifacts", "ClipboardRead", "ClipboardWrite", "FontFace", "FontFaces", "IdeaList", "MeasureRoot", "Next", "OpenFolder",
 		"OpenURL", "ProbeWorkspace", "ReadArtifact", "ReadText", "ReadTicket", "SettingsLoad", "Status", "SyncSessions", "SyncWatchers", "TermAck", "TermResize", "TermSetHidden",
 		"TermStart", "TermWrite", "TermWriteBytes", "TicketsList", "View", "ViewStateLoad",
 		"ViewStateSave",
 	}
+	want = append(want, measureOnlyMethods...)
+	sort.Strings(want)
 	sort.Strings(got)
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v\nwant %v", got, want)
