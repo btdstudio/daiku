@@ -327,9 +327,13 @@ CI also vets and lints the `check` and `measure` tags. Never use `./apps/daiku-d
 
 Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 
-CI's `go` job (`ci.yml`) runs these checks on macOS, Linux and Windows, and the pty
-harness on macOS and Linux. A case added to `fixtures/cases/` is checked from then on;
-there's no list to add it to.
+CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for every pull request
+and push to `main`. Its separate `macos` job runs on push to `main` and on
+`workflow_dispatch` only, not on pull requests: macOS runners share a small pool and
+queue for minutes. The `macos` job runs `go test` for every package, the
+`internal/watch` race test and the pty harness; dispatch a branch to get it on a pull
+request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
+checked from then on; there's no list to add it to.
 
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
   fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
@@ -342,8 +346,10 @@ there's no list to add it to.
   Linux skips it.
 - `ci.yml` doesn't run when only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change.
 
-`app.yml` builds and tests the desktop app on macOS, checks its import rule, and vets and
-builds it on Windows.
+`app.yml` runs the desktop's frontend, measure script checks, Go checks and import rule on
+Ubuntu, and vets and builds it on Windows, for every pull request and push to `main`. The
+macOS job builds the bundle and runs `check-no-probe.sh` and `purego-check.sh --launches 3`
+on push to `main` and on `workflow_dispatch` only (`gh workflow run App --ref <branch>`).
 
 ## Releases
 

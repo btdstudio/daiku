@@ -1,5 +1,9 @@
 name: App
 
+# Pull requests run the page, script and Go checks on Ubuntu and the compile on
+# Windows. The bundle and launch checks need macOS; to avoid the macOS runner queue
+# they run on push to main and when this workflow is dispatched on a branch:
+#   gh workflow run App --ref <branch>
 on:
   pull_request:
     paths:
@@ -22,6 +26,7 @@ on:
       - "docs/json-schema/**"
       - "scripts/bundle-macos.sh"
       - ".github/workflows/app.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,8 +39,8 @@ concurrency:
 
 jobs:
   app:
-    name: app (macos-latest)
-    runs-on: macos-latest
+    name: app (ubuntu-latest)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
@@ -66,7 +71,8 @@ jobs:
           scripts/check-no-probe.sh
       # The Go app (S-0060). The page is built above: go:embed needs dist/. No cgo, so
       # no -race. The patterns name the desktop's packages, never apps/daiku-desktop/...
-      # (node_modules holds a Go package).
+      # (node_modules holds a Go package). The bundle and launch checks are in the macOS
+      # job below.
       - name: Go app
         env:
           CGO_ENABLED: "0"
@@ -79,11 +85,6 @@ jobs:
           done
           go test -tags purego $pkgs
           go test -tags purego,measure $pkgs
-          scripts/bundle-macos.sh
-          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
-          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
-          apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
-          apps/daiku-desktop/scripts/purego-check.sh --launches 3
       # ci.yml doesn't run when only the desktop changes, so the import rule runs here.
       - name: Desktop import rule
         run: go test -run '^TestDesktopImportsStayInsideTheAllowlist$' ./internal
@@ -112,3 +113,30 @@ jobs:
           go vet $pkgs
           go build -buildvcs=false -o "$RUNNER_TEMP/daiku-desktop.exe" ./apps/daiku-desktop
           go build -buildvcs=false ./apps/daiku-desktop/backend/...
+
+  # Runs on push to main and on workflow_dispatch, not on pull requests: the macOS
+  # runner pool is small, so this waits until after merge unless asked for.
+  macos:
+    name: app bundle (macos-latest)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/daiku-desktop/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/daiku-desktop/package-lock.json
+      - name: Bundle and launch checks
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          scripts/bundle-macos.sh
+          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
+          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
+          apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
+          apps/daiku-desktop/scripts/purego-check.sh --launches 3
