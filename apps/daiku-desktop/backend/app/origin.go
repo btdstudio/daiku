@@ -13,7 +13,9 @@ const wailsOrigin = "wails://localhost"
 
 // Origins returns the origins the page may load from: the packaged app's
 // wails://localhost, plus the dev URL's scheme://host[:port] when dev has a
-// scheme and a host. The guard and the middleware share this list.
+// scheme and a host. When dev also has a port, wails://localhost:<port> is
+// added: Wails loads the dev page from it (GetStartURL), and the page's calls
+// carry it as their Referer. The guard and the middleware share this list.
 func Origins(dev string) []string {
 	out := []string{wailsOrigin}
 	if dev == "" {
@@ -23,7 +25,11 @@ func Origins(dev string) []string {
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return out
 	}
-	return append(out, originOf(u))
+	out = append(out, originOf(u))
+	if port := u.Port(); port != "" {
+		out = append(out, wailsOrigin+":"+port)
+	}
+	return out
 }
 
 // originOf returns scheme://host[:port] with the scheme and host lowercased.

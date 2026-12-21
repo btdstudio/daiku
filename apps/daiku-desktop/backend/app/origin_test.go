@@ -44,7 +44,11 @@ func TestOriginGuardedPaths(t *testing.T) {
 }
 
 func originServeReferer(referer, method, target string) (code int, called bool) {
-	h := OriginMiddleware(Origins(""))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	return originServeRefererDev("", referer, method, target)
+}
+
+func originServeRefererDev(dev, referer, method, target string) (code int, called bool) {
+	h := OriginMiddleware(Origins(dev))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -76,6 +80,28 @@ func TestOriginNoOriginReferer(t *testing.T) {
 	}
 }
 
+func TestOriginDevReferer(t *testing.T) {
+	const dev = "http://localhost:1420"
+	cases := []struct {
+		dev, referer string
+		pass         bool
+	}{
+		{dev, "wails://localhost:1420/", true},
+		{dev, "wails://localhost:1420/index.html", true},
+		{dev, "wails://localhost/", true},
+		{dev, "wails://localhost:1421/", false},
+		{dev, "wails://localhost.evil.example:1420/", false},
+		{"", "wails://localhost:1420/", false},
+		{"http://localhost", "wails://localhost:1420/", false},
+	}
+	for _, c := range cases {
+		code, called := originServeRefererDev(c.dev, c.referer, http.MethodPost, "/wails/runtime")
+		if c.pass != (code == http.StatusOK && called) || (!c.pass && code != http.StatusForbidden) {
+			t.Errorf("dev %q referer %q: code %d called %v, want pass=%v", c.dev, c.referer, code, called, c.pass)
+		}
+	}
+}
+
 func TestOriginUnguardedPaths(t *testing.T) {
 	for _, p := range []string{"/index.html", "/wails/runtime.js", "/wails/streamx"} {
 		code, called := originServe("", http.MethodGet, p)
@@ -89,9 +115,16 @@ func TestOrigins(t *testing.T) {
 	if got := Origins(""); !slices.Equal(got, []string{"wails://localhost"}) {
 		t.Errorf("Origins(\"\") = %v", got)
 	}
-	want := []string{"wails://localhost", "http://localhost:5173"}
+	want := []string{"wails://localhost", "http://localhost:5173", "wails://localhost:5173"}
 	if got := Origins("http://localhost:5173/x"); !slices.Equal(got, want) {
 		t.Errorf("Origins(dev) = %v, want %v", got, want)
+	}
+	wantPort := []string{"wails://localhost", "http://localhost:5173", "wails://localhost:5173"}
+	if got := Origins("http://localhost:5173"); !slices.Equal(got, wantPort) {
+		t.Errorf("Origins(dev with a port) = %v, want %v", got, wantPort)
+	}
+	if got := Origins("http://localhost"); !slices.Equal(got, []string{"wails://localhost", "http://localhost"}) {
+		t.Errorf("Origins(dev without a port) = %v", got)
 	}
 	if got := Origins("localhost:5173"); len(got) != 1 {
 		t.Errorf("Origins without a host or scheme = %v", got)
@@ -109,6 +142,7 @@ func TestAllowOrigin(t *testing.T) {
 		"http://localhost:5174":  false,
 		"http://localhost":       false,
 		"https://localhost:5173": false,
+		"wails://localhost:5173": true,
 		"wails://localhost:1":    false,
 		"https://evil.example":   false,
 	} {
@@ -120,7 +154,9 @@ func TestAllowOrigin(t *testing.T) {
 			t.Errorf("AllowOrigin(%q) = %v, want %v", raw, got, want)
 		}
 	}
-	if AllowOrigin(Origins(""))(&url.URL{Scheme: "http", Host: "localhost:5173"}) {
-		t.Error("dev origin allowed in production list")
+	for _, u := range []*url.URL{{Scheme: "http", Host: "localhost:5173"}, {Scheme: "wails", Host: "localhost:5173"}} {
+		if AllowOrigin(Origins(""))(u) {
+			t.Errorf("dev origin %s allowed in production list", u)
+		}
 	}
 }

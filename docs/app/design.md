@@ -981,7 +981,7 @@ session whose `TermStart` hasn't returned.
 | Variable | Read by | Meaning |
 |---|---|---|
 | `DAIKU_BIN` | the sidecar lookup | the `daiku` to run, an absolute path (see The daiku sidecar) |
-| `DAIKU_APP_DEV_URL` | `main.go`, non-production builds only | the Vite dev server's URL. It becomes `FRONTEND_DEVSERVER_URL`, and its origin joins the allowed origins |
+| `DAIKU_APP_DEV_URL` | `main.go`, non-production builds only | the Vite dev server's URL. It becomes `FRONTEND_DEVSERVER_URL`. Its origin, and `wails://localhost:<port>` (where Wails loads the dev page from), join the allowed origins |
 | `DAIKU_APP_CHECK` | `check` builds only | selects the self-test mode (`launch`, `transport` or `guard`) |
 | `DAIKU_APP_MEASURE_ROOT`, `DAIKU_APP_MEASURE_STAY` | `measure` builds only | the workspace to open; and, when `1`, keep running after the ready line |
 
@@ -1038,8 +1038,8 @@ with `<n>-`. Room files that belong to no change (`context.md`, `personas/`,
     when on, and leaves it off for the dev server.
 - **The window stays on the app's origin.** The navigation guard (`backend/native`) is a
   policy method added at run time to Wails' navigation delegate. It lets the web view
-  go only to `wails://localhost`, plus the dev URL's origin in a non-production build,
-  matched exactly with no userinfo. Hash and history navigation still work. A
+  go only to `wails://localhost`, plus, in a non-production build, the dev URL's origin
+  and `wails://localhost:<dev port>`, matched exactly with no userinfo. Hash and history navigation still work. A
   navigation with no target frame (a new window) is refused. A refusal prints the URL
   to stderr. The guard relies on the delegate class of Wails `v3.1.0`, so the `check`
   build's `guard` mode tests it in CI (`scripts/purego-check.sh`).
