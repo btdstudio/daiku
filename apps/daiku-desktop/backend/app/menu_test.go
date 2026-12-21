@@ -1,13 +1,19 @@
 package app
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func TestMenu(t *testing.T) {
-	a := application.New(application.Options{Name: "daiku"})
+	// Only macOS needs an app here: its Quit item reads the app's name. On Linux,
+	// New calls GTK, which CI doesn't have.
+	var a *application.App
+	if runtime.GOOS == "darwin" {
+		a = application.New(application.Options{Name: "daiku"})
+	}
 	m := Menu(a)
 
 	appMenu := m.ItemAt(0)
