@@ -78,13 +78,13 @@ fi
 echo "transport: ${line:-none}"
 
 # The guard check passes when the page reports guard:hash=1:push=1:call=1 and the
-# guard logged a refusal of https://example.com/ on stderr.
+# guard logged a refusal of https://example.com on stderr, with no path.
 guard="FAIL"
 for attempt in 1 2; do
   run guard 30 "guard "
   status=$?
   if [ "$status" -eq 0 ] && [ "${line#guard ok }" != "$line" ] &&
-    grep -q "^daiku: navigation refused: https://example.com/" "$tmp/err"; then
+    grep -q "^daiku: navigation refused: https://example.com$" "$tmp/err"; then
     guard="ok"
     break
   fi

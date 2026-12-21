@@ -148,7 +148,7 @@ func Install(a *application.App, win *application.WebviewWindow, l *Lifecycle, s
 		once.Do(func() {
 			application.InvokeAsync(func() {
 				err := native.InstallNavGuard(win.NativeWindow(), AllowOrigin(origins), func(u string) {
-					fmt.Fprintf(os.Stderr, "daiku: navigation refused: %s\n", u)
+					logRefused(os.Stderr, u)
 				})
 				if err != nil {
 					fmt.Fprintf(os.Stderr, "daiku: navigation guard not installed: %v\n", err)
