@@ -46,7 +46,7 @@ mkdir -p "$out/Contents/MacOS" "$out/Contents/Resources"
 CGO_ENABLED=0 go build -tags "$tags" -o "$out/Contents/MacOS/daiku-desktop" ./apps/daiku-desktop
 CGO_ENABLED=0 go build -o "$out/Contents/MacOS/daiku" ./apps/daiku
 
-cp "$app/src-tauri/icons/icon.icns" "$out/Contents/Resources/icon.icns"
+cp "$app/icon.icns" "$out/Contents/Resources/icon.icns"
 
 cat >"$out/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
