@@ -115,18 +115,20 @@ only.
 The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml). It runs
 on pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
 `apps/daiku/**`, `internal/**`, `go.mod`, `go.sum`, `docs/json-schema/**`,
-`scripts/bundle-macos.sh` or the workflow. On macOS it sets up Go and Node, then runs:
+`scripts/bundle-macos.sh` or the workflow. On Ubuntu it sets up Go and Node, then runs:
 
 - **Frontend:** `npm ci`, regenerates the types and fails if they differ, then
   `tsc -b`, lint, tests and the build.
 - **Measure script checks:** `cold-start.test.sh`, `idle-cost.test.sh` and
   `check-no-probe.sh`.
 - **Go app:** `gofmt`; `go vet` and staticcheck for the `purego`, `purego,check` and
-  `purego,measure` tags; tests for `purego` and `purego,measure`; the bundle; then
-  `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`.
+  `purego,measure` tags; tests for `purego` and `purego,measure`.
 - **Desktop import rule:** the desktop's test in `internal/deps_test.go`.
 
-A second job vets and builds the desktop on Windows. Linux has no desktop CI.
+A second job vets and builds the desktop on Windows. The macOS job builds the bundle,
+runs `check-no-probe.sh` on the bundled binary, then `purego-check.sh --launches 3`. It
+runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
+run it on a pull request, dispatch its branch (`gh workflow run App --ref <branch>`).
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) doesn't run when only the
 desktop changes.
 

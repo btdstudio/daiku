@@ -2,6 +2,10 @@ name: CI
 
 # Skipped when only the desktop app, its docs or the changelog change. app.yml covers
 # the desktop, including its import rule and the Windows compile.
+# Pull requests run on Ubuntu and Windows only; macOS runs on pushes to main and when
+# this workflow is dispatched on a branch, because macOS runners share a small pool
+# and queue for minutes. Dispatch a branch to get the macOS checks on a pull request:
+#   gh workflow run CI --ref <branch>
 on:
   pull_request:
     paths-ignore:
@@ -14,6 +18,7 @@ on:
       - "apps/daiku-desktop/**"
       - "docs/app/**"
       - "CHANGELOG.md"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,6 +35,7 @@ jobs:
   # package) in place, so vet and staticcheck prove GO_PKGS stays off it. The rule
   # doesn't depend on the OS, so one OS is enough. Windows is the slowest, so two jobs
   # share it: tui has apps/daiku-tui, core has the rest and the fixture checks.
+  # macOS is not in this matrix on pull requests: see the macos job below.
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     runs-on: ${{ matrix.os }}
@@ -37,9 +43,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            part: all
-            pkgs: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
           - os: ubuntu-latest
             part: all
             pkgs: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
@@ -108,9 +111,6 @@ jobs:
       - name: go test (Windows, tui)
         if: matrix.part == 'tui'
         run: go test -count=1 $GO_PKGS
-      - name: go test -race on the file watcher (macOS)
-        if: runner.os == 'macOS'
-        run: go test -race ./internal/watch/...
       - name: build the Go daiku
         if: matrix.part != 'tui'
         run: |
@@ -159,6 +159,50 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           # Build the workspace in a copy: the runner writes next to its recipes.
+          cp -R fixtures/workspaces "$RUNNER_TEMP/workspaces"
+          rm -rf "$RUNNER_TEMP/workspaces/next-mixed/tree"
+          "$RUNNER_TEMP/bin/daiku-fixtures" workspaces --bin "$RUNNER_TEMP/bin/daiku" --workspaces "$RUNNER_TEMP/workspaces" next-mixed
+          python3 scripts/tui-pty-check.py \
+            --bin "$RUNNER_TEMP/tui/daiku-tui" \
+            --panic-bin "$RUNNER_TEMP/tui/daiku-tui-panic" \
+            --workspace "$RUNNER_TEMP/workspaces/next-mixed/tree"
+
+  # macOS goes here, not in the PR matrix: its runner pool is small and a PR job can
+  # wait minutes for one. This job runs on push to main and on workflow_dispatch, so a
+  # macOS-only regression (the file watcher, the darwin tests, the pty harness) still
+  # shows up on main. Everything else macOS covered is already covered on Ubuntu.
+  macos:
+    name: go (macos-latest)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: go test
+        run: go test ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+      - name: go test -race on the file watcher (macOS)
+        run: go test -race ./internal/watch/...
+      - name: build the Go daiku
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/bin/daiku" ./apps/daiku
+      - name: build the fixtures runner
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures" ./apps/daiku-fixtures
+      - name: build daiku-tui
+        run: |
+          mkdir -p "$RUNNER_TEMP/tui"
+          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/tui/daiku-tui" ./apps/daiku-tui
+      - name: build daiku-tui with the panictest tag
+        run: CGO_ENABLED=0 go build -buildvcs=false -tags panictest -o "$RUNNER_TEMP/tui/daiku-tui-panic" ./apps/daiku-tui
+      - name: daiku-tui pty harness
+        run: |
           cp -R fixtures/workspaces "$RUNNER_TEMP/workspaces"
           rm -rf "$RUNNER_TEMP/workspaces/next-mixed/tree"
           "$RUNNER_TEMP/bin/daiku-fixtures" workspaces --bin "$RUNNER_TEMP/bin/daiku" --workspaces "$RUNNER_TEMP/workspaces" next-mixed
