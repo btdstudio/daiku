@@ -559,17 +559,18 @@ func TestMarkdownManyLinks(t *testing.T) {
 	}
 }
 
-// A blank line comes before each list item that follows text, at every level
-// and for every kind of list. A mark byte in the file adds none.
+// List items follow each other with no blank line, at every level and for every
+// kind of list, also when the source has blank lines between them. A blank line
+// still separates a list from the text around it.
 func TestMarkdownItemSpacing(t *testing.T) {
-	src := "Intro.\n\n- one\n- two\n  - a\n  - b\n\n1. first\n2. second\n\n- [ ] task\n- [x] done\n\nx\x1fy\nz\n"
+	src := "Intro.\n\n- one\n\n- two\n  - a\n  - b\n\n1. first\n2. second\n\n- [ ] task\n- [x] done\n\nx\x1fy\nz\n"
 	l, _ := lines(t, src, 60)
 	got := strings.Join(plain(l), "\n")
 	want := strings.Join([]string{
 		"Intro.", "",
-		"• one", "", "• two", "", "  • a", "", "  • b", "", "", // Glamour's own: a nested list ending its list
-		"1. first", "", "2. second", "",
-		"[ ] task", "", "[x] done", "",
+		"• one", "• two", "  • a", "  • b", "", "", // Glamour's own: a nested list ending its list
+		"1. first", "2. second", "",
+		"[ ] task", "[x] done", "",
 		`x\x1fy z`,
 	}, "\n")
 	if got != want {
@@ -586,7 +587,7 @@ func TestMarkdownItemHang(t *testing.T) {
 	got := plain(l)
 	want := []string{
 		"• item text long enough to wrap around",
-		"  the pane width for sure", "",
+		"  the pane width for sure",
 		"  • item text long enough to wrap around",
 		"    the pane width for sure", "", "",
 		"1. item text long enough to wrap around",
