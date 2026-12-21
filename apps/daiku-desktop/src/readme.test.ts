@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import readme from "../README.md?raw";
 
-// The keys are the scripts that exist, as "../scripts/...".
-const scripts = Object.keys(import.meta.glob("../scripts/**/*.sh"));
+// The keys are the scripts that exist: the app's as "../scripts/...", the repo's
+// as "../../../scripts/...". The README names them from the app folder.
+const scripts = Object.keys(import.meta.glob(["../scripts/**/*.sh", "../../../scripts/**/*.sh"]));
 
 describe("README terminal measurements", () => {
-  const named = [...readme.matchAll(/scripts\/[\w./-]+\.sh/g)].map((m) => m[0]);
+  const named = [...readme.matchAll(/(?:\.\.\/)*scripts\/[\w./-]+\.sh/g)].map((m) => m[0]);
 
   it("names scripts that exist", () => {
     expect(named.length).toBeGreaterThan(0);
