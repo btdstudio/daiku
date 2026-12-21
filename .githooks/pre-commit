@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Fails the commit when the code isn't formatted. Never touches the index.
-if ! command -v cargo >/dev/null 2>&1; then
-  echo "pre-commit: cargo not found, skipping the format check" >&2
+# Fails the commit when Go code isn't formatted. Never touches the index.
+if ! command -v gofmt >/dev/null 2>&1; then
+  echo "pre-commit: gofmt not found, skipping the format check" >&2
   exit 0
 fi
 
-ok=1
-if [ -d "apps/daiku-desktop/src-tauri" ]; then
-  (cd apps/daiku-desktop/src-tauri && cargo fmt --check -- -l 2>/dev/null) || ok=0
-fi
-
-if [ "$ok" = 0 ]; then
-  echo "pre-commit: run cargo fmt (or commit with --no-verify)" >&2
+# 2>&1: a file gofmt can't parse fails the check too.
+bad=$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal \
+  apps/daiku-desktop/*.go apps/daiku-desktop/backend 2>&1)
+if [ -n "$bad" ]; then
+  echo "$bad" >&2
+  echo "pre-commit: run gofmt -w on these files (or commit with --no-verify)" >&2
   exit 1
 fi

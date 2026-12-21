@@ -309,8 +309,20 @@ go run ./apps/daiku-fixtures check --bin ./daiku --cases fixtures/json-cases
 go run ./apps/daiku-fixtures coverage
 ```
 
-Changes to `apps/daiku-desktop/src-tauri` also run `cargo fmt --check`, `cargo clippy
---all-targets -- -D warnings` and `cargo test` there.
+Changes to `apps/daiku-desktop` also run the page checks (`npm ci`, `npx tsc -b`, `npm run
+lint`, `npm test`, `npm run build` in that folder) and the Go checks, with the page built
+first (`go:embed` needs `dist/`):
+
+```sh
+export CGO_ENABLED=0
+gofmt -l apps/daiku-desktop/*.go apps/daiku-desktop/backend     # prints nothing
+go vet -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+go tool staticcheck -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+go test -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+```
+
+CI also vets and lints the `check` and `measure` tags. Never use `./apps/daiku-desktop/...`
+(`node_modules` holds a Go package).
 
 Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 
