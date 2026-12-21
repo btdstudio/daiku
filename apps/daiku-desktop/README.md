@@ -117,9 +117,20 @@ rm -rf src-tauri/icons/android src-tauri/icons/ios
 
 ## Measurements
 
-Go is the default app for the measure scripts. Pass `--tauri` to `measure.sh` and
-`terminal/probe.sh` to measure the Tauri app until S-0068 removes it. The Tauri
-rows below are the baseline, labelled Tauri. The Go rows are pending (T8).
+The measure scripts measure the Go app. The Tauri rows below are a baseline,
+measured from commit `feafe0ad`, the last commit where the Tauri app runs (S-0066
+moved the page to the Go backend). The Go rows are pending (T8).
+
+To reproduce the baseline, use that commit's own scripts:
+
+```
+git worktree add --detach <dir> feafe0ad
+cd <dir>/apps/daiku-desktop && npm ci && npm run measure -- <workspace>
+```
+
+For the terminal measurements, build a default Tauri app there with
+`npm run tauri build -- --bundles app`. Run `scripts/terminal/probe.sh <workspace>`
+there for frame times.
 
 Targets come from the architecture: a cold start of 2 s and a watcher delay of 1 s.
 A median worse than twice its target is called out here.
@@ -137,14 +148,12 @@ Neither median is over twice its target. The watcher delay is timed from just be
 `daiku gate` runs. This is the raw watcher; the production watcher (S-0019) adds its own
 debounce on top. The bundle includes every subset of the Inter and JetBrains Mono fonts.
 
-To measure again: `npm run measure -- [--tauri] <path to a daiku workspace>`. It
-measures the Go app, or the Tauri app with `--tauri`, and prints an `App: go|tauri` line
-above its table. It reads that workspace and changes only a copy of it.
+To measure again: `npm run measure -- <path to a daiku workspace>`. It measures the
+Go app. It reads that workspace and changes only a copy of it.
 
 - The Go measure build is `scripts/bundle-macos.sh --measure`, at `build/macos/daiku.app`.
-  The Tauri one is `npm run tauri build -- --bundles app --features measure`.
-- The watcher probe is `backend/watchprobe` (`fsnotify`) for Go and
-  `src-tauri/examples/watch_probe.rs` (`notify`) for Tauri. Both time the raw watcher.
+- The watcher probe is `backend/watchprobe` (`fsnotify`) for Go. The Tauri baseline
+  used `src-tauri/examples/watch_probe.rs` (`notify`). Both time the raw watcher.
   The app's in-view delay is about the raw delay plus 150 ms (the `Debounce` in
   `internal/watch`), plus the page's render.
 
@@ -174,7 +183,7 @@ Run conditions:
 - The app is frontmost for every run (WebKit may slow frame callbacks in the background).
 - Pane: 1448x480, JetBrains Mono 12px, as in the spike. Record the machine model, macOS and display refresh rate.
 - The N1 bar is one display frame: 8.3 ms at 120 Hz, 16.7 ms at 60 Hz. State which applies.
-- Use a default bundle (`scripts/bundle-macos.sh`, at `build/macos/daiku.app`) for latency, flood and idle cost. Only the probe needs a measure build. For Tauri, use `npm run tauri build -- --bundles app`.
+- Use a default bundle (`scripts/bundle-macos.sh`, at `build/macos/daiku.app`) for latency, flood and idle cost. Only the probe needs a measure build. For the Tauri baseline, use a default build in the `feafe0ad` worktree.
 - Re-measure Ghostty in the same session as both apps, on the same Mac. Don't reuse an old Ghostty figure.
 - Compare footprint, not RSS (ADR-0013). Record RSS beside it.
 
@@ -193,12 +202,12 @@ Run conditions:
 - Bar: no slower than 1.4 s plain and 1.3 s coloured. Ghostty's and Tauri's times and the ratios are recorded, not gated.
 - Ctrl+C during `yes`: output must stop within 200 ms.
 
-`scripts/terminal/probe.sh <workspace> [--no-build] [--tauri]` (N2, frame times):
+`scripts/terminal/probe.sh <workspace> [--no-build]` (N2, frame times):
 
-- Builds a measure build with the probe and runs it on the workspace with `DAIKU_APP_MEASURE_STAY=1`. For Go that is `VITE_DAIKU_MEASURE=1 scripts/bundle-macos.sh --measure`; with `--tauri` it is `VITE_DAIKU_MEASURE=1` and `--features measure`. It stays up after `ready`. Needs a terminal for stdin.
+- Builds a measure build with the probe and runs it on the workspace with `DAIKU_APP_MEASURE_STAY=1`. That is `VITE_DAIKU_MEASURE=1 scripts/bundle-macos.sh --measure`. It stays up after `ready`. Needs a terminal for stdin.
 - Press Enter in that terminal to start recording, click daiku, run a `cat` flood while scrolling the ticket list, press Ctrl+C in the pane, then press Enter again to stop.
 - Output on stdout, saved to a log it names: `probe frame n= p50= p95= p99= max= over50ms=`, a `probe timer` line and `probe bar frame p99 < 50 ms: PASS|FAIL`. Bar: frame p99 under 50 ms.
-- The bundle is then a measure build: `build/macos/daiku.app` for Go, `src-tauri/target/release/bundle` for Tauri. Rebuild the default with `scripts/bundle-macos.sh` (Go) or `npm run tauri build -- --bundles app` (Tauri).
+- The bundle is then a measure build at `build/macos/daiku.app`. Rebuild the default with `scripts/bundle-macos.sh`.
 - A default build holds no probe: `scripts/check-no-probe.sh [binary]` checks the frontend bundle, and the binary if given (a Go binary is also searched for the Go measure names).
 
 `scripts/terminal/idle-cost.sh <seconds> [daiku-path-substring] [ghostty-comm]` (N4, idle cost):

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Measures the app's cold start, bundle size and the watcher delay (S-0017, AC9).
 #
-#   npm run measure -- [--tauri] <path to a daiku workspace>
+#   npm run measure -- <path to a daiku workspace>
 #
-# Measures the Go app by default; --tauri measures the Tauri app (until S-0068).
+# The Tauri baseline is measured from feafe0ad with that commit's scripts (see the README).
 #
 # Reads the workspace; every `daiku gate` runs on a temporary copy of it.
 # Needs `daiku` on PATH (or DAIKU_BIN). Takes a few minutes: it builds the app twice.
@@ -11,25 +11,16 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: measure.sh [--tauri] <path to a daiku workspace>" >&2
+  echo "usage: measure.sh <path to a daiku workspace>" >&2
   exit 2
 }
-app=go
-if [ "${1:-}" = "--tauri" ]; then
-  app=tauri
-  shift
-fi
 if [ $# -ne 1 ] || [ ! -d "$1/.daiku" ]; then
   usage
 fi
 workspace=$(cd "$1" && pwd)
 daiku_bin=${DAIKU_BIN:-daiku}
 app_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-if [ "$app" = tauri ]; then
-  bundle=$app_dir/src-tauri/target/release/bundle/macos/daiku.app
-else
-  bundle=$app_dir/build/macos/daiku.app
-fi
+bundle=$app_dir/build/macos/daiku.app
 binary=$bundle/Contents/MacOS/daiku-desktop
 cold_runs=5
 gate_runs=10
@@ -43,11 +34,7 @@ median() {
 cd "$app_dir"
 
 echo "== build: measure =="
-if [ "$app" = tauri ]; then
-  npm run tauri build -- --bundles app --features measure >/dev/null
-else
-  "$app_dir/../../scripts/bundle-macos.sh" --measure >/dev/null
-fi
+"$app_dir/../../scripts/bundle-macos.sh" --measure >/dev/null
 size_measure_kb=$(du -sk "$bundle" | cut -f1)
 
 echo "== cold start ($cold_runs runs) =="
@@ -63,11 +50,7 @@ cold_median=$(printf '%s\n' "${cold[@]}" | median)
 
 # Built last, so the default build is what stays in the bundle folder.
 echo "== build: default =="
-if [ "$app" = tauri ]; then
-  npm run tauri build -- --bundles app >/dev/null
-else
-  "$app_dir/../../scripts/bundle-macos.sh" >/dev/null
-fi
+"$app_dir/../../scripts/bundle-macos.sh" >/dev/null
 size_default_kb=$(du -sk "$bundle" | cut -f1)
 
 echo "== watcher delay ($gate_runs gates, on a copy) =="
@@ -87,15 +70,9 @@ change=$("$daiku_bin" switch --all | awk '$2 == "plan" && $3 == "intake" && $4 =
 [ -n "$change" ] || change=2-workspace-setup-wizard
 "$daiku_bin" switch "$change" >/dev/null
 
-if [ "$app" = tauri ]; then
-  cd "$app_dir/src-tauri"
-  cargo build --release --example watch_probe 2>/dev/null
-  probe_bin=$PWD/target/release/examples/watch_probe
-else
-  probe_dir=$(mktemp -d)
-  (cd "$app_dir/../.." && GOWORK=off go build -o "$probe_dir/watchprobe" ./apps/daiku-desktop/backend/watchprobe)
-  probe_bin=$probe_dir/watchprobe
-fi
+probe_dir=$(mktemp -d)
+(cd "$app_dir/../.." && GOWORK=off go build -o "$probe_dir/watchprobe" ./apps/daiku-desktop/backend/watchprobe)
+probe_bin=$probe_dir/watchprobe
 probe_log=$(mktemp)
 # Hold the probe's stdin open through fd 9 until cleanup.
 probe_fifo=$(mktemp -u)
@@ -134,7 +111,6 @@ done
 watch_median=$(printf '%s\n' "${delays[@]}" | median)
 
 echo
-echo "App: $app"
 echo "| What | Result | Target |"
 echo "|---|---|---|"
 echo "| Cold start, median of $cold_runs | ${cold_median} ms | 2000 ms |"
