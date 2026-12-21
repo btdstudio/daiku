@@ -98,7 +98,7 @@ export class ResponsivenessLogger {
 type Listen = (event: string, cb: () => void) => Promise<() => void>;
 type Call = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
-/** Each `measure-probe` event toggles the logger; Rust prints what is sent. */
+/** Each `measure-probe` event toggles the logger; Go prints what is sent. */
 export async function installProbe(listen: Listen, call: Call): Promise<() => void> {
   const logger = new ResponsivenessLogger();
   const send = (text: string) => call("measure_report", { text }).catch(() => {});

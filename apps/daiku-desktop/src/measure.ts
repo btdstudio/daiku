@@ -1,6 +1,6 @@
 type Call = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
-/** Measure builds only (N-0032, design D1 to D4). Tells Rust the workspace is on
+/** Measure builds only (N-0032, design D1 to D4). Tells Go the workspace is on
  *  screen (`measure_shown` starts its 3 s fallback), then asks for `measure_ready` on
  *  the next painted frame. A failed invoke goes to `measure_failed`, which exits
  *  non-zero. Returns a cancel for the effect cleanup. */
