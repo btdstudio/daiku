@@ -157,7 +157,7 @@ workspace = "plan-intake-draft"         # optional: a shared starting workspace
 # git = false                           # run in a git repo, record git_log
 # origin = "<url>"                      # git cases: the run's repo gets this origin
 # skip_on = ["windows"]                 # macos, linux, windows
-# tools = ["git"]                       # PATH holds only these (Unix only)
+# tools = ["git"]                       # PATH holds only these, [] for none (Unix only)
 
 [expect]
 exit = 0
@@ -335,6 +335,12 @@ queue for minutes. The `macos` job runs `go test` for every package, the
 request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
 checked from then on; there's no list to add it to.
 
+- `scripts/check-macos.sh [core] [desktop]` is what the macOS jobs run (the App job also
+  builds the bundle and launches it). `.githooks/pre-push` runs it on a Mac when a push
+  changes Go code or fixtures, picking the parts by path; `git push --no-verify` skips it.
+  Turn the hooks on once per clone: `git config core.hooksPath .githooks`.
+- `rerun-macos.yml` reruns a macOS job that GitHub cancelled because it had no runner, up
+  to three times. It never reruns a job that ran.
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
   fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
   is slow on Windows.

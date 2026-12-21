@@ -15,6 +15,7 @@ on:
       - "go.sum"
       - "docs/json-schema/**"
       - "scripts/bundle-macos.sh"
+      - "scripts/check-macos.sh"
       - ".github/workflows/app.yml"
   push:
     branches: [main]
@@ -26,6 +27,7 @@ on:
       - "go.sum"
       - "docs/json-schema/**"
       - "scripts/bundle-macos.sh"
+      - "scripts/check-macos.sh"
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
@@ -141,15 +143,6 @@ jobs:
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
           apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
           apps/daiku-desktop/scripts/purego-check.sh --launches 3
-      # Ubuntu skips the *_darwin.go files and their tests. bundle-macos.sh built dist/.
+      # Ubuntu skips the *_darwin.go files and their tests.
       - name: Go checks
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          pkgs="./apps/daiku-desktop ./apps/daiku-desktop/backend/..."
-          for tags in purego purego,check purego,measure; do
-            go vet -tags "$tags" $pkgs
-            go tool staticcheck -tags "$tags" $pkgs
-          done
-          go test -tags purego $pkgs
-          go test -tags purego,measure $pkgs
+        run: scripts/check-macos.sh desktop

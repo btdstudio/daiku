@@ -183,34 +183,5 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: go test
-        run: go test ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
-      - name: go test -race on the file watcher (macOS)
-        run: go test -race ./internal/watch/...
-      - name: build the Go daiku
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/bin/daiku" ./apps/daiku
-      - name: build the fixtures runner
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bin/daiku-fixtures" ./apps/daiku-fixtures
-      - name: check the cases
-        run: |
-          "$RUNNER_TEMP/bin/daiku-fixtures" check --bin "$RUNNER_TEMP/bin/daiku" --cases fixtures/cases
-          "$RUNNER_TEMP/bin/daiku-fixtures" check --bin "$RUNNER_TEMP/bin/daiku" --cases fixtures/json-cases
-      - name: build daiku-tui
-        run: |
-          mkdir -p "$RUNNER_TEMP/tui"
-          CGO_ENABLED=0 go build -buildvcs=false -o "$RUNNER_TEMP/tui/daiku-tui" ./apps/daiku-tui
-      - name: build daiku-tui with the panictest tag
-        run: CGO_ENABLED=0 go build -buildvcs=false -tags panictest -o "$RUNNER_TEMP/tui/daiku-tui-panic" ./apps/daiku-tui
-      - name: daiku-tui pty harness
-        run: |
-          cp -R fixtures/workspaces "$RUNNER_TEMP/workspaces"
-          rm -rf "$RUNNER_TEMP/workspaces/next-mixed/tree"
-          "$RUNNER_TEMP/bin/daiku-fixtures" workspaces --bin "$RUNNER_TEMP/bin/daiku" --workspaces "$RUNNER_TEMP/workspaces" next-mixed
-          python3 scripts/tui-pty-check.py \
-            --bin "$RUNNER_TEMP/tui/daiku-tui" \
-            --panic-bin "$RUNNER_TEMP/tui/daiku-tui-panic" \
-            --workspace "$RUNNER_TEMP/workspaces/next-mixed/tree"
+      - name: macOS checks
+        run: scripts/check-macos.sh core
