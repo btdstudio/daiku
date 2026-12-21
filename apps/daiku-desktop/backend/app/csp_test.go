@@ -47,8 +47,7 @@ func TestCSPNoInlineScript(t *testing.T) {
 	}
 }
 
-// The meta in index.html is the header policy plus the Tauri IPC sources in
-// connect-src. S-0066 drops those, then the two are equal.
+// The meta in index.html is the same policy as the header.
 func TestCSPMatchesIndexHTMLMeta(t *testing.T) {
 	html, err := os.ReadFile("../../index.html")
 	if err != nil {
@@ -58,8 +57,7 @@ func TestCSPMatchesIndexHTMLMeta(t *testing.T) {
 	if len(metas) != 1 {
 		t.Fatalf("found %d CSP metas, want 1", len(metas))
 	}
-	meta := strings.Replace(metas[0][1], "connect-src 'self' ipc: http://ipc.localhost", "connect-src 'self'", 1)
-	if meta != CSP {
-		t.Errorf("meta (connect-src reduced) = %q\nCSP = %q", meta, CSP)
+	if meta := metas[0][1]; meta != CSP {
+		t.Errorf("meta = %q\nCSP = %q", meta, CSP)
 	}
 }

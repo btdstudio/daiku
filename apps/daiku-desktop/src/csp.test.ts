@@ -49,11 +49,8 @@ function scriptPolicyProblems(csp: string): string[] {
   return problems;
 }
 
-const TODAY =
-  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'";
-
 const INDEX_POLICY =
-  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'";
+  "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
 
 function indexPolicies(): string[] {
   const html = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
@@ -88,35 +85,7 @@ describe("stripCspMeta", () => {
   });
 });
 
-describe("csp", () => {
-  it("is unchanged (no font-src, no data: for fonts)", () => {
-    const conf = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"));
-    expect(conf.app.security.csp).toBe(
-      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'",
-    );
-  });
-
-  it("allows no inline, eval or outside script", () => {
-    const conf = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"));
-    expect(scriptPolicyProblems(conf.app.security.csp)).toEqual([]);
-  });
-
-  it("sets no other security option", () => {
-    const conf = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"));
-    // devCsp, dangerousDisableAssetCspModification, freezePrototype and the rest can weaken
-    // the policy without touching the csp string, so any new key needs a deliberate change here.
-    expect(Object.keys(conf.app.security)).toEqual(["csp"]);
-    expect(conf.app.withGlobalTauri).toBeUndefined();
-  });
-
-  it("sets base-uri, form-action and object-src to 'none'", () => {
-    const conf = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src-tauri/tauri.conf.json"), "utf8"));
-    const d = directives(conf.app.security.csp);
-    for (const name of ["base-uri", "form-action", "object-src"]) {
-      expect(d.get(name), name).toEqual(["'none'"]);
-    }
-  });
-
+describe("script check", () => {
   it("the script check fails on loosened policies", () => {
     for (const bad of [
       "default-src 'self' 'unsafe-inline'",
@@ -137,7 +106,7 @@ describe("csp", () => {
 
   it("the script check ignores style and judges script-src over default-src", () => {
     for (const ok of [
-      TODAY,
+      INDEX_POLICY,
       "default-src 'self' 'unsafe-inline'; script-src 'self'",
       "default-src 'none'; script-src 'self' 'strict-dynamic' 'sha256-abc='",
       "default-src 'self'; worker-src 'self'",
