@@ -112,10 +112,10 @@ list (ADR-0019, as amended by ADR-0023), and keeps core, the CLI and the TUI fro
 importing those modules. The CLI's releases build `apps/daiku` and `apps/daiku-tui`
 only.
 
-The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml), on
-macOS. It runs on pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
+The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml). It runs
+on pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
 `apps/daiku/**`, `internal/**`, `go.mod`, `go.sum`, `docs/json-schema/**`,
-`scripts/bundle-macos.sh` or the workflow. It sets up Go and Node, then runs:
+`scripts/bundle-macos.sh` or the workflow. On macOS it sets up Go and Node, then runs:
 
 - **Frontend:** `npm ci`, regenerates the types and fails if they differ, then
   `tsc -b`, lint, tests and the build.
@@ -124,9 +124,11 @@ macOS. It runs on pull requests and pushes to `main` that touch `apps/daiku-desk
 - **Go app:** `gofmt`; `go vet` and staticcheck for the `purego`, `purego,check` and
   `purego,measure` tags; tests for `purego` and `purego,measure`; the bundle; then
   `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`.
+- **Desktop import rule:** the desktop's test in `internal/deps_test.go`.
 
-[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) also vets and builds the
-desktop on Windows. Linux has no desktop CI.
+A second job vets and builds the desktop on Windows. Linux has no desktop CI.
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) doesn't run when only the
+desktop changes.
 
 ### How the UI gets data
 

@@ -327,10 +327,19 @@ CI also vets and lints the `check` and `measure` tags. Never use `./apps/daiku-d
 
 Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 
-CI's `go` job runs the same checks on macOS, Linux and Windows, one job per OS, and the
-pty harness on macOS and Linux. A case
-added to `fixtures/cases/` is checked from then on; there's no list to add it to.
-`app.yml` builds and tests the desktop app on macOS.
+CI's `go` job (`ci.yml`) runs these checks on macOS, Linux and Windows, and the pty
+harness on macOS and Linux. A case added to `fixtures/cases/` is checked from then on;
+there's no list to add it to.
+
+- Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
+  fixture checks).
+- `gofmt` runs on Linux only.
+- `-race` runs on Linux, except for `apps/daiku-tui/internal/shown`, and on macOS for
+  `internal/watch` only. If `shown` starts a goroutine, add it back.
+- `ci.yml` doesn't run when only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change.
+
+`app.yml` builds and tests the desktop app on macOS, checks its import rule, and vets and
+builds it on Windows.
 
 ## Releases
 
