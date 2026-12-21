@@ -82,14 +82,16 @@ jobs:
         run: |
           pkgs="./apps/daiku-desktop ./apps/daiku-desktop/backend/..."
           test -z "$(gofmt -l apps/daiku-desktop/*.go apps/daiku-desktop/backend)"
-          for tags in purego purego,check; do
+          for tags in purego purego,check purego,measure; do
             go vet -tags "$tags" $pkgs
             go tool staticcheck -tags "$tags" $pkgs
           done
           go test -tags purego $pkgs
+          go test -tags purego,measure $pkgs
           scripts/bundle-macos.sh
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
+          apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
           apps/daiku-desktop/scripts/purego-check.sh --launches 3
       # The frontend is built first: tauri::generate_context! needs ../dist.
       - name: Rust
