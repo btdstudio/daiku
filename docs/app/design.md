@@ -594,8 +594,8 @@ or resizing it in Board never changes List's terminal. Narrow Board has no strip
   `panes.board` loads it collapsed. They are saved when a drag is released or a key is
   pressed, never on every frame. `backend/viewstate` checks each field on load: a
   width is rounded to whole pixels and kept only from its minimum (360 terminal, 260
-  list) to 4000, else it goes back to the fold's default. `normalizePanes` in `panes.ts` applies the
-  same rules.
+  list) to 4000, else it goes back to the fold's default. `normalizePanes` in
+  `panes.ts` applies the same rules.
 - **Shared widths.** Both resizable folds use the same saved widths. A change of fold
   mounts the split again (it is keyed by fold) and lays it out from the saved widths,
   and so does a resize of the window.
@@ -1009,7 +1009,8 @@ with `<n>-`. Room files that belong to no change (`context.md`, `personas/`,
   every response of a built app (`CSPMiddleware`), and `index.html` carries the same
   string in a meta tag. The dev server gets neither, because Vite's refresh preamble is
   an inline script. The CSP allows no inline or eval script. Markdown is rendered
-  without raw HTML (`skipHtml` in `Markdown.tsx`, and `rehype-raw` stays off). Neither may be loosened. It also sets `base-uri` and
+  without raw HTML (`skipHtml` in `Markdown.tsx`, and `rehype-raw` stays off). Neither
+  may be loosened. The CSP also sets `base-uri` and
   `form-action` to `'none'`, since neither falls back to `default-src`, and narrows
   `object-src` from `default-src`'s `'self'` to `'none'`.
 - **Diagram text becomes an inert image (ADR-0016).** Mermaid runs strict, with
@@ -1039,7 +1040,8 @@ with `<n>-`. Room files that belong to no change (`context.md`, `personas/`,
 - **The window stays on the app's origin.** The navigation guard (`backend/native`) is a
   policy method added at run time to Wails' navigation delegate. It lets the web view
   go only to `wails://localhost`, plus, in a non-production build, the dev URL's origin
-  and `wails://localhost:<dev port>`, matched exactly with no userinfo. Hash and history navigation still work. A
+  and `wails://localhost:<dev port>`, matched exactly with no userinfo. Hash and
+  history navigation still work. A
   navigation with no target frame (a new window) is refused. A refusal prints the URL
   to stderr. The guard relies on the delegate class of Wails `v3.1.0`, so the `check`
   build's `guard` mode tests it in CI (`scripts/purego-check.sh`).
