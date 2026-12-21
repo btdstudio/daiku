@@ -15,7 +15,8 @@ build or ship it.
 ## Prerequisites
 
 - macOS 13.3 or later. macOS is the only platform that runs the app. Windows compiles
-  in CI, but the app isn't run or packaged there yet.
+  in CI, but the app isn't run or packaged there yet. The terminal there is planned on
+  ConPTY: see [Windows in the design](../../docs/app/design.md#windows-designed-not-yet-run).
 - Go, at the version `go.mod` names. No Xcode is needed.
 - node 26 and npm 11, as `.nvmrc` says. Vite needs node 20.19 or 22.12 at least; an
   older node fails at `npm run dev` with an error about `styleText`. With nvm, run

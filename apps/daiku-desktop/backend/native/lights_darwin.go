@@ -41,9 +41,8 @@ var lightButtons = [3]int{0, 1, 2}
 
 // InsetTrafficLights moves the window's three traffic light buttons so the
 // close button sits at (x, y) from the top left, a port of tao's
-// inset_traffic_lights. It resizes the title bar
-// container to the button height plus y, then places the buttons x apart by
-// their default spacing. AppKit resets the buttons on resize and on leaving
+// inset_traffic_lights. It resizes the title bar container to the button
+// height plus y, then places the buttons x apart by their default spacing. AppKit resets the buttons on resize and on leaving
 // full screen, so call it again after those. It must run on the main thread.
 // It does nothing when win is nil or a button is missing.
 func InsetTrafficLights(win unsafe.Pointer, x, y float64) {
