@@ -1041,9 +1041,9 @@ with `<n>-`. Room files that belong to no change (`context.md`, `personas/`,
   policy method added at run time to Wails' navigation delegate. It lets the web view
   go only to `wails://localhost`, plus, in a non-production build, the dev URL's origin
   and `wails://localhost:<dev port>`, matched exactly with no userinfo. Hash and
-  history navigation still work. A
-  navigation with no target frame (a new window) is refused. A refusal prints the URL
-  to stderr. The guard relies on the delegate class of Wails `v3.1.0`, so the `check`
+  history navigation still work. A navigation with no target frame (a new window) is
+  refused. A refusal logs only the URL's scheme and host (with any explicit port) to
+  stderr. The guard relies on the delegate class of Wails `v3.1.0`, so the `check`
   build's `guard` mode tests it in CI (`scripts/purego-check.sh`).
 - **Page requests need an allowed origin.** `OriginMiddleware` refuses requests to
   `/wails/runtime` and `/wails/stream/*` with 403 unless their `Origin` is one of the
