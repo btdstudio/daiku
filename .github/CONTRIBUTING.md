@@ -24,8 +24,8 @@ Thank you for your interest in contributing to daiku!
   `go tool staticcheck` and `go test` on `./apps/daiku/... ./apps/daiku-fixtures/...
   ./internal/...`. A change to the CLI's behaviour also passes the fixture checks in
   [`AGENTS.md`](../AGENTS.md).
-- A change to the desktop app's Rust code (`apps/daiku-desktop/src-tauri`) also passes
-  `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
-  there.
+- A change to the desktop app (`apps/daiku-desktop`) also passes its page checks
+  (`npm run lint`, `npm test`) and its Go checks (`gofmt`, `go vet`, `staticcheck`,
+  `go test -tags purego`), as `.github/workflows/app.yml` runs them.
 - Pull Requests are merged by rebase, so each commit lands on `main` as it was
   reviewed.

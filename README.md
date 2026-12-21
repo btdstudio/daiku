@@ -223,7 +223,7 @@ daiku is a Go module, with a desktop app beside it:
 | `apps/daiku` | The `daiku` binary: argument parsing and printing. |
 | `internal/` | The library packages: workspaces, changes, gates, tickets. They return data and never print, so any client (the CLI, the desktop app) can use them. |
 | `apps/daiku-fixtures` | A test tool, not released. It runs any `daiku` binary against the golden fixture cases. |
-| `apps/daiku-desktop` | The desktop app (Tauri). Its Rust crate is its own Cargo workspace; see its README. |
+| `apps/daiku-desktop` | The desktop app (Go on Wails). See its README. |
 
 ```sh
 go build ./apps/daiku
@@ -234,7 +234,7 @@ go test ./apps/daiku/... ./apps/daiku-fixtures/... ./internal/...
 ```
 
 `git config core.hooksPath .githooks` turns on a pre-commit check that fails a commit when
-the desktop app's Rust code isn't formatted. It checks the files on disk, not only
+Go code isn't formatted (`gofmt -l`). It checks the files on disk, not only
 what's staged. Skip it with `--no-verify`.
 
 The fixture cases live in `fixtures/cases/` and `fixtures/json-cases/`.

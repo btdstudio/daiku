@@ -26,9 +26,6 @@ on:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 concurrency:
   # PR runs share a group per PR and the superseded one is cancelled. Each push
   # to main gets its own group, so it is never cancelled or dropped.
@@ -45,17 +42,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      # rustup reads src-tauri/rust-toolchain.toml and installs the pinned toolchain.
-      - working-directory: apps/daiku-desktop/src-tauri
-        run: rustup show active-toolchain || rustup toolchain install
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/daiku-desktop/.nvmrc
           cache: npm
           cache-dependency-path: apps/daiku-desktop/package-lock.json
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: apps/daiku-desktop/src-tauri
       - name: Frontend
         working-directory: apps/daiku-desktop
         run: |
@@ -93,13 +84,3 @@ jobs:
           test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
           apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
           apps/daiku-desktop/scripts/purego-check.sh --launches 3
-      # The frontend is built first: tauri::generate_context! needs ../dist.
-      - name: Rust
-        working-directory: apps/daiku-desktop/src-tauri
-        run: |
-          cargo fmt --check
-          cargo clippy --all-targets -- -D warnings
-          cargo clippy --all-targets --features measure -- -D warnings
-          cargo test
-          cargo test --features measure
-          cargo build
