@@ -1,4 +1,4 @@
-// Package history reads one repo's build history from LOG.md and STATE.json. It
+// Package history reads each repo's build history from LOG.md and STATE.json. It
 // writes nothing and reads no clock: the caller passes the time zone.
 package history
 
@@ -32,14 +32,27 @@ type History struct {
 
 const shipped = "ship → complete"
 
+// Shipped says whether e is the line a build's ship gate logs on completing.
+func (e Event) Shipped() bool {
+	return e.Text == shipped || strings.HasPrefix(e.Text, shipped+" (")
+}
+
 // Load reads one repo's build history. Days are days in loc.
 func Load(root, repo string, loc *time.Location) (History, error) {
+	all, err := LoadAll(root, loc)
+	return all[repo], err
+}
+
+// LoadAll reads every repo's build history from one read of the log, keyed by
+// repo. A repo with no log lines about its builds has no entry. Days are days in
+// loc.
+func LoadAll(root string, loc *time.Location) (map[string]History, error) {
 	if loc == nil {
-		return History{}, errs.New("History", "daiku: time zone is nil; pass the zone that days are counted in")
+		return nil, errs.New("History", "daiku: time zone is nil; pass the zone that days are counted in")
 	}
 	changes, err := state.ReadChanges(root)
 	if err != nil {
-		return History{}, err
+		return nil, err
 	}
 	// Log lines don't name a repo, so a build with none or several is left out.
 	repos := map[string]string{}
@@ -51,25 +64,29 @@ func Load(root, repo string, loc *time.Location) (History, error) {
 	path := state.LogPath(root)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return History{}, nil
+		return nil, nil
 	}
 	if err != nil {
-		return History{}, errs.WrapMsg("Io", fmt.Sprintf("daiku: cannot read the log: %s; make LOG.md a readable file", text.ShownPathErrorText(err)), err)
+		return nil, errs.WrapMsg("Io", fmt.Sprintf("daiku: cannot read the log: %s; make LOG.md a readable file", text.ShownPathErrorText(err)), err)
 	}
-	return build(string(data), repos, repo, loc), nil
-}
-
-// build is the history of repo in the log's text. repos maps a build to its repo.
-// Lines it doesn't recognise are skipped.
-func build(log string, repos map[string]string, repo string, loc *time.Location) History {
-	var h History
-	for _, line := range strings.Split(log, "\n") {
+	events := map[string][]Event{} // by repo, in file order
+	for _, line := range strings.Split(string(data), "\n") {
 		if e, ok := parse(strings.TrimSuffix(line, "\r")); ok {
-			if r, known := repos[e.Build]; known && r == repo {
-				h.Events = append(h.Events, e)
+			if repo, known := repos[e.Build]; known {
+				events[repo] = append(events[repo], e)
 			}
 		}
 	}
+	all := map[string]History{}
+	for repo, e := range events {
+		all[repo] = build(e, loc)
+	}
+	return all, nil
+}
+
+// build is the history that one repo's events add up to.
+func build(events []Event, loc *time.Location) History {
+	h := History{Events: events}
 	// Stable, so equal times keep file order.
 	sort.SliceStable(h.Events, func(i, j int) bool { return h.Events[i].At.Before(h.Events[j].At) })
 
@@ -78,7 +95,7 @@ func build(log string, repos map[string]string, repo string, loc *time.Location)
 	for _, e := range h.Events {
 		day := e.At.In(loc).Format("2006-01-02")
 		n := 0
-		if !done[e.Build] && (e.Text == shipped || strings.HasPrefix(e.Text, shipped+" (")) {
+		if !done[e.Build] && e.Shipped() {
 			done[e.Build] = true
 			n = 1
 		}
