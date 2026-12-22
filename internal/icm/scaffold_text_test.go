@@ -323,12 +323,19 @@ func TestEstimatesContext(t *testing.T) {
 	}
 	flat := strings.Join(strings.Fields(string(data)), " ")
 	for _, want := range []string{
-		"`daiku estimate new` uses a built-in copy of `templates/first.md`",
+		"`daiku estimate new` and `revise` use built-in copies of `templates/first.md` and `templates/refined.md`",
+		"daiku estimate revise <id> --reason <r> [--plan <change>]", `--piece "<name>=<ticket>,<ticket>"`,
+		"vN.md", "road map",
 		"A given version is locked",
 		"estimate.json", "v1.md", "vcs: git",
 	} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("context.md lacks %q", want)
+		}
+	}
+	for _, stale := range []string{"the two blocks", "writes two files"} {
+		if strings.Contains(flat, stale) {
+			t.Errorf("context.md still says %q", stale)
 		}
 	}
 }
@@ -439,11 +446,59 @@ func TestEstimatorCovers(t *testing.T) {
 		}
 	}
 	flags := []string{"--idea", "--repo", "--no-repo", "--pieces", "--days", "--days-per-week",
-		"--start", "--no-start", "--wait", "--no-wait", "--buffer", "--range", "--reason"}
+		"--start", "--no-start", "--wait", "--no-wait", "--buffer", "--range", "--reason",
+		"--plan", "--piece"}
 	for _, f := range regexp.MustCompile(`--[a-z][a-z-]*`).FindAllString(text, -1) {
 		if !slices.Contains(flags, f) {
 			t.Errorf("the persona names %s, which estimate doesn't take", f)
 		}
+	}
+}
+
+// S-0072 R25, R30: the persona covers each step of refining.
+func TestEstimatorRefines(t *testing.T) {
+	data, err := fs.ReadFile(scaffold.EstimatesFS, "personas/estimator.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, part, ok := strings.Cut(string(data), "\n## Refine an estimate\n")
+	if !ok {
+		t.Fatal("the persona has no ## Refine an estimate")
+	}
+	part, _, _ = strings.Cut(part, "\n## ")
+	text := strings.Join(strings.Fields(part), " ")
+	for _, want := range []string{
+		// When to revise, and with what.
+		"daiku estimate revise <id> --reason", "Once the work is broken down, add `--plan <change>`",
+		"Without `--plan`, it revises a given estimate",
+		// Pieces.
+		"Propose pieces", "plain words", "let the person correct them", "one after another",
+		"no ticket id and not the word daiku", `--piece "<name>=<ticket>,<ticket>"`,
+		"past work falls short, ask the person", "`--days <n>`",
+		// Scope that no ticket holds, what a new version keeps, and the new range.
+		"in no ticket, ask whether it is still in", "Never drop or keep it silently",
+		"keeps days a week, the start date, waits and spare days", "Read them back", "ask what has changed",
+		"new range next to the earlier one", "moved a lot", "ask them to check it",
+		// The document.
+		"**What changed and why**", "for the reader", "only what still holds",
+		"the waiting may fall at any point", "work already finished",
+		"**What would change the range**", "unfamiliar codebase", "two pages at most",
+		// Finish, check and give.
+		"`estimates/output.md`",
+		"range, dates, road map, assumptions and exclusions against `vN.md`",
+		"Fix differences", "only when the person says so",
+		// A changed plan.
+		"warns that the plan changed, tell the person", "revise again",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the refining part lacks %q", want)
+		}
+	}
+	if strings.Index(text, "new range next to the earlier one") > strings.Index(text, "**Write.**") {
+		t.Error("the new range is told after the document is written")
+	}
+	if strings.Contains(string(data), "need a new estimate") {
+		t.Error("the persona still says a later change needs a new estimate")
 	}
 }
 
@@ -536,6 +591,55 @@ func TestEstimatesRoutingNamesTheEstimator(t *testing.T) {
 	want := "| Make a first estimate | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/output.md`,"
 	if !strings.Contains(text, want) {
 		t.Errorf("AGENTS.md lacks %q", want)
+	}
+}
+
+// S-0072 R31: refining has its own row, which reads the plan's tickets.
+func TestEstimatesRoutingRefines(t *testing.T) {
+	text := scaffoldText(t, "AGENTS.md")
+	for _, want := range []string{
+		"| Refine an estimate from a plan | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/output.md`, `estimates/<n>-<slug>/*`, `plan/specs/<n>-<slug>/tickets/*`, `references/index.md` | the repos |",
+		"`daiku estimate revise <id> --reason <r>`",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("AGENTS.md lacks %q", want)
+		}
+	}
+}
+
+// S-0072 AC26: update on a workspace from before refining keeps an edited room
+// file and adds the refined template.
+func TestUpdateAddsTheRefinedTemplate(t *testing.T) {
+	dir := scaffoldWorkspace(t)
+	if _, err := EnsureEstimates(dir); err != nil {
+		t.Fatal(err)
+	}
+	const rel = "estimates/templates/refined.md"
+	refined := filepath.Join(dir, filepath.FromSlash(rel))
+	if err := os.Remove(refined); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(m.Files, rel)
+	if err := WriteManifest(dir, m); err != nil {
+		t.Fatal(err)
+	}
+	persona := filepath.Join(dir, "estimates", "personas", "estimator.md")
+	if err := os.WriteFile(persona, []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Update(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !exists(refined) {
+		t.Error("update didn't add the refined template")
+	}
+	if got, _ := os.ReadFile(persona); string(got) != "mine\n" || !slices.Contains(rep.Skipped, "estimates/personas/estimator.md") {
+		t.Errorf("estimator.md = %q, report = %+v", got, rep)
 	}
 }
 

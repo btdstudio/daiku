@@ -1,0 +1,30 @@
+args = ["estimate", "show", "1"]
+workspace = "estimate-planned-draft"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: Customer portal
+version: 2
+status: draft
+idea: none
+plan: plan/specs/3-client-portal/
+tickets:
+  S-9001 (portal): plan/specs/3-client-portal/tickets/S-9001.md
+  S-9002 (portal): plan/specs/3-client-portal/tickets/S-9002.md
+  S-9003 (web): plan/specs/3-client-portal/tickets/S-9003.md
+  S-9004 (web): plan/specs/3-client-portal/tickets/S-9004.md
+  S-9005 (portal): plan/specs/3-client-portal/tickets/S-9005.md
+  S-9006 (web): plan/specs/3-client-portal/tickets/S-9006.md
+size: 6 tickets
+days per week: 5
+start: not set
+waits: none
+buffer: 0 days
+range: no range yet
+pieces: none yet
+versions:
+  1: 2026-01-15, not given
+  2: 2026-01-15, not given; reason: The work is planned
+document: estimates/1-customer-portal/v2.md
+'''

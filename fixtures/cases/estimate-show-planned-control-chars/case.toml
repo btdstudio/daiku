@@ -1,0 +1,41 @@
+args = ["estimate", "show", "1"]
+workspace = "estimate-planned-ready"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: Customer portal
+version: 2
+status: draft
+idea: none
+plan: plan/specs/3-client-portal/
+tickets:
+  S-9001 (portal): plan/specs/3-client-portal/tickets/S-9001.md
+  S-9002 (portal): plan/specs/3-client-portal/tickets/S-9002.md
+  S-9003 (web): plan/specs/3-client-portal/tickets/S-9003.md
+  S-9004 (web): plan/specs/3-client-portal/tickets/S-9004.md
+  S-9005 (portal): plan/specs/3-client-portal/tickets/S-9005.md
+  S-9006 (web): plan/specs/3-client-portal/tickets/S-9006.md
+size: 20 days of work
+days per week: 5
+start: 2026-02-02
+wait: Design sign-off, 3 weekdays
+buffer: 2 days
+range: 10 to 40 days of work, most likely 20
+basis: judgment only
+calculated range: 10 to 40 days of work, most likely 20 (judgment only)
+the reader is told:
+  About 3 to 9 weeks from when we start, most likely about 5 weeks.
+
+  Based on judgment, not on past work.
+
+  Starting 2 February 2026, we expect to finish between the week of 16 February 2026 and the week of 30 March 2026, most likely the week of 2 March 2026.
+pieces:
+  Sign in\x1b[2J\u202e (S-9001, S-9002): between the week of 2 February 2026 and the week of 23 February 2026
+  Changes to bookings (S-9003, S-9004): between the week of 9 February 2026 and the week of 16 March 2026
+  Reports (S-9005, S-9006): between the week of 16 February 2026 and the week of 30 March 2026
+versions:
+  1: 2026-01-15, not given
+  2: 2026-01-15, not given; reason: Client\x1b]0;x\a\nasked
+document: estimates/1-customer-portal/v2.md
+'''

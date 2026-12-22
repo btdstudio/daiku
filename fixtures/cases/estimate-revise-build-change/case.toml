@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "S-9101"]
+workspace = "estimate-plan"
+
+[expect]
+exit = 1
+stderr = "daiku: change \"S-9101\" is a build, not a plan; pass a plan change's full name\n"

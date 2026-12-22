@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "3-client-portal"]
+workspace = "estimate-plan"
+
+[expect]
+exit = 1
+stderr = "daiku: plan \"3-client-portal\": breakdown isn't approved; run `daiku switch 3-client-portal`, then `daiku gate breakdown approved`\n"

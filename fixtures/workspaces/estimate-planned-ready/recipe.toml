@@ -1,0 +1,72 @@
+# The planned version has a range, on judgment, and pieces, and every slot is
+# filled in, so it can be given.
+from = "estimate-planned-draft"
+steps = [
+  ["estimate", "set", "1", "--days", "20", "--start", "2026-02-02", "--wait", "Design sign-off=3", "--buffer", "2",
+   "--piece", "Sign in and bookings=S-9001,S-9002", "--piece", "Changes to bookings=S-9003,S-9004",
+   "--piece", "Reports=S-9005,S-9006"],
+]
+# The document, filled in.
+
+[[files]]
+path = "estimates/1-customer-portal/v2.md"
+text = '''
+# Customer portal
+
+This estimate is dated 15 January 2026. It covers the work as it is now broken into
+pieces.
+
+## The answer
+
+<!-- daiku:answer (daiku writes this block, so edits inside it are replaced) -->
+**About 3 to 9 weeks from when we start, most likely about 5 weeks.**
+
+Based on judgment, not on past work.
+
+Starting 2 February 2026, we expect to finish between the week of 16 February 2026 and the week of 30 March 2026, most likely the week of 2 March 2026.
+<!-- /daiku:answer -->
+
+## Scope
+
+A portal where clients manage their bookings.
+
+- Signing in, bookings, changes and a monthly report
+
+## Timeline
+
+<!-- daiku:timeline (daiku writes this block, so edits inside it are replaced) -->
+| | Shortest | Most likely | Longest |
+| --- | --- | --- | --- |
+| Days of work | 10 | 20 | 40 |
+| Start to finish | 3 weeks | 5 weeks | 9 weeks |
+| Finish | the week of 16 February 2026 | the week of 2 March 2026 | the week of 30 March 2026 |
+<!-- /daiku:timeline -->
+
+## Road map
+
+Each row shows when that piece and everything above it are finished.
+
+<!-- daiku:roadmap (daiku writes this block, so edits inside it are replaced) -->
+| Piece | Finished |
+| --- | --- |
+| Sign in and bookings | between the week of 2 February 2026 and the week of 23 February 2026 |
+| Changes to bookings | between the week of 9 February 2026 and the week of 16 March 2026 |
+| Reports | between the week of 16 February 2026 and the week of 30 March 2026 |
+<!-- /daiku:roadmap -->
+
+## Assumptions
+
+- Five working days a week go into this
+- We wait three working days for the design sign-off, at any point
+- Two spare working days are added
+- The first pieces have wide windows, because the waiting may fall at any point
+- The amount of work is our own judgment, at about four working weeks
+
+## Exclusions
+
+- Payments
+
+## What would change the range
+
+- New kinds of booking would lengthen it
+'''

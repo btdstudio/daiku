@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "4-other"]
+workspace = "estimate-planned-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: --plan \"4-other\": estimate 1 is for plan \"3-client-portal\"; pass that one, or start another with `daiku estimate new <title>`\n"

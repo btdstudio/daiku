@@ -1,0 +1,20 @@
+args = ["estimate", "set", "1"]
+workspace = "estimate-planned-ready"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: 6 to 8 days of work, most likely 6
+basis: past work, 24 finished builds
+history: repos portal, web
+cleared --days 20: every repo now has enough past work
+pieces:
+  Sign in and bookings: between the week of 2 February 2026 and the week of 9 February 2026
+  Changes to bookings: between the week of 2 February 2026 and the week of 16 February 2026
+  Reports: the week of 16 February 2026
+document: estimates/1-customer-portal/v2.md
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "~ f estimates/1-customer-portal/v2.md",
+]

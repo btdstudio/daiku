@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--plan", "3-client-portal"]
+workspace = "estimate-plan"
+
+[expect]
+exit = 1
+stderr = "daiku: the reason is \"\"; say why with --reason <r>\n"

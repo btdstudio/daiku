@@ -1,0 +1,20 @@
+args = ["estimate", "set", "1", "--buffer", "0"]
+workspace = "estimate-planned-ready"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: 10 to 40 days of work, most likely 20
+basis: judgment only
+history: none used
+pieces:
+  Sign in and bookings: between the week of 2 February 2026 and the week of 23 February 2026
+  Changes to bookings: between the week of 9 February 2026 and the week of 9 March 2026
+  Reports: between the week of 16 February 2026 and the week of 30 March 2026
+document: estimates/1-customer-portal/v2.md
+'''
+stderr = "warning: daiku: plan \"3-client-portal\" no longer matches version 2: tickets added (S-9008); to use the plan as it is now, run `daiku estimate revise 1 --plan 3-client-portal --reason <r>`\n"
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "~ f estimates/1-customer-portal/v2.md",
+]

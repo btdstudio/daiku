@@ -1,0 +1,20 @@
+args = ["estimate", "set", "1", "--days", "10", "--piece", "Sign in and bookings=S-9001,S-9002", "--piece", "Changes to bookings=S-9003,S-9004", "--piece", "Reports=S-9005,S-9006"]
+workspace = "estimate-planned-draft"
+git = true
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: 5 to 20 days of work, most likely 10
+basis: judgment only
+history: none used
+pieces:
+  Sign in and bookings: about 1 to 2 weeks from when we start
+  Changes to bookings: about 1 to 3 weeks from when we start
+  Reports: about 1 to 4 weeks from when we start
+document: estimates/1-customer-portal/v2.md
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "~ f estimates/1-customer-portal/v2.md",
+]

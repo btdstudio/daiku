@@ -1,0 +1,460 @@
+# An invented plan with an approved breakdown: six tickets to count in portal and
+# web, beside an epic and a superseded one. Builds S-9101 to S-9112 shipped in
+# portal and S-9113 to S-9124 in web. A stored workspace holds one fixed
+# timestamp, so a case that needs their history brings its own LOG.md, in before/.
+from = "estimate-draft"
+steps = [
+  ["repo", "add", "portal", "https://github.com/org/portal"],
+  ["repo", "add", "web", "https://github.com/org/web"],
+]
+
+[[files]]
+path = "STATE.json"
+text = '''
+{
+  "schema": 1,
+  "changes": {
+    "3-client-portal": {
+      "loop": "plan",
+      "phase": "publish",
+      "status": "draft",
+      "gates": {
+        "intake": "approved",
+        "research": "skipped",
+        "explore": "skipped",
+        "synthesis": "skipped",
+        "spec": "approved",
+        "architecture": "approved",
+        "breakdown": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal",
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9101": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9102": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9103": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9104": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9105": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9106": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9107": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9108": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9109": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9110": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9111": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9112": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9113": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9114": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9115": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9116": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9117": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9118": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9119": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9120": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9121": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9122": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9123": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9124": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    }
+  }
+}
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/E-9001.md"
+text = '''
+---
+schema: 1
+id: E-9001
+type: epic
+title: Bookings
+status: draft
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9001.md"
+text = '''
+---
+schema: 1
+id: S-9001
+type: story
+title: Sign in
+status: draft
+repo: portal
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9002.md"
+text = '''
+---
+schema: 1
+id: S-9002
+type: story
+title: List bookings
+status: draft
+repo: portal
+parent: E-9001
+depends_on: [S-9001]
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9003.md"
+text = '''
+---
+schema: 1
+id: S-9003
+type: story
+title: Booking service
+status: draft
+repo: web
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9004.md"
+text = '''
+---
+schema: 1
+id: S-9004
+type: story
+title: Cancel a booking
+status: draft
+repo: web
+parent: E-9001
+depends_on: [S-9003]
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9005.md"
+text = '''
+---
+schema: 1
+id: S-9005
+type: story
+title: Monthly report
+status: draft
+repo: portal
+depends_on: [S-9002]
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9006.md"
+text = '''
+---
+schema: 1
+id: S-9006
+type: story
+title: Download a report
+status: draft
+repo: web
+supersedes: S-9007
+---
+'''
+
+[[files]]
+path = "plan/specs/3-client-portal/tickets/S-9007.md"
+text = '''
+---
+schema: 1
+id: S-9007
+type: story
+title: Email a report
+status: draft
+repo: web
+---
+'''

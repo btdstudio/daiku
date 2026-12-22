@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Customer portal",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 8,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 8,
+        "high": 16,
+        "basis": "judgment"
+      },
+      "weekdays": {
+        "low": 4,
+        "likely": 8,
+        "high": 16
+      },
+      "given_at": "2026-01-15",
+      "hash": "cbad0d861c344ccdfbb8ab441704764f312a2a4f2b203527dbef6c27d4058be6"
+    },
+    {
+      "version": 2,
+      "created": "2026-01-20",
+      "reason": "The scope has grown",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 8,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

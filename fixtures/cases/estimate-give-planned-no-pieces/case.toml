@@ -1,0 +1,6 @@
+args = ["estimate", "give", "1"]
+workspace = "estimate-planned-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 1: version 2 has no pieces; name them all with `daiku estimate set 1 --piece \"<name>=<ticket>,<ticket>\"...`\n"

@@ -1,0 +1,17 @@
+args = ["estimate", "revise", "1", "--reason", "A report was added"]
+workspace = "estimate-planned-given"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: version 3 (estimates/1-customer-portal/v3.md)
+plan: 3-client-portal, 6 tickets
+  portal: 3 tickets, 0 finished builds over 0 active days, too few for a range
+  web: 3 tickets, 0 finished builds over 0 active days, too few for a range
+`daiku estimate set 1` will need --days <n>: past work can't give a range for every ticket
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "+ f estimates/1-customer-portal/v3.md",
+]
