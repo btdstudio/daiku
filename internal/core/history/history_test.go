@@ -243,3 +243,64 @@ func TestLoadBadState(t *testing.T) {
 		t.Errorf("error %v has kind %q, want StateParse", err, got)
 	}
 }
+
+// Events is every line that parses, whatever it names. STATE.json plays no part.
+func TestEvents(t *testing.T) {
+	log := lines(
+		"# Log",
+		"- 2001-03-03T10:00:00.000Z S-9001: ship → complete",
+		"- 2001-03-01T10:00:00.000Z 1-thing: created",
+		"- not-a-time S-9001: created",
+		"- 2001-03-02T10:00:00.000Z S-9999: third",
+		"- 2001-03-01T10:00:00.000Z S-9005: second",
+		"- 2001-03-02T10:00:00.000Z S-9006: fourth\r",
+	)
+	root := workspace(t, "{", log)
+	events, err := Events(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, History{Events: events}, 0, nil,
+		"03-01 1-thing created", "03-01 S-9005 second", "03-02 S-9999 third",
+		"03-02 S-9006 fourth", "03-03 S-9001 ship → complete")
+}
+
+func TestEventsNoLog(t *testing.T) {
+	events, err := Events(workspace(t, stateJSON, ""))
+	if err != nil || len(events) != 0 {
+		t.Errorf("Events = %+v, %v, want none", events, err)
+	}
+}
+
+func TestEventsUnreadableLog(t *testing.T) {
+	root := workspace(t, stateJSON, "")
+	if err := os.Mkdir(filepath.Join(root, "LOG.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, got := Events(root)
+	wantKind(t, got, "Io", "LOG.md")
+	if _, want := LoadAll(root, time.UTC); want == nil || got.Error() != want.Error() {
+		t.Errorf("Events = %v, LoadAll = %v", got, want)
+	}
+}
+
+// A log that says nothing about a repo still gives an empty map, and no log
+// gives a nil one.
+func TestLoadAllEmpty(t *testing.T) {
+	for log, isNil := range map[string]bool{"": true, "# Log\n": false} {
+		all, err := LoadAll(workspace(t, stateJSON, log), time.UTC)
+		if err != nil || len(all) != 0 || (all == nil) != isNil {
+			t.Errorf("log %q: LoadAll = %#v, %v", log, all, err)
+		}
+	}
+}
+
+func TestCreated(t *testing.T) {
+	for text, want := range map[string]bool{
+		"created": true, "created by hand": false, "intake → created": false, "closed": false, "": false,
+	} {
+		if got := (Event{Text: text}).Created(); got != want {
+			t.Errorf("Created(%q) = %v", text, got)
+		}
+	}
+}

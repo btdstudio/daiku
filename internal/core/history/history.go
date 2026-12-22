@@ -16,11 +16,11 @@ import (
 	"github.com/btdstudio/daiku/internal/text"
 )
 
-// Event is one LOG.md line about a build.
+// Event is one LOG.md line about a build or a plan.
 type Event struct {
 	At    time.Time // UTC
-	Build string
-	Text  string // after "<build>: "
+	Build string    // the change the line names: a build, or a plan
+	Text  string    // after "<build>: "
 }
 
 // History is one repo's past work.
@@ -35,6 +35,29 @@ const shipped = "ship → complete"
 // Shipped says whether e is the line a build's ship gate logs on completing.
 func (e Event) Shipped() bool {
 	return e.Text == shipped || strings.HasPrefix(e.Text, shipped+" (")
+}
+
+// Created says whether e is the line a new change logs.
+func (e Event) Created() bool { return e.Text == "created" }
+
+// Events reads every LOG.md line that parses, plans' included, in time order.
+// Equal times keep file order. No log is no events.
+func Events(root string) ([]Event, error) {
+	data, err := os.ReadFile(state.LogPath(root))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, errs.WrapMsg("Io", fmt.Sprintf("daiku: cannot read the log: %s; make LOG.md a readable file", text.ShownPathErrorText(err)), err)
+	}
+	events := []Event{} // not nil: there is a log
+	for _, line := range strings.Split(string(data), "\n") {
+		if e, ok := parse(strings.TrimSuffix(line, "\r")); ok {
+			events = append(events, e)
+		}
+	}
+	sort.SliceStable(events, func(i, j int) bool { return events[i].At.Before(events[j].At) })
+	return events, nil
 }
 
 // Load reads one repo's build history. Days are days in loc.
@@ -61,20 +84,14 @@ func LoadAll(root string, loc *time.Location) (map[string]History, error) {
 			repos[name] = c.Repos[0]
 		}
 	}
-	path := state.LogPath(root)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+	log, err := Events(root)
+	if err != nil || log == nil {
+		return nil, err
 	}
-	if err != nil {
-		return nil, errs.WrapMsg("Io", fmt.Sprintf("daiku: cannot read the log: %s; make LOG.md a readable file", text.ShownPathErrorText(err)), err)
-	}
-	events := map[string][]Event{} // by repo, in file order
-	for _, line := range strings.Split(string(data), "\n") {
-		if e, ok := parse(strings.TrimSuffix(line, "\r")); ok {
-			if repo, known := repos[e.Build]; known {
-				events[repo] = append(events[repo], e)
-			}
+	events := map[string][]Event{} // by repo, in time order
+	for _, e := range log {
+		if repo, known := repos[e.Build]; known {
+			events[repo] = append(events[repo], e)
 		}
 	}
 	all := map[string]History{}
@@ -84,11 +101,9 @@ func LoadAll(root string, loc *time.Location) (map[string]History, error) {
 	return all, nil
 }
 
-// build is the history that one repo's events add up to.
+// build is the history that one repo's events, in time order, add up to.
 func build(events []Event, loc *time.Location) History {
 	h := History{Events: events}
-	// Stable, so equal times keep file order.
-	sort.SliceStable(h.Events, func(i, j int) bool { return h.Events[i].At.Before(h.Events[j].At) })
 
 	ships := map[string]int{} // by day; an active day with no ship holds 0
 	done := map[string]bool{}

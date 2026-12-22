@@ -50,7 +50,9 @@ type Estimate struct {
 	Title    string    `json:"title"`
 	Idea     int       `json:"idea,omitempty"` // 0 is none
 	Versions []Version `json:"versions"`
-	Dir      string    `json:"-"` // estimates/<n>-<slug>, slash-separated, relative to the root
+	// Comparison is what Compare saved, or nil.
+	Comparison *Comparison `json:"comparison,omitempty"`
+	Dir        string      `json:"-"` // estimates/<n>-<slug>, slash-separated, relative to the root
 }
 
 // Version is one version of an estimate. Dates are YYYY-MM-DD.
