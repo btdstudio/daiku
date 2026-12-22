@@ -33,6 +33,9 @@
         "answers",
         "basis",
         "calculated",
+        "compareState",
+        "comparison",
+        "correction",
         "document",
         "documentState",
         "given",
@@ -70,6 +73,40 @@
           "anyOf": [
             {
               "$ref": "#/definitions/EstimateCalculated"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compareState": {
+          "description": "Whether the estimate can be compared with what happened, or has been; null otherwise.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ready",
+            "compared",
+            null
+          ]
+        },
+        "comparison": {
+          "description": "Null until compared.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EstimateComparison"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correction": {
+          "description": "What past comparisons did to `range`; null unless they scaled it.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EstimateCorrection"
             },
             {
               "type": "null"
@@ -305,6 +342,209 @@
         }
       }
     },
+    "EstimateComparedVersion": {
+      "description": "What happened against one given version.",
+      "type": "object",
+      "required": [
+        "basis",
+        "from",
+        "given",
+        "plan",
+        "range",
+        "result",
+        "scope",
+        "shipped",
+        "teaches",
+        "to",
+        "version",
+        "weekdays"
+      ],
+      "properties": {
+        "basis": {
+          "type": "string",
+          "enum": [
+            "history",
+            "judgment"
+          ]
+        },
+        "from": {
+          "description": "`YYYY-MM-DD`; null when the time wasn't recorded, as `to`, `weekdays` and `result`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "given": {
+          "description": "The day it was given, `YYYY-MM-DD`.",
+          "type": "string"
+        },
+        "plan": {
+          "description": "Null for a first estimate.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "range": {
+          "description": "Its length in weekdays from start to finish.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/EstimateWindow"
+            }
+          ]
+        },
+        "result": {
+          "description": "Where `weekdays` falls against `range`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "inside",
+            "shorter",
+            "longer",
+            null
+          ]
+        },
+        "scope": {
+          "description": "Null when the version kept no ticket list.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EstimateScope"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shipped": {
+          "description": "The finished builds behind its range; null unless `basis` is history.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "teaches": {
+          "description": "Whether later estimates learn from this version.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "`YYYY-MM-DD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "weekdays": {
+          "description": "The elapsed time.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      }
+    },
+    "EstimateComparison": {
+      "description": "What the estimate's comparison with its plan found.",
+      "type": "object",
+      "required": [
+        "activeDays",
+        "compared",
+        "days",
+        "learnsFrom",
+        "plan",
+        "tickets",
+        "versions"
+      ],
+      "properties": {
+        "activeDays": {
+          "description": "Days with build activity, added over repos; null when not recorded.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "compared": {
+          "description": "`YYYY-MM-DD`.",
+          "type": "string"
+        },
+        "days": {
+          "description": "Days of work, as the person said; null when not recorded.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "learnsFrom": {
+          "description": "Which of the two later estimates learn from; null when they learn nothing.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "days",
+            "activeDays",
+            null
+          ]
+        },
+        "plan": {
+          "description": "The plan change it was compared with.",
+          "type": "string"
+        },
+        "tickets": {
+          "description": "The tickets counted, all of them shipped; null when not recorded.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "versions": {
+          "description": "The versions that were given and compared.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EstimateComparedVersion"
+          }
+        }
+      }
+    },
+    "EstimateCorrection": {
+      "description": "What past comparisons did to the range.",
+      "type": "object",
+      "required": [
+        "count",
+        "direction",
+        "likely"
+      ],
+      "properties": {
+        "count": {
+          "description": "The past estimates used.",
+          "type": "integer",
+          "format": "int64"
+        },
+        "direction": {
+          "description": "Whether past estimates ran high, which scaled the range down, or low.",
+          "type": "string",
+          "enum": [
+            "high",
+            "low"
+          ]
+        },
+        "likely": {
+          "description": "The likely days before the correction.",
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
     "EstimateDates": {
       "description": "The date each end of a window falls on, `YYYY-MM-DD`.",
       "type": "object",
@@ -426,6 +666,28 @@
         "words": {
           "description": "The window as the document has it.",
           "type": "string"
+        }
+      }
+    },
+    "EstimateScope": {
+      "description": "How the plan's tickets differ from a version's list.",
+      "type": "object",
+      "required": [
+        "added",
+        "removed"
+      ],
+      "properties": {
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },

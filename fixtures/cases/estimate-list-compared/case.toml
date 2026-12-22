@@ -1,0 +1,9 @@
+args = ["estimate", "list"]
+workspace = "estimate-compared"
+
+[expect]
+exit = 0
+stdout = '''
+1 [given] Customer portal: 10 to 40 days of work, most likely 20 (judgment only), compared
+2 [given] Mobile app: 10 to 40 days of work, most likely 20 (judgment only), ready to compare
+'''

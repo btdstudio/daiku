@@ -1,0 +1,8 @@
+args = ["estimate", "compare", "1"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/estimate.json: it is reached through a symlink; replace the link with a real folder or file\n"

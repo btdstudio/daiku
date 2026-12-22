@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1", "--days", "ten"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: --days \"ten\" isn't a whole number; give one such as 3\n"

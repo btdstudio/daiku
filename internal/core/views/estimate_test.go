@@ -69,7 +69,7 @@ func TestEstimateViewsOfADraftWithNoRange(t *testing.T) {
 	if err != nil || len(warns) != 0 {
 		t.Fatal(warns, err)
 	}
-	want := `[{"id":1,"title":"Portal","status":"draft","range":null,"basis":null,"shipped":null}]`
+	want := `[{"id":1,"title":"Portal","status":"draft","range":null,"basis":null,"shipped":null,"compareState":null}]`
 	if got := marshal(t, rows); got != want {
 		t.Errorf("list = %s, want %s", got, want)
 	}
@@ -77,12 +77,12 @@ func TestEstimateViewsOfADraftWithNoRange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want = `{"id":1,"title":"Portal","status":"draft","range":null,"basis":null,"shipped":null,` +
+	want = `{"id":1,"title":"Portal","status":"draft","range":null,"basis":null,"shipped":null,"compareState":null,` +
 		`"idea":null,"version":1,"given":null,` +
 		`"answers":{"repo":null,"repoChoice":null,"pieceCount":null,"days":null,"daysPerWeek":5,"start":null,"waits":[],"buffer":0},` +
-		`"calculated":null,"override":null,"wording":null,"document":"estimates/1-portal/v1.md","documentState":null,` +
+		`"calculated":null,"correction":null,"override":null,"wording":null,"document":"estimates/1-portal/v1.md","documentState":null,` +
 		`"plan":null,"tickets":[],"pieces":[],` +
-		`"versions":[{"version":1,"created":"2026-01-05","reason":null,"given":null}]}`
+		`"versions":[{"version":1,"created":"2026-01-05","reason":null,"given":null}],"comparison":null}`
 	if got := marshal(t, e); got != want {
 		t.Errorf("show = %s\nwant %s", got, want)
 	}
@@ -197,7 +197,7 @@ const (
 		`{"id":"S-9001","repo":"portal","path":"plan/specs/1-shop/tickets/S-9001.md"},` +
 		`{"id":"S-9002","repo":null,"path":"plan/specs/1-shop/tickets/S-9002.md"}],`
 	plannedVersions = `"versions":[{"version":1,"created":"2026-01-05","reason":null,"given":"2026-01-06"},` +
-		`{"version":2,"created":"2026-02-02","reason":"The work is planned","given":null}]}`
+		`{"version":2,"created":"2026-02-02","reason":"The work is planned","given":null}],"comparison":null}`
 )
 
 func show(t *testing.T, root string) string {
@@ -257,5 +257,122 @@ func TestEstimateViewsOfAPlannedRangeFromHistory(t *testing.T) {
 	got := marshal(t, NewEstimate(estimate.Estimate{ID: 1, Versions: []estimate.Version{v}}))
 	if want := `"calculated":{"low":1,"likely":2,"high":3,"basis":"history","shipped":22}`; !strings.Contains(got, want) {
 		t.Errorf("view = %s, want %s", got, want)
+	}
+}
+
+// S-0073 R31, R33: each compared version with its result and whether it teaches.
+func TestEstimateViewsOfAComparison(t *testing.T) {
+	version := func(n int, plan string, basis forecast.Basis) estimate.Version {
+		v := estimate.Version{Version: n, Plan: plan, GivenAt: "2026-01-06", Answers: estimate.Answers{DaysPerWeek: 5},
+			Calculated: &estimate.Calculated{Range: estimate.Range{Low: 1, Likely: 2, High: 3}, Basis: basis},
+			Weekdays:   &estimate.Range{Low: 8, Likely: 10, High: 14}}
+		if basis == forecast.BasisHistory {
+			v.Samples = []estimate.RepoSample{{Repo: "portal", Sample: estimate.Sample{Shipped: 12}}}
+		}
+		return v
+	}
+	e := estimate.Estimate{ID: 1, Versions: []estimate.Version{
+		version(1, "", forecast.BasisJudgment), version(2, "1-shop", forecast.BasisHistory), version(3, "1-shop", forecast.BasisHistory),
+		version(4, "1-shop", forecast.BasisHistory),
+	}, Comparison: &estimate.Comparison{Plan: "1-shop", Compared: "2026-03-02", ActiveDays: 6, Versions: []estimate.ComparedVersion{
+		{Version: 1},
+		{Version: 2, From: "2026-01-06", To: "2026-01-14", Weekdays: 7, Added: []string{"S-9002"}},
+		{Version: 3, From: "2026-01-06", To: "2026-01-15", Weekdays: 8},
+		{Version: 4, From: "2026-01-06", To: "2026-02-02", Weekdays: 20, Removed: []string{"S-9001"}},
+	}}}
+	compared := func(n int, plan, basis, shipped, times, scope string, teaches bool) string {
+		return fmt.Sprintf(`{"version":%d,"plan":%s,"given":"2026-01-06","basis":%q,"shipped":%s,"range":{"low":8,"high":14},%s,"scope":%s,"teaches":%t}`,
+			n, plan, basis, shipped, times, scope, teaches)
+	}
+	times := func(to string, n int, result string) string {
+		return fmt.Sprintf(`"from":"2026-01-06","to":%q,"weekdays":%d,"result":%q`, to, n, result)
+	}
+	want := `"comparison":{"plan":"1-shop","compared":"2026-03-02","tickets":null,"days":null,"activeDays":6,"learnsFrom":"activeDays","versions":[` +
+		strings.Join([]string{
+			compared(1, "null", "judgment", "null", `"from":null,"to":null,"weekdays":null,"result":null`, "null", true),
+			compared(2, `"1-shop"`, "history", "12", times("2026-01-14", 7, "shorter"), `{"added":["S-9002"],"removed":[]}`, true),
+			compared(3, `"1-shop"`, "history", "12", times("2026-01-15", 8, "inside"), `{"added":[],"removed":[]}`, false),
+			compared(4, `"1-shop"`, "history", "12", times("2026-02-02", 20, "longer"), `{"added":[],"removed":["S-9001"]}`, false),
+		}, ",") + `]}`
+	got := NewEstimate(e)
+	if s := marshal(t, got); !strings.Contains(s, `"compareState":"compared"`) || !strings.HasSuffix(s, want+"}") {
+		t.Errorf("view = %s\nwant it to end %s", s, want)
+	}
+
+	e.Comparison.Tickets = 2
+	if c := NewEstimate(e).Comparison; c.Tickets == nil || *c.Tickets != 2 {
+		t.Errorf("comparison = %s", marshal(t, c))
+	}
+
+	// The high end is inside, and days of work are what teaches when given.
+	e.Comparison.Days, e.Comparison.Versions[3].Weekdays = 4, 14
+	c := NewEstimate(e).Comparison
+	if *c.Versions[3].Result != "inside" || *c.Days != 4 || *c.LearnsFrom != "days" {
+		t.Errorf("comparison = %s", marshal(t, c))
+	}
+	e.Comparison.Days, e.Comparison.ActiveDays = 0, 0
+	if c = NewEstimate(e).Comparison; c.LearnsFrom != nil || c.ActiveDays != nil || c.Versions[0].Teaches {
+		t.Errorf("comparison = %s", marshal(t, c))
+	}
+}
+
+// S-0073 R32: list and show say whether an estimate is ready or compared.
+func TestEstimateViewsSayWhetherToCompare(t *testing.T) {
+	root := plannedEstimate(t)
+	state := func(want string) {
+		t.Helper()
+		rows, _, err := EstimateList(root, env.Env{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, _, err := EstimateShow(root, env.Env{}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, got := range []*string{rows[0].CompareState, e.CompareState} {
+			if got == nil && want != "" || got != nil && *got != want {
+				t.Errorf("compareState = %s / %s, want %q", marshal(t, rows), marshal(t, e.CompareState), want)
+			}
+		}
+	}
+	state("")
+	ticket := "plan/specs/1-shop/tickets/S-9002.md"
+	for rel, text := range map[string]string{
+		ticket: "---\nschema: 1\nid: S-9002\ntype: story\ntitle: Another\nstatus: draft\nrepo: portal\n---\n",
+		"STATE.json": `{"changes": {"1-shop": {"loop": "plan", "gates": {"breakdown": "approved"}},` +
+			`"S-9001": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},` +
+			`"S-9002": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}}}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(rel)), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state("ready")
+	if _, err := estimate.Compare(root, 1, "", nil, "2026-03-02", time.UTC); err != nil {
+		t.Fatal(err)
+	}
+	state("compared")
+}
+
+// S-0073 R27, R28: the correction is shown only when the range in use is the
+// corrected one.
+func TestEstimateViewsOfACorrection(t *testing.T) {
+	v := estimate.Version{Version: 1, Answers: estimate.Answers{DaysPerWeek: 5},
+		Calculated: &estimate.Calculated{Range: estimate.Range{Low: 7, Likely: 14, High: 29}, Basis: forecast.BasisJudgment},
+		Correction: &estimate.Correction{Likely: 20, From: []estimate.Lesson{{Actual: 12, Likely: 24}, {Actual: 30, Likely: 24}, {Actual: 12, Likely: 24}}},
+		Weekdays:   &estimate.Range{Low: 7, Likely: 14, High: 29}}
+	view := func() string {
+		return marshal(t, NewEstimate(estimate.Estimate{ID: 1, Versions: []estimate.Version{v}}))
+	}
+	if got, want := view(), `"correction":{"direction":"high","count":3,"likely":20}`; !strings.Contains(got, want) {
+		t.Errorf("view = %s, want %s", got, want)
+	}
+	v.Correction.From = []estimate.Lesson{{Actual: 30, Likely: 24}}
+	if got, want := view(), `"correction":{"direction":"low","count":1,"likely":20}`; !strings.Contains(got, want) {
+		t.Errorf("view = %s, want %s", got, want)
+	}
+	v.Override = &estimate.Override{Range: estimate.Range{Low: 1, Likely: 2, High: 3}, Reason: "r"}
+	if got := view(); !strings.Contains(got, `"correction":null`) {
+		t.Errorf("view = %s", got)
 	}
 }

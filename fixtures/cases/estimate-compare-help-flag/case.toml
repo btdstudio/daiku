@@ -1,0 +1,14 @@
+args = ["estimate", "compare", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate compare <id> [--days <n>] [--plan <change>]
+
+compare an estimate with what happened
+
+Every ticket of the plan must have shipped. Run it again to add the days.
+
+  --days     roughly how many days of work it took
+  --plan     the plan change, when the estimate doesn't know it
+'''

@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1"]
+workspace = "estimate-draft"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 1 has no given version to compare; run `daiku estimate give 1` first\n"

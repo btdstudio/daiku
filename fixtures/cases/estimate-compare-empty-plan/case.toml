@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1", "--plan", ""]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku estimate compare: --plan is empty; name a plan change (see daiku estimate compare --help)\n"

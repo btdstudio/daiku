@@ -120,6 +120,7 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku estimate revise <id> --reason <r> [--plan <change>]` | start a new version of an estimate; with `--plan`, the range comes from that plan's tickets and the document gets a road map |
 | `daiku estimate give <id>` | lock an estimate once you hand it over; refuses ticket ids, the word daiku and unfilled slots |
 | `daiku estimate export <id> [--out <path>]` | write an estimate as one HTML page to print or save as PDF; replaces only an unchanged page of its own |
+| `daiku estimate compare <id> [--days <n>] [--plan <change>]` | compare an estimate's given versions with its plan once every ticket has shipped |
 | `daiku estimate list` | list estimates with their ranges |
 | `daiku estimate show <id>` | show an estimate's answers, range and wording |
 | `daiku estimate history` | list finished projects and each repo's past work |

@@ -463,8 +463,8 @@ The classes:
 | context | `estimate-set-outside-workspace` |
 | order | `estimate-set-given`, `estimate-set-planned-short-history` |
 | unsafe | `estimate-set-through-symlink` |
-| corrupt | `estimate-set-corrupt-record`, `estimate-set-damaged-markers` |
-| other | `estimate-set-days`, `estimate-set-git`, `estimate-set-help-flag`, `estimate-set-little-history`, `estimate-set-pieces`, `estimate-set-planned-changed`, `estimate-set-planned-days`, `estimate-set-planned-days-cleared`, `estimate-set-planned-git`, `estimate-set-planned-history`, `estimate-set-range`, `estimate-set-start`, `estimate-set-vcs-none` |
+| corrupt | `estimate-set-corrupt-neighbour`, `estimate-set-corrupt-record`, `estimate-set-damaged-markers` |
+| other | `estimate-set-corrected-history`, `estimate-set-corrected-judgment`, `estimate-set-days`, `estimate-set-git`, `estimate-set-help-flag`, `estimate-set-little-history`, `estimate-set-pieces`, `estimate-set-planned-changed`, `estimate-set-planned-days`, `estimate-set-planned-days-cleared`, `estimate-set-planned-git`, `estimate-set-planned-history`, `estimate-set-range`, `estimate-set-start`, `estimate-set-vcs-none` |
 
 ## daiku estimate revise
 
@@ -486,7 +486,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `estimate-list-corrupt-record` |
-| other | `estimate-list`, `estimate-list-control-chars`, `estimate-list-help-flag`, `estimate-list-planned` |
+| other | `estimate-list`, `estimate-list-compared`, `estimate-list-control-chars`, `estimate-list-help-flag`, `estimate-list-planned`, `estimate-list-ready` |
 
 ## daiku estimate show
 
@@ -497,7 +497,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `estimate-show-corrupt-record` |
-| other | `estimate-show`, `estimate-show-control-chars`, `estimate-show-given`, `estimate-show-given-edited`, `estimate-show-help-flag`, `estimate-show-override`, `estimate-show-planned`, `estimate-show-planned-control-chars`, `estimate-show-planned-draft`, `estimate-show-unknown` |
+| other | `estimate-show`, `estimate-show-compared`, `estimate-show-control-chars`, `estimate-show-given`, `estimate-show-given-edited`, `estimate-show-help-flag`, `estimate-show-override`, `estimate-show-planned`, `estimate-show-planned-control-chars`, `estimate-show-planned-draft`, `estimate-show-ready`, `estimate-show-unknown` |
 
 ## daiku estimate give
 
@@ -520,6 +520,17 @@ The classes:
 | unsafe | `estimate-export-through-symlink` |
 | corrupt | `estimate-export-corrupt-record`, `estimate-export-damaged-markers` |
 | other | `estimate-export-control-chars`, `estimate-export-git`, `estimate-export-given`, `estimate-export-help-flag`, `estimate-export-out-vcs-none`, `estimate-export-page-edited`, `estimate-export-planned`, `estimate-export-refused` |
+
+## daiku estimate compare
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-compare-bad-days`, `estimate-compare-build-change`, `estimate-compare-days-not-a-number`, `estimate-compare-empty-plan`, `estimate-compare-json-flag`, `estimate-compare-missing-id`, `estimate-compare-other-plan`, `estimate-compare-unknown-change`, `estimate-compare-unknown-estimate` |
+| context | `estimate-compare-outside-workspace` |
+| order | `estimate-compare-no-given`, `estimate-compare-no-plan`, `estimate-compare-no-tickets`, `estimate-compare-unshipped` |
+| unsafe | `estimate-compare-through-symlink` |
+| corrupt | `estimate-compare-bad-ticket`, `estimate-compare-corrupt-idea`, `estimate-compare-corrupt-record`, `estimate-compare-corrupt-state` |
+| other | `estimate-compare`, `estimate-compare-again`, `estimate-compare-control-chars`, `estimate-compare-days`, `estimate-compare-git`, `estimate-compare-help-flag`, `estimate-compare-no-log`, `estimate-compare-plan` |
 
 ## daiku estimate history
 

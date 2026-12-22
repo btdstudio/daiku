@@ -1,0 +1,16 @@
+args = ["estimate", "set", "1", "--days", "10"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: 5 to 20 days of work, most likely 10
+basis: judgment only
+history: none used
+document: estimates/1-customer-portal/v1.md
+'''
+stderr = "warning: daiku: estimates/2-broken/estimate.json: invalid JSON: unexpected end of JSON input; fix the file or restore it\n"
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "~ f estimates/1-customer-portal/v1.md",
+]

@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/btdstudio/daiku/internal/core/forecast"
 	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/icm"
 	"github.com/btdstudio/daiku/internal/plan/estimate"
@@ -303,7 +306,7 @@ func TestEstimateTextIsEscaped(t *testing.T) {
 func TestEstimateOutsideAWorkspace(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	root := t.TempDir()
-	for _, args := range []string{"new a", "set 1 --days 1", "give 1", "export 1", "export 1 --out page.html", "history", "list", "show 1", "list --json", "show 1 --json", "history --json"} {
+	for _, args := range []string{"new a", "set 1 --days 1", "give 1", "export 1", "export 1 --out page.html", "history", "list", "show 1", "compare 1", "list --json", "show 1 --json", "history --json"} {
 		code, out, errOut := estimateRun(t, root, strings.Fields(args)...)
 		if code != 1 || !strings.Contains(out+errOut, "not a daiku workspace") {
 			t.Errorf("%q = %d, %q, %q", args, code, out, errOut)
@@ -869,5 +872,324 @@ func TestEstimateSetHasNoFlagForAHopedForDate(t *testing.T) {
 		if code != 1 || out != "" || !strings.Contains(errOut, `unknown flag "`+flag+`"`) {
 			t.Errorf("%s = %d, %q, %q; want an unknown flag", flag, code, out, errOut)
 		}
+	}
+}
+
+// compareRoot is a workspace whose estimate 1 has a given first and planned
+// version, and a plan of six shipped tickets: the sample in S-0073's design.
+func compareRoot(t *testing.T) string {
+	t.Helper()
+	root := estimateRoot(t)
+	Env.Now = func() time.Time { return time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC) }
+	mustEstimate(t, root, "new", "Portal")
+	ids := []string{"S-9001", "S-9002", "S-9004", "S-9005", "S-9006", "S-9007"}
+	changes := []string{`"3-customer-portal": {"loop": "plan", "gates": {"breakdown": "approved"}}`}
+	log := "# Log\n- 2026-11-02T12:00:00.000Z 3-customer-portal: created\n"
+	for _, id := range ids {
+		putFile(t, root, "plan/specs/3-customer-portal/tickets/"+id+".md",
+			[]byte("---\nschema: 1\nid: "+id+"\ntype: story\ntitle: Work\nstatus: draft\nrepo: portal\n---\n"))
+		changes = append(changes, `"`+id+`": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}}`)
+		log += "- 2026-11-09T12:00:00.000Z " + id + ": created\n"
+	}
+	// 13 active days: the first, these, and the ships.
+	for _, day := range []int{10, 11, 12, 13, 16, 17, 18, 19, 20, 23, 24} {
+		log += fmt.Sprintf("- 2026-11-%02dT12:00:00.000Z S-9001: implement → in-progress\n", day)
+	}
+	for _, id := range ids {
+		log += "- 2026-11-30T12:00:00.000Z " + id + ": ship → complete\n"
+	}
+	putFile(t, root, "STATE.json", []byte(`{"changes": {`+strings.Join(changes, ",")+`}}`))
+	putFile(t, root, "LOG.md", []byte(log))
+
+	version := func(n int, given string, low, high int, basis forecast.Basis) estimate.Version {
+		return estimate.Version{
+			Version: n, Created: given, GivenAt: given, Hash: "x", Answers: estimate.Answers{DaysPerWeek: 5, Waits: []estimate.Wait{}},
+			Calculated: &estimate.Calculated{Range: estimate.Range{Low: low, Likely: low, High: high}, Basis: basis},
+			Weekdays:   &estimate.Range{Low: low, Likely: low, High: high},
+		}
+	}
+	second := version(2, "2026-11-09", 8, 14, forecast.BasisHistory)
+	second.Plan = "3-customer-portal"
+	second.Samples = []estimate.RepoSample{{Repo: "portal", Tickets: 6, Sample: estimate.Sample{Shipped: 32}}}
+	for _, id := range []string{"S-9001", "S-9002", "S-9003", "S-9004", "S-9005", "S-9006"} {
+		second.Tickets = append(second.Tickets, estimate.PlanTicket{ID: id, Repo: "portal"})
+	}
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Versions = []estimate.Version{version(1, "2026-11-02", 10, 40, forecast.BasisJudgment), second}
+	})
+	return root
+}
+
+const compareRecord = "estimates/1-portal/estimate.json"
+
+func editRecord(t *testing.T, root string, edit func(*estimate.Estimate)) {
+	t.Helper()
+	e, err := estimate.Load(root, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(&e)
+	data, err := json.MarshalIndent(e, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	putFile(t, root, compareRecord, data)
+}
+
+const comparedVersions = "version 1 (first estimate, given on 2026-11-02, judgment only)\n" +
+	"  range: 10 to 40 weekdays from start to finish\n" +
+	"  took: 21 weekdays, 2026-11-02 to 2026-11-30, inside the range\n" +
+	"  scope: no ticket list was recorded\n" +
+	"version 2 (made from the plan, given on 2026-11-09, past work, 32 finished builds)\n" +
+	"  range: 8 to 14 weekdays from start to finish\n" +
+	"  took: 16 weekdays, 2026-11-09 to 2026-11-30, longer than the range\n" +
+	"  scope: added S-9007; removed S-9003\n"
+
+// S-0073 R31, R32, AC4, AC11, AC24.
+func TestEstimateCompare(t *testing.T) {
+	// Compiled first: the runs below change folder.
+	list, show := compile(t, "Success_EstimateList.json"), compile(t, "Success_Estimate.json")
+	root := compareRoot(t)
+	const row = "1 [given] Portal: 8 to 14 days of work, most likely 8 (past work, 32 finished builds)"
+	wantLines(t, mustEstimate(t, root, "list"), row+", ready to compare")
+	if out := mustEstimate(t, root, "list", "--json"); !strings.Contains(out, `"compareState": "ready"`) {
+		t.Errorf("list --json = %s", out)
+	}
+	if out := mustEstimate(t, root, "show", "1"); strings.Contains(out, "compared with") {
+		t.Errorf("show before compare = %s", out)
+	}
+
+	out := mustEstimate(t, root, "compare", "1")
+	want := "estimate 1 compared with plan 3-customer-portal: 6 tickets, all shipped\n" +
+		"days of work: not recorded; add them with `daiku estimate compare 1 --days <n>`\n" +
+		comparedVersions +
+		"later estimates learn from versions 1 and 2, using 13 active days from the log\n"
+	if out != want {
+		t.Errorf("compare = %q\nwant %q", out, want)
+	}
+	wantLines(t, mustEstimate(t, root, "list"), row+", compared")
+
+	out = mustEstimate(t, root, "compare", "1", "--days", "12", "--plan", "3-customer-portal")
+	want = "estimate 1 compared with plan 3-customer-portal: 6 tickets, all shipped\n" +
+		"days of work: 12\n" + comparedVersions +
+		"later estimates learn from versions 1 and 2, using 12 days of work you gave\n"
+	if out != want {
+		t.Errorf("compare --days = %q\nwant %q", out, want)
+	}
+	// show prints the same block.
+	shown := mustEstimate(t, root, "show", "1")
+	block := "\n" + want
+	if !strings.HasSuffix(shown, block) {
+		t.Errorf("show = %q\nwant it to end %q", shown, block)
+	}
+	out = mustEstimate(t, root, "show", "1", "--json")
+	if !strings.Contains(out, `"compareState": "compared"`) || !strings.Contains(out, `"learnsFrom": "days"`) {
+		t.Errorf("show --json = %s", out)
+	}
+	for args, schema := range map[string]*jsonschema.Schema{"show 1 --json": show, "list --json": list} {
+		if err := validate(t, schema, mustEstimate(t, root, strings.Fields(args)...)); err != nil {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+}
+
+// Singulars, a shorter result, times not recorded and nothing to learn from.
+func TestEstimateCompareWording(t *testing.T) {
+	root := compareRoot(t)
+	for _, id := range []string{"S-9002", "S-9004", "S-9005", "S-9006", "S-9007"} {
+		if err := os.Remove(filepath.Join(root, "plan", "specs", "3-customer-portal", "tickets", id+".md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Versions = e.Versions[:1]
+		e.Versions[0].Weekdays = &estimate.Range{Low: 1, Likely: 1, High: 1}
+	})
+	log := "- 2026-11-02T12:00:00.000Z 3-customer-portal: created\n" +
+		"- 2026-11-02T12:00:00.000Z S-9001: created\n- 2026-11-02T13:00:00.000Z S-9001: ship → complete\n"
+	putFile(t, root, "LOG.md", []byte(log))
+	out := mustEstimate(t, root, "compare", "1", "--plan", "3-customer-portal")
+	wantLines(t, out, "estimate 1 compared with plan 3-customer-portal: 1 ticket, all shipped",
+		"  range: 1 weekday from start to finish",
+		"  took: 1 weekday, 2026-11-02 to 2026-11-02, inside the range",
+		"later estimates learn from version 1, using 1 active day from the log")
+	wantLines(t, mustEstimate(t, root, "compare", "1", "--days", "1"),
+		"days of work: 1", "later estimates learn from version 1, using 1 day of work you gave")
+
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Versions[0].Weekdays = &estimate.Range{Low: 2, Likely: 3, High: 4}
+	})
+	wantLines(t, mustEstimate(t, root, "compare", "1"), "  took: 1 weekday, 2026-11-02 to 2026-11-02, shorter than the range")
+
+	editRecord(t, root, func(e *estimate.Estimate) { e.Comparison = nil })
+	putFile(t, root, "LOG.md", []byte("# Log\n"))
+	wantLines(t, mustEstimate(t, root, "compare", "1", "--plan", "3-customer-portal"),
+		"  took: not recorded",
+		"later estimates learn nothing from it: no days of work are recorded, and the log gives no active days")
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Comparison.Days = 5
+		e.Versions[0].Calculated.Likely = 0
+	})
+	wantLines(t, mustEstimate(t, root, "show", "1"), "later estimates learn nothing from it: a recorded number is below 1 or above 10000")
+	// A hand-edited record can lack the ticket count, or hold too many days.
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Comparison.Tickets, e.Comparison.Days = 0, 10001
+		e.Versions[0].Calculated.Likely = 5
+	})
+	wantLines(t, mustEstimate(t, root, "show", "1"), "estimate 1 compared with plan 3-customer-portal",
+		"later estimates learn nothing from it: a recorded number is below 1 or above 10000")
+
+	// A planned version whose tickets haven't changed.
+	root = compareRoot(t)
+	mustEstimate(t, root, "compare", "1")
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Comparison.Versions[1].Added, e.Comparison.Versions[1].Removed = nil, nil
+	})
+	wantLines(t, mustEstimate(t, root, "show", "1"), "  scope: no tickets added or removed")
+}
+
+func TestEstimateCompareRefusals(t *testing.T) {
+	root := compareRoot(t)
+	for _, c := range []struct{ args, want string }{
+		{"compare", "daiku estimate compare <id>"},
+		{"compare 1 2", `unexpected argument "2"`},
+		{"compare x", "x"},
+		{"compare 1 --json", `unknown flag "--json"; remove it`},
+		{"compare 1 --days x", `--days "x" isn't a whole number`},
+		{"compare 1 --days 0", "--days is 0"},
+		{"compare 1 --days", "--days needs a value"},
+		{"compare 1 --plan=x", "unknown flag"},
+		{"compare 9", "estimate 9 not found"},
+	} {
+		before := ideaFile(t, root, compareRecord)
+		code, out, errOut := estimateRun(t, root, strings.Fields(c.args)...)
+		if code != 1 || out != "" || !strings.Contains(errOut, c.want) {
+			t.Errorf("%q = %d, %q, %q; want %q", c.args, code, out, errOut, c.want)
+		}
+		if ideaFile(t, root, compareRecord) != before {
+			t.Errorf("%q wrote the record", c.args)
+		}
+	}
+	code, _, errOut := estimateRun(t, root, "compare", "1", "--plan", "")
+	if code != 1 || !strings.Contains(errOut, "--plan is empty") {
+		t.Errorf("empty --plan = %d, %q", code, errOut)
+	}
+}
+
+// AC29.
+func TestEstimateCompareTextIsEscaped(t *testing.T) {
+	root := compareRoot(t)
+	mustEstimate(t, root, "compare", "1")
+	const hostile = "a\x1b[2J\nb\u202e"
+	const shown = `a\x1b[2J\nb\u202e`
+	editRecord(t, root, func(e *estimate.Estimate) {
+		e.Versions[0].GivenAt = hostile
+		c := e.Comparison
+		c.Plan = hostile
+		c.Versions[0].From, c.Versions[0].To = hostile, hostile
+		c.Versions[1].Added, c.Versions[1].Removed = []string{hostile}, []string{hostile}
+	})
+	out := mustEstimate(t, root, "show", "1")
+	wantLines(t, out, "estimate 1 compared with plan "+shown+": 6 tickets, all shipped",
+		"version 1 (first estimate, given on "+shown+", judgment only)",
+		"  took: 21 weekdays, "+shown+" to "+shown+", inside the range",
+		"  scope: added "+shown+"; removed "+shown)
+	if strings.ContainsAny(out, "\x1b\u202e") {
+		t.Errorf("show = %q", out)
+	}
+}
+
+// S-0073 D14, AC15, AC16, AC20: set and show tell the person, and only when the
+// range in use is the corrected one.
+func TestEstimateSaysAPastCorrection(t *testing.T) {
+	// Compiled first: the runs below change folder.
+	schema := compile(t, "Success_Estimate.json")
+	root := estimateRoot(t)
+	mustEstimate(t, root, "new", "Portal") // the past one, which editRecord writes
+	mustEstimate(t, root, "new", "Next")
+	past := func(likely, actual int, basis forecast.Basis) {
+		t.Helper()
+		editRecord(t, root, func(e *estimate.Estimate) {
+			e.Versions[0].GivenAt, e.Versions[0].Hash = "2026-01-05", "x"
+			e.Versions[0].Calculated = &estimate.Calculated{Range: estimate.Range{Low: likely, Likely: likely, High: likely}, Basis: basis}
+			e.Versions[0].Weekdays = &estimate.Range{Low: likely, Likely: likely, High: likely}
+			e.Comparison = &estimate.Comparison{Plan: "1-shop", Compared: "2026-01-05", Days: actual,
+				Versions: []estimate.ComparedVersion{{Version: 1}}}
+		})
+	}
+	check := func(line string, args ...string) {
+		t.Helper()
+		out := mustEstimate(t, root, args...)
+		if line == "" {
+			if strings.Contains(out, "past estimates") {
+				t.Errorf("%q = %q", args, out)
+			}
+			return
+		}
+		wantLines(t, out, line)
+	}
+	const high = "past estimates ran high (1 compared, judgment only): most likely was 20 days before the correction"
+	past(24, 12, forecast.BasisJudgment)
+	check(high, "set", "2", "--days", "20")
+	check(high, "show", "2")
+	out := mustEstimate(t, root, "show", "2", "--json")
+	if !strings.Contains(out, `"direction": "high"`) || !strings.Contains(out, `"count": 1`) {
+		t.Errorf("show --json = %s", out)
+	}
+	if err := validate(t, schema, out); err != nil {
+		t.Errorf("show: %v\n%s", err, out)
+	}
+
+	check("", "set", "2", "--range", "1/2/3", "--reason", "r")
+	check("", "show", "2")
+	if out := mustEstimate(t, root, "show", "2", "--json"); !strings.Contains(out, `"correction": null`) {
+		t.Errorf("show --json = %s", out)
+	}
+
+	past(10, 30, forecast.BasisJudgment)
+	const low = "past estimates ran low (1 compared, judgment only): most likely was 1 day before the correction"
+	mustEstimate(t, root, "set", "2", "--days", "20") // the size drops the override
+	check(low, "set", "2", "--days", "1")
+
+	past(24, 12, forecast.BasisHistory)
+	check("", "set", "2")
+	shippedRepo(t, root)
+	const work = "past estimates ran high (1 compared, past work): most likely was "
+	if out := mustEstimate(t, root, "set", "2", "--pieces", "20"); !strings.Contains(out, "\n"+work) {
+		t.Errorf("set = %q", out)
+	}
+}
+
+// S-0073 R30, AC23: with ten or more compared estimates, no command, document
+// or page prints a percentage or a share.
+func TestEstimateWithTenComparedPrintsNoPercentage(t *testing.T) {
+	root := compareRoot(t)
+	mustEstimate(t, root, "compare", "1")
+	record := ideaFile(t, root, compareRecord)
+	for id := 2; id <= 10; id++ {
+		putFile(t, root, fmt.Sprintf("estimates/%d-copy/estimate.json", id),
+			[]byte(strings.Replace(record, `"id": 1`, fmt.Sprintf(`"id": %d`, id), 1)))
+	}
+	out := mustEstimate(t, root, "new", "Eleventh")
+	if !strings.Contains(out, "estimate 11") {
+		t.Fatalf("new = %q", out)
+	}
+	set := mustEstimate(t, root, "set", "11", "--days", "20")
+	if !strings.Contains(set, "past estimates ran") || !strings.Contains(set, "(10 compared, judgment only)") {
+		t.Errorf("set = %q, want the correction with 10 compared", set)
+	}
+	if doc := ideaFile(t, root, "estimates/11-eleventh/v1.md"); strings.Contains(doc, "%") || strings.Contains(doc, "compared") {
+		t.Errorf("document = %q", doc)
+	}
+	for _, args := range [][]string{
+		{"list"}, {"list", "--json"}, {"show", "1"}, {"show", "1", "--json"},
+		{"show", "11"}, {"show", "11", "--json"}, {"compare", "2"},
+	} {
+		if code, _, errOut := estimateRun(t, root, args...); code != 0 {
+			t.Errorf("%q = %d, %q", args, code, errOut)
+		}
+	}
+	if code, out, errOut := runBoth(t, root, "status"); code != 0 || strings.Contains(out+errOut, "%") {
+		t.Errorf("status = %d, %q, %q", code, out, errOut)
 	}
 }

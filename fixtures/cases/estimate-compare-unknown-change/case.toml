@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1", "--plan", "9-nowhere"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: \"9-nowhere\" isn't a known change; pass a plan change's full name, such as 3-customer-portal\n"

@@ -17,6 +17,7 @@ stdout = '''
     },
     "basis": "judgment",
     "shipped": null,
+    "compareState": null,
     "idea": null,
     "version": 2,
     "given": "2026-01-15",
@@ -42,6 +43,7 @@ stdout = '''
       "basis": "judgment",
       "shipped": null
     },
+    "correction": null,
     "override": null,
     "wording": "**About 3 to 9 weeks from when we start, most likely about 5 weeks.**\n\nBased on judgment, not on past work.\n\nStarting 2 February 2026, we expect to finish between the week of 16 February 2026 and the week of 30 March 2026, most likely the week of 2 March 2026.\n",
     "document": "estimates/1-customer-portal/v2.md",
@@ -142,7 +144,8 @@ stdout = '''
         "reason": "The work is planned",
         "given": "2026-01-15"
       }
-    ]
+    ],
+    "comparison": null
   },
   "warnings": []
 }

@@ -57,6 +57,7 @@
       "type": "object",
       "required": [
         "basis",
+        "compareState",
         "id",
         "range",
         "shipped",
@@ -73,6 +74,18 @@
           "enum": [
             "history",
             "judgment",
+            null
+          ]
+        },
+        "compareState": {
+          "description": "Whether the estimate can be compared with what happened, or has been; null otherwise.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ready",
+            "compared",
             null
           ]
         },

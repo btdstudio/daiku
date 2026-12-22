@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1", "--json"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku estimate compare: unknown flag \"--json\"; remove it (see daiku estimate compare --help)\n"

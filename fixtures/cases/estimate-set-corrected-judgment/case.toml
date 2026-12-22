@@ -1,0 +1,16 @@
+args = ["estimate", "set", "1", "--days", "10"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: 4 to 17 days of work, most likely 8
+basis: judgment only
+past estimates ran high (1 compared, judgment only): most likely was 10 days before the correction
+history: none used
+document: estimates/1-customer-portal/v1.md
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "~ f estimates/1-customer-portal/v1.md",
+]

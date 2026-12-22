@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: cannot parse STATE.json: unexpected end of JSON input; fix it, then run the command again\n"

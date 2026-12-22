@@ -25,6 +25,18 @@ export interface Estimate {
   basis: "history" | "judgment" | null;
   calculated: EstimateCalculated | null;
   /**
+   * Whether the estimate can be compared with what happened, or has been; null otherwise.
+   */
+  compareState: "ready" | "compared" | null;
+  /**
+   * Null until compared.
+   */
+  comparison: EstimateComparison | null;
+  /**
+   * What past comparisons did to `range`; null unless they scaled it.
+   */
+  correction: EstimateCorrection | null;
+  /**
    * `estimates/<n>-<slug>/v<version>.md`, relative to the root.
    */
   document: string;
@@ -114,6 +126,122 @@ export interface EstimateCalculated {
   [k: string]: unknown;
 }
 /**
+ * What the estimate's comparison with its plan found.
+ */
+export interface EstimateComparison {
+  /**
+   * Days with build activity, added over repos; null when not recorded.
+   */
+  activeDays: number | null;
+  /**
+   * `YYYY-MM-DD`.
+   */
+  compared: string;
+  /**
+   * Days of work, as the person said; null when not recorded.
+   */
+  days: number | null;
+  /**
+   * Which of the two later estimates learn from; null when they learn nothing.
+   */
+  learnsFrom: "days" | "activeDays" | null;
+  /**
+   * The plan change it was compared with.
+   */
+  plan: string;
+  /**
+   * The tickets counted, all of them shipped; null when not recorded.
+   */
+  tickets: number | null;
+  /**
+   * The versions that were given and compared.
+   */
+  versions: EstimateComparedVersion[];
+  [k: string]: unknown;
+}
+/**
+ * What happened against one given version.
+ */
+export interface EstimateComparedVersion {
+  basis: "history" | "judgment";
+  /**
+   * `YYYY-MM-DD`; null when the time wasn't recorded, as `to`, `weekdays` and `result`.
+   */
+  from: string | null;
+  /**
+   * The day it was given, `YYYY-MM-DD`.
+   */
+  given: string;
+  /**
+   * Null for a first estimate.
+   */
+  plan: string | null;
+  /**
+   * Its length in weekdays from start to finish.
+   */
+  range: EstimateWindow;
+  /**
+   * Where `weekdays` falls against `range`.
+   */
+  result: "inside" | "shorter" | "longer" | null;
+  /**
+   * Null when the version kept no ticket list.
+   */
+  scope: EstimateScope | null;
+  /**
+   * The finished builds behind its range; null unless `basis` is history.
+   */
+  shipped: number | null;
+  /**
+   * Whether later estimates learn from this version.
+   */
+  teaches: boolean;
+  /**
+   * `YYYY-MM-DD`.
+   */
+  to: string | null;
+  version: number;
+  /**
+   * The elapsed time.
+   */
+  weekdays: number | null;
+  [k: string]: unknown;
+}
+/**
+ * A low and high number of weekdays from the start.
+ */
+export interface EstimateWindow {
+  high: number;
+  low: number;
+  [k: string]: unknown;
+}
+/**
+ * How the plan's tickets differ from a version's list.
+ */
+export interface EstimateScope {
+  added: string[];
+  removed: string[];
+  [k: string]: unknown;
+}
+/**
+ * What past comparisons did to the range.
+ */
+export interface EstimateCorrection {
+  /**
+   * The past estimates used.
+   */
+  count: number;
+  /**
+   * Whether past estimates ran high, which scaled the range down, or low.
+   */
+  direction: "high" | "low";
+  /**
+   * The likely days before the correction.
+   */
+  likely: number;
+  [k: string]: unknown;
+}
+/**
  * The range the person gave instead.
  */
 export interface EstimateOverride {
@@ -146,14 +274,6 @@ export interface EstimateRoadmapPiece {
 export interface EstimateDates {
   high: string;
   low: string;
-  [k: string]: unknown;
-}
-/**
- * A low and high number of weekdays from the start.
- */
-export interface EstimateWindow {
-  high: number;
-  low: number;
   [k: string]: unknown;
 }
 /**

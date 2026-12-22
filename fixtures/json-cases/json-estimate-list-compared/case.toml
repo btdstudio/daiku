@@ -1,0 +1,39 @@
+args = ["estimate", "list", "--json"]
+workspace = "estimate-compared"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": [
+    {
+      "id": 1,
+      "title": "Customer portal",
+      "status": "given",
+      "range": {
+        "low": 10,
+        "likely": 20,
+        "high": 40
+      },
+      "basis": "judgment",
+      "shipped": null,
+      "compareState": "compared"
+    },
+    {
+      "id": 2,
+      "title": "Mobile app",
+      "status": "given",
+      "range": {
+        "low": 10,
+        "likely": 20,
+        "high": 40
+      },
+      "basis": "judgment",
+      "shipped": null,
+      "compareState": "ready"
+    }
+  ],
+  "warnings": []
+}
+'''

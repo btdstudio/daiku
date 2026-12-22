@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1", "--plan", "S-9001"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: change \"S-9001\" is a build, not a plan; pass a plan change's full name\n"

@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: cannot read ticket plan/specs/3-client-portal/tickets/S-9008.md: frontmatter: no closing \"---\"; fix the file\n"

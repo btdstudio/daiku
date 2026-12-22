@@ -2,6 +2,7 @@ package views
 
 import (
 	"path"
+	"slices"
 
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/forecast"
@@ -16,6 +17,20 @@ const (
 	EstimateGiven = "given"
 )
 
+// Whether an estimate can be compared with what happened, or has been.
+const (
+	EstimateReady    = "ready"
+	EstimateCompared = "compared"
+)
+
+// EstimateCorrection is what past comparisons did to the range: whether past
+// estimates ran "high" or "low", how many were used, and the likely days before.
+type EstimateCorrection struct {
+	Direction string `json:"direction"`
+	Count     int    `json:"count"`
+	Likely    int    `json:"likely"`
+}
+
 // EstimateRange is a low, likely and high number of days of work.
 type EstimateRange struct {
 	Low    int `json:"low"`
@@ -25,7 +40,8 @@ type EstimateRange struct {
 
 // EstimateRow is one estimate's last version (EstimateRow.json). Range and Basis
 // are null until there is a range: the one the reader is told. Shipped is the
-// number of finished builds, null unless the basis is past work.
+// number of finished builds, null unless the basis is past work. CompareState is
+// null unless the estimate is ready to compare or compared.
 type EstimateRow struct {
 	ID      int            `json:"id"`
 	Title   string         `json:"title"`
@@ -33,6 +49,8 @@ type EstimateRow struct {
 	Range   *EstimateRange `json:"range"`
 	Basis   *string        `json:"basis"`
 	Shipped *int           `json:"shipped"`
+
+	CompareState *string `json:"compareState"`
 }
 
 // EstimateCalculated is the range daiku worked out, and what it rests on.
@@ -114,7 +132,9 @@ type EstimateVersion struct {
 // Estimate is one estimate's last version in full (Estimate.json), with every
 // version's history. Wording is the answer as the document has it, in markdown.
 // DocumentState is null for a draft. Plan is null, and Tickets and Pieces are
-// empty, for a version that isn't planned. No list is null.
+// empty, for a version that isn't planned. Correction is null unless past
+// comparisons scaled the range the reader is told. Comparison is null until
+// compared. No list is null.
 type Estimate struct {
 	EstimateRow
 	Idea          *int                `json:"idea"`
@@ -122,6 +142,7 @@ type Estimate struct {
 	Given         *string             `json:"given"`
 	Answers       EstimateAnswers     `json:"answers"`
 	Calculated    *EstimateCalculated `json:"calculated"`
+	Correction    *EstimateCorrection `json:"correction"`
 	Override      *EstimateOverride   `json:"override"`
 	Wording       *string             `json:"wording"`
 	Document      string              `json:"document"`
@@ -131,6 +152,47 @@ type Estimate struct {
 	Tickets  []EstimateTicket       `json:"tickets"`
 	Pieces   []EstimateRoadmapPiece `json:"pieces"`
 	Versions []EstimateVersion      `json:"versions"`
+
+	Comparison *EstimateComparison `json:"comparison"`
+}
+
+// EstimateComparison is what the estimate's comparison found. Tickets is how
+// many were counted, Days what the person gave, and ActiveDays what the log
+// shows; each is null when not recorded. LearnsFrom names the one later estimates learn from, "days" or
+// "activeDays", and is null when they learn nothing.
+type EstimateComparison struct {
+	Plan       string                    `json:"plan"`
+	Compared   string                    `json:"compared"`
+	Tickets    *int                      `json:"tickets"`
+	Days       *int                      `json:"days"`
+	ActiveDays *int                      `json:"activeDays"`
+	LearnsFrom *string                   `json:"learnsFrom"`
+	Versions   []EstimateComparedVersion `json:"versions"`
+}
+
+// EstimateComparedVersion is what happened against one given version. Plan is
+// null for a first estimate. From, To, Weekdays and Result are null when the
+// time wasn't recorded. Scope is null when the version kept no ticket list.
+type EstimateComparedVersion struct {
+	Version  int            `json:"version"`
+	Plan     *string        `json:"plan"`
+	Given    string         `json:"given"`
+	Basis    string         `json:"basis"`
+	Shipped  *int           `json:"shipped"`
+	Range    EstimateWindow `json:"range"` // weekdays from start to finish
+	From     *string        `json:"from"`
+	To       *string        `json:"to"`
+	Weekdays *int           `json:"weekdays"`
+	Result   *string        `json:"result"` // inside, shorter or longer
+	Scope    *EstimateScope `json:"scope"`
+	Teaches  bool           `json:"teaches"`
+}
+
+// EstimateScope is how the plan's tickets differ from a version's list. Neither
+// list is null.
+type EstimateScope struct {
+	Added   []string `json:"added"`
+	Removed []string `json:"removed"`
 }
 
 func ptrIf[T comparable](v T) *T {
@@ -141,7 +203,9 @@ func ptrIf[T comparable](v T) *T {
 	return &v
 }
 
-// NewEstimateRow is e's last version as a row.
+// NewEstimateRow is e's last version as a row. It reads no workspace, so it
+// doesn't say that an estimate is ready to compare: EstimateList and
+// EstimateShow do.
 func NewEstimateRow(e estimate.Estimate) EstimateRow {
 	v := e.Versions[len(e.Versions)-1]
 	row := EstimateRow{ID: e.ID, Title: e.Title, Status: EstimateDraft}
@@ -154,6 +218,9 @@ func NewEstimateRow(e estimate.Estimate) EstimateRow {
 		if r.Basis == forecast.BasisHistory {
 			row.Shipped = &r.Shipped
 		}
+	}
+	if e.Comparison != nil {
+		row.CompareState = ptrIf(EstimateCompared)
 	}
 	return row
 }
@@ -176,6 +243,8 @@ func NewEstimate(e estimate.Estimate) Estimate {
 		Tickets:  []EstimateTicket{},
 		Pieces:   []EstimateRoadmapPiece{},
 		Versions: []EstimateVersion{},
+
+		Comparison: newEstimateComparison(e),
 	}
 	for _, t := range v.Tickets {
 		out.Tickets = append(out.Tickets, EstimateTicket{
@@ -206,6 +275,13 @@ func NewEstimate(e estimate.Estimate) Estimate {
 			}
 		}
 	}
+	if c := v.Correction; c != nil && v.Override == nil { // an override isn't scaled
+		direction := "low"
+		if c.High() {
+			direction = "high"
+		}
+		out.Correction = &EstimateCorrection{direction, len(c.From), c.Likely}
+	}
 	if o := v.Override; o != nil {
 		out.Override = &EstimateOverride{EstimateRange(o.Range), o.Reason}
 	}
@@ -225,6 +301,73 @@ func NewEstimate(e estimate.Estimate) Estimate {
 		}
 	}
 	return out
+}
+
+// newEstimateComparison is e's comparison with each version it holds, or nil.
+// The result is worked out here, not stored (S-0073 D7).
+func newEstimateComparison(e estimate.Estimate) *EstimateComparison {
+	c := e.Comparison
+	if c == nil {
+		return nil
+	}
+	out := &EstimateComparison{
+		Plan: c.Plan, Compared: c.Compared, Tickets: ptrIf(c.Tickets), Days: ptrIf(c.Days), ActiveDays: ptrIf(c.ActiveDays),
+		Versions: []EstimateComparedVersion{},
+	}
+	teaches := map[int]bool{}
+	for _, l := range estimate.Lessons(e) {
+		teaches[l.Version] = true
+		out.LearnsFrom = ptrIf("activeDays")
+		if c.Days != 0 {
+			out.LearnsFrom = ptrIf("days")
+		}
+	}
+	for _, cv := range c.Versions {
+		i := slices.IndexFunc(e.Versions, func(v estimate.Version) bool { return v.Version == cv.Version })
+		if i < 0 {
+			continue // a hand-edited record
+		}
+		v := e.Versions[i]
+		r, ok := v.Reading()
+		if !ok {
+			continue
+		}
+		row := EstimateComparedVersion{
+			Version: v.Version, Plan: ptrIf(v.Plan), Given: v.GivenAt, Basis: string(r.Basis),
+			Range: EstimateWindow{r.Weekdays.Low, r.Weekdays.High},
+			From:  ptrIf(cv.From), To: ptrIf(cv.To), Weekdays: ptrIf(cv.Weekdays),
+			Teaches: teaches[v.Version],
+		}
+		if r.Basis == forecast.BasisHistory {
+			row.Shipped = &r.Shipped
+		}
+		if n := cv.Weekdays; n != 0 {
+			result := "inside"
+			switch {
+			case n < r.Weekdays.Low:
+				result = "shorter"
+			case n > r.Weekdays.High:
+				result = "longer"
+			}
+			row.Result = &result
+		}
+		if v.Plan != "" { // only a planned version has a ticket list
+			row.Scope = &EstimateScope{append([]string{}, cv.Added...), append([]string{}, cv.Removed...)}
+		}
+		out.Versions = append(out.Versions, row)
+	}
+	return out
+}
+
+// markReady says which rows are ready to compare, from one call to Ready, which
+// never names a compared one.
+func markReady(root string, rows []*EstimateRow) {
+	ids := estimate.Ready(root)
+	for _, r := range rows {
+		if slices.Contains(ids, r.ID) {
+			r.CompareState = ptrIf(EstimateReady)
+		}
+	}
 }
 
 // EstimateProject is a finished plan. ActiveDays is null when unknown.
@@ -278,6 +421,11 @@ func EstimateList(root string, _ env.Env) ([]EstimateRow, []outcome.Warning, err
 	for _, e := range list {
 		out = append(out, NewEstimateRow(e))
 	}
+	rows := make([]*EstimateRow, len(out))
+	for i := range out {
+		rows[i] = &out[i]
+	}
+	markReady(root, rows)
 	return out, warnings, nil
 }
 
@@ -289,6 +437,7 @@ func EstimateShow(root string, _ env.Env, id int) (Estimate, []outcome.Warning, 
 		return Estimate{}, nil, err
 	}
 	out := NewEstimate(e)
+	markReady(root, []*EstimateRow{&out.EstimateRow})
 	if v := e.Versions[len(e.Versions)-1]; v.GivenAt != "" {
 		state, err := estimate.CheckDocument(root, e, v)
 		if err != nil {
