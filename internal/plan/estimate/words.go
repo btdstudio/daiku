@@ -5,6 +5,7 @@ package estimate
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/btdstudio/daiku/internal/core/forecast"
@@ -70,8 +71,7 @@ type span struct {
 	low, likely, high int
 }
 
-// spanOf picks the unit from the high value, and rounds low down, likely to the
-// nearest with halves up and high up, none below 1.
+// spanOf picks the unit from the high value.
 func spanOf(length forecast.Range) span {
 	u := months
 	switch {
@@ -80,6 +80,12 @@ func spanOf(length forecast.Range) span {
 	case length.High < 65:
 		u = weeks
 	}
+	return spanIn(u, length)
+}
+
+// spanIn is length in u: low rounded down, likely to the nearest with halves up
+// and high up, none below 1.
+func spanIn(u unit, length forecast.Range) span {
 	return span{
 		unit:   u,
 		low:    max(1, length.Low*u.mul/u.div),
@@ -174,3 +180,54 @@ func Timeline(r Reading) string {
 	}
 	return text
 }
+
+// PieceWords is when the reader is told each piece and everything above it are
+// finished, in the headline's unit (D13). It is nil when a start date has no
+// window dates that can be read.
+func PieceWords(r Reading, pieces []Piece) []string {
+	u := spanOf(r.Weekdays).unit
+	var out []string
+	for _, p := range pieces {
+		var when string
+		if r.Start.IsZero() {
+			s := spanIn(u, forecast.Range{Low: p.Weekdays.Low, High: p.Weekdays.High})
+			when = "about " + s.ends() + " from when we start"
+		} else {
+			if p.Finish == nil {
+				return nil
+			}
+			low, lowErr := time.Parse(time.DateOnly, p.Finish.Low)
+			high, highErr := time.Parse(time.DateOnly, p.Finish.High)
+			if lowErr != nil || highErr != nil {
+				return nil
+			}
+			when = dateText(low, u)
+			if to := dateText(high, u); to != when {
+				when = "between " + when + " and " + to
+			}
+		}
+		out = append(out, when)
+	}
+	return out
+}
+
+// Roadmap is the text of the road map block: each piece, and when it and
+// everything above it are finished.
+func Roadmap(r Reading, pieces []Piece) string {
+	words := PieceWords(r, pieces)
+	if words == nil {
+		return "Not calculated yet.\n"
+	}
+	text := "| Piece | Finished |\n| --- | --- |\n"
+	for i, p := range pieces {
+		text += "| " + escapeName.Replace(p.Name) + " | " + words[i] + " |\n"
+	}
+	return text
+}
+
+// escapeName keeps a piece's name as typed inside a table cell: no markdown, no
+// comment, and no second line that could pass as a marker (D15).
+var escapeName = strings.NewReplacer(
+	`\`, `\\`, "`", "\\`", "*", `\*`, "_", `\_`, "[", `\[`, "]", `\]`, "<", `\<`, ">", `\>`,
+	"|", `\|`, "&", `\&`, "~", `\~`, "\r", " ", "\n", " ",
+)

@@ -3,4 +3,4 @@ workspace = "estimate-given"
 
 [expect]
 exit = 1
-stderr = "daiku: estimate 1 is locked: version 1 was given on 2026-01-15; make a new one with `daiku estimate new <title>`\n"
+stderr = "daiku: estimate 1 is locked: version 1 was given on 2026-01-15; start a new version with `daiku estimate revise 1 --reason <r>`\n"

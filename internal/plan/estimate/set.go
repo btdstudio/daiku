@@ -2,6 +2,7 @@ package estimate
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/forecast"
 	"github.com/btdstudio/daiku/internal/core/history"
+	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	"github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/text"
@@ -37,6 +39,7 @@ type Change struct {
 	Buffer      *int
 	Range       *Range // the person's own range, with Reason
 	Reason      *string
+	Pieces      []Piece // the whole road map, in order; only names and tickets are read
 }
 
 // SetResult is what Set did.
@@ -45,11 +48,14 @@ type SetResult struct {
 	HistoryRepo     string // whose history the range used; "" is none
 	Picked          bool   // daiku chose HistoryRepo itself
 	DroppedOverride bool   // a saved range no longer holds
+	ClearedDays     int    // saved --days that past work replaced; 0 is none
+	Warnings        []outcome.Warning
 }
 
 // Set merges c into the answers of estimate id's last version, calculates the
-// range again, and writes the record and daiku's blocks. Everything is checked
-// before either file is written (D13).
+// range again, and writes the record and daiku's blocks. A planned version's
+// range comes from its tickets. Everything is checked before either file is
+// written (D13).
 func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	e, err := Load(root, id)
 	if err != nil {
@@ -58,14 +64,23 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	v := &e.Versions[len(e.Versions)-1]
 	if v.GivenAt != "" {
 		return SetResult{}, errs.New("EstimateGiven", fmt.Sprintf(
-			"daiku: estimate %d is locked: version %d was given on %s; make a new one with `daiku estimate new <title>`", id, v.Version, v.GivenAt))
+			"daiku: estimate %d is locked: version %d was given on %s; start a new version with `daiku estimate revise %d --reason <r>`", id, v.Version, v.GivenAt, id))
 	}
 	rel := e.Document(*v)
 	doc, err := readDocument(root, rel)
 	if err != nil {
 		return SetResult{}, err
 	}
-	a, err := merge(v.Answers, c)
+	planned := v.Plan != ""
+	if planned {
+		if err := refuseSizes(v.Version, c); err != nil {
+			return SetResult{}, err
+		}
+	} else if len(c.Pieces) > 0 {
+		return SetResult{}, errs.New("EstimatePiece", fmt.Sprintf(
+			"daiku: --piece %q: only a planned version has pieces; run `daiku estimate revise %d --plan <change> --reason <r>` first", c.Pieces[0].Name, id))
+	}
+	a, err := merge(v.Answers, c, planned)
 	if err != nil {
 		return SetResult{}, err
 	}
@@ -85,7 +100,12 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	res := SetResult{}
 	var calc forecast.Result
 	var sample *Sample
-	if p := a.PieceCount; p != nil {
+	var samples []RepoSample
+	if planned {
+		if calc, samples, err = planRange(root, *v, &a, c.Days, loc, &res); err != nil {
+			return SetResult{}, err
+		}
+	} else if p := a.PieceCount; p != nil {
 		if err := chooseRepo(&a, reg); err != nil {
 			return SetResult{}, err
 		}
@@ -101,10 +121,8 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 		if calc, err = forecast.FromPieces(p.Low, p.High, h.Shipped, h.Daily, nil); err != nil {
 			return SetResult{}, err
 		}
-		sample = &Sample{Shipped: h.Shipped, DaysByShips: map[int]int{}}
-		for _, ships := range h.Daily {
-			sample.DaysByShips[ships]++
-		}
+		s := sampleOf(h)
+		sample = &s
 		res.HistoryRepo, res.Picked = a.Repo, a.RepoChoice == repoPicked
 	} else if calc, err = forecast.FromJudgment(a.Days, nil); err != nil {
 		return SetResult{}, err
@@ -117,7 +135,7 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	case v.Override != nil && (c.PieceCount != nil || c.Days != nil || c.Repo != nil || c.NoRepo):
 		v.Override, res.DroppedOverride = nil, true
 	}
-	v.Answers, v.Sample = a, sample
+	v.Answers, v.Sample, v.Samples = a, sample, samples
 	v.Calculated = &Calculated{Range: Range(calc.Range), Basis: calc.Basis}
 
 	cal := forecast.Calendar{DaysPerWeek: a.DaysPerWeek, Buffer: a.Buffer}
@@ -128,6 +146,11 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	}
 	for _, w := range a.Waits {
 		cal.Waits = append(cal.Waits, forecast.Wait(w))
+	}
+	if c.Pieces != nil {
+		if v.Pieces, err = checkPieces(root, *v, c.Pieces); err != nil {
+			return SetResult{}, err
+		}
 	}
 	work, _ := v.inUse()
 	length, finish, err := Lengths(work, cal)
@@ -143,12 +166,17 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 			High:   finish.High.Format(time.DateOnly),
 		}
 	}
+	if v.Pieces != nil {
+		if v.Pieces, err = windows(*v, cal); err != nil {
+			return SetResult{}, err
+		}
+	}
 
 	r, ok := v.Reading()
 	if !ok {
 		return SetResult{}, errs.New("EstimateDate", fmt.Sprintf("daiku: --start %q ends past the year 9999; give an earlier date", a.Start))
 	}
-	doc, err = replaceBlocks(rel, doc, Answer(r), Timeline(r))
+	doc, err = replaceBlocks(rel, doc, blockTexts(*v, r)...)
 	if err != nil {
 		return SetResult{}, err
 	}
@@ -157,6 +185,9 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 		if err := workspace.CheckPath(root, p); err != nil {
 			return SetResult{}, errs.WrapMsg("EstimatePath", err.Error()+"; replace the link with a real folder or file", err)
 		}
+	}
+	if planned {
+		res.Warnings = planWarnings(root, id, *v)
 	}
 	if err := save(root, e); err != nil {
 		return SetResult{}, errs.WrapMsg("EstimateWrite", fmt.Sprintf("daiku: cannot write %s/%s: %s; make it writable",
@@ -170,9 +201,123 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	return res, nil
 }
 
+// sampleOf is the past work in h, as the record keeps it.
+func sampleOf(h history.History) Sample {
+	s := Sample{Shipped: h.Shipped, DaysByShips: map[int]int{}}
+	for _, ships := range h.Daily {
+		s.DaysByShips[ships]++
+	}
+	return s
+}
+
+// refuseSizes refuses what a planned version takes from its tickets (R10).
+func refuseSizes(version int, c Change) error {
+	var flag, what string
+	switch {
+	case c.PieceCount != nil:
+		flag, what = "--pieces "+c.PieceCount.String(), "count"
+	case c.Repo != nil:
+		flag, what = fmt.Sprintf("--repo %q", *c.Repo), "repos"
+	case c.NoRepo:
+		flag, what = "--no-repo", "repos"
+	default:
+		return nil
+	}
+	return errs.New("EstimateAnswer", fmt.Sprintf(
+		"daiku: %s: version %d is planned, so its tickets set the %s; leave the flag out", flag, version, what))
+}
+
+// planRange is the range of v, a planned version, from its tickets as recorded
+// (D7). With enough past work for every ticket, each repo's range for its own
+// tickets is added up, with a sample each. Otherwise it is judgment on a.Days.
+// days is what --days named.
+func planRange(root string, v Version, a *Answers, days *int, loc *time.Location, res *SetResult) (forecast.Result, []RepoSample, error) {
+	none := func(err error) (forecast.Result, []RepoSample, error) { return forecast.Result{}, nil, err }
+	histories, err := history.LoadAll(root, loc)
+	if err != nil {
+		return none(err)
+	}
+	counts := map[string]int{}
+	for _, t := range v.Tickets {
+		counts[t.Repo]++
+	}
+	repos := slices.Sorted(maps.Keys(counts))
+	var short []string
+	for _, repo := range repos {
+		if h := histories[repo]; repo != "" && !forecast.Enough(h.Shipped, h.Daily) {
+			short = append(short, fmt.Sprintf("repo %q has %d finished builds over %d active days", repo, h.Shipped, len(h.Daily)))
+		}
+	}
+	switch n := counts[""]; {
+	case n == 1:
+		short = append(short, "1 ticket has no repo")
+	case n > 1:
+		short = append(short, fmt.Sprintf("%d tickets have no repo", n))
+	}
+
+	if short != nil {
+		if a.Days == 0 {
+			return none(errs.New("EstimateHistory", fmt.Sprintf(
+				"daiku: version %d: past work needs at least 10 finished builds over 10 active days in each repo, and %s; give --days <n>, the likely days for the whole plan",
+				v.Version, strings.Join(short, ", "))))
+		}
+		calc, err := forecast.FromJudgment(a.Days, nil)
+		if err != nil {
+			return none(err)
+		}
+		return calc, nil, nil
+	}
+
+	if days != nil {
+		return none(errs.New("EstimateAnswer", fmt.Sprintf(
+			"daiku: --days %d: every repo in the plan has enough past work, which sets the range; leave --days out", *days)))
+	}
+	res.ClearedDays, a.Days = a.Days, 0
+	calc := forecast.Result{Basis: forecast.BasisHistory}
+	var samples []RepoSample
+	for _, repo := range repos {
+		h := histories[repo]
+		r, err := forecast.FromHistory(counts[repo], h.Shipped, h.Daily, nil)
+		if err != nil {
+			return none(err)
+		}
+		calc.Low, calc.Likely, calc.High = calc.Low+r.Low, calc.Likely+r.Likely, calc.High+r.High
+		samples = append(samples, RepoSample{Repo: repo, Tickets: counts[repo], Sample: sampleOf(h)})
+	}
+	return calc, samples, nil
+}
+
+// planWarnings says how the plan of v, a planned version of estimate id, has
+// moved on from the tickets v records (D8). It never stops the caller.
+func planWarnings(root string, id int, v Version) []outcome.Warning {
+	d := diffPlan(root, v.Plan, v.Tickets)
+	var found []string
+	for _, c := range []struct {
+		what string
+		ids  []string
+	}{{"added", d.Added}, {"removed", d.Removed}, {"changed", d.Changed}} {
+		if c.ids != nil {
+			found = append(found, fmt.Sprintf("tickets %s (%s)", c.what, strings.Join(c.ids, ", ")))
+		}
+	}
+	if d.Unapproved {
+		found = append(found, "its breakdown isn't approved")
+	}
+	if d.Problem != "" {
+		found = append(found, "it can't be read ("+strings.TrimPrefix(d.Problem, "daiku: ")+")")
+	}
+	if found == nil {
+		return nil
+	}
+	return []outcome.Warning{{Message: fmt.Sprintf(
+		"daiku: plan %q no longer matches version %d: %s; to use the plan as it is now, run `daiku estimate revise %d --plan %s --reason <r>`",
+		v.Plan, v.Version, strings.Join(found, ", "), id, v.Plan)}}
+}
+
 // merge is saved with what c names over it, or a refusal of what is wrong with
-// either. The repo's own checks need the registry, and are Set's.
-func merge(saved Answers, c Change) (Answers, error) {
+// either. A planned version needs no size. The repo's own checks need the
+// registry, and are Set's.
+func merge(saved Answers, c Change, planned bool) (Answers, error) {
 	a := saved
 	refuse := func(format string, args ...any) (Answers, error) {
 		return Answers{}, errs.New("EstimateAnswer", "daiku: "+fmt.Sprintf(format, args...))
@@ -203,6 +348,10 @@ func merge(saved Answers, c Change) (Answers, error) {
 		a.PieceCount, a.Days = nil, *c.Days
 	}
 	switch p := a.PieceCount; {
+	case planned:
+		if c.Days != nil && a.Days < 1 {
+			return refuse("--days is %d; give a whole number of 1 or more", a.Days)
+		}
 	case p != nil:
 		if p.Low < 1 || p.High < p.Low {
 			return refuse("--pieces is %s; give counts of 1 or more, smaller first", p)
@@ -325,6 +474,9 @@ func (v Version) Reading() (Reading, bool) {
 	r := Reading{Work: work, Weekdays: forecast.Range(*v.Weekdays), Basis: basis}
 	if v.Sample != nil {
 		r.Shipped = v.Sample.Shipped
+	}
+	for _, s := range v.Samples {
+		r.Shipped += s.Shipped
 	}
 	if v.Answers.Start == "" {
 		return r, true

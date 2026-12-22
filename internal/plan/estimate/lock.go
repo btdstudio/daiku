@@ -11,11 +11,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	buildlayout "github.com/btdstudio/daiku/internal/build/layout"
 	"github.com/btdstudio/daiku/internal/core/errs"
+	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 	"github.com/btdstudio/daiku/internal/core/workspace"
 	planlayout "github.com/btdstudio/daiku/internal/plan/layout"
@@ -91,6 +93,7 @@ type GiveResult struct {
 	Estimate Estimate
 	Refused  []Finding
 	Warned   []Finding
+	Warnings []outcome.Warning // how a planned version's plan has moved on (D8)
 }
 
 var (
@@ -116,7 +119,7 @@ func Give(root string, id int, today string) (GiveResult, error) {
 	v := &e.Versions[len(e.Versions)-1]
 	if v.GivenAt != "" {
 		return GiveResult{}, errs.New("EstimateGiven", fmt.Sprintf(
-			"daiku: estimate %d is already given: version %d was locked on %s; make a new one with `daiku estimate new <title>`", id, v.Version, v.GivenAt))
+			"daiku: estimate %d is already given: version %d was locked on %s; start a new version with `daiku estimate revise %d --reason <r>`", id, v.Version, v.GivenAt, id))
 	}
 	if _, err := time.Parse(time.DateOnly, today); err != nil {
 		return GiveResult{}, errs.New("EstimateDate", fmt.Sprintf("daiku: today's date is %q; pass it as YYYY-MM-DD", today))
@@ -133,6 +136,9 @@ func Give(root string, id int, today string) (GiveResult, error) {
 	res.Refused, res.Warned, err = checkDraft(root, e, *v, doc)
 	if err != nil {
 		return GiveResult{}, err
+	}
+	if v.Plan != "" {
+		res.Warnings = planWarnings(root, id, *v)
 	}
 	if len(res.Refused) == 0 {
 		v.GivenAt, v.Hash = today, hashOf(doc)
@@ -155,42 +161,52 @@ func reading(e Estimate, v Version) (Reading, error) {
 }
 
 // checkDraft checks doc, the bytes of v's document, as a draft of e: v has a
-// range, the two blocks match it, and no line holds what mustn't reach a reader.
+// range, daiku's blocks match it, a planned version has pieces, and no line holds
+// what mustn't reach a reader.
 func checkDraft(root string, e Estimate, v Version, doc []byte) (refused, warned []Finding, err error) {
 	r, err := reading(e, v)
 	if err != nil {
 		return nil, nil, err
 	}
 	rel := e.Document(v)
-	stale, err := staleBlocks(rel, doc, Answer(r), Timeline(r))
+	stale, err := staleBlocks(rel, doc, blockTexts(v, r)...)
 	if err != nil {
 		return nil, nil, err
 	}
 	if len(stale) > 0 {
 		blocks := fmt.Sprintf("the block on line %d doesn't", stale[0])
-		if len(stale) > 1 {
-			blocks = fmt.Sprintf("the blocks on lines %d and %d don't", stale[0], stale[1])
+		if n := len(stale) - 1; n > 0 {
+			numbers := make([]string, n)
+			for i, line := range stale[:n] {
+				numbers[i] = strconv.Itoa(line)
+			}
+			blocks = fmt.Sprintf("the blocks on lines %s and %d don't", strings.Join(numbers, ", "), stale[n])
 		}
 		return nil, nil, errs.New("EstimateStale", fmt.Sprintf(
 			"daiku: %s: %s match %s; run `daiku estimate set %d` again", rel, blocks, recordFile, e.ID))
+	}
+	if v.Plan != "" && len(v.Pieces) == 0 {
+		return nil, nil, errs.New("EstimatePiece", fmt.Sprintf(
+			"daiku: estimate %d: version %d has no pieces; name them all with `daiku estimate set %d --piece \"<name>=<ticket>,<ticket>\"...`", e.ID, v.Version, e.ID))
 	}
 	ids, err := ticketIDs(root)
 	if err != nil {
 		return nil, nil, err
 	}
-	return check(rel, doc, ids)
+	return check(rel, doc, ids, v.Plan != "")
 }
 
-// check reads every line of doc but daiku's four marker lines (D21), and returns
-// what refuses the lock and what only warns, in line order. ids matches the
-// workspace's ticket ids, and is nil when there are none.
-func check(name string, doc []byte, ids *regexp.Regexp) (refused, warned []Finding, err error) {
-	lines, markerAt, err := findBlocks(name, doc)
+// check reads every line of doc but daiku's marker lines (D21), and returns what
+// refuses the lock and what only warns, in line order. ids matches the
+// workspace's ticket ids, and is nil when there are none. planned says the
+// document has a road map.
+func check(name string, doc []byte, ids *regexp.Regexp, planned bool) (refused, warned []Finding, err error) {
+	lines, markerAt, err := findBlocks(name, doc, planned)
 	if err != nil {
 		return nil, nil, err
 	}
 	for i, l := range lines {
-		if slices.Contains(markerAt[:], i) {
+		if slices.Contains(markerAt, i) {
 			continue
 		}
 		l = strings.TrimRight(l, "\r\n")

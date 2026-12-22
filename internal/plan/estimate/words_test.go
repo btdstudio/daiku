@@ -1,11 +1,13 @@
 package estimate
 
 import (
+	"html"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/btdstudio/daiku/internal/core/forecast"
+	"github.com/btdstudio/daiku/internal/core/printhtml"
 )
 
 func day(s string) time.Time {
@@ -208,5 +210,112 @@ func TestBlocksKeepTheStandInAndJargonOut(t *testing.T) {
 				t.Errorf("%d days: %q holds %q", days, out, bad)
 			}
 		}
+	}
+}
+
+// pieced is a piece with a window of low to high weekdays, and the dates given.
+func pieced(name string, low, high int, dates ...string) Piece {
+	p := Piece{Name: name, Weekdays: Window{low, high}}
+	switch len(dates) {
+	case 1:
+		p.Finish = &WindowDates{dates[0], dates[0]}
+	case 2:
+		p.Finish = &WindowDates{dates[0], dates[1]}
+	}
+	return p
+}
+
+func TestRoadmap(t *testing.T) {
+	head := "| Piece | Finished |\n| --- | --- |\n"
+	length := func(s string) string { return "about " + s + " from when we start" }
+	between := func(a, b string) string { return "between " + a + " and " + b }
+	cases := []struct {
+		name  string
+		high  int // the headline's, which sets the unit
+		start string
+		piece Piece
+		want  string
+	}{
+		{"days", 9, "", pieced("A", 2, 5), length("2 to 5 working days")},
+		{"one day", 9, "", pieced("A", 1, 1), length("1 working day")},
+		{"weeks, rounded out", 25, "", pieced("A", 4, 9), length("1 to 2 weeks")},
+		{"one week", 25, "", pieced("A", 5, 5), length("1 week")},
+		{"months", 130, "", pieced("A", 4, 44), length("1 to 3 months")},
+		{"one month", 130, "", pieced("A", 1, 21), length("1 month")},
+		{"dated days", 9, "2027-01-04", pieced("A", 2, 5, "2027-01-05", "2027-01-08"), between("5 January 2027", "8 January 2027")},
+		{"one date", 9, "2027-01-04", pieced("A", 2, 2, "2027-01-05"), "5 January 2027"},
+		{"dated weeks", 25, "2027-01-04", pieced("A", 4, 9, "2027-01-07", "2027-01-14"),
+			between("the week of 4 January 2027", "the week of 11 January 2027")},
+		{"the same week", 25, "2027-01-04", pieced("A", 4, 5, "2027-01-07", "2027-01-08"), "the week of 4 January 2027"},
+		{"dated months", 130, "2027-01-04", pieced("A", 4, 44, "2027-01-07", "2027-03-05"), between("January 2027", "March 2027")},
+		{"one dated month", 130, "2027-01-04", pieced("A", 4, 9, "2027-01-07", "2027-01-14"), "January 2027"},
+	}
+	for _, c := range cases {
+		r := Reading{Weekdays: forecast.Range{Low: 1, Likely: 2, High: c.high}}
+		if c.start != "" {
+			r.Start = day(c.start)
+		}
+		if got, want := Roadmap(r, []Piece{c.piece}), head+"| A | "+c.want+" |\n"; got != want {
+			t.Errorf("%s: got %q, want %q", c.name, got, want)
+		}
+	}
+}
+
+func TestRoadmapRowsAndNone(t *testing.T) {
+	r := Reading{Weekdays: forecast.Range{Low: 8, Likely: 15, High: 25}}
+	// Every row uses the headline's unit, though the first is only days long.
+	got := Roadmap(r, []Piece{pieced("Sign in", 2, 5), pieced("Orders", 8, 25)})
+	want := "| Piece | Finished |\n| --- | --- |\n" +
+		"| Sign in | about 1 week from when we start |\n" +
+		"| Orders | about 1 to 5 weeks from when we start |\n"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	for name, got := range map[string]string{
+		"no pieces": Roadmap(r, nil),
+		"a start date and no dates": Roadmap(Reading{Weekdays: r.Weekdays, Start: day("2027-01-04")},
+			[]Piece{pieced("Sign in", 2, 5)}),
+		"a date that can't be read": Roadmap(Reading{Weekdays: r.Weekdays, Start: day("2027-01-04")},
+			[]Piece{pieced("Sign in", 2, 5, "soon")}),
+	} {
+		if got != "Not calculated yet.\n" {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
+
+// D15: a name comes out of the page as it was typed.
+func TestRoadmapNamesComeOutAsTyped(t *testing.T) {
+	names := []string{
+		`a \ b`, "a ` b `c`", "*em* **strong**", "_em_ snake_case", "[text](https://example.com)", "![image](x.png)",
+		"<b>bold</b> <https://example.com>", "a | b \\| c", "x & y &nbsp; &#38;", "~~gone~~",
+		"<!-- a comment -->", "<!-- open", "closed -->", "<!-- daiku:answer -->", "<!-- /daiku:roadmap -->",
+		"# heading", "- item", "1. item", `ends in \`,
+	}
+	var pieces []Piece
+	for _, name := range names {
+		pieces = append(pieces, pieced(name, 5, 10))
+	}
+	r := Reading{Weekdays: forecast.Range{Low: 5, Likely: 10, High: 20}}
+	block := Roadmap(r, pieces)
+	doc := "# T\n\n" + block + "\nAfter.\n"
+	res := printhtml.Render(printhtml.Page{Source: doc})
+	if res.HTML == nil || res.Warned != nil {
+		t.Fatalf("result = %+v\n%s", res, block)
+	}
+	for _, name := range names {
+		if !strings.Contains(string(res.HTML), "<td>"+html.EscapeString(name)+"</td>") {
+			t.Errorf("%q isn't on the page:\n%s", name, res.HTML)
+		}
+	}
+	// No name opens a comment or forms a marker line.
+	full := "<!-- daiku:answer -->\n<!-- /daiku:answer -->\n<!-- daiku:timeline -->\n<!-- /daiku:timeline -->\n" +
+		"<!-- daiku:roadmap -->\n" + block + "<!-- /daiku:roadmap -->\n"
+	lines, at, err := findBlocks("v2.md", []byte(full), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := openComments(lines, at); got != nil {
+		t.Errorf("open comments = %+v", got)
 	}
 }

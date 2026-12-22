@@ -383,7 +383,7 @@ func TestExportGiven(t *testing.T) {
 		t.Error("line endings changed the page")
 	}
 	write(t, root, docPath, doc+"One more line.\n")
-	cannotExport(t, root, "", "EstimateEdited", docPath, today, "`daiku estimate new <title>`")
+	cannotExport(t, root, "", "EstimateEdited", docPath, today, "`daiku estimate revise 1 --reason <r>`")
 	if readFile(t, root, pagePath) != page {
 		t.Error("the earlier page changed")
 	}
@@ -613,7 +613,7 @@ func TestExportGivenWithAnUnreadableTable(t *testing.T) {
 	if err := save(root, e); err != nil {
 		t.Fatal(err)
 	}
-	cannotExport(t, root, "", "EstimateTimeline", docPath, "`daiku estimate new <title>`")
+	cannotExport(t, root, "", "EstimateTimeline", docPath, "`daiku estimate revise 1 --reason <r>`")
 }
 
 // S-0071 AC16 with no start date: the template, filled in, exports with no refusal,
@@ -686,5 +686,99 @@ func TestExportPageHoldsNoWorkspaceText(t *testing.T) {
 		if strings.Contains(page, s) {
 			t.Errorf("the page holds %q", s)
 		}
+	}
+}
+
+// typical is what a person might write in each slot of the shipped templates, by
+// a part of the slot's own words.
+var typical = map[string]string{
+	"what has changed":     "We have now broken the work into pieces, so this range comes from a closer look at each one.",
+	"what will be built":   "An online booking page where members of the club reserve courts and pay for them.",
+	"is included":          "Signing in, booking a court and paying by card.",
+	"working days a week":  "Four working days a week go into this.",
+	"we wait on":           "We expect to wait three working days for the legal review.",
+	"spare working days":   "Two spare working days are added.",
+	"left unanswered":      "We have assumed one kind of membership.",
+	"our own judgment":     "We judged the work at eight days.",
+	"is not included":      "A mobile app.",
+	"could move the dates": "Code we haven't worked in before could move the dates later.",
+}
+
+func typicalText(t *testing.T, doc string) string {
+	t.Helper()
+	return slotRe.ReplaceAllStringFunc(doc, func(slot string) string {
+		for has, text := range typical {
+			if strings.Contains(slot, has) {
+				return text
+			}
+		}
+		t.Fatalf("no typical text for %s", slot)
+		return slot
+	})
+}
+
+// R26, R28, AC24, D19: the shipped template, filled in, exports with no line
+// refused in all four cases, and leaves the earlier page as it was.
+func TestExportTheRefinedTemplate(t *testing.T) {
+	for name, c := range map[string]struct{ start, changed bool }{
+		"dated, changed":   {true, true},
+		"dated, new":       {true, false},
+		"undated, changed": {false, true},
+		"undated, new":     {false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := planned(t)
+			first := Change{Days: ptr(8)}
+			if c.start {
+				first.Start = ptr("2027-01-04")
+			}
+			set(t, root, first)
+			write(t, root, docPath, typicalText(t, readFile(t, root, docPath)))
+			res, earlier := exported(t, root, "")
+			if res.Limit != WordLimit || res.Pages != 1 {
+				t.Errorf("first: limit = %d, pages = %d", res.Limit, res.Pages)
+			}
+			if c.changed {
+				give(t, root)
+			}
+			revise(t, root, portal)
+			set(t, root, Change{Days: ptr(8), Pieces: []Piece{signIn, pay}, Buffer: ptr(2)})
+			doc := typicalText(t, readFile(t, root, planDoc))
+			write(t, root, planDoc, doc)
+			if strings.Contains(doc, "## What changed and why") != c.changed {
+				t.Fatalf("v2.md:\n%s", doc)
+			}
+			res, err := Export(root, 1, "")
+			if err != nil || res.Refused != nil || res.Unsupported != nil || res.Warned != nil || res.Links != nil || res.Path != "estimates/1-portal/v2-final.html" {
+				t.Fatalf("export = %+v, %v", res, err)
+			}
+			if res.Limit != PlannedWordLimit || res.Pages != 2 || res.Words == 0 || res.Words > res.Limit {
+				t.Errorf("limit = %d, pages = %d, words = %d", res.Limit, res.Pages, res.Words)
+			}
+			page := readFile(t, root, res.Path)
+			for _, s := range []string{"Road map", "Sign in", "Pay", "from when we start"} {
+				if s == "from when we start" && c.start {
+					s = "the week of"
+				}
+				if !strings.Contains(page, s) {
+					t.Errorf("the page lacks %q", s)
+				}
+			}
+			if readFile(t, root, pagePath) != earlier {
+				t.Error("the earlier page changed")
+			}
+		})
+	}
+}
+
+func TestExportPlannedWordLimit(t *testing.T) {
+	if PlannedWordLimit != 800 || WordLimit != 350 {
+		t.Fatalf("limits = %d, %d", WordLimit, PlannedWordLimit)
+	}
+	root := plannedDraft(t, signIn, pay)
+	write(t, root, planDoc, readFile(t, root, planDoc)+"\n"+strings.Repeat("word ", PlannedWordLimit)+"\n")
+	res, err := Export(root, 1, "")
+	if err != nil || res.Path == "" || res.Words <= res.Limit || res.Limit != PlannedWordLimit {
+		t.Errorf("export = %+v, %v", res, err)
 	}
 }

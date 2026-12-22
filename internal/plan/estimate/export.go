@@ -19,9 +19,13 @@ import (
 	"github.com/btdstudio/daiku/internal/text"
 )
 
-// WordLimit is the most words that fit on one printed page (D17). A page over it
-// is still written.
-const WordLimit = 350
+// The most words that fit on the printed page of a first estimate (S-0071 D17),
+// and on the two of a planned version (D19). A page over its limit is still
+// written.
+const (
+	WordLimit        = 350
+	PlannedWordLimit = 800
+)
 
 // ExportResult is what Export did. A page was written exactly when Path isn't
 // empty, and that is when Refused and Unsupported are.
@@ -36,6 +40,8 @@ type ExportResult struct {
 	Unsupported []printhtml.Problem // lines the page can't show as written
 	Links       []printhtml.Problem // links that lost their address
 	Words       int
+	Limit       int // the most words for this kind of version
+	Pages       int // the printed pages Limit stands for
 }
 
 // Export writes the page of estimate id's last version to out, or beside its
@@ -48,7 +54,10 @@ func Export(root string, id int, out string) (ExportResult, error) {
 		return ExportResult{}, err
 	}
 	v := e.Versions[len(e.Versions)-1]
-	res := ExportResult{Estimate: e, Given: v.GivenAt != ""}
+	res := ExportResult{Estimate: e, Given: v.GivenAt != "", Limit: WordLimit, Pages: 1}
+	if v.Plan != "" {
+		res.Limit, res.Pages = PlannedWordLimit, 2
+	}
 	path, full := out, out
 	if out == "" {
 		path = fmt.Sprintf("%s/v%d-final.html", e.Dir, v.Version)
@@ -67,7 +76,7 @@ func Export(root string, id int, out string) (ExportResult, error) {
 		}
 		if hashOf(doc) != v.Hash {
 			return ExportResult{}, errs.New("EstimateEdited", fmt.Sprintf(
-				"daiku: %s has changed since it was given on %s; restore that text, or make a new one with `daiku estimate new <title>`", rel, v.GivenAt))
+				"daiku: %s has changed since it was given on %s; restore that text, or start a new version with `daiku estimate revise %d --reason <r>`", rel, v.GivenAt, e.ID))
 		}
 	} else {
 		// Before the read, so errors come in give's order.
@@ -82,7 +91,7 @@ func Export(root string, id int, out string) (ExportResult, error) {
 		}
 	}
 
-	lines, at, err := findBlocks(rel, doc)
+	lines, at, err := findBlocks(rel, doc, v.Plan != "")
 	if err != nil {
 		return ExportResult{}, err
 	}
@@ -98,7 +107,7 @@ func Export(root string, id int, out string) (ExportResult, error) {
 	if !readable {
 		remedy := fmt.Sprintf("run `daiku estimate set %d` again", e.ID)
 		if res.Given {
-			remedy = "make a new one with `daiku estimate new <title>`"
+			remedy = fmt.Sprintf("start a new version with `daiku estimate revise %d --reason <r>`", e.ID)
 		}
 		return ExportResult{}, errs.New("EstimateTimeline", fmt.Sprintf(
 			"daiku: %s: the timeline table after line %d can't be read; %s", rel, at[2]+1, remedy))
@@ -123,7 +132,7 @@ func Export(root string, id int, out string) (ExportResult, error) {
 
 // openComments lists each comment that is still open where a marker line starts,
 // by the line it opens on. Such a comment could hide one of daiku's blocks.
-func openComments(lines []string, markerAt [4]int) []printhtml.Problem {
+func openComments(lines []string, markerAt []int) []printhtml.Problem {
 	doc := strings.Join(lines, "")
 	starts := make([]int, len(lines))
 	for i := 1; i < len(lines); i++ {

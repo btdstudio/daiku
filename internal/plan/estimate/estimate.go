@@ -33,8 +33,10 @@ const Dir = icm.EstimatesRoom
 const (
 	schema     = 1
 	recordFile = "estimate.json"
-	// templatePath is the built-in first document (D3).
+	// templatePath is the built-in first document (D3), and refinedPath the one
+	// for a planned version.
 	templatePath = "templates/first.md"
+	refinedPath  = "templates/refined.md"
 )
 
 // folderRe matches an estimate's folder. The room also holds context.md and
@@ -53,16 +55,49 @@ type Estimate struct {
 
 // Version is one version of an estimate. Dates are YYYY-MM-DD.
 type Version struct {
-	Version    int         `json:"version"`
-	Created    string      `json:"created"`
-	Answers    Answers     `json:"answers"`
-	Sample     *Sample     `json:"sample,omitempty"`
-	Calculated *Calculated `json:"calculated,omitempty"`
-	Override   *Override   `json:"override,omitempty"`
-	Weekdays   *Range      `json:"weekdays,omitempty"`
-	Finish     *Finish     `json:"finish,omitempty"`
-	GivenAt    string      `json:"given_at"`
-	Hash       string      `json:"hash"`
+	Version    int          `json:"version"`
+	Created    string       `json:"created"`
+	Reason     string       `json:"reason,omitempty"` // why Revise made it
+	Plan       string       `json:"plan,omitempty"`   // a planned version's plan change
+	Tickets    []PlanTicket `json:"tickets,omitempty"`
+	Answers    Answers      `json:"answers"`
+	Sample     *Sample      `json:"sample,omitempty"`  // a first estimate's past work
+	Samples    []RepoSample `json:"samples,omitempty"` // a planned version's
+	Calculated *Calculated  `json:"calculated,omitempty"`
+	Override   *Override    `json:"override,omitempty"`
+	Weekdays   *Range       `json:"weekdays,omitempty"`
+	Finish     *Finish      `json:"finish,omitempty"`
+	Pieces     []Piece      `json:"pieces,omitempty"`
+	GivenAt    string       `json:"given_at"`
+	Hash       string       `json:"hash"`
+}
+
+// RepoSample is the past work one repo's part of a planned range used.
+type RepoSample struct {
+	Repo    string `json:"repo"`
+	Tickets int    `json:"tickets"`
+	Sample
+}
+
+// Piece is a named group of a planned version's tickets, in road map order, and
+// its window: when everything up to and including it is finished.
+type Piece struct {
+	Name     string       `json:"name"`
+	Tickets  []string     `json:"tickets"`
+	Weekdays Window       `json:"weekdays"`         // length from the start
+	Finish   *WindowDates `json:"finish,omitempty"` // nil with no start date
+}
+
+// Window is a low and high number of weekdays.
+type Window struct {
+	Low  int `json:"low"`
+	High int `json:"high"`
+}
+
+// WindowDates is the date each end of a window falls on.
+type WindowDates struct {
+	Low  string `json:"low"`
+	High string `json:"high"`
 }
 
 // Answers is what the person said.
