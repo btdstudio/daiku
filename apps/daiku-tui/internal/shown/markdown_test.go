@@ -638,11 +638,73 @@ func TestMarkdownItemParagraphs(t *testing.T) {
 	}
 }
 
+// A quote or heading in an item gets its own lines, indented like a nested
+// list and wrapped to fit. One blank line sets it off from the text around it,
+// and none comes before the next item.
+func TestMarkdownItemBlocks(t *testing.T) {
+	long := "text long enough to wrap around the pane"
+	for _, c := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"heading", "- a\n\n  # " + long + "\n\n  b\n- c\n", []string{
+			"• a", "", "  ▌ text long enough to wrap", "  around the pane", "", "  b", "• c"}},
+		{"quote", "- a\n  > " + long + "\n- b\n\nEnd.\n", []string{
+			"• a", "", "  │text long enough to wrap", "  │around the pane", "• b", "", "End."}},
+		{"first", "- > q\n\n  a\n- # H\n- b\n", []string{"•", "  │q", "", "  a", "• ▌ H", "• b"}},
+		{"nested", "- a\n  - b\n    > q\n\n    # H\n  - c\n- d\n  > last\n\nEnd.\n", []string{
+			"• a", "  • b", "", "    │q", "", "    ▌ H", "  • c", "• d", "", "  │last", "", "End."}},
+		{"numbered and task", "1. a\n   > q\n2. b\n\n- [ ] t\n  # H\n", []string{
+			"1. a", "", "  │q", "2. b", "", "[ ] t", "", "  ▌ H"}},
+		{"quoted", "> - a\n>   > q\n>\n>   # H\n> - b\n", []string{
+			"│", "│• a", "│", "│  │q", "│", "│  ▌ H", "│• b"}},
+		{"beside code and lists", "- a\n  > q\n\n  ```\n  x\n  ```\n  # H\n  - s\n- b\n", []string{
+			"• a", "", "  │q", "", "  x", "", "  ▌ H", "  • s", "• b"}},
+		{"list in the quote", "- a\n  > b\n  > - c\n  >   > d\n\n  e\n", []string{
+			"• a", "", "  │b", "  │", "  │  • c", "  │", "  │    │d", "", "  e"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l, _ := lines(t, c.src, 28)
+			got, want := strings.Join(plain(l), "\n"), strings.Join(c.want, "\n")
+			if got != want {
+				t.Errorf("got\n%s\nwant\n%s", got, want)
+			}
+			for _, s := range l {
+				if Width(s) > 28 {
+					t.Errorf("%q is %d wide", Plain(s.s), Width(s))
+				}
+			}
+		})
+	}
+}
+
+// The blank lines added in a quoted list leave its bar's colour alone.
+func TestMarkdownItemBlocksBar(t *testing.T) {
+	l, _ := lines(t, "> - a\n>\n>   p\n>\n>   > q\n>\n>   # H\n> - b\n", 28)
+	for i, s := range l {
+		if !strings.HasPrefix(s.s, "│") {
+			t.Errorf("line %d: bar is styled: %q", i, s.s)
+		}
+	}
+}
+
+// Quotes and items nested in turn, up to the depth limit, render in time.
+func TestMarkdownItemBlocksDeep(t *testing.T) {
+	start := time.Now()
+	for _, w := range []int{12, 80} {
+		l, _ := lines(t, strings.Repeat("- > ", maxNest/2)+"x\n", w)
+		assertSafe(t, "deep", l)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
+}
+
 // A wrapped item of hostile text stays safe and inside the width.
 func TestMarkdownItemHangHostile(t *testing.T) {
-	bad := "x\x1b[31m\u202e\a\x00\r\u2028\x1d\x1e\x1fy "
+	bad := "x\x1b[31m\u202e\a\x00\r\u2028\x17\x1c\x1d\x1e\x1fy "
 	for _, w := range []int{12, 20, 40} {
-		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n\n    "+strings.Repeat(bad, 6)+"\n", w)
+		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n\n    "+strings.Repeat(bad, 6)+"\n\n    > "+strings.Repeat(bad, 6)+"\n\n    # "+strings.Repeat(bad, 6)+"\n", w)
 		assertSafe(t, "hang", l)
 		for _, s := range l {
 			if Width(s) > w {
