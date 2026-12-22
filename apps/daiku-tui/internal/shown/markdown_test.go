@@ -608,11 +608,41 @@ func TestMarkdownItemHang(t *testing.T) {
 	}
 }
 
+// An item's later paragraphs start under its text after one blank line: when
+// wrapped, nested, numbered, task, quoted, and after a nested list or code.
+func TestMarkdownItemParagraphs(t *testing.T) {
+	long := "text long enough to wrap around the pane width"
+	for _, c := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"bullet", "- one\n\n  " + long + "\n\n  third\n\n- two\n", []string{
+			"• one", "", "  text long enough to wrap", "  around the pane width", "", "  third", "• two"}},
+		{"nested", "- a\n  - b\n\n    c\n\n  d\n- e\n", []string{
+			"• a", "  • b", "", "    c", "", "  d", "• e"}},
+		{"numbered", "9. a\n\n   b\n10. c\n\n    d\n", []string{
+			"9. a", "", "   b", "10. c", "", "    d"}},
+		{"task", "- [ ] a\n\n  b\n- [x] c\n", []string{"[ ] a", "", "    b", "[x] c"}},
+		{"quoted", "> - a\n>\n>   " + long + "\n> - b\n", []string{
+			"│", "│• a", "│", "│  text long enough to wrap", "│  around the pane width", "│• b"}},
+		{"after code", "- a\n\n  ```\n  x\n  ```\n\n  b\n- c\n", []string{"• a", "  x", "", "  b", "• c"}},
+		{"after code, tight", "- a\n  ```\n  x\n  ```\n  b\n- c\n", []string{"• a", "  x", "", "  b", "• c"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l, _ := lines(t, c.src, 28)
+			got, want := strings.Join(plain(l), "\n"), strings.Join(c.want, "\n")
+			if got != want {
+				t.Errorf("got\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
 // A wrapped item of hostile text stays safe and inside the width.
 func TestMarkdownItemHangHostile(t *testing.T) {
-	bad := "x\x1b[31m\u202e\a\x00\r\u2028\x1e\x1fy "
+	bad := "x\x1b[31m\u202e\a\x00\r\u2028\x1d\x1e\x1fy "
 	for _, w := range []int{12, 20, 40} {
-		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n", w)
+		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n\n    "+strings.Repeat(bad, 6)+"\n", w)
 		assertSafe(t, "hang", l)
 		for _, s := range l {
 			if Width(s) > w {
