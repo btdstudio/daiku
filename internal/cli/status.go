@@ -2,9 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/core/views"
+	"github.com/btdstudio/daiku/internal/plan/estimate"
 	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
 )
@@ -31,6 +33,7 @@ func runStatus(root string, args []string) int {
 		printActive(b.Active)
 	}
 	fmt.Fprintf(Stdout, "vcs:      %s\n", b.VCS)
+	printReady(estimate.Ready(root))
 	printWarnings(views.Messages(warns))
 	active := ""
 	if b.Active != nil {
@@ -38,6 +41,22 @@ func runStatus(root string, args []string) int {
 	}
 	fmt.Fprint(Stdout, renderBoard(b, active))
 	return 0
+}
+
+// printReady says which estimates can be compared with what happened, in one
+// line however many there are (S-0073 D16).
+func printReady(ids []int) {
+	switch len(ids) {
+	case 0:
+	case 1:
+		fmt.Fprintf(Stdout, "estimate: %d is ready to compare; run `daiku estimate compare %d`\n", ids[0], ids[0])
+	default:
+		var all []string
+		for _, id := range ids {
+			all = append(all, strconv.Itoa(id))
+		}
+		fmt.Fprintf(Stdout, "estimates: %s are ready to compare; run `daiku estimate compare <id>`\n", strings.Join(all, ", "))
+	}
 }
 
 // printActive is the active change's block, without its vcs line.

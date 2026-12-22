@@ -1,0 +1,23 @@
+args = ["status"]
+workspace = "estimate-shipped"
+
+[expect]
+exit = 0
+stdout = '''
+no active change
+vcs:      none
+estimate: 1 is ready to compare; run `daiku estimate compare 1`
+
+plans:
+  3-client-portal  publish draft
+
+builds:
+  portal  free
+    S-9001  ship complete (done)
+    S-9002  ship complete (done)
+    S-9005  ship complete (done)
+  web  free
+    S-9003  ship complete (done)
+    S-9004  ship complete (done)
+    S-9006  ship complete (done)
+'''

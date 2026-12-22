@@ -299,3 +299,106 @@ func TestStatusEscapesCodePath(t *testing.T) {
 		t.Fatalf("raw newline in status:\n%s", out)
 	}
 }
+
+// S-0073 R13 to R15, D16: one line under vcs: while estimates are ready to
+// compare.
+func TestStatusNamesEstimatesReadyToCompare(t *testing.T) {
+	root := compareRoot(t)
+	status := func() string {
+		t.Helper()
+		code, out, errOut := runBoth(t, root, "status")
+		if code != 0 || errOut != "" {
+			t.Fatalf("status = %d, %q, %q", code, out, errOut)
+		}
+		return out
+	}
+	one := "vcs:      none\nestimate: 1 is ready to compare; run `daiku estimate compare 1`\n\n"
+	ready := status()
+	if !strings.Contains(ready, one) {
+		t.Errorf("status = %q, want %q in it", ready, one)
+	}
+	without := strings.Replace(ready, one, "vcs:      none\n\n", 1)
+	if _, out, _ := run(t, root, "status", "--json"); strings.Contains(out, "compare") {
+		t.Errorf("status --json = %s", out)
+	}
+	if _, out, _ := run(t, root, "status", "3-customer-portal"); strings.Contains(out, "compare") {
+		t.Errorf("status of a plan = %q", out)
+	}
+
+	two := ideaFile(t, root, compareRecord)
+	putFile(t, root, "estimates/2-shop/estimate.json", []byte(strings.Replace(two, `"id": 1`, `"id": 2`, 1)))
+	wantLines(t, status(), "estimates: 1, 2 are ready to compare; run `daiku estimate compare <id>`")
+	if err := os.RemoveAll(filepath.Join(root, "estimates", "2-shop")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Anything in the way means no line, and nothing else changes.
+	for _, c := range []struct {
+		name, rel, text string
+	}{
+		{"a broken estimate", compareRecord, "{"},
+		{"only drafts", compareRecord, strings.NewReplacer(`"given_at": "2026-11-02"`, `"given_at": ""`,
+			`"given_at": "2026-11-09"`, `"given_at": ""`).Replace(two)},
+		{"a broken idea", compareRecord, strings.Replace(strings.ReplaceAll(two, `"plan": "3-customer-portal",`, ""), `"id": 1,`, `"id": 1, "idea": 7,`, 1)},
+		{"a broken ticket", "plan/specs/3-customer-portal/tickets/S-9001.md", "---\nid: S-9001\n"},
+		{"a broken log", "LOG.md", ""},
+		{"a ticket not shipped", "plan/specs/3-customer-portal/tickets/S-9008.md",
+			"---\nschema: 1\nid: S-9008\ntype: story\ntitle: Work\nstatus: draft\nrepo: portal\n---\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(root, filepath.FromSlash(c.rel))
+			old, err := os.ReadFile(path)
+			if err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := os.RemoveAll(path); err != nil {
+					t.Fatal(err)
+				}
+				if old != nil {
+					putFile(t, root, c.rel, old)
+				}
+			}()
+			if c.text == "" { // a folder can't be read as a file
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Mkdir(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				putFile(t, root, c.rel, []byte(c.text))
+			}
+			if out := status(); out != without {
+				t.Errorf("status = %q, want %q", out, without)
+			}
+		})
+	}
+	if out := status(); out != ready {
+		t.Errorf("status after restoring = %q", out)
+	}
+
+	mustEstimate(t, root, "compare", "1")
+	if out := status(); out != without {
+		t.Errorf("status after compare = %q", out)
+	}
+}
+
+// S-0073 R14, AC2: an unreadable log doesn't stop status, and the other lines
+// still print.
+func TestStatusSurvivesAnUnreadableLog(t *testing.T) {
+	root := compareRoot(t)
+	if err := os.Remove(filepath.Join(root, "LOG.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "LOG.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runBoth(t, root, "status")
+	if code != 0 || errOut != "" {
+		t.Fatalf("status = %d, %q, %q", code, out, errOut)
+	}
+	if !strings.Contains(out, "vcs:      none") || strings.Contains(out, "estimate:") {
+		t.Errorf("status = %q", out)
+	}
+}
