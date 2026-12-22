@@ -21,7 +21,7 @@ used yet has no sections here.
   `estimates/` room and a first estimate. Work it with the estimator
   (`estimates/personas/estimator.md`): a few questions, a range daiku calculates
   and a one-page document. `daiku estimate give <id>` locks it once the person
-  hands it over.
+  hands it over. `daiku estimate revise <id> --reason <r>` starts a new version.
 - **Plan an initiative**: `daiku change new "Title"` (add `--repo <name>` for
   each repo in scope) creates the `plan/` room and a plan change: research,
   spec, architecture and tickets, ending in tickets published to a PM tool.
