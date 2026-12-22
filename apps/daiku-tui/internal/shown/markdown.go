@@ -3,7 +3,6 @@ package shown
 import (
 	"strings"
 
-	"charm.land/glamour/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -50,16 +49,7 @@ func Markdown(raw []byte, w int, links bool) (lines []Shown, fb Fallback) {
 		renderHook()
 	}
 	doc.lines = escapeRefs(doc.lines)
-	r, err := glamour.NewTermRenderer(
-		glamour.WithStyles(mdStyle()),
-		glamour.WithWordWrap(w),
-		glamour.WithChromaFormatter("terminal16"),
-		glamour.WithInlineTableLinks(true),
-	)
-	if err != nil {
-		return nil, FbFailed
-	}
-	out, err := r.Render(strings.Join(retagFences(doc.lines), "\n"))
+	out, err := renderMD(strings.Join(retagFences(doc.lines), "\n"), w)
 	if err != nil {
 		return nil, FbFailed
 	}
@@ -71,14 +61,15 @@ func Markdown(raw []byte, w int, links bool) (lines []Shown, fb Fallback) {
 	return append(frontLines(front, w), rest...), FbNone
 }
 
-// The renderer's output carries two control bytes on each list item's first
-// line: itemMark after the item's lead (its list's indent, then a number or a
-// task box when it has one) and textMark where its text starts. File text
-// never carries them: Doc and escapeRefs turn controls into visible escapes,
-// and filterSGR drops any left.
+// The renderer's output carries control bytes in lists. An item's first line
+// has two: itemMark after the item's lead (its list's indent, then a number or a
+// task box when it has one) and textMark where its text starts. paraMark
+// starts each later paragraph of an item. File text never carries them: Doc and
+// escapeRefs turn controls into visible escapes, and filterSGR drops any left.
 const (
 	itemMark = "\x1f"
 	textMark = "\x1e"
+	paraMark = "\x1d"
 )
 
 const (
@@ -92,15 +83,30 @@ const minHang = 10
 
 // listItems lays out the list items in the renderer's w-wide output and drops
 // the marks. An item's wrapped lines start under its text. Hard line breaks
-// inside an item become spaces.
+// inside an item become spaces. An item's later paragraphs start under its text
+// after a blank line.
 func listItems(out string, w int) string {
 	if !strings.Contains(out, itemMark) {
 		return out
 	}
 	lines := strings.Split(out, "\n")
 	res := make([]string, 0, len(lines))
+	heads := map[string]string{} // an item's lead to its latest head, both plain
 	for i := 0; i < len(lines); i++ {
 		l := lines[i]
+		if p := strings.Index(l, paraMark); p >= 0 {
+			lead := l[:p]
+			for len(res) > 0 && bare(res[len(res)-1]) == bare(lead) {
+				res = res[:len(res)-1]
+			}
+			res = append(res, strings.TrimRight(lead, " "))
+			body, orig, n := itemText(lines[i:], lead, p+len(paraMark))
+			i += n - 1
+			col := max(ansi.StringWidth(heads[ansi.Strip(lead)]), ansi.StringWidth(lead))
+			head := lead + strings.Repeat(" ", col-ansi.StringWidth(lead))
+			res = append(res, hang(head, lead, body, w, orig)...)
+			continue
+		}
 		m := strings.Index(l, itemMark)
 		if m < 0 {
 			res = append(res, l)
@@ -113,16 +119,24 @@ func listItems(out string, w int) string {
 			continue
 		}
 		head := unmark(l[:t])
-		body := []string{trimPad(l[t+len(textMark):])}
-		orig := []string{unmark(l)}
-		for i+1 < len(lines) && continues(lines[i+1], lead) {
-			i++
-			orig = append(orig, lines[i])
-			body = append(body, trimPad(lines[i][len(lead):]))
-		}
-		res = append(res, hang(head, lead, strings.Join(body, " "), w, orig)...)
+		heads[ansi.Strip(lead)] = ansi.Strip(head)
+		body, orig, n := itemText(lines[i:], lead, t+len(textMark))
+		i += n - 1
+		res = append(res, hang(head, lead, body, w, orig)...)
 	}
 	return strings.Join(res, "\n")
+}
+
+// itemText joins the text that starts at lines[0][from:] with the lines that
+// carry it on. orig is those lines without marks, and n their count.
+func itemText(lines []string, lead string, from int) (body string, orig []string, n int) {
+	parts := []string{trimPad(lines[0][from:])}
+	orig = []string{unmark(lines[0])}
+	for n = 1; n < len(lines) && continues(lines[n], lead); n++ {
+		orig = append(orig, lines[n])
+		parts = append(parts, trimPad(lines[n][len(lead):]))
+	}
+	return strings.Join(parts, " "), orig, n
 }
 
 // itemLead is the list's indent in front of an item mark: the text before it
@@ -136,7 +150,7 @@ func itemLead(s string) string {
 // starts with the lead, then text at once. Deeper lines, such as a code block
 // in the item, and blank lines end the item.
 func continues(l, lead string) bool {
-	if !strings.HasPrefix(l, lead) || strings.Contains(l, itemMark) {
+	if !strings.HasPrefix(l, lead) || strings.ContainsAny(l, itemMark+paraMark) {
 		return false
 	}
 	rest := ansi.Strip(l[len(lead):])
@@ -182,9 +196,12 @@ func trimPad(l string) string {
 	}
 }
 
-func unmark(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, itemMark, ""), textMark, "")
-}
+// bare is s's visible text without surrounding spaces.
+func bare(s string) string { return strings.TrimSpace(ansi.Strip(s)) }
+
+var unmarker = strings.NewReplacer(itemMark, "", textMark, "", paraMark, "")
+
+func unmark(s string) string { return unmarker.Replace(s) }
 
 // trimEmpty drops empty lines at both ends, keeping those inside.
 func trimEmpty(l []Shown) []Shown {
