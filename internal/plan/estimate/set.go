@@ -309,9 +309,13 @@ func planWarnings(root string, id int, v Version) []outcome.Warning {
 	if found == nil {
 		return nil
 	}
+	name := "<change>"
+	if !d.Unknown {
+		name = commandName(v.Plan)
+	}
 	return []outcome.Warning{{Message: fmt.Sprintf(
 		"daiku: plan %q no longer matches version %d: %s; to use the plan as it is now, run `daiku estimate revise %d --plan %s --reason <r>`",
-		v.Plan, v.Version, strings.Join(found, ", "), id, v.Plan)}}
+		v.Plan, v.Version, strings.Join(found, ", "), id, name)}}
 }
 
 // merge is saved with what c names over it, or a refusal of what is wrong with
