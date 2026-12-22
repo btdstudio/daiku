@@ -121,33 +121,16 @@ func Give(root string, id int, today string) (GiveResult, error) {
 	if _, err := time.Parse(time.DateOnly, today); err != nil {
 		return GiveResult{}, errs.New("EstimateDate", fmt.Sprintf("daiku: today's date is %q; pass it as YYYY-MM-DD", today))
 	}
-	r, ok := v.Reading()
-	if !ok {
-		return GiveResult{}, errs.New("EstimateRange", fmt.Sprintf("daiku: estimate %d has no range yet; run `daiku estimate set %d` first", id, id))
-	}
-	rel := e.Document(*v)
-	doc, err := readDocument(root, rel)
-	if err != nil {
+	// Before the read, so that no range is reported ahead of an unreadable document.
+	if _, err := reading(e, *v); err != nil {
 		return GiveResult{}, err
 	}
-	stale, err := staleBlocks(rel, doc, Answer(r), Timeline(r))
-	if err != nil {
-		return GiveResult{}, err
-	}
-	if len(stale) > 0 {
-		blocks := fmt.Sprintf("the block on line %d doesn't", stale[0])
-		if len(stale) > 1 {
-			blocks = fmt.Sprintf("the blocks on lines %d and %d don't", stale[0], stale[1])
-		}
-		return GiveResult{}, errs.New("EstimateStale", fmt.Sprintf(
-			"daiku: %s: %s match %s; run `daiku estimate set %d` again", rel, blocks, recordFile, id))
-	}
-	ids, err := ticketIDs(root)
+	doc, err := readDocument(root, e.Document(*v))
 	if err != nil {
 		return GiveResult{}, err
 	}
 	res := GiveResult{}
-	res.Refused, res.Warned, err = check(rel, doc, ids)
+	res.Refused, res.Warned, err = checkDraft(root, e, *v, doc)
 	if err != nil {
 		return GiveResult{}, err
 	}
@@ -160,6 +143,42 @@ func Give(root string, id int, today string) (GiveResult, error) {
 	}
 	res.Estimate = e
 	return res, nil
+}
+
+// reading is v's range, or an error that says to set one.
+func reading(e Estimate, v Version) (Reading, error) {
+	r, ok := v.Reading()
+	if !ok {
+		return Reading{}, errs.New("EstimateRange", fmt.Sprintf("daiku: estimate %d has no range yet; run `daiku estimate set %d` first", e.ID, e.ID))
+	}
+	return r, nil
+}
+
+// checkDraft checks doc, the bytes of v's document, as a draft of e: v has a
+// range, the two blocks match it, and no line holds what mustn't reach a reader.
+func checkDraft(root string, e Estimate, v Version, doc []byte) (refused, warned []Finding, err error) {
+	r, err := reading(e, v)
+	if err != nil {
+		return nil, nil, err
+	}
+	rel := e.Document(v)
+	stale, err := staleBlocks(rel, doc, Answer(r), Timeline(r))
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(stale) > 0 {
+		blocks := fmt.Sprintf("the block on line %d doesn't", stale[0])
+		if len(stale) > 1 {
+			blocks = fmt.Sprintf("the blocks on lines %d and %d don't", stale[0], stale[1])
+		}
+		return nil, nil, errs.New("EstimateStale", fmt.Sprintf(
+			"daiku: %s: %s match %s; run `daiku estimate set %d` again", rel, blocks, recordFile, e.ID))
+	}
+	ids, err := ticketIDs(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return check(rel, doc, ids)
 }
 
 // check reads every line of doc but daiku's four marker lines (D21), and returns

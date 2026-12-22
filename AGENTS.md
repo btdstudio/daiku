@@ -67,7 +67,8 @@ changing code.
   them. Core never reads the process environment or the clock, and never spawns a
   process itself.
 - **Every write goes through `internal/core/workspace`** (`WriteFile`, `MkdirAll`),
-  which refuses paths outside the workspace or through a symlink.
+  which refuses paths outside the workspace or through a symlink. The one exception is
+  `estimate export --out`: the person names the path, which may be outside the workspace.
 - **Transitions go through `internal/state`**, which saves `STATE.json`, appends
   `LOG.md`, refreshes the plan overview, and commits through `Env.Process` in a
   git workspace (never under `vcs: none`). Rules that decide whether a transition

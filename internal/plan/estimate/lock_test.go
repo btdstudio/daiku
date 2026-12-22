@@ -326,3 +326,22 @@ func TestGiveAgainAfterSet(t *testing.T) {
 		t.Errorf("refused = %+v", res.Refused)
 	}
 }
+
+func TestGiveReportsNoRangeBeforeAnUnreadableDocument(t *testing.T) {
+	root := setUp(t)
+	if err := os.Remove(filepath.Join(root, filepath.FromSlash(docPath))); err != nil {
+		t.Fatal(err)
+	}
+	cannotGive(t, root, 1, today, "EstimateRange")
+}
+
+// Export calls checkDraft without Give's earlier check.
+func TestCheckDraftWithNoRange(t *testing.T) {
+	root := setUp(t)
+	e, err := Load(root, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = checkDraft(root, e, e.Versions[0], []byte(readFile(t, root, docPath)))
+	wantRefusal(t, err, "EstimateRange", "`daiku estimate set 1`", "; ")
+}
