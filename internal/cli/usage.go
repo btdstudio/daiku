@@ -85,6 +85,8 @@ var commands = []command{
 		notes: "Only the answers named change. --pieces uses a repo's past work, --days judgment.\n\n  --no-repo  no repo's past work applies\n  --wait     time spent waiting, in weekdays; replaces every wait\n  --buffer   spare days of your own\n  --range    your own range in days of work, with --reason\n"},
 	{path: []string{"estimate", "give"}, synopsis: "daiku estimate give <id>", summary: "lock an estimate once you hand it over",
 		notes: "Refuses a document with a ticket id, the word daiku or an unfilled slot.\nA given estimate can't be changed.\n"},
+	{path: []string{"estimate", "export"}, synopsis: "daiku estimate export <id> [--out <path>]", summary: "write an estimate as a page to print",
+		notes: "Writes one HTML file, vN-final.html in the estimate's folder.\nTo save it as a PDF, open it in a browser, choose Print, then Save as PDF,\nwith \"Headers and footers\" turned off.\n\n  --out      write here instead: a .html or .htm file in a folder that exists\n\nOnly a page daiku wrote and nobody has changed is replaced.\n"},
 	{path: []string{"estimate", "list"}, synopsis: "daiku estimate list", summary: "list estimates with their ranges"},
 	{path: []string{"estimate", "show"}, synopsis: "daiku estimate show <id>", summary: "show an estimate's answers, range and wording"},
 	{path: []string{"estimate", "history"}, synopsis: "daiku estimate history", summary: "list finished projects and each repo's past work"},

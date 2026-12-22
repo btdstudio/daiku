@@ -499,6 +499,17 @@ The classes:
 | corrupt | `estimate-give-corrupt-record`, `estimate-give-damaged-markers` |
 | other | `estimate-give`, `estimate-give-control-chars`, `estimate-give-git`, `estimate-give-help-flag`, `estimate-give-refused`, `estimate-give-vcs-none`, `estimate-give-warned` |
 
+## daiku estimate export
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-export-missing-id`, `estimate-export-out-extension`, `estimate-export-out-missing-folder` |
+| context | `estimate-export-outside-workspace` |
+| order | `estimate-export-given-edited`, `estimate-export-no-range`, `estimate-export-stale-block` |
+| unsafe | `estimate-export-through-symlink` |
+| corrupt | `estimate-export-corrupt-record`, `estimate-export-damaged-markers` |
+| other | `estimate-export-control-chars`, `estimate-export-git`, `estimate-export-given`, `estimate-export-help-flag`, `estimate-export-out-vcs-none`, `estimate-export-page-edited`, `estimate-export-refused` |
+
 ## daiku estimate history
 
 | Class | Cases |

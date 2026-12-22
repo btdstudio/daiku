@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1", "--out", "notes.md"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: --out notes.md isn't the name of a page; end it in .html or .htm\n"

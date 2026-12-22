@@ -118,6 +118,7 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku estimate new <title> [--idea <id>]` | create a first estimate in `estimates/`; creates the room the first time |
 | `daiku estimate set <id> [--repo <name> \| --no-repo] [--pieces <n\|low-high> \| --days <n>] [--days-per-week <1-7>] [--start <date> \| --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]` | answer an estimate's questions, calculate its range and write it into the document |
 | `daiku estimate give <id>` | lock an estimate once you hand it over; refuses ticket ids, the word daiku and unfilled slots |
+| `daiku estimate export <id> [--out <path>]` | write an estimate as one HTML page to print or save as PDF; replaces only an unchanged page of its own |
 | `daiku estimate list` | list estimates with their ranges |
 | `daiku estimate show <id>` | show an estimate's answers, range and wording |
 | `daiku estimate history` | list finished projects and each repo's past work |

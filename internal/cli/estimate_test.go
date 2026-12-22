@@ -6,12 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/icm"
+	"github.com/btdstudio/daiku/internal/plan/estimate"
 )
 
 // estimateRoot is a scaffolded workspace, on a fixed day.
@@ -224,6 +226,16 @@ func TestEstimateRefusals(t *testing.T) {
 		"give 1 --json":                       "usage: daiku estimate give",
 		"give 9":                              "estimate 9 not found",
 		"history extra":                       "usage: daiku estimate history",
+		"export":                              "usage: daiku estimate export",
+		"export 1 2":                          `unexpected argument "2"`,
+		"export x":                            "invalid id: x",
+		"export 9":                            "estimate 9 not found",
+		"export 1 --frob":                     `unknown flag "--frob"`,
+		"export 1 --json":                     `unknown flag "--json"`,
+		"export 1 --out":                      "--out needs a value",
+		"export 1 --out --frob":               "--out needs a value",
+		"export 1 --out a.html --out b.html":  "--out is given twice",
+		"export 1 --out page.pdf":             "--out page.pdf isn't the name of a page",
 		"frob":                                `unknown verb "frob"`,
 		"":                                    "daiku estimate set <id>",
 	} {
@@ -291,7 +303,7 @@ func TestEstimateTextIsEscaped(t *testing.T) {
 func TestEstimateOutsideAWorkspace(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	root := t.TempDir()
-	for _, args := range []string{"new a", "set 1 --days 1", "give 1", "history", "list", "show 1", "list --json", "show 1 --json", "history --json"} {
+	for _, args := range []string{"new a", "set 1 --days 1", "give 1", "export 1", "export 1 --out page.html", "history", "list", "show 1", "list --json", "show 1 --json", "history --json"} {
 		code, out, errOut := estimateRun(t, root, strings.Fields(args)...)
 		if code != 1 || !strings.Contains(out+errOut, "not a daiku workspace") {
 			t.Errorf("%q = %d, %q, %q", args, code, out, errOut)
@@ -405,5 +417,179 @@ func TestEstimateHistory(t *testing.T) {
 	}
 	if !strings.Contains(out, `"activeDays": null`) {
 		t.Errorf("unknown days aren't null: %s", out)
+	}
+}
+
+const exportedHelp = "to save it as a PDF, open it in a browser, choose Print, then Save as PDF\n" +
+	"turn off \"Headers and footers\" in the print window: they can show where the file is\n"
+
+// draft is a workspace whose estimate 1 has a range and no slot left to fill.
+func draft(t *testing.T, more ...string) string {
+	t.Helper()
+	root := estimateRoot(t)
+	mustEstimate(t, root, "new", "Portal")
+	mustEstimate(t, root, "set", "1", "--days", "8")
+	fillIn(t, root, more...)
+	return root
+}
+
+func TestEstimateExport(t *testing.T) {
+	root := draft(t)
+	out := mustEstimate(t, root, "export", "1")
+	if want := "wrote estimates/1-portal/v1-final.html\n" + exportedHelp; out != want {
+		t.Errorf("export = %q\nwant %q", out, want)
+	}
+	// U+202E is escaped when printed, and Windows allows it in a file name.
+	out = mustEstimate(t, root, "export", "--out", "a\u202e.html", "1")
+	if want := "wrote a\\u202e.html\n" + exportedHelp; out != want {
+		t.Errorf("export --out = %q\nwant %q", out, want)
+	}
+	if page := ideaFile(t, root, "a\u202e.html"); page != ideaFile(t, root, "estimates/1-portal/v1-final.html") {
+		t.Error("--out wrote a different page")
+	}
+}
+
+func TestEstimateExportWarns(t *testing.T) {
+	const link = "See [the notes](notes.md)."
+	root := draft(t, "", "After the next phase.", "", link, "", strings.Repeat("word ", estimate.WordLimit))
+	code, out, errOut := estimateRun(t, root, "export", "1")
+	if code != 0 || out != "wrote estimates/1-portal/v1-final.html\n"+exportedHelp {
+		t.Fatalf("export = %d, %q, %q", code, out, errOut)
+	}
+	want := regexp.QuoteMeta(fmt.Sprintf("warning: line %d: a word the reader may not know: \"After the next phase.\"\n", lineOf(t, root, "After the next phase."))+
+		fmt.Sprintf("warning: line %d: a link that isn't http, https or mailto, so only its text is kept: \"%s\"\n", lineOf(t, root, link), link)) +
+		`warning: the document has ([0-9]+) words, over the limit of 350; it may not fit one page\n`
+	m := regexp.MustCompile("^" + want + "$").FindStringSubmatch(errOut)
+	if m == nil {
+		t.Fatalf("stderr = %q\nwant %q", errOut, want)
+	}
+	if n, _ := strconv.Atoi(m[1]); n <= estimate.WordLimit {
+		t.Errorf("%d words is within the limit", n)
+	}
+}
+
+func TestEstimateExportRefusesAndListsEveryLine(t *testing.T) {
+	root := draft(t, "", "- Payments", "  - Refunds \x1b[2J\u202e", "", "See S-9001 after the next phase.")
+	before := snapshot(t, root)
+	code, out, errOut := estimateRun(t, root, "export", "1")
+	nested, ticket := lineOf(t, root, "  - Refunds \x1b[2J\u202e"), lineOf(t, root, "See S-9001 after the next phase.")
+	want := "daiku: estimate 1 isn't exported: nothing is written; fix these lines of estimates/1-portal/v1.md, then run `daiku estimate export 1` again\n" +
+		fmt.Sprintf("line %d: a nested list: \"  - Refunds \\x1b[2J\\u202e\"\n", nested) +
+		fmt.Sprintf("line %d: a ticket id: \"See S-9001 after the next phase.\"\n", ticket) +
+		fmt.Sprintf("warning: line %d: a word the reader may not know: \"See S-9001 after the next phase.\"\n", ticket)
+	if code != 1 || out != "" || errOut != want {
+		t.Errorf("export = %d, %q, %q\nwant %q", code, out, errOut, want)
+	}
+	if !mapsEqual(before, snapshot(t, root)) {
+		t.Error("a refused export changed the workspace")
+	}
+}
+
+// A given estimate's text is locked, so the remedy is a new one.
+func TestEstimateExportRefusesAGivenEstimate(t *testing.T) {
+	root := draft(t, "", "- Payments", "  - Refunds")
+	mustEstimate(t, root, "give", "1")
+	before := snapshot(t, root)
+	code, out, errOut := estimateRun(t, root, "export", "1")
+	want := "daiku: estimate 1 isn't exported: nothing is written; these lines of estimates/1-portal/v1.md are locked, so make a new one with `daiku estimate new <title>`\n" +
+		fmt.Sprintf("line %d: a nested list: \"  - Refunds\"\n", lineOf(t, root, "  - Refunds"))
+	if code != 1 || out != "" || errOut != want {
+		t.Errorf("export = %d, %q, %q\nwant %q", code, out, errOut, want)
+	}
+	if !mapsEqual(before, snapshot(t, root)) {
+		t.Error("a refused export changed the workspace")
+	}
+}
+
+// Control characters in --out are escaped in every message that names it.
+func TestEstimateExportEscapesOut(t *testing.T) {
+	root := draft(t)
+	const hostile, shown = "a\x1b\u202e", `a\x1b\u202e`
+	putFile(t, root, "b\u202e.html", []byte("mine"))
+	for _, c := range []struct{ out, has string }{
+		{hostile + ".pdf", "--out " + shown + ".pdf isn't the name of a page"},
+		{hostile + "/page.html", "--out " + shown + "/page.html: its folder"},
+		{"b\u202e.html", `b\u202e.html was edited or isn't a page`},
+	} {
+		code, out, errOut := estimateRun(t, root, "export", "1", "--out", c.out)
+		if code != 1 || out != "" || !strings.Contains(errOut, c.has) || strings.ContainsAny(errOut, "\x1b\u202e") {
+			t.Errorf("--out %q = %d, %q, %q; want %q", c.out, code, out, errOut, c.has)
+		}
+	}
+	code, out, errOut := estimateRun(t, root, "export", "1", "--out", "")
+	want := "daiku estimate export: --out is empty; name a file that ends in .html (see daiku estimate export --help)\n"
+	if code != 1 || out != "" || errOut != want {
+		t.Errorf("--out \"\" = %d, %q, %q", code, out, errOut)
+	}
+}
+
+// S-0071 AC21: in a git repo whose workspace is vcs none, export makes no commit
+// and changes no file but the page.
+func TestEstimateExportMakesNoCommit(t *testing.T) {
+	root := draft(t)
+	gitRepo(t, root)
+	git(t, root, "add", "-A")
+	git(t, root, "commit", "-q", "-m", "before export")
+	git(t, root, "status", "--porcelain") // refreshes .git/index, which git does on its own
+	head := strings.TrimSpace(git(t, root, "rev-parse", "HEAD"))
+	before := snapshot(t, root)
+	if code, out, errOut := estimateRun(t, root, "export", "1"); code != 0 {
+		t.Fatalf("export = %d, %q, %q", code, out, errOut)
+	}
+	const page = "estimates/1-portal/v1-final.html"
+	after := snapshot(t, root)
+	delete(after, filepath.Join(root, filepath.FromSlash(page)))
+	if got := strings.TrimSpace(git(t, root, "rev-parse", "HEAD")); got != head {
+		t.Errorf("HEAD moved from %s to %s", head, got)
+	}
+	if status := git(t, root, "status", "--porcelain"); status != "?? "+page+"\n" {
+		t.Errorf("status = %q", status)
+	}
+	if !mapsEqual(before, after) {
+		t.Error("export changed a file other than the page")
+	}
+}
+
+// S-0071 AC20 and AC21: the same document and record make the same page under vcs
+// git and none. Under vcs git, export makes no commit and changes nothing but the page.
+func TestEstimateExportSamePageUnderBothVCS(t *testing.T) {
+	const page = "estimates/1-portal/v1-final.html"
+	pages := map[string]string{}
+	for _, vcs := range []string{"none", "git"} {
+		root := draft(t)
+		var head string
+		if vcs == "git" {
+			gitRepo(t, root)
+			settings := filepath.Join(root, ".daiku", "settings.json")
+			data, err := os.ReadFile(settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			changed := strings.Replace(string(data), `"vcs": "none"`, `"vcs": "git"`, 1)
+			if changed == string(data) {
+				t.Fatalf("no vcs none to change in:\n%s", data)
+			}
+			if err := os.WriteFile(settings, []byte(changed), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			git(t, root, "add", "-A")
+			git(t, root, "commit", "-q", "-m", "before export")
+			head = strings.TrimSpace(git(t, root, "rev-parse", "HEAD"))
+		}
+		if code, out, errOut := estimateRun(t, root, "export", "1"); code != 0 {
+			t.Fatalf("vcs %s: export = %d, %q, %q", vcs, code, out, errOut)
+		}
+		if vcs == "git" {
+			if got := strings.TrimSpace(git(t, root, "rev-parse", "HEAD")); got != head {
+				t.Errorf("HEAD moved from %s to %s", head, got)
+			}
+			if status := git(t, root, "status", "--porcelain"); status != "?? "+page+"\n" {
+				t.Errorf("status = %q", status)
+			}
+		}
+		pages[vcs] = ideaFile(t, root, page)
+	}
+	if pages["git"] != pages["none"] {
+		t.Error("the page differs under vcs git")
 	}
 }

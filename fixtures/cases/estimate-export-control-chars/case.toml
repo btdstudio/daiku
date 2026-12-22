@@ -1,0 +1,9 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = '''
+daiku: estimate 1 isn't exported: nothing is written; fix these lines of estimates/1-customer-portal/v1.md, then run `daiku estimate export 1` again
+line 40: the word daiku: "- Daiku\x1b[2J\a\u202e hidden"
+'''

@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-history"
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 1 has no range yet; run `daiku estimate set 1` first\n"

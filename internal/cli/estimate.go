@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/btdstudio/daiku/internal/core/forecast"
+	"github.com/btdstudio/daiku/internal/core/printhtml"
 	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/plan/estimate"
 	"github.com/btdstudio/daiku/internal/text"
@@ -20,7 +23,7 @@ func runEstimate(root string, args []string) int {
 		return 1
 	}
 	verbs := map[string]func(string, []string) error{
-		"new": estimateNew, "set": estimateSet, "give": estimateGive,
+		"new": estimateNew, "set": estimateSet, "give": estimateGive, "export": estimateExport,
 		"list": estimateList, "show": estimateShow, "history": estimateHistory,
 	}
 	run, ok := verbs[args[0]]
@@ -262,7 +265,7 @@ func estimateSet(root string, args []string) error {
 	return nil
 }
 
-// errRefused is a give whose findings are already printed.
+// errRefused is a give or export whose findings are already printed.
 var errRefused = errors.New("refused")
 
 // findingText says what is wrong with a line.
@@ -304,6 +307,78 @@ func estimateGive(root string, args []string) error {
 		return errRefused
 	}
 	fmt.Fprintf(Stdout, "estimate %d given on %s: version %d is locked (%s)\n", e.ID, v.GivenAt, v.Version, field(e.Document(v)))
+	return nil
+}
+
+// flaggedLine is a line of a document, and what is wrong with it.
+type flaggedLine struct {
+	line         int
+	reason, text string
+}
+
+// flaggedLines merges findings and problems into line order.
+func flaggedLines(findings []estimate.Finding, problems []printhtml.Problem) []flaggedLine {
+	var out []flaggedLine
+	for _, f := range findings {
+		out = append(out, flaggedLine{f.Line, findingText[f.Kind], f.Text})
+	}
+	for _, p := range problems {
+		out = append(out, flaggedLine{p.Line, p.What, p.Text})
+	}
+	slices.SortStableFunc(out, func(a, b flaggedLine) int { return cmp.Compare(a.line, b.line) })
+	return out
+}
+
+func estimateExport(root string, args []string) error {
+	pos, flags, err := estimateArgs("export", args, map[string]bool{"--out": true})
+	if err != nil {
+		return err
+	}
+	arg, err := onePositional("export", pos, "give one id")
+	if err != nil {
+		return err
+	}
+	id, err := parseIdeaID(arg)
+	if err != nil {
+		return err
+	}
+	out := ""
+	if v := flags["--out"]; v != nil {
+		// Export reads "" as the default path.
+		if out = v[0]; out == "" {
+			return errors.New("daiku estimate export: --out is empty; name a file that ends in .html (see daiku estimate export --help)")
+		}
+	}
+	res, err := estimate.Export(root, id, out)
+	if err != nil {
+		return err
+	}
+	e := res.Estimate
+	print := func(prefix string, lines []flaggedLine) {
+		for _, l := range lines {
+			fmt.Fprintf(Stderr, "%sline %d: %s: \"%s\"\n", prefix, l.line, l.reason, field(l.text))
+		}
+	}
+	refused := flaggedLines(res.Refused, res.Unsupported)
+	if len(refused) > 0 {
+		doc := field(e.Document(e.Versions[len(e.Versions)-1]))
+		remedy := fmt.Sprintf("fix these lines of %s, then run `daiku estimate export %d` again", doc, id)
+		if res.Given {
+			remedy = fmt.Sprintf("these lines of %s are locked, so make a new one with `daiku estimate new <title>`", doc)
+		}
+		fmt.Fprintf(Stderr, "daiku: estimate %d isn't exported: nothing is written; %s\n", id, remedy)
+		print("", refused)
+	}
+	print("warning: ", flaggedLines(res.Warned, res.Links))
+	if res.Words > estimate.WordLimit {
+		fmt.Fprintf(Stderr, "warning: the document has %d words, over the limit of %d; it may not fit one page\n", res.Words, estimate.WordLimit)
+	}
+	if len(refused) > 0 {
+		return errRefused
+	}
+	fmt.Fprintf(Stdout, "wrote %s\n", field(res.Path))
+	fmt.Fprintln(Stdout, "to save it as a PDF, open it in a browser, choose Print, then Save as PDF")
+	fmt.Fprintln(Stdout, `turn off "Headers and footers" in the print window: they can show where the file is`)
 	return nil
 }
 

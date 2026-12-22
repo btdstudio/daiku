@@ -1,0 +1,14 @@
+# A given estimate whose document is as it was locked.
+args = ["estimate", "export", "1"]
+workspace = "estimate-given"
+
+[expect]
+exit = 0
+stdout = '''
+wrote estimates/1-customer-portal/v1-final.html
+to save it as a PDF, open it in a browser, choose Print, then Save as PDF
+turn off "Headers and footers" in the print window: they can show where the file is
+'''
+changes = [
+  "+ f estimates/1-customer-portal/v1-final.html",
+]
