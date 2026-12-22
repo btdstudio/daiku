@@ -138,3 +138,4 @@ after. daiku calculates the range, you write the rest of a short document, and
 |---|---|---|---|---|---|
 | Make a first estimate | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/output.md`, `estimates/<n>-<slug>/*`, `references/index.md` | `plan/specs/*`, the repos |
 | Refine an estimate from a plan | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/output.md`, `estimates/<n>-<slug>/*`, `plan/specs/<n>-<slug>/tickets/*`, `references/index.md` | the repos |
+| Compare an estimate with what happened | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/<n>-<slug>/*`, `references/index.md` | `plan/specs/*`, the repos |

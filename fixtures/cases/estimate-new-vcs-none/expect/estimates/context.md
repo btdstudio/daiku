@@ -10,7 +10,8 @@ goes in `STATE.json`.
 One folder per estimate, `estimates/<n>-<slug>/`.
 
 - `estimate.json`: daiku's record of the answers, the ranges and the lock. Don't
-  edit it.
+  edit it. Its `comparison` is what happened against each given version. A
+  version's `correction` is what past comparisons did to its range.
 - `v1.md`: the document. Each later version adds `v2.md`, `v3.md` and so on, and
   leaves the earlier ones as they were.
 
@@ -25,7 +26,7 @@ The finished document goes beside them, as `output.md` says.
 ## Making an estimate
 
 Open `personas/estimator.md` and follow its steps. It also says how to refine
-one.
+one, and how to compare one with what happened.
 
 - `output.md` says where the finished document goes. It is yours to edit.
 - `output-examples/` holds starters for it.
@@ -48,6 +49,9 @@ one.
   someone has edited.
 - `daiku estimate give <id>` locks the document once it's handed over. It refuses
   unfilled `[FILL IN: ...]` slots, ticket ids and the word daiku.
+- `daiku estimate compare <id> [--days <n>] [--plan <change>]` compares each
+  given version with the plan, once all its tickets have shipped. `--days` is
+  the work it took. `--plan` names the plan when daiku doesn't know it.
 - `daiku estimate list` and `daiku estimate show <id>` read estimates.
 - `daiku estimate history` shows the past work there is to go on.
 
@@ -56,6 +60,14 @@ the next one.
 
 Under `vcs: git`, daiku neither logs nor commits estimates, so commit them
 yourself.
+
+## What later estimates learn from
+
+The first given version of each compared estimate, one for each basis (past work
+or judgment). The measure is the days of work given to `compare`, or else the
+active days in `LOG.md`. A new range is corrected only by comparisons on the same
+basis. A range the person gave teaches judgment only, and is never scaled.
+`set` and `show` tell the person when past estimates ran high or low.
 
 ## Templates
 

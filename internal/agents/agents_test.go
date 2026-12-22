@@ -161,4 +161,9 @@ func TestAssembleWithEstimates(t *testing.T) {
 			t.Errorf("the %s text doesn't name revise", name)
 		}
 	}
+	// S-0073 R37: comparing has a routing row, on the standard tier.
+	const row = "| Compare an estimate with what happened | `estimates/` | estimator | `standard` |"
+	if !strings.Contains(section, row) {
+		t.Errorf("the estimates section lacks %q", row)
+	}
 }

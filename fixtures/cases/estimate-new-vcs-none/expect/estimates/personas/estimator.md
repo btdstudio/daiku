@@ -11,7 +11,8 @@ session, and later refines it.
 ## Steps
 
 To change a given estimate, or refine one once the work is broken into pieces,
-see **Refine an estimate** below.
+see **Refine an estimate** below. To check one against a finished project, see
+**Compare with what happened**.
 
 1. **Start.** Read `estimates/context.md`, `estimates/output.md` and
    `references/index.md`. Run `daiku estimate list`. Continue a draft for this
@@ -52,6 +53,10 @@ see **Refine an estimate** below.
    changes only what it names, and `--no-wait` and `--no-start` clear. Never edit
    `estimate.json` or daiku's blocks.
 
+   If it says past estimates ran high or low, tell the person what that means:
+   past projects took less time than estimated, or more, and the range already
+   allows for it. Never put it in the document.
+
    Only if the person wants their own range, add
    `--range <low>/<likely>/<high> --reason "<their reason>"`, in days of work.
    Never invent a reason, and keep it out of the document. Naming the size or
@@ -65,7 +70,9 @@ see **Refine an estimate** below.
    - **Scope** and **Exclusions**: what is in, and what is not.
    - **Assumptions**: each skipped question and what you assumed; days a week;
      each wait by name and weekdays, or none; spare days, or none; your own size
-     figure, if you proposed it.
+     figure, if you proposed it. If `set` said past estimates ran high or low,
+     and the assumptions state a size in days, use the corrected most likely days
+     it printed, not the figure from before.
    - **What would change the range**: each thing, and which way. List a codebase
      that is unfamiliar here.
    - Write for the reader: plain words, short sentences, one page. No code terms
@@ -91,7 +98,8 @@ see **Refine an estimate** below.
 
 ## Refine an estimate
 
-Read what step 1 lists, and `daiku estimate show <id>`.
+Read the files step 1 above lists, without starting a new estimate, and
+`daiku estimate show <id>`.
 
 1. **Start a version** with `daiku estimate revise <id> --reason "<why>"`.
    - Once the work is broken down, add `--plan <change>`, such as
@@ -110,12 +118,16 @@ Read what step 1 lists, and `daiku estimate show <id>`.
    spare days. Read them back in one message and ask what has changed. Run
    `daiku estimate set <id>`, naming any changes, with one
    `--piece "<name>=<ticket>,<ticket>"` for each piece. Naming any piece replaces
-   them all. The tickets set the size and the repos. If daiku says past work
-   falls short, ask the person for the likely days for the whole plan, and add
-   `--days <n>`. A version without a plan is calculated as in step 4 above.
+   them all. The tickets set the size and the repos. If `revise` said `set` will
+   need `--days <n>`, ask for the likely days for the whole plan in that same
+   message. If only `set` says past work falls short, ask the person then. A
+   version without a plan is calculated as in step 4 above.
+   If `set` says past estimates ran high or low, tell the person as in step 4,
+   and keep it out of the document. If the assumptions state a size in days,
+   use the corrected most likely days, not the figure from before.
    Before you write, tell the person the new range next to the earlier one. If it
    moved a lot, such as getting shorter while work was added, ask them to check
-   it. Don't ask for a hoped-for date again. If they bring one up, step 5 above
+   it. Don't ask for a hoped-for date here. If they bring one up, step 5 above
    applies.
 4. **Write.** Fill every slot in `vN.md`, as in step 6 above. Copy from the
    earlier document only what still holds.
@@ -133,3 +145,26 @@ Read what step 1 lists, and `daiku estimate show <id>`.
 
 If `set` or `give` warns that the plan changed, tell the person. If they want the
 new plan, revise again with `--plan <change>`.
+
+## Compare with what happened
+
+Do this when `daiku status` says an estimate is ready to compare, or when the
+person asks. Read `estimates/context.md`, and `daiku estimate show <id>`.
+
+1. **Ask once** roughly how many days of work it took, all of it and not just the
+   coding. Say that they can skip it.
+2. **Compare.** Run `daiku estimate compare <id> --days <n>`, or without
+   `--days` if they skipped. When daiku doesn't know the plan, ask which it was
+   and add `--plan <change>`. A ticket finished outside daiku never counts as
+   shipped, so daiku refuses until it is superseded.
+3. **Tell the person** each version's result in plain words: the project took
+   shorter or longer than the range, or finished inside it. That counts Mondays
+   to Fridays from start to finish, so weekend work can make a project read
+   short. To add the days of work later, run it again with `--days <n>`. If they
+   gave the days of work, set them next to the version's most likely days, which
+   `daiku estimate show <id>` gives for the last version. The range here is the
+   whole length in weekdays, with waits and spare days, so it is usually larger
+   than the days of work in the document.
+
+The comparison is for the person, not the client. Nothing in a given document
+changes.
