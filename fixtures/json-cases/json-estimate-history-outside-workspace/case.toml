@@ -1,0 +1,13 @@
+args = ["estimate", "history", "--json"]
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "EstimateNoWorkspace",
+    "message": "daiku: . is not a daiku workspace (run `daiku init`)"
+  }
+}
+'''

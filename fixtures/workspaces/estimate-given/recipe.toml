@@ -1,0 +1,3 @@
+# The first estimate is given. A rebuild stores its date as 2026-01-15.
+from = "estimate-ready"
+steps = [["estimate", "give", "1"]]

@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Success_for_Array_of_EstimateRow",
+  "description": "A successful read: `data` is the serialised core value the command reads.",
+  "type": "object",
+  "required": [
+    "data",
+    "schema",
+    "warnings"
+  ],
+  "properties": {
+    "data": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/EstimateRow"
+      }
+    },
+    "schema": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    },
+    "warnings": {
+      "description": "The operation's warnings, in order: what the text form prints to stderr as `warning: <message>`, without the prefix. Always present; empty when there are none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "definitions": {
+    "EstimateRange": {
+      "description": "A low, likely and high number of days of work.",
+      "type": "object",
+      "required": [
+        "high",
+        "likely",
+        "low"
+      ],
+      "properties": {
+        "high": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "likely": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "low": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "EstimateRow": {
+      "description": "One estimate's last version, as `estimate list` shows it.",
+      "type": "object",
+      "required": [
+        "basis",
+        "id",
+        "range",
+        "shipped",
+        "status",
+        "title"
+      ],
+      "properties": {
+        "basis": {
+          "description": "What `range` rests on; null with no range.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "history",
+            "judgment",
+            null
+          ]
+        },
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "range": {
+          "description": "The range the reader is told, in days of work; null until there is one.",
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/EstimateRange"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          ]
+        },
+        "shipped": {
+          "description": "The finished builds behind `range`; null unless `basis` is history.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "given"
+          ]
+        },
+        "title": {
+          "$ref": "#/definitions/Text"
+        }
+      }
+    },
+    "Text": {
+      "type": "string"
+    }
+  }
+}

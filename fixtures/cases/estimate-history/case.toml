@@ -1,0 +1,14 @@
+args = ["estimate", "history"]
+workspace = "estimate-history"
+
+[expect]
+exit = 0
+stdout = '''
+finished projects:
+  1-booking-form: 3 tickets, 6 active days
+  2-old-site: 2 tickets, 2 active days
+  3-imported: 1 ticket, active days unknown
+repos:
+  legacy (archived): 2 finished builds over 2 active days, too few for a range
+  portal: 12 finished builds over 14 active days, enough for a range
+'''

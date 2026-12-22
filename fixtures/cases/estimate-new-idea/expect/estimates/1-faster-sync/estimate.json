@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Faster sync",
+  "idea": 1,
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

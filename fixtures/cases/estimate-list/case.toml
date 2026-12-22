@@ -1,0 +1,9 @@
+args = ["estimate", "list"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 0
+stdout = '''
+1 [draft] Customer portal: 4 to 16 days of work, most likely 8 (judgment only)
+2 [draft] Booking form: 4 to 16 days of work, most likely 9 (past work, 12 finished builds)
+'''

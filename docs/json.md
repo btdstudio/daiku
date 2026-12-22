@@ -75,6 +75,9 @@ output against them.
 | `adr show <number>` | one ADR | [`Success_Adr.json`](json-schema/Success_Adr.json) |
 | `idea list` | the ideas | [`Success_IdeaList.json`](json-schema/Success_IdeaList.json) |
 | `idea show <id>` | `{"summary": <the summary file's text>}` | [`Success_IdeaSummary.json`](json-schema/Success_IdeaSummary.json) |
+| `estimate list` | each estimate's id, title, status, range and basis | [`Success_EstimateList.json`](json-schema/Success_EstimateList.json) |
+| `estimate show <id>` | one estimate: answers, ranges, wording and document path | [`Success_Estimate.json`](json-schema/Success_Estimate.json) |
+| `estimate history` | the finished projects, and each repo's past work | [`Success_EstimateHistory.json`](json-schema/Success_EstimateHistory.json) |
 | `tickets check` | `errors`, `warnings` and `count` | [`Success_TicketsCheck.json`](json-schema/Success_TicketsCheck.json) |
 | `tickets status` | the buckets, and the tickets that couldn't be read | [`Success_TicketsStatus.json`](json-schema/Success_TicketsStatus.json) |
 | `tickets order` | the tickets in publish order | [`Success_TicketsOrder.json`](json-schema/Success_TicketsOrder.json) |
@@ -93,8 +96,8 @@ files comes through as U+FFFD, since JSON strings can't hold raw bytes.
 
 ### Which invocations are reads
 
-- A read group named with no verb is a read: `tickets`, `idea`, `repo` and
-  `references` with `--json` return a `Usage` error holding the group's usage
+- A read group named with no verb is a read: `tickets`, `idea`, `estimate`, `repo`
+  and `references` with `--json` return a `Usage` error holding the group's usage
   block. `source` and `adr` with no verb list.
 - On any other command, `--json` is an extra argument, and the output is text:
   - Commands that change files reject it as an unknown flag or a usage error, on

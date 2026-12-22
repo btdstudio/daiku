@@ -1,0 +1,27 @@
+args = ["estimate", "list", "--json"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": [
+    {
+      "id": 1,
+      "title": "Customer portal",
+      "status": "draft",
+      "range": {
+        "low": 4,
+        "likely": 8,
+        "high": 16
+      },
+      "basis": "judgment",
+      "shipped": null
+    }
+  ],
+  "warnings": [
+    "daiku: estimates/2-booking-form/estimate.json: invalid JSON: unexpected end of JSON input; fix the file or restore it"
+  ]
+}
+'''

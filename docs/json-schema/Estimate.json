@@ -1,0 +1,340 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Estimate",
+  "description": "One estimate's last version in full (`estimate show`).",
+  "type": "object",
+  "required": [
+    "answers",
+    "basis",
+    "calculated",
+    "document",
+    "documentState",
+    "given",
+    "id",
+    "idea",
+    "override",
+    "range",
+    "shipped",
+    "status",
+    "title",
+    "version",
+    "wording"
+  ],
+  "properties": {
+    "answers": {
+      "$ref": "#/definitions/EstimateAnswers"
+    },
+    "basis": {
+      "description": "What `range` rests on; null with no range.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "history",
+        "judgment",
+        null
+      ]
+    },
+    "calculated": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/EstimateCalculated"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "document": {
+      "description": "`estimates/<n>-<slug>/v<version>.md`, relative to the root.",
+      "type": "string"
+    },
+    "documentState": {
+      "description": "How a given document compares with what was locked; null for a draft.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "unchanged",
+        "edited",
+        "missing",
+        null
+      ]
+    },
+    "given": {
+      "description": "The day it was given, `YYYY-MM-DD`; null for a draft.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "id": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "idea": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "override": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/EstimateOverride"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "range": {
+      "description": "The range the reader is told, in days of work; null until there is one.",
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EstimateRange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      ]
+    },
+    "shipped": {
+      "description": "The finished builds behind `range`; null unless `basis` is history.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "given"
+      ]
+    },
+    "title": {
+      "$ref": "#/definitions/Text"
+    },
+    "version": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "wording": {
+      "description": "The document's answer, in markdown; null with no range.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "definitions": {
+    "EstimateAnswers": {
+      "description": "What the person said.",
+      "type": "object",
+      "required": [
+        "buffer",
+        "days",
+        "daysPerWeek",
+        "pieceCount",
+        "repo",
+        "repoChoice",
+        "start",
+        "waits"
+      ],
+      "properties": {
+        "buffer": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "daysPerWeek": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "pieceCount": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EstimatePieces"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repoChoice": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "named",
+            "picked",
+            "none",
+            null
+          ]
+        },
+        "start": {
+          "description": "`YYYY-MM-DD`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "waits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EstimateWait"
+          }
+        }
+      }
+    },
+    "EstimateCalculated": {
+      "description": "The range daiku worked out.",
+      "type": "object",
+      "required": [
+        "basis",
+        "high",
+        "likely",
+        "low",
+        "shipped"
+      ],
+      "properties": {
+        "basis": {
+          "type": "string",
+          "enum": [
+            "history",
+            "judgment"
+          ]
+        },
+        "high": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "likely": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "low": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "shipped": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      }
+    },
+    "EstimateOverride": {
+      "description": "The range the person gave instead.",
+      "type": "object",
+      "required": [
+        "high",
+        "likely",
+        "low",
+        "reason"
+      ],
+      "properties": {
+        "high": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "likely": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "low": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "reason": {
+          "$ref": "#/definitions/Text"
+        }
+      }
+    },
+    "EstimatePieces": {
+      "description": "A number of pieces known as low to high.",
+      "type": "object",
+      "required": [
+        "high",
+        "low"
+      ],
+      "properties": {
+        "high": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "low": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "EstimateRange": {
+      "description": "A low, likely and high number of days of work.",
+      "type": "object",
+      "required": [
+        "high",
+        "likely",
+        "low"
+      ],
+      "properties": {
+        "high": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "likely": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "low": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "EstimateWait": {
+      "description": "Time spent waiting on someone, in weekdays.",
+      "type": "object",
+      "required": [
+        "days",
+        "name"
+      ],
+      "properties": {
+        "days": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "name": {
+          "$ref": "#/definitions/Text"
+        }
+      }
+    },
+    "Text": {
+      "type": "string"
+    }
+  }
+}

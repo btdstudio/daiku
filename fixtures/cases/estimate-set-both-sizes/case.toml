@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--pieces", "5", "--days", "8"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: --pieces 5 and --days 8 are both sizes; give one of them\n"

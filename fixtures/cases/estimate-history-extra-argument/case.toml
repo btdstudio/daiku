@@ -1,0 +1,6 @@
+args = ["estimate", "history", "extra"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "usage: daiku estimate history\n"

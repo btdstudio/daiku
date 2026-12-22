@@ -1,0 +1,14 @@
+args = ["estimate", "history", "--json"]
+workspace = "estimate-history"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "EstimateState",
+    "message": "daiku: cannot parse STATE.json: unexpected end of JSON input; fix it, then run the command again"
+  }
+}
+'''

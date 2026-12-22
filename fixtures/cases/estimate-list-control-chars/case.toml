@@ -1,0 +1,6 @@
+args = ["estimate", "list"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 0
+stdout = "1 [draft] Portal\\x1b[31m\\nforged line: 5 to 14 days of work, most likely 8 (judgment only)\n"

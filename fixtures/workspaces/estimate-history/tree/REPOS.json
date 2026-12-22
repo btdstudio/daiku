@@ -1,0 +1,14 @@
+{
+  "repos": {
+    "legacy": {
+      "remote": "https://github.com/org/legacy",
+      "defaultBranch": "main",
+      "archived": true,
+      "archivedReason": "replaced by portal"
+    },
+    "portal": {
+      "remote": "https://github.com/org/portal",
+      "defaultBranch": "main"
+    }
+  }
+}

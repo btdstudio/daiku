@@ -55,7 +55,7 @@ func helpCases() map[string]string {
 		}
 		cases[strings.Join(c.path, " ")] = helpText(c.path)
 	}
-	for _, g := range []string{"source", "adr", "tickets", "change", "references", "idea", "repo"} {
+	for _, g := range []string{"source", "adr", "tickets", "change", "references", "idea", "repo", "estimate"} {
 		cases[g] = helpText([]string{g})
 	}
 	return cases
@@ -256,6 +256,7 @@ func TestGroupHelpListsEveryVerb(t *testing.T) {
 		"repo":       {"add", "list", "path", "doctor", "archive", "unarchive"},
 		"references": {"check"},
 		"idea":       {"new", "list", "show", "park", "drop", "reopen", "promote"},
+		"estimate":   {"new", "set", "give", "list", "show", "history"},
 	} {
 		var out bytes.Buffer
 		if code, ok := Help([]string{group, "--help"}, &out); !ok || code != 0 {

@@ -1,0 +1,60 @@
+args = ["estimate", "show", "1", "--json"]
+workspace = "estimate-history"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "id": 1,
+    "title": "Customer portal",
+    "status": "draft",
+    "range": {
+      "low": 5,
+      "likely": 8,
+      "high": 14
+    },
+    "basis": "judgment",
+    "shipped": null,
+    "idea": null,
+    "version": 1,
+    "given": null,
+    "answers": {
+      "repo": "portal",
+      "repoChoice": "picked",
+      "pieceCount": {
+        "low": 5,
+        "high": 10
+      },
+      "days": null,
+      "daysPerWeek": 5,
+      "start": "2026-02-02",
+      "waits": [
+        {
+          "name": "Legal review",
+          "days": 3
+        }
+      ],
+      "buffer": 2
+    },
+    "calculated": {
+      "low": 4,
+      "likely": 9,
+      "high": 16,
+      "basis": "history",
+      "shipped": 12
+    },
+    "override": {
+      "low": 5,
+      "likely": 8,
+      "high": 14,
+      "reason": "The client supplies the designs"
+    },
+    "wording": "**About 2 to 4 weeks from when we start, most likely about 3 weeks.**\n\nBased on judgment, not on past work.\n\nStarting 2 February 2026, we expect to finish between the week of 9 February 2026 and the week of 23 February 2026, most likely the week of 16 February 2026.\n",
+    "document": "estimates/1-customer-portal/v1.md",
+    "documentState": null
+  },
+  "warnings": []
+}
+'''

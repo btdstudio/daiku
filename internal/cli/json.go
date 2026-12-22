@@ -160,6 +160,8 @@ func runJSON(root, command string, rest []string) (int, bool) {
 		return planRecord(root, command, rest)
 	case "idea":
 		return jsonIdea(root, rest)
+	case "estimate":
+		return jsonEstimate(root, rest)
 	}
 	return 0, false
 }
@@ -206,6 +208,31 @@ func jsonIdea(root string, rest []string) (int, bool) {
 		return read(func() (views.IdeaSummary, []outcome.Warning, error) { return views.IdeaSummaryOf(root, e, int(n)) }), true
 	case rest[0] == "show":
 		return usageErr(usageLine("idea", "show")), true
+	}
+	return 0, false
+}
+
+func jsonEstimate(root string, rest []string) (int, bool) {
+	e := Env
+	switch {
+	case len(rest) == 0:
+		return usageErr(usageText("estimate")), true
+	case rest[0] == "list" && len(rest) == 1:
+		return read(func() ([]views.EstimateRow, []outcome.Warning, error) { return views.EstimateList(root, e) }), true
+	case rest[0] == "list":
+		return usageErr(usageLine("estimate", "list")), true
+	case rest[0] == "show" && len(rest) == 2:
+		id, err := parseIdeaID(rest[1])
+		if err != nil {
+			return usageErr(err.Error()), true
+		}
+		return read(func() (views.Estimate, []outcome.Warning, error) { return views.EstimateShow(root, e, id) }), true
+	case rest[0] == "show":
+		return usageErr(usageLine("estimate", "show")), true
+	case rest[0] == "history" && len(rest) == 1:
+		return read(func() (views.EstimateHistory, []outcome.Warning, error) { return views.EstimateHistoryOf(root, e) }), true
+	case rest[0] == "history":
+		return usageErr(usageLine("estimate", "history")), true
 	}
 	return 0, false
 }

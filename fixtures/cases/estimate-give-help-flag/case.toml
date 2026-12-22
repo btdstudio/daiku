@@ -1,0 +1,12 @@
+args = ["estimate", "give", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate give <id>
+
+lock an estimate once you hand it over
+
+Refuses a document with a ticket id, the word daiku or an unfilled slot.
+A given estimate can't be changed.
+'''

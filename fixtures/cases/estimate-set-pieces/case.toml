@@ -1,0 +1,15 @@
+args = ["estimate", "set", "1", "--pieces", "5-10"]
+workspace = "estimate-history"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: 4 to 16 days of work, most likely 9
+basis: past work, 12 finished builds
+history: repo portal (picked by daiku)
+document: estimates/1-customer-portal/v1.md
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "~ f estimates/1-customer-portal/v1.md",
+]

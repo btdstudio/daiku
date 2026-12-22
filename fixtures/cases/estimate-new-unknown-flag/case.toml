@@ -1,0 +1,6 @@
+args = ["estimate", "new", "Customer portal", "--repo", "portal"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku estimate new: unknown flag \"--repo\"; remove it (see daiku estimate new --help)\n"

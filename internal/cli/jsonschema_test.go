@@ -131,6 +131,14 @@ func schemaFor(args []string) string {
 			return "Success_IdeaSummary.json"
 		}
 		return "Success_IdeaList.json"
+	case "estimate":
+		switch at(1) {
+		case "show":
+			return "Success_Estimate.json"
+		case "history":
+			return "Success_EstimateHistory.json"
+		}
+		return "Success_EstimateList.json"
 	}
 	return ""
 }

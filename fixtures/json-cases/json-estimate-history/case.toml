@@ -1,0 +1,46 @@
+args = ["estimate", "history", "--json"]
+workspace = "estimate-history"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "projects": [
+      {
+        "change": "1-booking-form",
+        "tickets": 3,
+        "activeDays": 6
+      },
+      {
+        "change": "2-old-site",
+        "tickets": 2,
+        "activeDays": 2
+      },
+      {
+        "change": "3-imported",
+        "tickets": 1,
+        "activeDays": null
+      }
+    ],
+    "repos": [
+      {
+        "repo": "legacy",
+        "archived": true,
+        "shipped": 2,
+        "activeDays": 2,
+        "enough": false
+      },
+      {
+        "repo": "portal",
+        "archived": false,
+        "shipped": 12,
+        "activeDays": 14,
+        "enough": true
+      }
+    ]
+  },
+  "warnings": []
+}
+'''

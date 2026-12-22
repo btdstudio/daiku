@@ -1,0 +1,490 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/btdstudio/daiku/internal/core/forecast"
+	"github.com/btdstudio/daiku/internal/core/views"
+	"github.com/btdstudio/daiku/internal/plan/estimate"
+	"github.com/btdstudio/daiku/internal/text"
+)
+
+// runEstimate runs `daiku estimate <verb>`.
+func runEstimate(root string, args []string) int {
+	if len(args) == 0 {
+		fmt.Fprint(Stderr, usageText("estimate"))
+		return 1
+	}
+	verbs := map[string]func(string, []string) error{
+		"new": estimateNew, "set": estimateSet, "give": estimateGive,
+		"list": estimateList, "show": estimateShow, "history": estimateHistory,
+	}
+	run, ok := verbs[args[0]]
+	if !ok {
+		fmt.Fprintf(Stderr, "daiku estimate: unknown verb %q\n", args[0])
+		fmt.Fprint(Stderr, usageText("estimate"))
+		return 1
+	}
+	if err := run(root, args[1:]); err != nil {
+		if !errors.Is(err, errRefused) {
+			fmt.Fprintln(Stderr, err)
+		}
+		return 1
+	}
+	return 0
+}
+
+// estimateArgs splits args into positionals and flag values. takesValue names
+// the known flags. Only --wait repeats.
+func estimateArgs(verb string, args []string, takesValue map[string]bool) (pos []string, flags map[string][]string, err error) {
+	refuse := func(format string, a ...any) ([]string, map[string][]string, error) {
+		return nil, nil, fmt.Errorf("daiku estimate %s: "+format+" (see daiku estimate %s --help)", append(append([]any{verb}, a...), verb)...)
+	}
+	flags = map[string][]string{}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if !strings.HasPrefix(a, "-") {
+			pos = append(pos, a)
+			continue
+		}
+		valued, known := takesValue[a]
+		if !known {
+			return refuse("unknown flag %q; remove it", a)
+		}
+		if flags[a] != nil && a != "--wait" {
+			return refuse("%s is given twice; give it once", a)
+		}
+		value := ""
+		if valued {
+			// A following flag is not a value; -1 is, and is refused later.
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
+				return refuse("%s needs a value; add one after it", a)
+			}
+			i++
+			value = args[i]
+		}
+		flags[a] = append(flags[a], value)
+	}
+	return pos, flags, nil
+}
+
+// wholeNumber reads the value of flag.
+func wholeNumber(flag, value string) (int, error) {
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, fmt.Errorf("daiku: %s %q isn't a whole number; give one such as 3", flag, value)
+	}
+	return n, nil
+}
+
+// onePositional is the single positional argument of verb.
+func onePositional(verb string, pos []string, hint string) (string, error) {
+	switch len(pos) {
+	case 0:
+		return "", fmt.Errorf("%s", usageLine("estimate", verb))
+	case 1:
+		return pos[0], nil
+	}
+	return "", fmt.Errorf("daiku estimate %s: unexpected argument %q (%s)", verb, pos[1], hint)
+}
+
+func estimateNew(root string, args []string) error {
+	pos, flags, err := estimateArgs("new", args, map[string]bool{"--idea": true})
+	if err != nil {
+		return err
+	}
+	title, err := onePositional("new", pos, "quote a multi-word title")
+	if err != nil {
+		return err
+	}
+	ideaID := 0
+	if v := flags["--idea"]; v != nil {
+		if ideaID, err = wholeNumber("--idea", v[0]); err != nil {
+			return err
+		}
+		// 0 would read as no idea.
+		if ideaID < 1 {
+			return fmt.Errorf("daiku: --idea %q isn't an idea id; pass one from `daiku idea list`", v[0])
+		}
+	}
+	c, err := estimate.New(root, title, ideaID, Env.Now().Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	if c.RoomCreated {
+		fmt.Fprintf(Stdout, "created room %s/\n", estimate.Dir)
+	}
+	for _, w := range views.Messages(c.Warnings) {
+		fmt.Fprintf(Stderr, "warning: %s\n", field(w))
+	}
+	e := c.Estimate
+	fmt.Fprintf(Stdout, "created estimate %d %s (%s/)\n", e.ID, field(e.Title), field(e.Dir))
+	for _, old := range c.Earlier {
+		fmt.Fprintf(Stdout, "idea %d already has estimate %d %s\n", ideaID, old.ID, field(old.Title))
+	}
+	return nil
+}
+
+// setFlags are the flags of `estimate set`, and whether each takes a value.
+var setFlags = map[string]bool{
+	"--repo": true, "--no-repo": false, "--pieces": true, "--days": true,
+	"--days-per-week": true, "--start": true, "--no-start": false,
+	"--wait": true, "--no-wait": false, "--buffer": true,
+	"--range": true, "--reason": true,
+}
+
+// estimateChange turns set's flags into the answers they name. The estimate
+// package checks what the values mean.
+func estimateChange(flags map[string][]string) (estimate.Change, error) {
+	var c estimate.Change
+	text := func(flag string) *string {
+		if v := flags[flag]; v != nil {
+			return &v[0]
+		}
+		return nil
+	}
+	c.Repo, c.Start, c.Reason = text("--repo"), text("--start"), text("--reason")
+	c.NoRepo, c.NoStart, c.NoWaits = flags["--no-repo"] != nil, flags["--no-start"] != nil, flags["--no-wait"] != nil
+	for flag, to := range map[string]**int{"--days": &c.Days, "--days-per-week": &c.DaysPerWeek, "--buffer": &c.Buffer} {
+		if v := flags[flag]; v != nil {
+			n, err := wholeNumber(flag, v[0])
+			if err != nil {
+				return c, err
+			}
+			*to = &n
+		}
+	}
+	if v := flags["--pieces"]; v != nil {
+		p, err := pieceCount(v[0])
+		if err != nil {
+			return c, err
+		}
+		c.PieceCount = &p
+	}
+	if v := flags["--range"]; v != nil {
+		r, err := rangeValue(v[0])
+		if err != nil {
+			return c, err
+		}
+		c.Range = &r
+	}
+	for _, v := range flags["--wait"] {
+		// The last "=", so a name can hold one.
+		at := strings.LastIndex(v, "=")
+		if at < 0 {
+			return c, fmt.Errorf(`daiku: --wait %q has no "="; give <name>=<days>`, v)
+		}
+		days, err := strconv.Atoi(v[at+1:])
+		if err != nil {
+			return c, fmt.Errorf("daiku: --wait %q doesn't end in a whole number of days; give <name>=<days>", v)
+		}
+		c.Waits = append(c.Waits, estimate.Wait{Name: v[:at], Days: days})
+	}
+	return c, nil
+}
+
+// pieceCount reads --pieces: a count, or low-high.
+func pieceCount(value string) (estimate.PieceCount, error) {
+	if n, err := strconv.Atoi(value); err == nil {
+		return estimate.PieceCount{Low: n, High: n}, nil
+	}
+	low, high, _ := strings.Cut(value, "-")
+	l, errLow := strconv.Atoi(low)
+	h, errHigh := strconv.Atoi(high)
+	if errLow != nil || errHigh != nil {
+		return estimate.PieceCount{}, fmt.Errorf("daiku: --pieces %q isn't a whole number or a range of them; give <n> or <low>-<high>", value)
+	}
+	return estimate.PieceCount{Low: l, High: h}, nil
+}
+
+// rangeValue reads --range: low/likely/high.
+func rangeValue(value string) (estimate.Range, error) {
+	var n []int
+	for _, part := range strings.Split(value, "/") {
+		v, err := strconv.Atoi(part)
+		if err != nil {
+			n = nil
+			break
+		}
+		n = append(n, v)
+	}
+	if len(n) != 3 {
+		return estimate.Range{}, fmt.Errorf("daiku: --range %q isn't three whole numbers; give <low>/<likely>/<high>", value)
+	}
+	return estimate.Range{Low: n[0], Likely: n[1], High: n[2]}, nil
+}
+
+func estimateSet(root string, args []string) error {
+	pos, flags, err := estimateArgs("set", args, setFlags)
+	if err != nil {
+		return err
+	}
+	arg, err := onePositional("set", pos, "give one id")
+	if err != nil {
+		return err
+	}
+	id, err := parseIdeaID(arg)
+	if err != nil {
+		return err
+	}
+	change, err := estimateChange(flags)
+	if err != nil {
+		return err
+	}
+	res, err := estimate.Set(root, id, change, Env.Now().Location())
+	if err != nil {
+		return err
+	}
+	e := res.Estimate
+	v := e.Versions[len(e.Versions)-1]
+	view := views.NewEstimate(e)
+	fmt.Fprintf(Stdout, "estimate %d: %s\n", e.ID, daysText(*view.Range))
+	fmt.Fprintf(Stdout, "basis: %s\n", basisText(*view.Basis, view.Shipped))
+	if c := view.Calculated; view.Override != nil {
+		fmt.Fprintf(Stdout, "calculated: %s (%s)\n", daysText(c.EstimateRange), basisText(c.Basis, c.Shipped))
+	}
+	switch {
+	case res.HistoryRepo == "":
+		fmt.Fprintln(Stdout, "history: none used")
+	case res.Picked:
+		fmt.Fprintf(Stdout, "history: repo %s (picked by daiku)\n", field(res.HistoryRepo))
+	default:
+		fmt.Fprintf(Stdout, "history: repo %s\n", field(res.HistoryRepo))
+	}
+	if res.DroppedOverride {
+		fmt.Fprintln(Stdout, "dropped your range: the size or repo was named again; give --range and --reason to set it again")
+	}
+	fmt.Fprintf(Stdout, "document: %s\n", field(e.Document(v)))
+	return nil
+}
+
+// errRefused is a give whose findings are already printed.
+var errRefused = errors.New("refused")
+
+// findingText says what is wrong with a line.
+var findingText = map[string]string{
+	estimate.FindingTicket: "a ticket id",
+	estimate.FindingDaiku:  "the word daiku",
+	estimate.FindingSlot:   "a slot to fill in",
+	estimate.FindingWord:   "a word the reader may not know",
+}
+
+func estimateGive(root string, args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("%s", usageLine("estimate", "give"))
+	}
+	id, err := parseIdeaID(args[0])
+	if err != nil {
+		return err
+	}
+	res, err := estimate.Give(root, id, Env.Now().Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	e := res.Estimate
+	v := e.Versions[len(e.Versions)-1]
+	line := func(prefix string, f estimate.Finding) {
+		fmt.Fprintf(Stderr, "%sline %d: %s: %s\n", prefix, f.Line, findingText[f.Kind], field(f.Text))
+	}
+	if len(res.Refused) > 0 {
+		fmt.Fprintf(Stderr, "daiku: estimate %d isn't given: nothing is locked; fix these lines of %s, then run `daiku estimate give %d` again\n",
+			id, field(e.Document(v)), id)
+		for _, f := range res.Refused {
+			line("", f)
+		}
+	}
+	for _, f := range res.Warned {
+		line("warning: ", f)
+	}
+	if len(res.Refused) > 0 {
+		return errRefused
+	}
+	fmt.Fprintf(Stdout, "estimate %d given on %s: version %d is locked (%s)\n", e.ID, v.GivenAt, v.Version, field(e.Document(v)))
+	return nil
+}
+
+func estimateHistory(root string, args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("%s", usageLine("estimate", "history"))
+	}
+	h, _, err := views.EstimateHistoryOf(root, Env)
+	if err != nil {
+		return err
+	}
+	heading := func(name string, n int) {
+		if n == 0 {
+			name += " none"
+		}
+		fmt.Fprintln(Stdout, name)
+	}
+	heading("finished projects:", len(h.Projects))
+	for _, p := range h.Projects {
+		days := "active days unknown"
+		if p.ActiveDays != nil {
+			days = counted(*p.ActiveDays, "active day")
+		}
+		fmt.Fprintf(Stdout, "  %s: %s, %s\n", field(p.Change), counted(p.Tickets, "ticket"), days)
+	}
+	heading("repos:", len(h.Repos))
+	for _, r := range h.Repos {
+		name, enough := field(r.Repo), "too few for a range"
+		if r.Archived {
+			name += " (archived)"
+		}
+		if r.Enough {
+			enough = "enough for a range"
+		}
+		fmt.Fprintf(Stdout, "  %s: %s over %s, %s\n", name, counted(r.Shipped, "finished build"), counted(r.ActiveDays, "active day"), enough)
+	}
+	return nil
+}
+
+func estimateList(root string, args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("%s", usageLine("estimate", "list"))
+	}
+	rows, warnings, err := views.EstimateList(root, Env)
+	if err != nil {
+		return err
+	}
+	for _, w := range views.Messages(warnings) {
+		fmt.Fprintf(Stderr, "warning: %s\n", field(w))
+	}
+	for _, r := range rows {
+		line := fmt.Sprintf("%d [%s] %s: ", r.ID, r.Status, field(r.Title))
+		if r.Range == nil {
+			line += "no range yet"
+		} else {
+			line += fmt.Sprintf("%s (%s)", daysText(*r.Range), basisText(*r.Basis, r.Shipped))
+		}
+		fmt.Fprintln(Stdout, line)
+	}
+	return nil
+}
+
+func estimateShow(root string, args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("%s", usageLine("estimate", "show"))
+	}
+	id, err := parseIdeaID(args[0])
+	if err != nil {
+		return err
+	}
+	e, _, err := views.EstimateShow(root, Env, id)
+	if err != nil {
+		return err
+	}
+	line := func(name, value string) { fmt.Fprintf(Stdout, "%s: %s\n", name, value) }
+	fmt.Fprintf(Stdout, "estimate %d: %s\n", e.ID, field(e.Title))
+	line("version", strconv.Itoa(e.Version))
+	if e.Given != nil {
+		line("status", "given on "+field(*e.Given))
+	} else {
+		line("status", e.Status)
+	}
+	if e.Idea != nil {
+		line("idea", strconv.Itoa(*e.Idea))
+	} else {
+		line("idea", "none")
+	}
+
+	a := e.Answers
+	choice := ""
+	if a.RepoChoice != nil {
+		choice = *a.RepoChoice
+	}
+	switch {
+	case a.Repo != nil && choice == "picked":
+		line("repo", field(*a.Repo)+" (picked by daiku)")
+	case a.Repo != nil:
+		line("repo", field(*a.Repo))
+	case choice == "none":
+		line("repo", "none (no repo's history applies)")
+	default:
+		line("repo", "not set")
+	}
+	switch p := a.PieceCount; {
+	case p != nil && p.Low != p.High:
+		line("size", fmt.Sprintf("%d to %d pieces", p.Low, p.High))
+	case p != nil:
+		line("size", counted(p.Low, "piece"))
+	case a.Days != nil:
+		line("size", counted(*a.Days, "day")+" of work")
+	default:
+		line("size", "not set")
+	}
+	line("days per week", strconv.Itoa(a.DaysPerWeek))
+	if a.Start != nil {
+		line("start", field(*a.Start))
+	} else {
+		line("start", "not set")
+	}
+	if len(a.Waits) == 0 {
+		line("waits", "none")
+	}
+	for _, w := range a.Waits {
+		line("wait", field(w.Name)+", "+counted(w.Days, "weekday"))
+	}
+	line("buffer", counted(a.Buffer, "day"))
+
+	if e.Range == nil {
+		line("range", "no range yet")
+	} else {
+		line("range", daysText(*e.Range))
+		line("basis", basisText(*e.Basis, e.Shipped))
+	}
+	if c := e.Calculated; c != nil {
+		line("calculated range", fmt.Sprintf("%s (%s)", daysText(c.EstimateRange), basisText(c.Basis, c.Shipped)))
+	}
+	if o := e.Override; o != nil {
+		line("your range", daysText(o.EstimateRange))
+		line("reason", field(o.Reason))
+	}
+	if e.Wording != nil {
+		fmt.Fprintln(Stdout, "the reader is told:")
+		for _, l := range strings.Split(strings.TrimRight(strings.ReplaceAll(*e.Wording, "**", ""), "\n"), "\n") {
+			if l != "" {
+				l = "  " + l
+			}
+			fmt.Fprintln(Stdout, l)
+		}
+	}
+	document := field(e.Document)
+	if s := e.DocumentState; s != nil {
+		switch estimate.DocState(*s) {
+		case estimate.Missing:
+			document += " (missing)"
+		case estimate.Edited:
+			document += " (edited since it was given)"
+		default:
+			document += " (unchanged since it was given)"
+		}
+	}
+	line("document", document)
+	return nil
+}
+
+// field is s on one line, with control characters shown (ADR-0008).
+func field(s string) string { return text.Display(s, text.Field) }
+
+func counted(n int, unit string) string {
+	if n == 1 {
+		return "1 " + unit
+	}
+	return fmt.Sprintf("%d %ss", n, unit)
+}
+
+func daysText(r views.EstimateRange) string {
+	return fmt.Sprintf("%d to %d days of work, most likely %d", r.Low, r.High, r.Likely)
+}
+
+func basisText(basis string, shipped *int) string {
+	if forecast.Basis(basis) == forecast.BasisHistory && shipped != nil {
+		return fmt.Sprintf("past work, %d finished builds", *shipped)
+	}
+	return "judgment only"
+}

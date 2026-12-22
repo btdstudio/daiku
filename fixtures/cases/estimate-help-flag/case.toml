@@ -1,0 +1,14 @@
+args = ["estimate", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage:
+  daiku estimate new <title> [--idea <id>] create a first estimate in estimates/
+  daiku estimate set <id> [--repo <name> | --no-repo] [--pieces <n|low-high> | --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> | --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]
+                                           answer an estimate's questions and calculate its range
+  daiku estimate give <id>                 lock an estimate once you hand it over
+  daiku estimate list                      list estimates with their ranges
+  daiku estimate show <id>                 show an estimate's answers, range and wording
+  daiku estimate history                   list finished projects and each repo's past work
+'''

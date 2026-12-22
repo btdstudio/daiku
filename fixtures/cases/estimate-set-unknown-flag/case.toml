@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--force"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku estimate set: unknown flag \"--force\"; remove it (see daiku estimate set --help)\n"

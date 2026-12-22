@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--days", "10"]
+workspace = "estimate-given"
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 1 is locked: version 1 was given on 2026-01-15; make a new one with `daiku estimate new <title>`\n"

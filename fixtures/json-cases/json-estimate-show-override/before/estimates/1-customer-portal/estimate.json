@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Customer portal",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "portal",
+        "repo_choice": "picked",
+        "piece_count": {
+          "low": 5,
+          "high": 10
+        },
+        "days_per_week": 5,
+        "start": "2026-02-02",
+        "waits": [
+          {
+            "name": "Legal review",
+            "days": 3
+          }
+        ],
+        "buffer": 2
+      },
+      "sample": {
+        "shipped": 12,
+        "days_by_ships": {
+          "0": 4,
+          "1": 8,
+          "2": 2
+        }
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 9,
+        "high": 16,
+        "basis": "history"
+      },
+      "override": {
+        "low": 5,
+        "likely": 8,
+        "high": 14,
+        "reason": "The client supplies the designs"
+      },
+      "weekdays": {
+        "low": 10,
+        "likely": 13,
+        "high": 19
+      },
+      "finish": {
+        "low": "2026-02-13",
+        "likely": "2026-02-18",
+        "high": "2026-02-26"
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

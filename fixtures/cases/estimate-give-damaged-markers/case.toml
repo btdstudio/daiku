@@ -1,0 +1,7 @@
+args = ["estimate", "give", "1"]
+workspace = "estimate-ready"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1.md: missing marker <!-- /daiku:timeline -->; put that line back\n"

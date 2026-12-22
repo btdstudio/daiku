@@ -1,0 +1,29 @@
+args = ["estimate", "show", "1"]
+workspace = "estimate-history"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: Customer portal
+version: 1
+status: draft
+idea: none
+repo: portal (picked by daiku)
+size: 5 to 10 pieces
+days per week: 5
+start: 2026-02-02
+wait: Legal review, 3 weekdays
+buffer: 2 days
+range: 5 to 14 days of work, most likely 8
+basis: judgment only
+calculated range: 4 to 16 days of work, most likely 9 (past work, 12 finished builds)
+your range: 5 to 14 days of work, most likely 8
+reason: The client supplies the designs
+the reader is told:
+  About 2 to 4 weeks from when we start, most likely about 3 weeks.
+
+  Based on judgment, not on past work.
+
+  Starting 2 February 2026, we expect to finish between the week of 9 February 2026 and the week of 23 February 2026, most likely the week of 16 February 2026.
+document: estimates/1-customer-portal/v1.md
+'''

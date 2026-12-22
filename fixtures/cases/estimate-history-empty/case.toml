@@ -1,0 +1,9 @@
+args = ["estimate", "history"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+finished projects: none
+repos: none
+'''

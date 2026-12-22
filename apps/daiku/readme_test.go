@@ -49,6 +49,7 @@ func TestReadmeWording(t *testing.T) {
 		"`daiku references check`",
 		"ideas/ ideas, one <n>-<slug>/ folder each (summary.md, log.md)",
 		"## Ideas",
+		"estimates/ the estimates room, once `daiku estimate new` has run",
 		"`daiku idea promote <id> --title <t>`",
 		"parked or dropped, never deleted",
 		"`daiku idea new`", "`daiku change new`", "`daiku build new`",

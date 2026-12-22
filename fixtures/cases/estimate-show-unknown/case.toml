@@ -1,0 +1,6 @@
+args = ["estimate", "show", "9"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 9 not found; pass an id from `daiku estimate list`\n"
