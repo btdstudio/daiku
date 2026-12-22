@@ -1,0 +1,15 @@
+args = ["estimate", "history", "--json"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "projects": [],
+    "repos": []
+  },
+  "warnings": []
+}
+'''

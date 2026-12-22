@@ -1,0 +1,13 @@
+args = ["estimate", "new", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate new <title> [--idea <id>]
+
+create a first estimate in estimates/
+
+Creates estimates/ the first time.
+
+  --idea     the idea the estimate is for
+'''

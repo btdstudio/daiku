@@ -1,0 +1,14 @@
+args = ["estimate", "show", "9", "--json"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "EstimateNotFound",
+    "message": "daiku: estimate 9 not found; pass an id from `daiku estimate list`"
+  }
+}
+'''

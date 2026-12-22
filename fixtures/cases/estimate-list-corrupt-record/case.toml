@@ -1,0 +1,7 @@
+args = ["estimate", "list"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 0
+stdout = "1 [draft] Customer portal: 4 to 16 days of work, most likely 8 (judgment only)\n"
+stderr = "warning: daiku: estimates/2-booking-form/estimate.json: invalid JSON: unexpected end of JSON input; fix the file or restore it\n"

@@ -56,6 +56,13 @@ Usage:
   daiku idea reopen <id> --reason <r>      reopen a parked or dropped idea, with a reason
   daiku idea promote <id> --title <t> [--repo <name|path>]... [--rev <r>]
                                            start a plan change from an idea
+  daiku estimate new <title> [--idea <id>] create a first estimate in estimates/
+  daiku estimate set <id> [--repo <name> | --no-repo] [--pieces <n|low-high> | --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> | --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]
+                                           answer an estimate's questions and calculate its range
+  daiku estimate give <id>                 lock an estimate once you hand it over
+  daiku estimate list                      list estimates with their ranges
+  daiku estimate show <id>                 show an estimate's answers, range and wording
+  daiku estimate history                   list finished projects and each repo's past work
   daiku references check                   warn about unindexed files and bad index entries
   daiku repo add <name> <remote> [--path <p>] [--branch <b>]
                                            register a repo
@@ -76,8 +83,8 @@ Usage:
 daiku <command> [<verb>] --help (or -h) prints one command's page, with its
 notes. Read commands accept --json and print JSON instead of text: version,
 settings, artifacts, next, status, env, repo list, tickets check, status, list
-and order, read, references check, source and adr list and show, and idea list
-and show. switch takes it with --all, and pr with --template. watch and view
-are JSON only. --escape with --json shows control characters in every string as
-visible escapes.
+and order, read, references check, source and adr list and show, idea list and
+show, and estimate list, show and history. switch takes it with --all, and
+pr with --template. watch and view are JSON only. --escape with --json shows
+control characters in every string as visible escapes.
 '''

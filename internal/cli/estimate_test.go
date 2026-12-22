@@ -1,0 +1,408 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/btdstudio/daiku/internal/core/views"
+	"github.com/btdstudio/daiku/internal/icm"
+)
+
+// estimateRoot is a scaffolded workspace, on a fixed day.
+func estimateRoot(t *testing.T) string {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	old := Env
+	Env.Now = func() time.Time { return time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { Env = old })
+	root := t.TempDir()
+	if _, err := icm.Scaffold(root, icm.Options{}, "none"); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// shippedRepo registers the repo portal with 12 finished builds, one a day.
+func shippedRepo(t *testing.T, root string) {
+	t.Helper()
+	putFile(t, root, "REPOS.json", []byte(`{"repos": {"portal": {"remote": "git@example.com:x/portal.git", "defaultBranch": "main"}}}`))
+	var changes []string
+	log := "# Log\n"
+	for i := range 12 {
+		changes = append(changes, fmt.Sprintf(`"S-%d": {"loop": "build", "repos": ["portal"]}`, 9001+i))
+		log += fmt.Sprintf("- 2001-03-%02dT12:00:00.000Z S-%d: ship → complete\n", i+1, 9001+i)
+	}
+	putFile(t, root, "STATE.json", []byte(`{"changes": {`+strings.Join(changes, ",")+`}}`))
+	putFile(t, root, "LOG.md", []byte(log))
+}
+
+// estimateRun runs `daiku estimate <args>`, which must print no percentage.
+func estimateRun(t *testing.T, root string, args ...string) (int, string, string) {
+	t.Helper()
+	code, out, errOut := runBoth(t, root, append([]string{"estimate"}, args...)...)
+	if strings.Contains(out+errOut, "%") {
+		t.Errorf("%q printed a percentage: %q, %q", args, out, errOut)
+	}
+	return code, out, errOut
+}
+
+func mustEstimate(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	code, out, errOut := estimateRun(t, root, args...)
+	if code != 0 || errOut != "" {
+		t.Fatalf("daiku estimate %q = %d, %q, %q", args, code, out, errOut)
+	}
+	return out
+}
+
+func wantLines(t *testing.T, out string, lines ...string) {
+	t.Helper()
+	for _, l := range lines {
+		if !strings.Contains("\n"+out, "\n"+l+"\n") {
+			t.Errorf("no line %q in:\n%s", l, out)
+		}
+	}
+}
+
+func TestEstimateNewSetListShow(t *testing.T) {
+	root := estimateRoot(t)
+	out := mustEstimate(t, root, "new", "Customer portal")
+	if want := "created room estimates/\ncreated estimate 1 Customer portal (estimates/1-customer-portal/)\n"; out != want {
+		t.Errorf("new = %q, want %q", out, want)
+	}
+	if out := mustEstimate(t, root, "list"); out != "1 [draft] Customer portal: no range yet\n" {
+		t.Errorf("list = %q", out)
+	}
+	wantLines(t, mustEstimate(t, root, "show", "1"), "status: draft", "idea: none", "repo: not set",
+		"size: not set", "start: not set", "waits: none", "range: no range yet",
+		"document: estimates/1-customer-portal/v1.md")
+
+	wantLines(t, mustEstimate(t, root, "set", "1", "--days", "8"),
+		"estimate 1: 4 to 16 days of work, most likely 8", "basis: judgment only",
+		"history: none used", "document: estimates/1-customer-portal/v1.md")
+
+	shippedRepo(t, root)
+	out = mustEstimate(t, root, "set", "1", "--pieces", "5-10", "--start", "2026-02-02",
+		"--days-per-week", "4", "--buffer", "2", "--wait", "Legal=review=3", "--wait", "Design=1")
+	wantLines(t, out, "basis: past work, 12 finished builds", "history: repo portal (picked by daiku)")
+
+	out = mustEstimate(t, root, "set", "1", "--range", "5/8/14", "--reason", "The client supplies the designs")
+	wantLines(t, out, "estimate 1: 5 to 14 days of work, most likely 8", "basis: judgment only")
+	if !strings.Contains(out, "\ncalculated: ") || !strings.Contains(out, "(past work, 12 finished builds)\n") {
+		t.Errorf("no calculated range: %q", out)
+	}
+
+	out = mustEstimate(t, root, "show", "1")
+	wantLines(t, out, "repo: portal (picked by daiku)", "size: 5 to 10 pieces", "days per week: 4",
+		"start: 2026-02-02", "wait: Legal=review, 3 weekdays", "wait: Design, 1 weekday", "buffer: 2 days",
+		"range: 5 to 14 days of work, most likely 8", "basis: judgment only",
+		"your range: 5 to 14 days of work, most likely 8", "reason: The client supplies the designs",
+		"the reader is told:", "  Based on judgment, not on past work.")
+	if !strings.Contains(out, "calculated range: ") || !strings.Contains(out, "  About ") || strings.Contains(out, "**") {
+		t.Errorf("show = %q", out)
+	}
+	doc := ideaFile(t, root, "estimates/1-customer-portal/v1.md")
+	if strings.Contains(doc, "client supplies") || strings.Contains(doc, "%") || !strings.Contains(doc, "Based on judgment") {
+		t.Errorf("document = %q", doc)
+	}
+
+	out = mustEstimate(t, root, "set", "1", "--repo", "portal", "--no-wait", "--no-start")
+	wantLines(t, out, "history: repo portal",
+		"dropped your range: the size or repo was named again; give --range and --reason to set it again")
+
+	out = mustEstimate(t, root, "set", "1", "--no-repo", "--days", "3")
+	wantLines(t, out, "history: none used")
+}
+
+func TestEstimateShowsAGivenDocument(t *testing.T) {
+	root := estimateRoot(t)
+	mustEstimate(t, root, "new", "Portal")
+	record := filepath.Join(root, "estimates", "1-portal", "estimate.json")
+	data := ideaFile(t, root, "estimates/1-portal/estimate.json")
+	if err := os.WriteFile(record, []byte(strings.Replace(data, `"given_at": ""`, `"given_at": "2026-01-06"`, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, mustEstimate(t, root, "show", "1"), "status: given on 2026-01-06",
+		"document: estimates/1-portal/v1.md (edited since it was given)")
+	if out := mustEstimate(t, root, "list"); out != "1 [given] Portal: no range yet\n" {
+		t.Errorf("list = %q", out)
+	}
+	if err := os.Remove(filepath.Join(root, "estimates", "1-portal", "v1.md")); err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, mustEstimate(t, root, "show", "1"), "document: estimates/1-portal/v1.md (missing)")
+}
+
+func TestEstimateNewNamesEarlierOnes(t *testing.T) {
+	root := estimateRoot(t)
+	mustIdea(t, root, "new", "An idea")
+	mustEstimate(t, root, "new", "First", "--idea", "1")
+	out := mustEstimate(t, root, "new", "--idea", "1", "Second")
+	want := "created estimate 2 Second (estimates/2-second/)\nidea 1 already has estimate 1 First\n"
+	if out != want {
+		t.Errorf("new = %q, want %q", out, want)
+	}
+}
+
+func TestEstimateUnreadableRecords(t *testing.T) {
+	root := estimateRoot(t)
+	mustEstimate(t, root, "new", "Portal")
+	putFile(t, root, "estimates/2-bad/estimate.json", []byte("{"))
+	code, out, errOut := estimateRun(t, root, "list")
+	if code != 0 || out != "1 [draft] Portal: no range yet\n" || !strings.HasPrefix(errOut, "warning: daiku: estimates/2-bad/estimate.json") {
+		t.Errorf("list = %d, %q, %q", code, out, errOut)
+	}
+	_, out, errOut = estimateRun(t, root, "list", "--json")
+	var list struct {
+		Data     []views.EstimateRow `json:"data"`
+		Warnings []string            `json:"warnings"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil || errOut != "" || len(list.Data) != 1 || len(list.Warnings) != 1 {
+		t.Errorf("list --json = %q, %q, %v", out, errOut, err)
+	}
+	if code, out, errOut := estimateRun(t, root, "show", "2"); code != 1 || out != "" || !strings.Contains(errOut, "estimates/2-bad/estimate.json") {
+		t.Errorf("show = %d, %q, %q", code, out, errOut)
+	}
+}
+
+func TestEstimateRefusals(t *testing.T) {
+	root := estimateRoot(t)
+	shippedRepo(t, root)
+	mustEstimate(t, root, "new", "Portal")
+	mustEstimate(t, root, "set", "1", "--days", "8")
+	for args, has := range map[string]string{
+		"set":                                 "usage: daiku estimate set",
+		"set 1 2 --days 3":                    `unexpected argument "2"`,
+		"set x --days 3":                      "invalid id: x",
+		"set 1 --frob":                        `unknown flag "--frob"`,
+		"set 1 --days":                        "--days needs a value",
+		"set 1 --days --buffer 1":             "--days needs a value",
+		"set 1 --repo":                        "--repo needs a value",
+		"set 1 --wait":                        "--wait needs a value",
+		"set 1 --days 1.5":                    `--days "1.5" isn't a whole number`,
+		"set 1 --pieces 5-":                   `--pieces "5-" isn't a whole number`,
+		"set 1 --pieces a":                    `--pieces "a" isn't a whole number`,
+		"set 1 --days-per-week two":           `--days-per-week "two" isn't a whole number`,
+		"set 1 --buffer x":                    `--buffer "x" isn't a whole number`,
+		"set 1 --range 1/2 --reason r":        `--range "1/2" isn't three whole numbers`,
+		"set 1 --range 1/2/x --reason r":      `--range "1/2/x" isn't three whole numbers`,
+		"set 1 --wait Legal":                  `--wait "Legal" has no "="`,
+		"set 1 --wait Legal=x":                `--wait "Legal=x" doesn't end in a whole number`,
+		"set 1 --days 1 --days 2":             "--days is given twice",
+		"set 1 --no-wait --no-wait":           "--no-wait is given twice",
+		"set 1 --pieces 2 --days 3":           "both sizes",
+		"set 1 --repo portal --no-repo":       "contradict",
+		"set 1 --start 2026-02-02 --no-start": "contradict",
+		"set 1 --wait A=1 --no-wait":          "contradict",
+		"set 1 --range 1/2/3":                 "has no reason",
+		"set 1 --reason r":                    "has no range",
+		"set 1 --pieces -5":                   "1 or more",
+		"set 1 --json":                        `unknown flag "--json"`,
+		"set 9 --days 1":                      "estimate 9 not found",
+		"new":                                 "usage: daiku estimate new",
+		"new a b":                             `unexpected argument "b"`,
+		"new a --frob":                        `unknown flag "--frob"`,
+		"new a --json":                        `unknown flag "--json"`,
+		"new a --idea":                        "--idea needs a value",
+		"new a --idea x":                      `--idea "x" isn't a whole number`,
+		"new a --idea 0":                      `--idea "0"`,
+		"new a --idea 1 --idea 2":             "--idea is given twice",
+		"list extra":                          "usage: daiku estimate list",
+		"list --frob":                         "usage: daiku estimate list",
+		"show":                                "usage: daiku estimate show",
+		"show 1 2":                            "usage: daiku estimate show",
+		"show x":                              "invalid id: x",
+		"give":                                "usage: daiku estimate give",
+		"give 1 2":                            "usage: daiku estimate give",
+		"give x":                              "invalid id: x",
+		"give 1 --json":                       "usage: daiku estimate give",
+		"give 9":                              "estimate 9 not found",
+		"history extra":                       "usage: daiku estimate history",
+		"frob":                                `unknown verb "frob"`,
+		"":                                    "daiku estimate set <id>",
+	} {
+		before := snapshot(t, root)
+		code, out, errOut := estimateRun(t, root, strings.Fields(args)...)
+		if code != 1 || out != "" || !strings.Contains(errOut, has) {
+			t.Errorf("%q = %d, %q, %q; want %q", args, code, out, errOut, has)
+		}
+		if !mapsEqual(before, snapshot(t, root)) {
+			t.Errorf("%q changed the workspace", args)
+		}
+	}
+}
+
+func TestEstimateJSONUsage(t *testing.T) {
+	root := estimateRoot(t)
+	for _, args := range [][]string{{}, {"show"}, {"show", "1", "2"}, {"show", "x"}, {"list", "extra"}, {"history", "extra"}} {
+		code, out, errOut := estimateRun(t, root, append(args, "--json")...)
+		if e := parse(t, out); code != 1 || errOut != "" || e.Error == nil || e.Error.Kind != "Usage" {
+			t.Errorf("%q --json = %d, %q, %q; want a Usage error", args, code, out, errOut)
+		}
+	}
+}
+
+// The reads' JSON validates against the schemas, with and without a range.
+func TestEstimateJSONMatchesItsSchemas(t *testing.T) {
+	// Compiled first: the runs below change folder.
+	list, show := compile(t, "Success_EstimateList.json"), compile(t, "Success_Estimate.json")
+	root := estimateRoot(t)
+	shippedRepo(t, root)
+	check := func() {
+		t.Helper()
+		if err := validate(t, list, mustEstimate(t, root, "list", "--json")); err != nil {
+			t.Errorf("list: %v", err)
+		}
+		out := mustEstimate(t, root, "show", "1", "--json")
+		if err := validate(t, show, out); err != nil {
+			t.Errorf("show: %v\n%s", err, out)
+		}
+	}
+	mustEstimate(t, root, "new", "Portal")
+	check()
+	mustEstimate(t, root, "set", "1", "--pieces", "5-10", "--start", "2026-02-02", "--wait", "Legal=3")
+	mustEstimate(t, root, "set", "1", "--range", "5/8/14", "--reason", "r")
+	check()
+	if args := []string{"estimate", "list", "--json"}; schemaFor(args) != "Success_EstimateList.json" ||
+		schemaFor([]string{"estimate", "show", "1"}) != "Success_Estimate.json" {
+		t.Error("schemaFor doesn't know estimate")
+	}
+}
+
+func TestEstimateTextIsEscaped(t *testing.T) {
+	root := estimateRoot(t)
+	const hostile = "a\x1b[2J\nb\u202e"
+	const shown = `a\x1b[2J\nb\u202e`
+	mustEstimate(t, root, "new", "T\x1b\u202e")
+	mustEstimate(t, root, "set", "1", "--days", "3", "--wait", hostile+"=1", "--range", "1/2/3", "--reason", hostile)
+	out := mustEstimate(t, root, "show", "1")
+	wantLines(t, out, `estimate 1: T\x1b\u202e`, "wait: "+shown+", 1 weekday", "reason: "+shown)
+	if out := mustEstimate(t, root, "list"); !strings.Contains(out, `T\x1b\u202e`) || strings.Count(out, "\n") != 1 {
+		t.Errorf("list = %q", out)
+	}
+}
+
+func TestEstimateOutsideAWorkspace(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	root := t.TempDir()
+	for _, args := range []string{"new a", "set 1 --days 1", "give 1", "history", "list", "show 1", "list --json", "show 1 --json", "history --json"} {
+		code, out, errOut := estimateRun(t, root, strings.Fields(args)...)
+		if code != 1 || !strings.Contains(out+errOut, "not a daiku workspace") {
+			t.Errorf("%q = %d, %q, %q", args, code, out, errOut)
+		}
+		if entries, _ := os.ReadDir(root); len(entries) != 0 {
+			t.Fatalf("%q wrote %v", args, entries)
+		}
+	}
+}
+
+// fillIn replaces every slot of estimate 1's document with words, then adds more.
+func fillIn(t *testing.T, root string, more ...string) {
+	t.Helper()
+	doc := ideaFile(t, root, "estimates/1-portal/v1.md")
+	doc = regexp.MustCompile(`\[FILL IN:[^\]]*\]`).ReplaceAllString(doc, "Agreed")
+	for _, l := range more {
+		doc += l + "\n"
+	}
+	putFile(t, root, "estimates/1-portal/v1.md", []byte(doc))
+}
+
+// lineOf is the number of the line of estimate 1's document that is s.
+func lineOf(t *testing.T, root, s string) int {
+	t.Helper()
+	for i, l := range strings.Split(ideaFile(t, root, "estimates/1-portal/v1.md"), "\n") {
+		if l == s {
+			return i + 1
+		}
+	}
+	t.Fatalf("no line %q", s)
+	return 0
+}
+
+func TestEstimateGiveRefusesAndListsEveryLine(t *testing.T) {
+	root := estimateRoot(t)
+	mustEstimate(t, root, "new", "Portal")
+	mustEstimate(t, root, "set", "1", "--days", "8")
+	fillIn(t, root, "See S-9001.", "Made with daiku \x1b[2J\u202e", "[FILL IN: half", "After the next phase.")
+	before := snapshot(t, root)
+	code, out, errOut := estimateRun(t, root, "give", "1")
+	if code != 1 || out != "" {
+		t.Fatalf("give = %d, %q, %q", code, out, errOut)
+	}
+	want := "daiku: estimate 1 isn't given: nothing is locked; fix these lines of estimates/1-portal/v1.md, then run `daiku estimate give 1` again\n" +
+		fmt.Sprintf("line %d: a ticket id: See S-9001.\n", lineOf(t, root, "See S-9001.")) +
+		fmt.Sprintf("line %d: the word daiku: Made with daiku \\x1b[2J\\u202e\n", lineOf(t, root, "Made with daiku \x1b[2J\u202e")) +
+		fmt.Sprintf("line %d: a slot to fill in: [FILL IN: half\n", lineOf(t, root, "[FILL IN: half")) +
+		fmt.Sprintf("warning: line %d: a word the reader may not know: After the next phase.\n", lineOf(t, root, "After the next phase."))
+	if errOut != want {
+		t.Errorf("stderr = %q\nwant %q", errOut, want)
+	}
+	if !mapsEqual(before, snapshot(t, root)) {
+		t.Error("a refused give changed the workspace")
+	}
+}
+
+func TestEstimateGiveWarnsAndLocks(t *testing.T) {
+	root := estimateRoot(t)
+	mustEstimate(t, root, "new", "Portal")
+	mustEstimate(t, root, "set", "1", "--days", "8")
+	fillIn(t, root, "After the next phase.")
+	n := lineOf(t, root, "After the next phase.")
+	code, out, errOut := estimateRun(t, root, "give", "1")
+	wantOut := "estimate 1 given on 2026-01-05: version 1 is locked (estimates/1-portal/v1.md)\n"
+	wantErr := fmt.Sprintf("warning: line %d: a word the reader may not know: After the next phase.\n", n)
+	if code != 0 || out != wantOut || errOut != wantErr {
+		t.Fatalf("give = %d, %q, %q", code, out, errOut)
+	}
+	wantLines(t, mustEstimate(t, root, "show", "1"), "status: given on 2026-01-05",
+		"document: estimates/1-portal/v1.md (unchanged since it was given)")
+	for _, args := range [][]string{{"give", "1"}, {"set", "1", "--days", "3"}} {
+		if code, _, errOut := estimateRun(t, root, args...); code != 1 || !strings.Contains(errOut, "2026-01-05") {
+			t.Errorf("%q = %d, %q", args, code, errOut)
+		}
+	}
+}
+
+func TestEstimateHistory(t *testing.T) {
+	schema := compile(t, "Success_EstimateHistory.json") // before a run changes folder
+	root := estimateRoot(t)
+	if out := mustEstimate(t, root, "history"); out != "finished projects: none\nrepos: none\n" {
+		t.Errorf("history = %q", out)
+	}
+	shippedRepo(t, root)
+	putFile(t, root, "REPOS.json", []byte(`{"repos": {"portal": {"remote": "git@example.com:x/portal.git", "defaultBranch": "main"},
+		"old": {"remote": "git@example.com:x/old.git", "defaultBranch": "main", "archived": true}}}`))
+	putFile(t, root, "STATE.json", []byte(`{"changes": {
+		"1-shop\u001b": {"loop": "plan"}, "2-blog": {"loop": "plan"},
+		"S-9001": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},
+		"S-9002": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},
+		"S-9020": {"loop": "build", "repos": ["old"], "gates": {"ship": "complete"}}}}`))
+	for plan, ids := range map[string][]string{"1-shop\x1b": {"S-9001", "S-9002"}, "2-blog": {"S-9020"}} {
+		for _, id := range ids {
+			putFile(t, root, "plan/specs/"+plan+"/tickets/"+id+".md",
+				[]byte("---\nschema: 1\nid: "+id+"\ntype: story\ntitle: A piece\nstatus: ready\nrepo: portal\n---\n"))
+		}
+	}
+	want := "finished projects:\n" +
+		"  1-shop\\x1b: 2 tickets, 2 active days\n" +
+		"  2-blog: 1 ticket, active days unknown\n" +
+		"repos:\n" +
+		"  old (archived): 0 finished builds over 0 active days, too few for a range\n" +
+		"  portal: 2 finished builds over 2 active days, too few for a range\n"
+	if out := mustEstimate(t, root, "history"); out != want {
+		t.Errorf("history = %q\nwant %q", out, want)
+	}
+	out := mustEstimate(t, root, "history", "--json")
+	if err := validate(t, schema, out); err != nil {
+		t.Errorf("history: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, `"activeDays": null`) {
+		t.Errorf("unknown days aren't null: %s", out)
+	}
+}

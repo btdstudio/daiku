@@ -1,0 +1,5 @@
+args = ["estimate", "give", "1"]
+
+[expect]
+exit = 1
+stderr = "daiku: . is not a daiku workspace (run `daiku init`)\n"

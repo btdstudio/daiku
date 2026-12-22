@@ -1,0 +1,7 @@
+args = ["estimate", "set", "1", "--days", "10"]
+workspace = "estimate-draft"
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1.md: it is reached through a symlink; replace the link with a real folder or file\n"

@@ -1,0 +1,359 @@
+# An invented past: builds S-9001 to S-9012 in portal, and S-9013 and S-9014 in the
+# archived legacy. A stored workspace holds one fixed timestamp, so each case brings
+# its own LOG.md, in before/, to say on which days they shipped.
+from = "init"
+steps = [
+  ["repo", "add", "portal", "https://github.com/org/portal"],
+  ["repo", "add", "legacy", "https://github.com/org/legacy"],
+  ["repo", "archive", "legacy", "--reason", "replaced by portal"],
+  ["estimate", "new", "Customer portal"],
+]
+# daiku dates a new document with today, which a rebuild can't repeat, so the
+# document is written again with a fixed date.
+
+[[files]]
+path = "estimates/1-customer-portal/v1.md"
+text = '''
+# Customer portal
+
+This is a first estimate, dated 15 January 2026. We will refine it once the work is broken
+into pieces.
+
+## The answer
+
+<!-- daiku:answer (daiku writes this block, so edits inside it are replaced) -->
+Not calculated yet.
+<!-- /daiku:answer -->
+
+## Scope
+
+[FILL IN: one or two sentences on what will be built and who it is for]
+
+- [FILL IN: one thing that is included, one line each]
+
+## Timeline
+
+<!-- daiku:timeline (daiku writes this block, so edits inside it are replaced) -->
+Not calculated yet.
+<!-- /daiku:timeline -->
+
+## Assumptions
+
+- [FILL IN: how many working days a week go into this]
+- [FILL IN: each thing we wait on, by name, with its working days, or that we expect no waiting]
+- [FILL IN: how many spare working days are added, or that none are]
+- [FILL IN: each question left unanswered, one line each, with what we assumed instead]
+- [FILL IN: if the amount of work is our own judgment, the figure we used; otherwise delete this line]
+
+## Exclusions
+
+- [FILL IN: one thing that is not included, one line each]
+
+## What would change the range
+
+- [FILL IN: one thing that could move the dates or lengths, and which way, one line each]
+'''
+
+[[files]]
+path = "STATE.json"
+text = '''
+{
+  "schema": 1,
+  "changes": {
+    "S-9001": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9002": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9003": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9004": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9005": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9006": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9007": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9008": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9009": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9010": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9011": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9012": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9013": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "legacy"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9014": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "design": "approved",
+        "implement": "complete",
+        "requirements": "approved",
+        "review": "approved",
+        "security": "approved",
+        "ship": "complete",
+        "tasks": "approved",
+        "test": "approved",
+        "ticket": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "legacy"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    }
+  }
+}
+'''

@@ -444,6 +444,72 @@ The classes:
 | corrupt | `idea-promote-corrupt-state`, `idea-promote-corrupt-summary` |
 | other | `idea-promote`, `idea-promote-help-flag`, `idea-promote-archived-repo`, `idea-promote-non-utf8`, `idea-promote-unknown`, `idea-promote-with-repo` |
 
+## daiku estimate new
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-new-missing-title`, `estimate-new-unknown-flag` |
+| context | `estimate-new-outside-workspace` |
+| order | `estimate-new-dropped-idea` |
+| unsafe | `estimate-new-through-symlink` |
+| corrupt | `estimate-new-corrupt-idea` |
+| other | `estimate-new-first`, `estimate-new-git`, `estimate-new-help-flag`, `estimate-new-idea`, `estimate-new-second`, `estimate-new-vcs-none` |
+
+## daiku estimate set
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-set-both-sizes`, `estimate-set-range-no-reason`, `estimate-set-unknown-flag` |
+| context | `estimate-set-outside-workspace` |
+| order | `estimate-set-given` |
+| unsafe | `estimate-set-through-symlink` |
+| corrupt | `estimate-set-corrupt-record`, `estimate-set-damaged-markers` |
+| other | `estimate-set-days`, `estimate-set-git`, `estimate-set-help-flag`, `estimate-set-little-history`, `estimate-set-pieces`, `estimate-set-range`, `estimate-set-start`, `estimate-set-vcs-none` |
+
+## daiku estimate list
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-list-extra-argument` |
+| context | `estimate-list-outside-workspace` |
+| order | n/a: no phase order: works in any phase |
+| unsafe | n/a: writes nothing |
+| corrupt | `estimate-list-corrupt-record` |
+| other | `estimate-list`, `estimate-list-control-chars`, `estimate-list-help-flag` |
+
+## daiku estimate show
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-show-missing-id` |
+| context | `estimate-show-outside-workspace` |
+| order | n/a: no phase order: works in any phase |
+| unsafe | n/a: writes nothing |
+| corrupt | `estimate-show-corrupt-record` |
+| other | `estimate-show`, `estimate-show-control-chars`, `estimate-show-given`, `estimate-show-given-edited`, `estimate-show-help-flag`, `estimate-show-override`, `estimate-show-unknown` |
+
+## daiku estimate give
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-give-missing-id` |
+| context | `estimate-give-outside-workspace` |
+| order | `estimate-give-no-range`, `estimate-give-stale-block`, `estimate-give-twice` |
+| unsafe | `estimate-give-through-symlink` |
+| corrupt | `estimate-give-corrupt-record`, `estimate-give-damaged-markers` |
+| other | `estimate-give`, `estimate-give-control-chars`, `estimate-give-git`, `estimate-give-help-flag`, `estimate-give-refused`, `estimate-give-vcs-none`, `estimate-give-warned` |
+
+## daiku estimate history
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-history-extra-argument` |
+| context | `estimate-history-outside-workspace` |
+| order | n/a: no phase order: works in any phase |
+| unsafe | n/a: writes nothing |
+| corrupt | `estimate-history-corrupt-state` |
+| other | `estimate-history`, `estimate-history-empty`, `estimate-history-help-flag` |
+
 ## daiku references check
 
 | Class | Cases |
@@ -619,6 +685,17 @@ The classes:
 | unsafe | n/a: a command with verbs: the verbs' rows cover this class |
 | corrupt | n/a: a command with verbs: the verbs' rows cover this class |
 | other | `change-help-flag` |
+
+## daiku estimate (no verb, or an unknown one)
+
+| Class | Cases |
+| --- | --- |
+| args | `estimate-no-verb`, `estimate-unknown-verb` |
+| context | n/a: a command with verbs: the verbs' rows cover this class |
+| order | n/a: a command with verbs: the verbs' rows cover this class |
+| unsafe | n/a: a command with verbs: the verbs' rows cover this class |
+| corrupt | n/a: a command with verbs: the verbs' rows cover this class |
+| other | `estimate-help-flag` |
 
 ## daiku idea (no verb, or an unknown one)
 

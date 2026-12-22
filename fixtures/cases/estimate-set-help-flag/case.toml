@@ -1,0 +1,16 @@
+args = ["estimate", "set", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate set <id> [--repo <name> | --no-repo] [--pieces <n|low-high> | --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> | --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]
+
+answer an estimate's questions and calculate its range
+
+Only the answers named change. --pieces uses a repo's past work, --days judgment.
+
+  --no-repo  no repo's past work applies
+  --wait     time spent waiting, in weekdays; replaces every wait
+  --buffer   spare days of your own
+  --range    your own range in days of work, with --reason
+'''

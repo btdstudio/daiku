@@ -67,6 +67,7 @@ var handlers = map[string]func(root string, args []string) int{
 	"tickets":    runTickets,
 	"overview":   runOverview,
 	"idea":       runIdea,
+	"estimate":   runEstimate,
 	"references": runReferences,
 	"repo":       runRepo,
 	"env":        func(root string, _ []string) int { return runEnv(root) },

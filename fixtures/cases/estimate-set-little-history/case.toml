@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--pieces", "5-10"]
+workspace = "estimate-history"
+
+[expect]
+exit = 1
+stderr = "daiku: --pieces 5-10: repo \"portal\" has 3 finished builds over 3 active days, and past work needs at least 10 of each; give --days instead\n"

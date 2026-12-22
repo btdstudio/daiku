@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Portal\u001b[31m\nforged line",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 8,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [
+          {
+            "name": "Legal\u0007\nreview",
+            "days": 3
+          }
+        ],
+        "buffer": 0
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 8,
+        "high": 16,
+        "basis": "judgment"
+      },
+      "weekdays": {
+        "low": 4,
+        "likely": 8,
+        "high": 16
+      },
+      "given_at": "",
+      "hash": "",
+      "override": {
+        "low": 5,
+        "likely": 8,
+        "high": 14,
+        "reason": "Client\u001b]0;x\u0007\nsends designs"
+      }
+    }
+  ]
+}

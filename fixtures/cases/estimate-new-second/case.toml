@@ -1,0 +1,15 @@
+args = ["estimate", "new", "Customer portal, smaller", "--idea", "1"]
+workspace = "estimate-draft"
+env = { DAIKU_NOW = "2026-01-15T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+created estimate 2 Customer portal, smaller (estimates/2-customer-portal-smaller/)
+idea 1 already has estimate 1 Customer portal
+'''
+changes = [
+  "+ d estimates/2-customer-portal-smaller",
+  "+ f estimates/2-customer-portal-smaller/estimate.json",
+  "+ f estimates/2-customer-portal-smaller/v1.md",
+]

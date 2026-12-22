@@ -1,0 +1,9 @@
+args = ["estimate", "history", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate history
+
+list finished projects and each repo's past work
+'''

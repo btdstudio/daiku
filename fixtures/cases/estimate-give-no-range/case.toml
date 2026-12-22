@@ -1,0 +1,7 @@
+args = ["estimate", "give", "1"]
+workspace = "estimate-history"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 1 has no range yet; run `daiku estimate set 1` first\n"

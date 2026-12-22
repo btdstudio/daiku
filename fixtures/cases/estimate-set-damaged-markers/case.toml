@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--days", "10"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1.md: missing marker <!-- /daiku:answer -->; put that line back\n"

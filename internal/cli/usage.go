@@ -79,6 +79,15 @@ var commands = []command{
 	{path: []string{"idea", "reopen"}, synopsis: "daiku idea reopen <id> --reason <r>", summary: "reopen a parked or dropped idea, with a reason"},
 	{path: []string{"idea", "promote"}, synopsis: "daiku idea promote <id> --title <t> [--repo <name|path>]... [--rev <r>]", summary: "start a plan change from an idea",
 		notes: "Its intake is the idea's summary. An idea can be promoted more than once.\n"},
+	{path: []string{"estimate", "new"}, synopsis: "daiku estimate new <title> [--idea <id>]", summary: "create a first estimate in estimates/",
+		notes: "Creates estimates/ the first time.\n\n  --idea     the idea the estimate is for\n"},
+	{path: []string{"estimate", "set"}, synopsis: "daiku estimate set <id> [--repo <name> | --no-repo] [--pieces <n|low-high> | --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> | --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]", summary: "answer an estimate's questions and calculate its range",
+		notes: "Only the answers named change. --pieces uses a repo's past work, --days judgment.\n\n  --no-repo  no repo's past work applies\n  --wait     time spent waiting, in weekdays; replaces every wait\n  --buffer   spare days of your own\n  --range    your own range in days of work, with --reason\n"},
+	{path: []string{"estimate", "give"}, synopsis: "daiku estimate give <id>", summary: "lock an estimate once you hand it over",
+		notes: "Refuses a document with a ticket id, the word daiku or an unfilled slot.\nA given estimate can't be changed.\n"},
+	{path: []string{"estimate", "list"}, synopsis: "daiku estimate list", summary: "list estimates with their ranges"},
+	{path: []string{"estimate", "show"}, synopsis: "daiku estimate show <id>", summary: "show an estimate's answers, range and wording"},
+	{path: []string{"estimate", "history"}, synopsis: "daiku estimate history", summary: "list finished projects and each repo's past work"},
 	{path: []string{"references", "check"}, synopsis: "daiku references check", summary: "warn about unindexed files and bad index entries",
 		notes: "Warns about files in references/ that index.md doesn't list, and entries that\nlack a file or a field.\n"},
 	{path: []string{"repo", "add"}, synopsis: "daiku repo add <name> <remote> [--path <p>] [--branch <b>]", summary: "register a repo"},
@@ -126,10 +135,10 @@ const closing = "\n" +
 	"daiku <command> [<verb>] --help (or -h) prints one command's page, with its\n" +
 	"notes. Read commands accept --json and print JSON instead of text: version,\n" +
 	"settings, artifacts, next, status, env, repo list, tickets check, status, list\n" +
-	"and order, read, references check, source and adr list and show, and idea list\n" +
-	"and show. switch takes it with --all, and pr with --template. watch and view\n" +
-	"are JSON only. --escape with --json shows control characters in every string as\n" +
-	"visible escapes.\n"
+	"and order, read, references check, source and adr list and show, idea list and\n" +
+	"show, and estimate list, show and history. switch takes it with --all, and\n" +
+	"pr with --template. watch and view are JSON only. --escape with --json shows\n" +
+	"control characters in every string as visible escapes.\n"
 
 // PrintUsage prints the daiku usage summary.
 func PrintUsage(w io.Writer) {

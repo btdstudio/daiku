@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--range", "5/8/14"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: --range 5/8/14 has no reason; add --reason <r>\n"

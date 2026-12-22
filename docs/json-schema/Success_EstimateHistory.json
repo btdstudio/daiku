@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Success_for_EstimateHistory",
+  "description": "A successful read: `data` is the serialised core value the command reads.",
+  "type": "object",
+  "required": [
+    "data",
+    "schema",
+    "warnings"
+  ],
+  "properties": {
+    "data": {
+      "$ref": "#/definitions/EstimateHistory"
+    },
+    "schema": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0.0
+    },
+    "warnings": {
+      "description": "The operation's warnings, in order: what the text form prints to stderr as `warning: <message>`, without the prefix. Always present; empty when there are none.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "definitions": {
+    "EstimateHistory": {
+      "description": "The workspace's past work, as `estimate history` shows it.",
+      "type": "object",
+      "required": [
+        "projects",
+        "repos"
+      ],
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EstimateProject"
+          }
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EstimateRepo"
+          }
+        }
+      }
+    },
+    "EstimateProject": {
+      "description": "A plan whose tickets have all shipped.",
+      "type": "object",
+      "required": [
+        "activeDays",
+        "change",
+        "tickets"
+      ],
+      "properties": {
+        "activeDays": {
+          "description": "Days with any build activity, up to the last ship; null when the log has no ship.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "change": {
+          "$ref": "#/definitions/Text"
+        },
+        "tickets": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "EstimateRepo": {
+      "description": "One repo's past work.",
+      "type": "object",
+      "required": [
+        "activeDays",
+        "archived",
+        "enough",
+        "repo",
+        "shipped"
+      ],
+      "properties": {
+        "activeDays": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "enough": {
+          "description": "Whether it gives a range from past work.",
+          "type": "boolean"
+        },
+        "repo": {
+          "$ref": "#/definitions/Text"
+        },
+        "shipped": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "Text": {
+      "type": "string"
+    }
+  }
+}

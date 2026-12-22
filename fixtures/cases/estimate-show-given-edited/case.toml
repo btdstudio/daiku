@@ -1,0 +1,25 @@
+args = ["estimate", "show", "1"]
+workspace = "estimate-given"
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: Customer portal
+version: 1
+status: given on 2026-01-15
+idea: none
+repo: not set
+size: 8 days of work
+days per week: 5
+start: not set
+waits: none
+buffer: 0 days
+range: 4 to 16 days of work, most likely 8
+basis: judgment only
+calculated range: 4 to 16 days of work, most likely 8 (judgment only)
+the reader is told:
+  About 1 to 4 weeks from when we start, most likely about 2 weeks.
+
+  Based on judgment, not on past work.
+document: estimates/1-customer-portal/v1.md (edited since it was given)
+'''

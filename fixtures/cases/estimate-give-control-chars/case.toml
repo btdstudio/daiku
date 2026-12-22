@@ -1,0 +1,10 @@
+args = ["estimate", "give", "1"]
+workspace = "estimate-ready"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = '''
+daiku: estimate 1 isn't given: nothing is locked; fix these lines of estimates/1-customer-portal/v1.md, then run `daiku estimate give 1` again
+line 45: the word daiku: Daiku\x1b[2J\a\u202e hidden
+'''

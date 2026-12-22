@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--days", "10"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/estimate.json: invalid JSON: unexpected end of JSON input; fix the file or restore it\n"

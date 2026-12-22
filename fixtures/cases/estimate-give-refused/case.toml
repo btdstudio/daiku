@@ -1,0 +1,14 @@
+args = ["estimate", "give", "1"]
+workspace = "estimate-ready"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = '''
+daiku: estimate 1 isn't given: nothing is locked; fix these lines of estimates/1-customer-portal/v1.md, then run `daiku estimate give 1` again
+line 47: a ticket id: See S-9001 and X-77 for the detail.
+line 49: the word daiku: We plan this with daiku.
+line 50: a slot to fill in: [FILL IN: who signs this off]
+warning: line 48: a word the reader may not know: An X-ray room is not part of it.
+warning: line 51: a word the reader may not know: The next phase starts after this.
+'''

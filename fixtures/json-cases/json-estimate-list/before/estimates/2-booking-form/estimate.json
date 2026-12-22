@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": 2,
+  "title": "Booking form",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "portal",
+        "repo_choice": "picked",
+        "piece_count": {
+          "low": 5,
+          "high": 10
+        },
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "sample": {
+        "shipped": 12,
+        "days_by_ships": {
+          "0": 4,
+          "1": 8,
+          "2": 2
+        }
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 9,
+        "high": 16,
+        "basis": "history"
+      },
+      "weekdays": {
+        "low": 4,
+        "likely": 9,
+        "high": 16
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

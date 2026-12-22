@@ -1,0 +1,6 @@
+args = ["estimate", "give"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "usage: daiku estimate give <id>\n"

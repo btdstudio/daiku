@@ -1,0 +1,6 @@
+args = ["estimate", "show"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "usage: daiku estimate show <id>\n"

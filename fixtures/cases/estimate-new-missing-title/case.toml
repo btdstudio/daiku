@@ -1,0 +1,6 @@
+args = ["estimate", "new"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "usage: daiku estimate new <title> [--idea <id>]\n"

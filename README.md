@@ -115,6 +115,12 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku idea drop <id> --reason <r>` | drop an open idea, with a reason; its folder stays |
 | `daiku idea reopen <id> --reason <r>` | reopen a parked or dropped idea, with a reason |
 | `daiku idea promote <id> --title <t> [--repo <name\|path>]... [--rev <r>]` | start a plan change from an idea: its intake is the idea's summary, and an idea can be promoted more than once |
+| `daiku estimate new <title> [--idea <id>]` | create a first estimate in `estimates/`; creates the room the first time |
+| `daiku estimate set <id> [--repo <name> \| --no-repo] [--pieces <n\|low-high> \| --days <n>] [--days-per-week <1-7>] [--start <date> \| --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]` | answer an estimate's questions, calculate its range and write it into the document |
+| `daiku estimate give <id>` | lock an estimate once you hand it over; refuses ticket ids, the word daiku and unfilled slots |
+| `daiku estimate list` | list estimates with their ranges |
+| `daiku estimate show <id>` | show an estimate's answers, range and wording |
+| `daiku estimate history` | list finished projects and each repo's past work |
 | `daiku references check` | warn about unindexed files in `references/` and index entries that lack a file or a field |
 | `daiku repo add <name> <remote> [--path <p>] [--branch <b>]` | register a repo this workspace works with |
 | `daiku repo list` | list repos and their local paths |
@@ -145,6 +151,7 @@ instead of its text, for scripts and tools. [`docs/json.md`](docs/json.md) descr
 ├── sync-examples/     starters for sync.md
 ├── references/        reference files + your own index.md (daiku never edits it)
 ├── ideas/             ideas, one <n>-<slug>/ folder each (summary.md, log.md)
+├── estimates/         the estimates room, once `daiku estimate new` has run
 ├── plan/              the plan room, once `daiku change new` has run
 │   ├── 00_intake/ … 06_publish/
 │   └── specs/         per-change artifacts and tickets (<n>-<slug>/)

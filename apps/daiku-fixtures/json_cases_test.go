@@ -43,6 +43,9 @@ var forms = []struct{ name, noData, noError string }{
 	{"adr show", "", ""},
 	{"idea list", "", "Go's idea list has no failing path (ERROR-PATHS.md)"},
 	{"idea show", "", ""},
+	{"estimate list", "", ""},
+	{"estimate show", "", ""},
+	{"estimate history", "", ""},
 	{"tickets check", "", ""},
 	{"tickets status", "", ""},
 	{"tickets list", "", ""},
@@ -55,6 +58,7 @@ var forms = []struct{ name, noData, noError string }{
 	{"tickets", "a bare group is only a usage error", ""},
 	{"idea", "a bare group is only a usage error", ""},
 	{"repo", "a bare group is only a usage error", ""},
+	{"estimate", "a bare group is only a usage error", ""},
 }
 
 // noTwin are the JSON cases with no Go case of the same name, and the Go case whose
@@ -133,7 +137,7 @@ func form(argv []string) string {
 		return first + " " + args[1]
 	case first == "source" || first == "adr":
 		return first + " list"
-	case (first == "idea" || first == "tickets" || first == "repo") && len(args) > 1:
+	case (first == "idea" || first == "estimate" || first == "tickets" || first == "repo") && len(args) > 1:
 		return first + " " + args[1]
 	}
 	return args[0]

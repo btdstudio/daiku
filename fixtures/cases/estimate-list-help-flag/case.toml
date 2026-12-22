@@ -1,0 +1,9 @@
+args = ["estimate", "list", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate list
+
+list estimates with their ranges
+'''
