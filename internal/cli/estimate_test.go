@@ -379,18 +379,19 @@ func TestEstimateHistory(t *testing.T) {
 	putFile(t, root, "REPOS.json", []byte(`{"repos": {"portal": {"remote": "git@example.com:x/portal.git", "defaultBranch": "main"},
 		"old": {"remote": "git@example.com:x/old.git", "defaultBranch": "main", "archived": true}}}`))
 	putFile(t, root, "STATE.json", []byte(`{"changes": {
-		"1-shop\u001b": {"loop": "plan"}, "2-blog": {"loop": "plan"},
+		"1-shop\u202e": {"loop": "plan"}, "2-blog": {"loop": "plan"},
 		"S-9001": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},
 		"S-9002": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},
 		"S-9020": {"loop": "build", "repos": ["old"], "gates": {"ship": "complete"}}}}`))
-	for plan, ids := range map[string][]string{"1-shop\x1b": {"S-9001", "S-9002"}, "2-blog": {"S-9020"}} {
+	// U+202E is escaped when printed, and Windows allows it in a folder name.
+	for plan, ids := range map[string][]string{"1-shop\u202e": {"S-9001", "S-9002"}, "2-blog": {"S-9020"}} {
 		for _, id := range ids {
 			putFile(t, root, "plan/specs/"+plan+"/tickets/"+id+".md",
 				[]byte("---\nschema: 1\nid: "+id+"\ntype: story\ntitle: A piece\nstatus: ready\nrepo: portal\n---\n"))
 		}
 	}
 	want := "finished projects:\n" +
-		"  1-shop\\x1b: 2 tickets, 2 active days\n" +
+		"  1-shop\\u202e: 2 tickets, 2 active days\n" +
 		"  2-blog: 1 ticket, active days unknown\n" +
 		"repos:\n" +
 		"  old (archived): 0 finished builds over 0 active days, too few for a range\n" +
