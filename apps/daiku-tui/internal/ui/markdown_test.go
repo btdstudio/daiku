@@ -128,7 +128,7 @@ func TestMarkdownResize(t *testing.T) {
 			t.Fatalf("line %d is %d wide at %d", i, n, m.detailW())
 		}
 	}
-	if l.off > max(len(l.wrapped)-m.fileH(), 0) {
+	if l.off > max(len(l.wrapped)+endPad-m.fileH(), 0) {
 		t.Errorf("off %d not clamped", l.off)
 	}
 	if _, c := m.Update(tea.WindowSizeMsg{Width: 70, Height: 20}); c != nil {

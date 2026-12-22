@@ -220,7 +220,7 @@ func TestResizeMarkdownRefits(t *testing.T) {
 	if l.wrapW != m.detailW() {
 		t.Errorf("wrap width %d, want %d", l.wrapW, m.detailW())
 	}
-	if want := max(len(l.wrapped)-m.fileH(), 0); l.off != want {
+	if want := max(len(l.wrapped)+endPad-m.fileH(), 0); l.off != want {
 		t.Errorf("scroll offset %d, want %d", l.off, want)
 	}
 }
@@ -611,7 +611,7 @@ func TestResizeTopPlainReading(t *testing.T) {
 	wrapW := l.wrapW
 	press(m, "w")
 	for i := 0; i < 5; i++ {
-		l.off = max(len(l.wrapped)-m.fileH(), 0)
+		l.off = max(len(l.wrapped)+endPad-m.fileH(), 0)
 		h := m.detailH()
 		press(m, "up")
 		if m.detailH() != h+1 {
@@ -620,7 +620,7 @@ func TestResizeTopPlainReading(t *testing.T) {
 		if l.wrapW != wrapW {
 			t.Errorf("wrap width %d, want %d", l.wrapW, wrapW)
 		}
-		if want := max(len(l.wrapped)-m.fileH(), 0); l.off > want {
+		if want := max(len(l.wrapped)+endPad-m.fileH(), 0); l.off > want {
 			t.Errorf("offset %d above %d", l.off, want)
 		}
 	}
@@ -651,7 +651,7 @@ func TestResizeTopMarkdownReading(t *testing.T) {
 	if l.wrapW != wrapW || m.detailW() != wrapW {
 		t.Errorf("wrap width %d (detail %d), want %d", l.wrapW, m.detailW(), wrapW)
 	}
-	if want := max(len(l.wrapped)-m.fileH(), 0); l.off > want {
+	if want := max(len(l.wrapped)+endPad-m.fileH(), 0); l.off > want {
 		t.Errorf("offset %d above %d", l.off, want)
 	}
 }

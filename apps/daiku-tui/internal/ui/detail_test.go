@@ -453,7 +453,7 @@ func TestFileScrollKeys(t *testing.T) {
 	if l.kind != lvFile || len(l.wrapped) != 100 || h != 27 {
 		t.Fatalf("kind %v, %d lines, h %d", l.kind, len(l.wrapped), h)
 	}
-	last := 100 - h
+	last := 100 + endPad - h
 	steps := []struct {
 		k    key
 		want int
@@ -612,14 +612,14 @@ func TestResizeKeepsStack(t *testing.T) {
 	}
 	n100 := len(l.wrapped)
 	press(m, "G")
-	if l.off != n100-m.fileH() {
+	if l.off != n100+endPad-m.fileH() {
 		t.Fatalf("off %d", l.off)
 	}
 	resize(m, 70, 30)
 	if len(m.stack) != 1 || l.wrapW != 66 || len(l.wrapped) >= n100 {
 		t.Errorf("70 wide: %d levels, wrapW %d, %d lines (was %d)", len(m.stack), l.wrapW, len(l.wrapped), n100)
 	}
-	if l.off > max(len(l.wrapped)-m.fileH(), 0) {
+	if l.off > max(len(l.wrapped)+endPad-m.fileH(), 0) {
 		t.Errorf("off %d not clamped", l.off)
 	}
 	resize(m, 100, 30)
@@ -631,7 +631,7 @@ func TestResizeKeepsStack(t *testing.T) {
 		t.Error("too small dropped the stack")
 	}
 	resize(m, 100, 30)
-	if len(m.stack) != 1 || l.wrapW != 55 || l.off > max(len(l.wrapped)-m.fileH(), 0) {
+	if len(m.stack) != 1 || l.wrapW != 55 || l.off > max(len(l.wrapped)+endPad-m.fileH(), 0) {
 		t.Errorf("after 30x10: %d levels, wrapW %d, off %d", len(m.stack), l.wrapW, l.off)
 	}
 

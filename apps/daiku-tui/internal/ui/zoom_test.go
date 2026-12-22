@@ -72,7 +72,7 @@ func TestZoomListBoardAndDetail(t *testing.T) {
 		t.Fatalf("detail stack len=%d, want 1", len(m.stack))
 	}
 	press(m, "z")
-	if !m.zoom || m.detailW() != fileInner(120) {
+	if !m.zoom || m.detailW() != fileInner(120, m.maxWidth) {
 		t.Fatalf("detail zoom: zoom=%v detailW=%d", m.zoom, m.detailW())
 	}
 	checkZoomFrame(t, "detail-zoomed", m)
@@ -100,14 +100,14 @@ func TestZoomSwitchAndResize(t *testing.T) {
 	checkZoomFrame(t, "zoomed-board", m)
 
 	press(m, "enter")
-	if !m.zoom || len(m.stack) == 0 || m.detailW() != fileInner(120) {
+	if !m.zoom || len(m.stack) == 0 || m.detailW() != fileInner(120, m.maxWidth) {
 		t.Fatalf("zoomed enter detail: zoom=%v stack=%d detailW=%d", m.zoom, len(m.stack), m.detailW())
 	}
 	checkZoomFrame(t, "zoomed-detail", m)
 
 	// AC4: resize while zoomed updates widths cleanly.
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
-	if !m.zoom || m.leftW() != 100 || m.detailW() != fileInner(100) {
+	if !m.zoom || m.leftW() != 100 || m.detailW() != fileInner(100, m.maxWidth) {
 		t.Fatalf("resize while zoomed: zoom=%v leftW=%d detailW=%d", m.zoom, m.leftW(), m.detailW())
 	}
 	checkZoomFrame(t, "zoomed-resized", m)

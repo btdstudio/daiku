@@ -38,7 +38,7 @@ func (m *Model) leftW() int {
 // detail stack, or the placeholder when the stack is empty.
 func (m *Model) rightLines(w, h int) []shown.Shown {
 	if l := m.top(); l != nil {
-		return detailLines(l, w, h)
+		return detailLines(l, w, h, m.maxWidth)
 	}
 	out := []shown.Shown{shown.Paint(shown.Dim, shown.Lit(placeholder))}
 	for len(out) < h {

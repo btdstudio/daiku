@@ -141,7 +141,7 @@ func TestJSONResize(t *testing.T) {
 				t.Fatalf("width %d: line %d is %d wide", w, i, n)
 			}
 		}
-		if l.off > max(len(l.wrapped)-m.fileH(), 0) {
+		if l.off > max(len(l.wrapped)+endPad-m.fileH(), 0) {
 			t.Errorf("width %d: off %d not clamped", w, l.off)
 		}
 	}
@@ -213,7 +213,7 @@ func TestJSONKeysAndHelp(t *testing.T) {
 	}
 	press(m, "k")
 	press(m, "G")
-	if l.off != len(l.wrapped)-m.fileH() {
+	if l.off != len(l.wrapped)+endPad-m.fileH() {
 		t.Errorf("G: off %d", l.off)
 	}
 	press(m, "g")
