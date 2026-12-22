@@ -7,6 +7,10 @@ how you hand estimates over, or start from a file in `output-examples/`.
 ## Where
 
 - Write a local file, `estimates/<n>-<slug>/vN-final.md`, beside `vN.md`.
+- If the person wants a printable page or a PDF, and you have no document tool
+  for it, run `daiku estimate export <id>`. It writes `vN-final.html` there too.
+  They save the PDF from a browser's print window, with headers and footers
+  turned off.
 - Publish nothing unless the person asks. Don't upload, send or share it.
 
 ## What goes in it

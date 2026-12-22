@@ -455,15 +455,49 @@ func TestEstimatesOutput(t *testing.T) {
 			t.Errorf("output.md lacks %q", want)
 		}
 	}
-	for _, rel := range []string{"output.md", "personas/estimator.md", "context.md", "output-examples/claude-artifact.md"} {
-		if strings.Contains(strings.ToLower(estimateDoc(t, rel)), "export") {
-			t.Errorf("%s names export", rel)
-		}
-	}
 	starter := estimateDoc(t, "output-examples/claude-artifact.md")
 	for _, want := range []string{"Claude", "artifact", "private", "Sharing", "hidden comment lines"} {
 		if !strings.Contains(starter, want) {
 			t.Errorf("the starter lacks %q", want)
+		}
+	}
+}
+
+// S-0071 R22: vN-final.md stays the default, and the four files name export
+// for a printable page or a PDF that no document tool can make.
+func TestEstimatesRoomNamesExport(t *testing.T) {
+	for rel, wants := range map[string][]string{
+		"output.md":             {"document tool", "headers and footers turned off"},
+		"personas/estimator.md": {"document tool", "headers and footers turned off"},
+		"context.md": {"document tool", "[--out <path>]", "vN-final.html",
+			"italics, nested lists, code or images", "page someone has edited"},
+		"output-examples/claude-artifact.md": {"can't publish artifacts", "headers and footers turned off"},
+	} {
+		text := estimateDoc(t, rel)
+		for _, want := range append(wants, "daiku estimate export <id>", "printable page", "PDF") {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s lacks %q", rel, want)
+			}
+		}
+	}
+	output := estimateDoc(t, "output.md")
+	md, export := strings.Index(output, "vN-final.md"), strings.Index(output, "daiku estimate export")
+	if md < 0 || export < md {
+		t.Error("output.md doesn't put vN-final.md before export")
+	}
+}
+
+// S-0071 D23: the persona exports before give, and checks the page.
+func TestEstimatorExportsBeforeGive(t *testing.T) {
+	steps := estimatorSteps(t)
+	export := stepWith(t, steps, "daiku estimate export <id>")
+	if give := stepWith(t, steps, "daiku estimate give <id>"); export >= give {
+		t.Errorf("export is in step %d, give in step %d", export+1, give+1)
+	}
+	check := strings.Join(strings.Fields(steps[stepWith(t, steps, "against `vN.md`")]), " ")
+	for _, want := range []string{"page from `export`", "export again"} {
+		if !strings.Contains(check, want) {
+			t.Errorf("the check step lacks %q", want)
 		}
 	}
 }

@@ -15,7 +15,9 @@ estimate published as a private Claude artifact. By copying it, you ask for that
    - Put nothing else from the workspace on the page.
 3. Give the person the link.
 
-If your harness can't publish artifacts, keep the local file and say so.
+If your harness can't publish artifacts, keep the local file and say so. If the
+person wants a printable page or a PDF, run `daiku estimate export <id>`. They
+save the PDF from a browser's print window, with headers and footers turned off.
 
 ## Sharing
 
