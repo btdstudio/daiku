@@ -11,12 +11,12 @@ import (
 	"github.com/btdstudio/daiku/internal/core/errs"
 )
 
-// Basis is what a range rests on: "history" or "judgment".
+// Basis is what a range rests on.
 type Basis string
 
 const (
-	history  Basis = "history"
-	judgment Basis = "judgment"
+	BasisHistory  Basis = "history"
+	BasisJudgment Basis = "judgment"
 )
 
 // Range is a low, likely and high number of work days.
@@ -89,7 +89,26 @@ func FromHistory(tickets, shipped int, daily []int, ratios []float64) (Result, e
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Range: r, Basis: history, Shipped: shipped, Scale: scale}, nil
+	return Result{Range: r, Basis: BasisHistory, Shipped: shipped, Scale: scale}, nil
+}
+
+// FromPieces is FromHistory for a piece count known only as low to high: low
+// comes from low pieces, high from high pieces, and likely from the midpoint,
+// rounded up. Equal counts give the FromHistory range for that count.
+func FromPieces(low, high, shipped int, daily []int, ratios []float64) (Result, error) {
+	if low < 1 || high < low {
+		return Result{}, invalid("piece count is %d-%d; give counts of 1 or more, smaller first", low, high)
+	}
+	var r [3]Result
+	for i, tickets := range []int{low, low + (high-low+1)/2, high} {
+		var err error
+		if r[i], err = FromHistory(tickets, shipped, daily, ratios); err != nil {
+			return Result{}, err
+		}
+	}
+	res := r[1]
+	res.Low, res.High = r[0].Low, r[2].High
+	return res, nil
 }
 
 // FromJudgment is the range around a person's likely number of days: half,
@@ -107,7 +126,7 @@ func FromJudgment(likelyDays int, ratios []float64) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Range: r, Basis: judgment, Scale: scale}, nil
+	return Result{Range: r, Basis: BasisJudgment, Scale: scale}, nil
 }
 
 // scaleOf is exp(sum(ln(ratio)) / (n + 3)), which is 1 with no ratios.
