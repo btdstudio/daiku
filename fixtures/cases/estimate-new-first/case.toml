@@ -23,4 +23,5 @@ changes = [
   "+ f estimates/personas/estimator.md",
   "+ d estimates/templates",
   "+ f estimates/templates/first.md",
+  "+ f estimates/templates/refined.md",
 ]
