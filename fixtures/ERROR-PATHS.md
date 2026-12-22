@@ -57,7 +57,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `status-corrupt-state` |
-| other | `status-build-archived-repo`, `status-build-change`, `status-git-workspace`, `status-help-flag`, `status-path-newline`, `status-plan-argument`, `status-plan-change`, `status-repo-explore-skipped`, `status-unknown-plan` |
+| other | `status-build-archived-repo`, `status-build-change`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-path-newline`, `status-plan-argument`, `status-plan-change`, `status-repo-explore-skipped`, `status-unknown-plan` |
 
 ## daiku artifacts
 
