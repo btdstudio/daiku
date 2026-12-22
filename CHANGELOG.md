@@ -4,6 +4,38 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.16.0
+
+Lists in the terminal viewer are tighter and laid out correctly, and long lines are easier
+to read on a wide window.
+
+### Terminal viewer
+
+- **Tight lists.** List items follow each other with no blank line between them. A blank
+  line still separates a list from the text around it.
+- **Paragraphs in list items.** An item's second paragraph no longer runs into its first.
+  Each later paragraph starts under the item's text, after a blank line.
+- **Other blocks in list items.** Quotes, headings, horizontal rules, HTML blocks and
+  tables get their own lines instead of joining the item's text. They, nested lists and
+  code blocks all start under the item's text, after a bullet, number or task box alike.
+- **Maximum width.** A file is at most 100 columns wide and centred in its pane, and
+  shrinks with a narrower one. `"maxWidth"` in `tui.json` changes the limit: a whole
+  number from 20, or `0` for no limit. **On a wide window, set `0` to keep files at full
+  width.**
+- **Space at the end.** A file scrolls one blank line past its end, so its last line
+  doesn't touch the status line.
+- **Rules and HTML outside lists.** A horizontal rule shrinks to fit a narrow pane, and
+  an HTML block has a blank line on each side.
+- **Large files with many lists render more slowly**, about half as fast in most cases. A
+  file of roughly 700 KiB or more that is mostly lists may show as plain text, because a
+  render stops after 2 seconds.
+
+### Desktop app
+
+- **The backend is Go, on Wails v3**, instead of Rust on Tauri. Building the app no longer
+  needs a Rust toolchain. The app is still built from source and isn't in the release
+  archives.
+
 ## 0.15.0
 
 The terminal viewer's pane split can be resized from the keyboard.
