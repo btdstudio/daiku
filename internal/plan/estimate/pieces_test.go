@@ -152,6 +152,19 @@ func TestWindowsNeverGoBackwards(t *testing.T) {
 			i = j
 		}
 
+		// Past comparisons, sometimes none: the range and its windows are scaled
+		// by the same ones (S-0073 R25).
+		var correction *Correction
+		var ratios []float64
+		if k := r.IntN(6); k > 0 {
+			correction = &Correction{Likely: 1}
+			for range k {
+				l := Lesson{Actual: 1 + r.IntN(60), Likely: 1 + r.IntN(60)}
+				correction.From = append(correction.From, l)
+				ratios = append(ratios, float64(l.Actual)/float64(l.Likely))
+			}
+		}
+		v.Correction = correction
 		var work forecast.Range
 		for _, repo := range slices.Sorted(maps.Keys(counts)) {
 			daily := []int{3, 3, 3, 3}
@@ -162,7 +175,7 @@ func TestWindowsNeverGoBackwards(t *testing.T) {
 			for _, d := range daily {
 				shipped += d
 			}
-			res, err := forecast.FromHistory(counts[repo], shipped, daily, nil)
+			res, err := forecast.FromHistory(counts[repo], shipped, daily, ratios)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -176,7 +189,7 @@ func TestWindowsNeverGoBackwards(t *testing.T) {
 		v.Calculated = &Calculated{Range(work), forecast.BasisHistory}
 		switch r.IntN(3) {
 		case 0:
-			res, err := forecast.FromJudgment(1+r.IntN(200), nil)
+			res, err := forecast.FromJudgment(1+r.IntN(200), ratios)
 			if err != nil {
 				t.Fatal(err)
 			}

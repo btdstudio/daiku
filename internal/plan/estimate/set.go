@@ -97,12 +97,17 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 		}
 	}
 
+	lessons, warnings, err := pastLessons(root)
+	if err != nil {
+		return SetResult{}, err
+	}
 	res := SetResult{}
 	var calc forecast.Result
+	var correction *Correction
 	var sample *Sample
 	var samples []RepoSample
 	if planned {
-		if calc, samples, err = planRange(root, *v, &a, c.Days, loc, &res); err != nil {
+		if calc, correction, samples, err = planRange(root, *v, &a, c.Days, lessons, loc, &res); err != nil {
 			return SetResult{}, err
 		}
 	} else if p := a.PieceCount; p != nil {
@@ -118,13 +123,15 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 				"daiku: --pieces %s: repo %q has %d finished builds over %d active days, and past work needs at least 10 of each; give --days instead",
 				p, a.Repo, h.Shipped, len(h.Daily)))
 		}
-		if calc, err = forecast.FromPieces(p.Low, p.High, h.Shipped, h.Daily, nil); err != nil {
+		if calc, correction, err = corrected(lessons, func(ratios []float64) (forecast.Result, error) {
+			return forecast.FromPieces(p.Low, p.High, h.Shipped, h.Daily, ratios)
+		}); err != nil {
 			return SetResult{}, err
 		}
 		s := sampleOf(h)
 		sample = &s
 		res.HistoryRepo, res.Picked = a.Repo, a.RepoChoice == repoPicked
-	} else if calc, err = forecast.FromJudgment(a.Days, nil); err != nil {
+	} else if calc, correction, err = corrected(lessons, judged(a.Days)); err != nil {
 		return SetResult{}, err
 	}
 
@@ -136,7 +143,7 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 		v.Override, res.DroppedOverride = nil, true
 	}
 	v.Answers, v.Sample, v.Samples = a, sample, samples
-	v.Calculated = &Calculated{Range: Range(calc.Range), Basis: calc.Basis}
+	v.Calculated, v.Correction = &Calculated{Range: Range(calc.Range), Basis: calc.Basis}, correction
 
 	cal := forecast.Calendar{DaysPerWeek: a.DaysPerWeek, Buffer: a.Buffer}
 	if a.Start != "" {
@@ -186,8 +193,9 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 			return SetResult{}, errs.WrapMsg("EstimatePath", err.Error()+"; replace the link with a real folder or file", err)
 		}
 	}
+	res.Warnings = warnings
 	if planned {
-		res.Warnings = planWarnings(root, id, *v)
+		res.Warnings = append(res.Warnings, planWarnings(root, id, *v)...)
 	}
 	if err := save(root, e); err != nil {
 		return SetResult{}, errs.WrapMsg("EstimateWrite", fmt.Sprintf("daiku: cannot write %s/%s: %s; make it writable",
@@ -199,6 +207,21 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	}
 	res.Estimate = e
 	return res, nil
+}
+
+// judged is the range on judgment for days, as corrected takes it.
+func judged(days int) func([]float64) (forecast.Result, error) {
+	return func(ratios []float64) (forecast.Result, error) { return forecast.FromJudgment(days, ratios) }
+}
+
+// repoTickets counts tickets by repo, "" for those with none, and lists the
+// repos by name (D20).
+func repoTickets(tickets []PlanTicket) (map[string]int, []string) {
+	counts := map[string]int{}
+	for _, t := range tickets {
+		counts[t.Repo]++
+	}
+	return counts, slices.Sorted(maps.Keys(counts))
 }
 
 // sampleOf is the past work in h, as the record keeps it.
@@ -230,18 +253,16 @@ func refuseSizes(version int, c Change) error {
 // planRange is the range of v, a planned version, from its tickets as recorded
 // (D7). With enough past work for every ticket, each repo's range for its own
 // tickets is added up, with a sample each. Otherwise it is judgment on a.Days.
-// days is what --days named.
-func planRange(root string, v Version, a *Answers, days *int, loc *time.Location, res *SetResult) (forecast.Result, []RepoSample, error) {
-	none := func(err error) (forecast.Result, []RepoSample, error) { return forecast.Result{}, nil, err }
+// days is what --days named. The range is corrected by the lessons on its basis.
+func planRange(root string, v Version, a *Answers, days *int, lessons []Lesson, loc *time.Location, res *SetResult) (forecast.Result, *Correction, []RepoSample, error) {
+	none := func(err error) (forecast.Result, *Correction, []RepoSample, error) {
+		return forecast.Result{}, nil, nil, err
+	}
 	histories, err := history.LoadAll(root, loc)
 	if err != nil {
 		return none(err)
 	}
-	counts := map[string]int{}
-	for _, t := range v.Tickets {
-		counts[t.Repo]++
-	}
-	repos := slices.Sorted(maps.Keys(counts))
+	counts, repos := repoTickets(v.Tickets)
 	var short []string
 	for _, repo := range repos {
 		if h := histories[repo]; repo != "" && !forecast.Enough(h.Shipped, h.Daily) {
@@ -261,11 +282,11 @@ func planRange(root string, v Version, a *Answers, days *int, loc *time.Location
 				"daiku: version %d: past work needs at least 10 finished builds over 10 active days in each repo, and %s; give --days <n>, the likely days for the whole plan",
 				v.Version, strings.Join(short, ", "))))
 		}
-		calc, err := forecast.FromJudgment(a.Days, nil)
+		calc, correction, err := corrected(lessons, judged(a.Days))
 		if err != nil {
 			return none(err)
 		}
-		return calc, nil, nil
+		return calc, correction, nil, nil
 	}
 
 	if days != nil {
@@ -273,18 +294,26 @@ func planRange(root string, v Version, a *Answers, days *int, loc *time.Location
 			"daiku: --days %d: every repo in the plan has enough past work, which sets the range; leave --days out", *days)))
 	}
 	res.ClearedDays, a.Days = a.Days, 0
-	calc := forecast.Result{Basis: forecast.BasisHistory}
 	var samples []RepoSample
 	for _, repo := range repos {
-		h := histories[repo]
-		r, err := forecast.FromHistory(counts[repo], h.Shipped, h.Daily, nil)
-		if err != nil {
-			return none(err)
-		}
-		calc.Low, calc.Likely, calc.High = calc.Low+r.Low, calc.Likely+r.Likely, calc.High+r.High
-		samples = append(samples, RepoSample{Repo: repo, Tickets: counts[repo], Sample: sampleOf(h)})
+		samples = append(samples, RepoSample{Repo: repo, Tickets: counts[repo], Sample: sampleOf(histories[repo])})
 	}
-	return calc, samples, nil
+	calc, correction, err := corrected(lessons, func(ratios []float64) (forecast.Result, error) {
+		sum := forecast.Result{Basis: forecast.BasisHistory}
+		for _, repo := range repos {
+			h := histories[repo]
+			r, err := forecast.FromHistory(counts[repo], h.Shipped, h.Daily, ratios)
+			if err != nil {
+				return forecast.Result{}, err
+			}
+			sum.Low, sum.Likely, sum.High, sum.Scale = sum.Low+r.Low, sum.Likely+r.Likely, sum.High+r.High, r.Scale
+		}
+		return sum, nil
+	})
+	if err != nil {
+		return none(err)
+	}
+	return calc, correction, samples, nil
 }
 
 // planWarnings says how the plan of v, a planned version of estimate id, has

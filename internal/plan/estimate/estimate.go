@@ -66,6 +66,7 @@ type Version struct {
 	Sample     *Sample      `json:"sample,omitempty"`  // a first estimate's past work
 	Samples    []RepoSample `json:"samples,omitempty"` // a planned version's
 	Calculated *Calculated  `json:"calculated,omitempty"`
+	Correction *Correction  `json:"correction,omitempty"` // what scaled Calculated
 	Override   *Override    `json:"override,omitempty"`
 	Weekdays   *Range       `json:"weekdays,omitempty"`
 	Finish     *Finish      `json:"finish,omitempty"`
