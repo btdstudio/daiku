@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -192,12 +191,9 @@ func repoCounts(root string, tickets []PlanTicket, loc *time.Location) ([]RepoCo
 	if err != nil {
 		return nil, err
 	}
-	n := map[string]int{}
-	for _, t := range tickets {
-		n[t.Repo]++
-	}
+	n, repos := repoTickets(tickets)
 	var out []RepoCount
-	for _, repo := range slices.Sorted(maps.Keys(n)) {
+	for _, repo := range repos {
 		c := RepoCount{Repo: repo, Tickets: n[repo]}
 		if repo != "" {
 			h := histories[repo]

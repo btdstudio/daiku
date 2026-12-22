@@ -144,8 +144,8 @@ func windows(v Version, cal forecast.Calendar) ([]Piece, error) {
 
 // rangesUpTo gives the days of work for everything up to each piece, called for
 // the pieces in order. From past work it is each repo's range for its tickets so
-// far, added up. On judgment, or with an override, it is a share of the range by
-// ticket count, low rounded down and high up.
+// far, added up and scaled by v's correction. On judgment, or with an override,
+// it is a share of the range by ticket count, low rounded down and high up.
 func rangesUpTo(v Version) func(Piece) (forecast.Range, error) {
 	work, basis := v.inUse()
 	repoOf := map[string]string{}
@@ -173,7 +173,7 @@ func rangesUpTo(v Version) func(Piece) (forecast.Range, error) {
 			for ships, days := range s.DaysByShips {
 				daily = append(daily, slices.Repeat([]int{ships}, days)...)
 			}
-			r, err := forecast.FromHistory(soFar[s.Repo], s.Shipped, daily, nil)
+			r, err := forecast.FromHistory(soFar[s.Repo], s.Shipped, daily, v.Correction.ratios())
 			if err != nil {
 				return forecast.Range{}, err
 			}
