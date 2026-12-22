@@ -338,6 +338,11 @@ func load(root string, f folder) (Estimate, error) {
 	if len(e.Versions) == 0 {
 		return refuse("EstimateInvalid", "it has no versions", "restore the file")
 	}
+	for _, v := range e.Versions {
+		if v.Plan != "" && len(v.Tickets) == 0 { // D18: there is nothing to make pieces from
+			return refuse("EstimateInvalid", fmt.Sprintf("version %d has a plan and no tickets", v.Version), "restore the file")
+		}
+	}
 	e.Dir = dir
 	return e, nil
 }

@@ -919,3 +919,61 @@ func outsidePlanned(t *testing.T, doc string) string {
 	return strings.Join(lines[:at[0]+1], "") + strings.Join(lines[at[1]:at[2]+1], "") +
 		strings.Join(lines[at[3]:at[4]+1], "") + strings.Join(lines[at[5]:], "")
 }
+
+// D19: the plan's name goes into a command only when it is a known plan and a
+// shell takes the name as it is.
+func TestPlanWarningSuggestsOnlyASafeName(t *testing.T) {
+	const odd = "3-a;b"
+	warning := func(t *testing.T, root string) string {
+		t.Helper()
+		res := set(t, root, Change{Days: ptr(8)})
+		if len(res.Warnings) != 1 {
+			t.Fatalf("warnings = %+v", res.Warnings)
+		}
+		return res.Warnings[0].Message
+	}
+	wants := func(t *testing.T, msg, plan string) {
+		t.Helper()
+		if fix := "run `daiku estimate revise 1 --plan <change> --reason <r>`"; !strings.Contains(msg, fix) {
+			t.Errorf("warning %q lacks %q", msg, fix)
+		}
+		if !strings.Contains(msg, fmt.Sprintf("plan %q no longer matches version 2: ", plan)) {
+			t.Errorf("warning %q doesn't name the plan", msg)
+		}
+	}
+
+	t.Run("unknown plan", func(t *testing.T) {
+		root := plannedVersion(t)
+		e := loaded(t, root)
+		e.Versions[1].Plan = "9-gone"
+		if err := save(root, e); err != nil {
+			t.Fatal(err)
+		}
+		wants(t, warning(t, root), "9-gone")
+	})
+
+	// The folder is really there. daiku's plan names can't hold the characters, so
+	// it isn't a known change either.
+	t.Run("shell characters", func(t *testing.T) {
+		root := plannedVersion(t)
+		recordPlan(t, root, odd, "approved")
+		ticketIn(t, root, odd, "S-9020", "story", "repo: portal")
+		e := loaded(t, root)
+		e.Versions[1].Plan = odd
+		if err := save(root, e); err != nil {
+			t.Fatal(err)
+		}
+		wants(t, warning(t, root), odd)
+	})
+}
+
+func TestCommandName(t *testing.T) {
+	for name, want := range map[string]string{
+		portal: portal, "A_b.1-c": "A_b.1-c",
+		"3-a;b": "<change>", "3-a b": "<change>", "3-$(x)": "<change>", "3-a`b": "<change>", "3-a\n": "<change>", "": "<change>",
+	} {
+		if got := commandName(name); got != want {
+			t.Errorf("commandName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

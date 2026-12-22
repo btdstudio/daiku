@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/forecast"
@@ -371,5 +372,30 @@ func TestSymlinkedRoomIsRefused(t *testing.T) {
 	wantRefusal(t, err, "EstimatePath")
 	if len(tree(t, outside)) != 1 {
 		t.Error("something was written through the link")
+	}
+}
+
+// D18: a planned version without its tickets is damaged, and set used to panic
+// on its pieces.
+func TestAPlannedVersionWithNoTicketsIsRefused(t *testing.T) {
+	root := plannedVersion(t)
+	set(t, root, Change{Days: ptr(8), Range: &Range{3, 6, 9}, Reason: ptr("Designs are supplied"), Pieces: []Piece{signIn, pay}})
+	e := loaded(t, root)
+	e.Versions[1].Tickets = nil
+	if err := save(root, e); err != nil {
+		t.Fatal(err)
+	}
+	before := tree(t, root)
+	for name, run := range map[string]func() error{
+		"set":    func() error { _, err := Set(root, 1, Change{}, time.UTC); return err },
+		"show":   func() error { _, err := Load(root, 1); return err },
+		"export": func() error { _, err := Export(root, 1, ""); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantRefusal(t, run(), "EstimateInvalid", recordPath, "version 2", "no tickets", "; restore the file")
+		})
+	}
+	if !maps.Equal(tree(t, root), before) {
+		t.Error("a refusal changed the workspace")
 	}
 }

@@ -3,6 +3,7 @@ package estimate
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 
 	"github.com/btdstudio/daiku/internal/core/errs"
@@ -12,6 +13,18 @@ import (
 	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
 )
+
+// safeName matches a name that a shell takes as it is. A folder name can hold
+// shell characters.
+var safeName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// commandName is how a suggested command names the known plan change name (D19).
+func commandName(name string) string {
+	if safeName.MatchString(name) {
+		return name
+	}
+	return "<change>"
+}
 
 // PlanTicket is one counted ticket of a plan, as a planned version keeps it (D7):
 // one that isn't superseded, a feature or an epic.
@@ -31,7 +44,7 @@ func planSnapshot(root, name string) ([]PlanTicket, error) {
 	}
 	if !approved(c) {
 		return nil, errs.New("EstimatePlan", fmt.Sprintf(
-			"daiku: plan %q: breakdown isn't approved; run `daiku switch %s`, then `daiku gate breakdown approved`", name, name))
+			"daiku: plan %q: breakdown isn't approved; run `daiku switch %s`, then `daiku gate breakdown approved`", name, commandName(name)))
 	}
 	tickets, err := planTickets(root, name)
 	if err != nil {
@@ -64,13 +77,19 @@ func planState(root, name string) (state.State, error) {
 // approved says whether c's breakdown is approved as it stands: a reopen clears it.
 func approved(c state.State) bool { return c.Gates["breakdown"] == "approved" }
 
-// planTickets reads the counted tickets of the plan change name. A ticket
-// anywhere that can't be read refuses, because it may supersede one of them.
+// planTickets reads the counted tickets of the plan change name.
 func planTickets(root, name string) ([]PlanTicket, error) {
 	m, err := plan.Load(root, name)
 	if err != nil {
 		return nil, errs.WrapMsg("EstimateTicket", "daiku: cannot read the tickets: "+text.ShownPathErrorText(err)+"; fix it, then run the command again", err)
 	}
+	return countTickets(root, name, m)
+}
+
+// countTickets is the counted tickets of the plan change name among m's. A
+// ticket anywhere that can't be read refuses, because it may supersede one of
+// them.
+func countTickets(root, name string, m *plan.Model) ([]PlanTicket, error) {
 	shown := func(path string) string {
 		if rel, err := filepath.Rel(root, filepath.FromSlash(path)); err == nil {
 			path = rel
@@ -171,6 +190,7 @@ func (g ticketGraph) dependsOn(t *ticket.Ticket) []string {
 type planDiff struct {
 	Added, Removed, Changed []string // ticket ids
 	Unapproved              bool     // the breakdown is no longer approved
+	Unknown                 bool     // the name is no known plan change
 	Problem                 string   // why the plan can't be read, or ""
 }
 
@@ -179,14 +199,20 @@ type planDiff struct {
 func diffPlan(root, name string, snap []PlanTicket) planDiff {
 	c, err := planState(root, name)
 	if err != nil {
-		return planDiff{Problem: err.Error()}
+		return planDiff{Unknown: true, Problem: err.Error()}
 	}
-	d := planDiff{Unapproved: !approved(c)}
 	now, err := planTickets(root, name)
 	if err != nil {
-		d.Problem = err.Error()
-		return d
+		return planDiff{Unapproved: !approved(c), Problem: err.Error()}
 	}
+	d := diffTickets(snap, now)
+	d.Unapproved = !approved(c)
+	return d
+}
+
+// diffTickets is how the tickets now differ from snap.
+func diffTickets(snap, now []PlanTicket) planDiff {
+	var d planDiff
 	was := map[string]PlanTicket{}
 	for _, t := range snap {
 		was[t.ID] = t
