@@ -122,10 +122,10 @@ func TestGiveLocksTheFilledTemplate(t *testing.T) {
 		t.Error("another workspace file changed")
 	}
 
-	refused(t, root, Change{Days: ptr(1)}, "EstimateGiven", "locked")
+	refused(t, root, Change{Days: ptr(1)}, "EstimateGiven", "locked", "`daiku estimate revise 1 --reason <r>`")
 	locked := tree(t, root)
 	_, err := Give(root, 1, today)
-	wantRefusal(t, err, "EstimateGiven", "already given", today, "; ")
+	wantRefusal(t, err, "EstimateGiven", "already given", today, "; ", "`daiku estimate revise 1 --reason <r>`")
 	if !maps.Equal(tree(t, root), locked) {
 		t.Error("a second give changed the workspace")
 	}
@@ -344,4 +344,96 @@ func TestCheckDraftWithNoRange(t *testing.T) {
 	}
 	_, _, err = checkDraft(root, e, e.Versions[0], []byte(readFile(t, root, docPath)))
 	wantRefusal(t, err, "EstimateRange", "`daiku estimate set 1`", "; ")
+}
+
+// plannedDraft is plannedVersion with a range and, when pieces are given, a road
+// map, and every slot of its document filled in.
+func plannedDraft(t *testing.T, pieces ...Piece) string {
+	t.Helper()
+	root := plannedVersion(t)
+	set(t, root, Change{Days: ptr(8), Pieces: pieces})
+	write(t, root, planDoc, slotRe.ReplaceAllString(readFile(t, root, planDoc), "A booking page for members of the club"))
+	return root
+}
+
+// R27, AC23, D18: a planned version needs a road map before it is given.
+func TestGiveAndExportNeedPieces(t *testing.T) {
+	root := plannedDraft(t)
+	cannotGive(t, root, 1, today, "EstimatePiece", "version 2 has no pieces", "`daiku estimate set 1 --piece")
+	cannotExport(t, root, "", "EstimatePiece", "version 2 has no pieces", "`daiku estimate set 1 --piece")
+	set(t, root, Change{Pieces: []Piece{signIn, pay}})
+	if res := give(t, root); res.Refused != nil || res.Warnings != nil || version2(t, root).GivenAt != today {
+		t.Errorf("result = %+v", res)
+	}
+}
+
+func version2(t *testing.T, root string) Version {
+	t.Helper()
+	return loaded(t, root).Versions[1]
+}
+
+func TestGiveAndExportRefuseAStaleRoadMap(t *testing.T) {
+	root := plannedDraft(t, signIn, pay)
+	doc := readFile(t, root, planDoc)
+	stale := strings.Replace(doc, "| Sign in |", "| Sign up |", 1)
+	if stale == doc {
+		t.Fatalf("v2.md:\n%s", doc)
+	}
+	write(t, root, planDoc, stale)
+	cannotGive(t, root, 1, today, "EstimateStale", planDoc, "`daiku estimate set 1` again")
+	cannotExport(t, root, "", "EstimateStale", planDoc, "`daiku estimate set 1` again")
+}
+
+// R22, AC6: the section on what changed has to be written.
+func TestGiveAndExportRefuseAnUnwrittenChange(t *testing.T) {
+	root := givenFirst(t)
+	revise(t, root, portal)
+	set(t, root, Change{Days: ptr(8), Pieces: []Piece{signIn, pay}})
+	var slot string
+	write(t, root, planDoc, slotRe.ReplaceAllStringFunc(readFile(t, root, planDoc), func(s string) string {
+		if strings.Contains(s, "what has changed") {
+			slot = s
+			return s
+		}
+		return "A booking page"
+	}))
+	res, err := Give(root, 1, today)
+	if err != nil || len(res.Refused) != 1 || res.Refused[0].Kind != FindingSlot || res.Refused[0].Text != slot || version2(t, root).GivenAt != "" {
+		t.Errorf("give = %+v, %v", res, err)
+	}
+	exp, err := Export(root, 1, "")
+	if err != nil || exp.Path != "" || len(exp.Refused) != 1 || exp.Refused[0].Kind != FindingSlot {
+		t.Errorf("export = %+v, %v", exp, err)
+	}
+}
+
+// D8: a changed plan warns, and the version is still locked.
+func TestGiveWarnsAboutAChangedPlan(t *testing.T) {
+	root := plannedDraft(t, signIn, pay)
+	ticketIn(t, root, portal, "S-9004", "story", "repo: web")
+	res := give(t, root)
+	if res.Refused != nil || len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0].Message, "added (S-9004)") {
+		t.Fatalf("result = %+v", res)
+	}
+	if version2(t, root).GivenAt != today {
+		t.Error("a warning stopped the lock")
+	}
+}
+
+// S-0072 R27, AC23: a planned version with pieces and every slot filled gives, then
+// refuses a ticket id, set and a second give. The lock is kept.
+func TestGivenPlannedVersionIsLocked(t *testing.T) {
+	root := plannedDraft(t, signIn, pay)
+	write(t, root, planDoc, readFile(t, root, planDoc)+"See S-9001.\n")
+	res := give(t, root)
+	if len(res.Refused) != 1 || res.Refused[0].Kind != FindingTicket || version2(t, root).GivenAt != "" {
+		t.Fatalf("give = %+v", res)
+	}
+	write(t, root, planDoc, strings.Replace(readFile(t, root, planDoc), "See S-9001.\n", "", 1))
+	if res := give(t, root); res.Refused != nil || version2(t, root).GivenAt != today {
+		t.Fatalf("give = %+v", res)
+	}
+	refused(t, root, Change{Days: ptr(1)}, "EstimateGiven", "locked", "`daiku estimate revise 1 --reason <r>`")
+	_, err := Give(root, 1, today)
+	wantRefusal(t, err, "EstimateGiven", "already given", today)
 }

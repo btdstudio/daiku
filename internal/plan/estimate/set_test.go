@@ -1,11 +1,13 @@
 package estimate
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -536,4 +538,384 @@ func TestSetDaysPerWeekReaderSpanAC19(t *testing.T) {
 			t.Errorf("v1.md lacks %q:\n%s", s, doc)
 		}
 	}
+}
+
+// plannedVersion is planned with a second version made from the plan. portal has
+// enough past work and web has none.
+func plannedVersion(t *testing.T) string {
+	t.Helper()
+	root := planned(t)
+	revise(t, root, portal)
+	return root
+}
+
+// Two repos with histories that differ, so that their ranges can be told apart.
+var portalDaily, webDaily = []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, []int{2, 2, 2, 2, 2, 2, 2, 2, 2, 2}
+
+// shipDaily writes a history in which each repo shipped daily[i] builds on its
+// i-th active day.
+func shipDaily(t *testing.T, root string, daily map[string][]int) {
+	t.Helper()
+	var changes []string
+	log := "# Log\n"
+	id := 9101
+	for _, repo := range slices.Sorted(maps.Keys(daily)) {
+		for day, n := range daily[repo] {
+			for range n {
+				changes = append(changes, fmt.Sprintf(`"S-%d": {"loop": "build", "repos": [%q]}`, id, repo))
+				log += fmt.Sprintf("- 2001-03-%02dT12:00:00.000Z S-%d: ship → complete\n", day+1, id)
+				id++
+			}
+		}
+	}
+	var s struct {
+		Changes map[string]json.RawMessage `json:"changes"`
+	}
+	if err := json.Unmarshal([]byte(readFile(t, root, "STATE.json")), &s); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range s.Changes {
+		if name == portal {
+			changes = append(changes, fmt.Sprintf("%q: %s", name, c))
+		}
+	}
+	write(t, root, "STATE.json", `{"changes": {`+strings.Join(changes, ",")+`}}`)
+	write(t, root, "LOG.md", log)
+}
+
+const planDoc = "estimates/1-portal/v2.md"
+
+// AC3, AC13: each repo's own history, added up.
+func TestSetPlannedFromHistory(t *testing.T) {
+	root := plannedVersion(t)
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	two, err := forecast.FromHistory(2, 12, portalDaily, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := forecast.FromHistory(1, 20, webDaily, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := loaded(t, root).Versions[0]
+	res := set(t, root, Change{})
+	v := last(t, root)
+	want := Calculated{Range{two.Low + one.Low, two.Likely + one.Likely, two.High + one.High}, forecast.BasisHistory}
+	if v.Calculated == nil || *v.Calculated != want {
+		t.Errorf("calculated = %+v, want %+v", v.Calculated, want)
+	}
+	samples := []RepoSample{
+		{Repo: "portal", Tickets: 2, Sample: Sample{Shipped: 12, DaysByShips: map[int]int{1: 12}}},
+		{Repo: "web", Tickets: 1, Sample: Sample{Shipped: 20, DaysByShips: map[int]int{2: 10}}},
+	}
+	if v.Sample != nil || !reflect.DeepEqual(v.Samples, samples) || v.Answers.Days != 0 || v.Answers.PieceCount != nil || v.Answers.Repo != "" {
+		t.Errorf("version = %+v", v)
+	}
+	if res.HistoryRepo != "" || res.Picked || res.ClearedDays != 0 || res.DroppedOverride || res.Warnings != nil {
+		t.Errorf("result = %+v", res)
+	}
+	doc := readFile(t, root, planDoc)
+	for _, s := range []string{"Based on 32 finished pieces of past work.", "Not calculated yet.",
+		fmt.Sprintf("| Days of work | %d | %d | %d |", want.Low, want.Likely, want.High)} {
+		if !strings.Contains(doc, s) {
+			t.Errorf("v2.md lacks %q:\n%s", s, doc)
+		}
+	}
+	if !reflect.DeepEqual(loaded(t, root).Versions[0], first) {
+		t.Error("the first version changed")
+	}
+}
+
+// AC14: judgment, remembered on the version.
+func TestSetPlannedOnJudgment(t *testing.T) {
+	root := plannedVersion(t)
+	res := set(t, root, Change{Days: ptr(10)})
+	v := last(t, root)
+	want := Calculated{Range{5, 10, 20}, forecast.BasisJudgment}
+	if *v.Calculated != want || v.Sample != nil || v.Samples != nil || v.Answers.Days != 10 || res.ClearedDays != 0 {
+		t.Fatalf("version = %+v", v)
+	}
+	if doc := readFile(t, root, planDoc); !strings.Contains(doc, "Based on judgment, not on past work.") {
+		t.Errorf("v2.md:\n%s", doc)
+	}
+	set(t, root, Change{Buffer: ptr(1)})
+	if v := last(t, root); *v.Calculated != want || v.Answers.Days != 10 {
+		t.Errorf("version = %+v", v)
+	}
+}
+
+func TestSetPlannedRefusals(t *testing.T) {
+	root := plannedVersion(t)
+	refused(t, root, Change{}, "EstimateHistory", `repo "web" has 0 finished builds over 0 active days`, "--days")
+	for _, tc := range []struct {
+		c    Change
+		kind string
+		has  []string
+	}{
+		{Change{PieceCount: &PieceCount{5, 10}}, "EstimateAnswer", []string{"--pieces 5-10", "planned"}},
+		{Change{PieceCount: &PieceCount{5, 10}, Days: ptr(3)}, "EstimateAnswer", []string{"--pieces 5-10", "planned"}},
+		{Change{Repo: ptr("portal")}, "EstimateAnswer", []string{`--repo "portal"`, "planned"}},
+		{Change{NoRepo: true}, "EstimateAnswer", []string{"--no-repo", "planned"}},
+		{Change{Days: ptr(0)}, "EstimateAnswer", []string{"--days is 0"}},
+		{Change{Days: ptr(-1)}, "EstimateAnswer", []string{"--days is -1"}},
+		{Change{Days: ptr(10001)}, "Forecast", []string{"10001"}},
+		{Change{Days: ptr(3), DaysPerWeek: ptr(0)}, "EstimateAnswer", []string{"--days-per-week is 0"}},
+	} {
+		refused(t, root, tc.c, tc.kind, tc.has...)
+	}
+
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	refused(t, root, Change{Days: ptr(8)}, "EstimateAnswer", "--days 8", "past work")
+}
+
+// Every repo that falls short is named, and so are tickets with no repo.
+func TestSetPlannedNamesAllThatFallsShort(t *testing.T) {
+	root := planned(t)
+	ship(t, root, 9, "portal")
+	recordPlan(t, root, portal, "approved")
+	ticketIn(t, root, portal, "S-9004", "story")
+	ticketIn(t, root, portal, "S-9005", "story")
+	revise(t, root, portal)
+	refused(t, root, Change{}, "EstimateHistory",
+		`repo "portal" has 9 finished builds over 9 active days`, `repo "web" has 0 finished builds`, "2 tickets have no repo", "--days")
+	set(t, root, Change{Days: ptr(10)})
+
+	// A ticket with no repo falls short, however much the repos have shipped.
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	set(t, root, Change{Days: ptr(10)})
+	if v := last(t, root); v.Calculated.Basis != forecast.BasisJudgment {
+		t.Errorf("calculated = %+v", v.Calculated)
+	}
+}
+
+// D20: history becoming enough clears the saved days.
+func TestSetPlannedClearsDaysWhenHistoryIsEnough(t *testing.T) {
+	root := plannedVersion(t)
+	set(t, root, Change{Days: ptr(10), Range: &Range{3, 6, 9}, Reason: ptr("Designs are supplied")})
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	res := set(t, root, Change{})
+	v := last(t, root)
+	if res.ClearedDays != 10 || v.Answers.Days != 0 || v.Calculated.Basis != forecast.BasisHistory {
+		t.Errorf("result = %+v, version = %+v", res, v)
+	}
+	// An override isn't a size, so it holds.
+	if res.DroppedOverride || v.Override == nil {
+		t.Errorf("override = %+v", v.Override)
+	}
+	if res := set(t, root, Change{}); res.ClearedDays != 0 {
+		t.Errorf("result = %+v", res)
+	}
+}
+
+// AC15, R13: an override holds until --days is named without one.
+func TestSetPlannedOverride(t *testing.T) {
+	root := plannedVersion(t)
+	given := Change{Days: ptr(10), Range: &Range{3, 6, 9}, Reason: ptr("Designs are supplied")}
+	set(t, root, given)
+	v := last(t, root)
+	if *v.Override != (Override{Range{3, 6, 9}, "Designs are supplied"}) || v.Calculated.Likely != 10 {
+		t.Fatalf("version = %+v", v)
+	}
+	if res := set(t, root, Change{Buffer: ptr(1)}); res.DroppedOverride || last(t, root).Override == nil {
+		t.Errorf("result = %+v", res)
+	}
+	if res := set(t, root, Change{Days: ptr(10)}); !res.DroppedOverride || last(t, root).Override != nil {
+		t.Errorf("result = %+v", res)
+	}
+	set(t, root, given)
+	if doc := readFile(t, root, planDoc); !strings.Contains(doc, "Based on judgment") || !strings.Contains(doc, "| Days of work | 3 | 6 | 9 |") {
+		t.Errorf("v2.md:\n%s", doc)
+	}
+}
+
+// AC16: the same inputs give the same result, with waits, a buffer and 3 days a week.
+func TestSetPlannedTwiceIsTheSame(t *testing.T) {
+	root := plannedVersion(t)
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	c := Change{DaysPerWeek: ptr(3), Buffer: ptr(2), Start: ptr("2027-01-04"), Waits: []Wait{{"Legal review", 3}}}
+	set(t, root, c)
+	before := tree(t, root)
+	set(t, root, c)
+	if !maps.Equal(tree(t, root), before) {
+		t.Error("a second set changed the workspace")
+	}
+}
+
+// D7, D8: the result comes from the snapshot, and a changed plan only warns.
+func TestSetPlannedWarnsAboutAChangedPlan(t *testing.T) {
+	const fix = "`daiku estimate revise 1 --plan 3-customer-portal --reason <r>`"
+	warns := func(t *testing.T, res SetResult, has ...string) {
+		t.Helper()
+		if len(res.Warnings) != 1 {
+			t.Fatalf("warnings = %+v", res.Warnings)
+		}
+		for _, s := range append(has, "; ", fix, portal) {
+			if !strings.Contains(res.Warnings[0].Message, s) {
+				t.Errorf("warning %q lacks %q", res.Warnings[0].Message, s)
+			}
+		}
+	}
+	root := plannedVersion(t)
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	set(t, root, Change{})
+	want := *last(t, root).Calculated
+
+	ticketIn(t, root, portal, "S-9002", "story", "repo: web")
+	ticketIn(t, root, portal, "S-9004", "story", "repo: quiet", "supersedes: T-9003")
+	warns(t, set(t, root, Change{}), "added (S-9004)", "removed (T-9003)", "changed (S-9002)")
+	if v := last(t, root); *v.Calculated != want || !reflect.DeepEqual(v.Tickets, plannedTickets) {
+		t.Errorf("version = %+v", v)
+	}
+
+	root = plannedVersion(t)
+	reopen(t, root)
+	warns(t, set(t, root, Change{Days: ptr(8)}), "breakdown isn't approved")
+
+	write(t, root, "plan/specs/"+portal+"/tickets/S-9001.md", "---\n")
+	warns(t, set(t, root, Change{}), "S-9001.md")
+	if v := last(t, root); v.Calculated.Likely != 8 {
+		t.Errorf("calculated = %+v", v.Calculated)
+	}
+}
+
+// signIn and pay are planned's tickets as two pieces.
+var signIn, pay = piece("Sign in", "S-9001", "S-9002"), piece("Pay", "T-9003")
+
+// windowsOf is each piece of the last version as "name low-high low/high".
+func windowsOf(t *testing.T, root string) []string {
+	t.Helper()
+	var out []string
+	for _, p := range last(t, root).Pieces {
+		s := fmt.Sprintf("%s %d-%d", p.Name, p.Weekdays.Low, p.Weekdays.High)
+		if p.Finish != nil {
+			s += " " + p.Finish.Low + "/" + p.Finish.High
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// D11, D12, AC5, AC17, AC19, AC21: on judgment a window is a share by ticket
+// count, and each set works the windows out again.
+func TestSetPlannedWindows(t *testing.T) {
+	root := plannedVersion(t)
+	doc := strings.Replace(readFile(t, root, planDoc), "## Scope\n", "## Scope\n\nAgent words.\n", 1)
+	write(t, root, planDoc, doc)
+	check := func(want ...string) {
+		t.Helper()
+		if got := windowsOf(t, root); !slices.Equal(got, want) {
+			t.Errorf("windows = %q, want %q", got, want)
+		}
+	}
+	set(t, root, Change{Days: ptr(10), Pieces: []Piece{signIn, pay}})
+	check("Sign in 3-14", "Pay 5-20")
+	rows := "| Sign in | about 1 to 3 weeks from when we start |\n| Pay | about 1 to 4 weeks from when we start |\n"
+	if got := readFile(t, root, planDoc); !strings.Contains(got, rows) || !strings.Contains(got, "Agent words.\n") || strings.Contains(got, "2027") {
+		t.Errorf("v2.md:\n%s", got)
+	}
+
+	// Waits could fall anywhere, so only the high end of an early window has them.
+	set(t, root, Change{Waits: []Wait{{"Legal review", 5}}})
+	check("Sign in 3-19", "Pay 10-25")
+
+	// A start date alone brings dates.
+	set(t, root, Change{NoWaits: true, Start: ptr("2027-01-04")})
+	check("Sign in 3-14 2027-01-06/2027-01-21", "Pay 5-20 2027-01-08/2027-01-29")
+	rows = "| Sign in | between the week of 4 January 2027 and the week of 18 January 2027 |\n" +
+		"| Pay | between the week of 4 January 2027 and the week of 25 January 2027 |\n"
+	if got := readFile(t, root, planDoc); !strings.Contains(got, rows) {
+		t.Errorf("v2.md:\n%s", got)
+	}
+
+	// --piece replaces the whole list, in the order given.
+	set(t, root, Change{NoStart: true, Pieces: []Piece{pay, signIn}})
+	check("Pay 1-7", "Sign in 5-20")
+}
+
+// R13, AC15: the windows follow an override, and --piece alone keeps it.
+func TestSetPlannedWindowsFollowAnOverride(t *testing.T) {
+	root := plannedVersion(t)
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	set(t, root, Change{Range: &Range{30, 60, 90}, Reason: ptr("Designs are supplied")})
+	res := set(t, root, Change{Pieces: []Piece{signIn, pay}})
+	if res.DroppedOverride || last(t, root).Override == nil {
+		t.Errorf("result = %+v", res)
+	}
+	if got, want := windowsOf(t, root), []string{"Sign in 20-60", "Pay 30-90"}; !slices.Equal(got, want) {
+		t.Errorf("windows = %q, want %q", got, want)
+	}
+}
+
+// D10: from history, a window is each repo's range for its tickets so far.
+func TestSetPlannedWindowsFromHistory(t *testing.T) {
+	root := plannedVersion(t)
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	two, err := forecast.FromHistory(2, 12, portalDaily, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set(t, root, Change{Pieces: []Piece{signIn, pay}})
+	v := last(t, root)
+	want := []string{fmt.Sprintf("Sign in %d-%d", two.Low, two.High), fmt.Sprintf("Pay %d-%d", v.Weekdays.Low, v.Weekdays.High)}
+	if got := windowsOf(t, root); !slices.Equal(got, want) {
+		t.Errorf("windows = %q, want %q", got, want)
+	}
+
+	// Saved pieces follow a change of history.
+	shipDaily(t, root, map[string][]int{"portal": webDaily, "web": webDaily})
+	set(t, root, Change{})
+	two, err = forecast.FromHistory(2, 20, webDaily, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := last(t, root).Pieces[0].Weekdays; got != (Window{two.Low, two.High}) {
+		t.Errorf("window = %+v, want %+v", got, two.Range)
+	}
+}
+
+// S-0072 AC14: a plan with one ticket that has no repo can't be ranged from past
+// work, even when every repo has enough, so set names that ticket and refuses.
+func TestSetPlannedNamesOneTicketWithNoRepo(t *testing.T) {
+	root := planned(t)
+	ticketIn(t, root, portal, "S-9004", "story")
+	revise(t, root, portal)
+	shipDaily(t, root, map[string][]int{"portal": portalDaily, "web": webDaily})
+	refused(t, root, Change{}, "EstimateHistory", "1 ticket has no repo", "--days")
+	if got := set(t, root, Change{Days: ptr(10)}); got.HistoryRepo != "" || last(t, root).Calculated.Basis != forecast.BasisJudgment {
+		t.Errorf("result = %+v", got)
+	}
+}
+
+// S-0072 AC21: on a planned version, set keeps the agent's text outside daiku's
+// blocks byte for byte, and the blocks follow each set.
+func TestSetPlannedKeepsTextOutsideTheBlocks(t *testing.T) {
+	root := plannedVersion(t)
+	doc := strings.Replace(readFile(t, root, planDoc), "## Scope\n", "## Scope\n\nAgent words.  \n\t<b>\n", 1)
+	write(t, root, planDoc, doc+"no newline at the end")
+	want := outsidePlanned(t, readFile(t, root, planDoc))
+	for _, c := range []Change{
+		{Days: ptr(10), Pieces: []Piece{signIn, pay}},
+		{Start: ptr("2027-01-04")},
+		{Buffer: ptr(2), Waits: []Wait{{"Legal review", 3}}},
+	} {
+		set(t, root, c)
+		if got := readFile(t, root, planDoc); outsidePlanned(t, got) != want {
+			t.Fatalf("%+v: text outside the blocks changed:\n%q", c, got)
+		}
+	}
+	if got := readFile(t, root, planDoc); !strings.Contains(got, "| Pay | between the week of") || !strings.Contains(got, "Agent words.  \n\t<b>\n") {
+		t.Errorf("v2.md:\n%s", got)
+	}
+}
+
+// outsidePlanned is a planned document without the lines between daiku's three
+// pairs of markers. outsideBlocks only knows the first two.
+func outsidePlanned(t *testing.T, doc string) string {
+	t.Helper()
+	lines, at, err := findBlocks("v2.md", []byte(doc), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(lines[:at[0]+1], "") + strings.Join(lines[at[1]:at[2]+1], "") +
+		strings.Join(lines[at[3]:at[4]+1], "") + strings.Join(lines[at[5]:], "")
 }
