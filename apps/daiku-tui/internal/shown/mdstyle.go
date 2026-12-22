@@ -38,8 +38,8 @@ func heading(n int, color string) ansi.StyleBlock {
 	return ansi.StyleBlock{StylePrimitive: p}
 }
 
-// ruleW is the width of a horizontal rule.
-const ruleW = 32
+// codeMargin is the columns before a code block's text.
+const codeMargin = 2
 
 // mdStyle is the viewer's style, built in code. Colours are the 16 ANSI
 // indexes "0" to "15", so output never carries 256-colour or truecolour SGR.
@@ -52,7 +52,8 @@ func mdStyle() ansi.StyleConfig {
 			Indent:         uintp(1),
 			IndentToken:    strp("│"),
 		},
-		List:          ansi.StyleList{LevelIndent: 2},
+		// layOut nests a list or block once per column of its indent.
+		List:          ansi.StyleList{LevelIndent: 1},
 		Heading:       ansi.StyleBlock{StylePrimitive: ansi.StylePrimitive{BlockSuffix: "\n"}},
 		Emph:          ansi.StylePrimitive{Italic: boolp(true)},
 		Strong:        ansi.StylePrimitive{Bold: boolp(true)},
@@ -63,11 +64,8 @@ func mdStyle() ansi.StyleConfig {
 		H4:            heading(4, ""),
 		H5:            heading(5, ""),
 		H6:            heading(6, ""),
-		HorizontalRule: ansi.StylePrimitive{
-			Format: "\n" + strings.Repeat("─", ruleW) + "\n",
-		},
-		Item:        ansi.StylePrimitive{BlockPrefix: itemMark + "• " + textMark},
-		Enumeration: ansi.StylePrimitive{BlockPrefix: itemMark + ". " + textMark},
+		Item:          ansi.StylePrimitive{BlockPrefix: itemMark + "• " + textMark},
+		Enumeration:   ansi.StylePrimitive{BlockPrefix: itemMark + ". " + textMark},
 		Task: ansi.StyleTask{
 			StylePrimitive: ansi.StylePrimitive{BlockPrefix: itemMark + textMark},
 			Ticked:         taskTicked,
@@ -81,7 +79,7 @@ func mdStyle() ansi.StyleConfig {
 			StylePrimitive: ansi.StylePrimitive{Prefix: "`", Suffix: "`"},
 		},
 		CodeBlock: ansi.StyleCodeBlock{
-			StyleBlock: ansi.StyleBlock{Margin: uintp(2)},
+			StyleBlock: ansi.StyleBlock{Margin: uintp(codeMargin)},
 			Chroma: &ansi.Chroma{
 				Keyword:          fg(chMagenta),
 				KeywordType:      fg(chCyan),

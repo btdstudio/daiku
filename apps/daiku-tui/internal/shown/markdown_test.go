@@ -568,7 +568,7 @@ func TestMarkdownItemSpacing(t *testing.T) {
 	got := strings.Join(plain(l), "\n")
 	want := strings.Join([]string{
 		"Intro.", "",
-		"• one", "• two", "  • a", "  • b", "", "", // Glamour's own: a nested list ending its list
+		"• one", "• two", "  • a", "  • b", "",
 		"1. first", "2. second", "",
 		"[ ] task", "[x] done", "",
 		`x\x1fy z`,
@@ -589,7 +589,7 @@ func TestMarkdownItemHang(t *testing.T) {
 		"• item text long enough to wrap around",
 		"  the pane width for sure",
 		"  • item text long enough to wrap around",
-		"    the pane width for sure", "", "",
+		"    the pane width for sure", "",
 		"1. item text long enough to wrap around",
 		"   the pane width for sure", "",
 		"[ ] item text long enough to wrap around",
@@ -655,13 +655,13 @@ func TestMarkdownItemBlocks(t *testing.T) {
 		{"nested", "- a\n  - b\n    > q\n\n    # H\n  - c\n- d\n  > last\n\nEnd.\n", []string{
 			"• a", "  • b", "", "    │q", "", "    ▌ H", "  • c", "• d", "", "  │last", "", "End."}},
 		{"numbered and task", "1. a\n   > q\n2. b\n\n- [ ] t\n  # H\n", []string{
-			"1. a", "", "  │q", "2. b", "", "[ ] t", "", "  ▌ H"}},
+			"1. a", "", "   │q", "2. b", "", "[ ] t", "", "    ▌ H"}},
 		{"quoted", "> - a\n>   > q\n>\n>   # H\n> - b\n", []string{
 			"│", "│• a", "│", "│  │q", "│", "│  ▌ H", "│• b"}},
 		{"beside code and lists", "- a\n  > q\n\n  ```\n  x\n  ```\n  # H\n  - s\n- b\n", []string{
 			"• a", "", "  │q", "", "  x", "", "  ▌ H", "  • s", "• b"}},
 		{"list in the quote", "- a\n  > b\n  > - c\n  >   > d\n\n  e\n", []string{
-			"• a", "", "  │b", "  │", "  │  • c", "  │", "  │    │d", "", "  e"}},
+			"• a", "", "  │b", "  │", "  │ • c", "  │", "  │   │d", "", "  e"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			l, _ := lines(t, c.src, 28)
@@ -717,6 +717,56 @@ func TestMarkdownItemRulesHTMLTables(t *testing.T) {
 	}
 }
 
+// Every block in an item starts under the item's text, whatever the width of
+// its bullet, number or task box, and wraps to fit.
+func TestMarkdownItemColumn(t *testing.T) {
+	for _, c := range []struct {
+		marker string
+		col    int
+	}{{"- ", 2}, {"1. ", 3}, {"10. ", 4}, {"- [ ] ", 4}} {
+		in := strings.Repeat(" ", len(strings.TrimSuffix(c.marker, "[ ] ")))
+		src := c.marker + "a\n" + in + "- sub\n\n" + in + "```\n" + in + "code\n" + in + "```\n\n" +
+			in + "> q\n\n" + in + "# H\n\n" + in + "---\n\n" + in + "<p>html</p>\n\n" + in + "para\n\n" +
+			in + "| c |\n" + in + "|--|\n" + in + "| 1 |\n\nEnd.\n"
+		l, _ := lines(t, src, 30)
+		p := plain(l)[1:]
+		pad := strings.Repeat(" ", c.col)
+		for _, want := range []string{"• sub", "code", "│q", "▌ H", strings.Repeat("─", 30-c.col), "html", "para", " c"} {
+			found := false
+			for _, s := range p {
+				found = found || strings.TrimRight(s, " ") == pad+want
+			}
+			if !found {
+				t.Errorf("%q: %q is not at column %d in\n%s", c.marker, want, c.col, strings.Join(p, "\n"))
+			}
+		}
+		if n := len(p); p[n-1] != "End." || p[n-2] != "" {
+			t.Errorf("%q: list is not set off from the text after it", c.marker)
+		}
+		for _, s := range l {
+			if Width(s) > 30 {
+				t.Errorf("%q: %q is %d wide", c.marker, Plain(s.s), Width(s))
+			}
+		}
+	}
+}
+
+// Outside lists, a rule shrinks to fit and an HTML block has a blank line on
+// each side. Hidden HTML adds none.
+func TestMarkdownRulesAndHTML(t *testing.T) {
+	src := "a\n\n---\n\n<p>x</p>\n\nb\n\n<!-- c -->\n\n> q\n>\n> ---\n\n<p>y</p>\n\n- d\n\n<p>z</p>\n"
+	for _, c := range []struct{ w, rule, quoted int }{{24, 24, 23}, {32, 32, 31}, {60, 32, 32}} {
+		l, _ := lines(t, src, c.w)
+		want := strings.Join([]string{
+			"a", "", strings.Repeat("─", c.rule), "", "x", "", "b", "",
+			"│q", "│", "│" + strings.Repeat("─", c.quoted), "", "y", "", "• d", "", "z",
+		}, "\n")
+		if got := strings.Join(plain(l), "\n"); got != want {
+			t.Errorf("w %d: got\n%s\nwant\n%s", c.w, got, want)
+		}
+	}
+}
+
 // The blank lines added in a quoted list leave its bar's colour alone.
 func TestMarkdownItemBlocksBar(t *testing.T) {
 	l, _ := lines(t, "> - a\n>\n>   p\n>\n>   > q\n>\n>   # H\n> - b\n", 28)
@@ -731,10 +781,15 @@ func TestMarkdownItemBlocksBar(t *testing.T) {
 func TestMarkdownItemBlocksDeep(t *testing.T) {
 	start := time.Now()
 	for _, w := range []int{12, 80} {
-		l, _ := lines(t, strings.Repeat("- > ", maxNest/2)+"x\n", w)
-		assertSafe(t, "deep", l)
+		for _, src := range []string{
+			strings.Repeat("- > ", maxNest/2) + "x\n",
+			strings.Repeat("100000000. ", maxNest) + "x\n",
+		} {
+			l, _ := lines(t, src, w)
+			assertSafe(t, "deep", l)
+		}
 	}
-	if d := time.Since(start); d > 2*time.Second {
+	if d := time.Since(start); d > 10*time.Second {
 		t.Errorf("took %v", d)
 	}
 }
