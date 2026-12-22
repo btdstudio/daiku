@@ -14,8 +14,8 @@ document you can hand over the same day.
 - **A new room, `estimates/`.** The first `daiku estimate new` creates it, with an
   estimator persona for your agent. In an existing workspace, `daiku update` tells your
   agent about it in `AGENTS.md`.
-- **Six commands.** `daiku estimate new`, `set`, `give`, `list`, `show` and `history`.
-  `list`, `show` and `history` take `--json`.
+- **Seven commands.** `daiku estimate new`, `set`, `give`, `export`, `list`, `show` and
+  `history`. `list`, `show` and `history` take `--json`.
 - **A range from past work or from judgment.** Give a number of pieces, and daiku uses a
   repo's shipped builds (at least 10, over at least 10 active days). Give your own likely
   days, and the range is 50% to 200% of them. You can override it, with a reason. The
@@ -25,6 +25,8 @@ document you can hand over the same day.
 - **A lock.** `give` records the date and a hash of the document. It refuses ticket ids,
   the word daiku and unfilled slots. After it, daiku changes nothing in that estimate,
   and `show` reports a hand edit.
+- **A printable page.** `export` writes the document as one HTML file, with its timeline
+  drawn, to print or save as PDF from a browser.
 - **Your output format.** `estimates/output.md` says how your agent delivers the
   document. By default it's a local file, and nothing is published.
 
