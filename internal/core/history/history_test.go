@@ -181,6 +181,36 @@ func TestLoadNoLog(t *testing.T) {
 	}
 }
 
+func TestLoadAll(t *testing.T) {
+	log := lines(
+		"- 2001-03-03T10:00:00.000Z S-9001: ship → complete",
+		"- 2001-03-02T10:00:00.000Z S-9004: ship → complete",
+		"- 2001-03-01T10:00:00.000Z S-9002: created",
+		"- 2001-03-04T10:00:00.000Z S-9005: ship → complete",
+		"- 2001-03-05T10:00:00.000Z 1-thing: ship → complete",
+	)
+	all, err := LoadAll(workspace(t, stateJSON, log), time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("repos = %+v, want app and web", all)
+	}
+	check(t, all["app"], 1, []int{0, 1}, "03-01 S-9002 created", "03-03 S-9001 ship → complete")
+	check(t, all["web"], 1, []int{1}, "03-02 S-9004 ship → complete")
+}
+
+func TestLoadNoState(t *testing.T) {
+	root := workspace(t, "", lines("- 2001-03-01T10:00:00.000Z S-9001: ship → complete"))
+	if h := load(t, root, "app", time.UTC); !reflect.DeepEqual(h, History{}) {
+		t.Errorf("Load = %+v, want empty", h)
+	}
+	all, err := LoadAll(root, time.UTC)
+	if err != nil || len(all) != 0 {
+		t.Errorf("LoadAll = %+v, %v, want empty", all, err)
+	}
+}
+
 func wantKind(t *testing.T, err error, kind string, parts ...string) {
 	t.Helper()
 	if got, _ := errs.KindOf(err); got != kind {
