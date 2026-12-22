@@ -1,0 +1,336 @@
+{
+  "schema": 1,
+  "changes": {
+    "3-client-portal": {
+      "loop": "plan",
+      "phase": "publish",
+      "status": "draft",
+      "gates": {
+        "intake": "approved",
+        "research": "skipped",
+        "explore": "skipped",
+        "synthesis": "skipped",
+        "spec": "approved",
+        "architecture": "approved"
+      },
+      "sources": [],
+      "repos": [
+        "portal",
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9101": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9102": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9103": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9104": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9105": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9106": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9107": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9108": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9109": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9110": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9111": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9112": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "portal"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9113": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9114": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9115": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9116": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9117": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9118": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9119": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9120": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9121": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9122": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9123": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    },
+    "S-9124": {
+      "loop": "build",
+      "phase": "ship",
+      "status": "complete",
+      "gates": {
+        "ship": "complete"
+      },
+      "sources": [],
+      "repos": [
+        "web"
+      ],
+      "updatedAt": "2026-01-15T00:00:00.000Z"
+    }
+  }
+}

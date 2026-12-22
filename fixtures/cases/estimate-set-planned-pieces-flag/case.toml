@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--pieces", "5"]
+workspace = "estimate-planned-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: --pieces 5: version 2 is planned, so its tickets set the count; leave the flag out\n"

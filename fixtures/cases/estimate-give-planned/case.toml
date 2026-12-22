@@ -1,0 +1,10 @@
+args = ["estimate", "give", "1"]
+workspace = "estimate-planned-ready"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = "estimate 1 given on 2026-01-20: version 2 is locked (estimates/1-customer-portal/v2.md)\n"
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+]

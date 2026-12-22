@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1"]
+workspace = "estimate-planned-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: version 2: past work needs at least 10 finished builds over 10 active days in each repo, and repo \"portal\" has 0 finished builds over 0 active days, repo \"web\" has 0 finished builds over 0 active days; give --days <n>, the likely days for the whole plan\n"

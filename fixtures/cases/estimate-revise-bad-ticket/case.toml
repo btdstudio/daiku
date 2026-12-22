@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "3-client-portal"]
+workspace = "estimate-plan"
+
+[expect]
+exit = 1
+stderr = "daiku: cannot read ticket plan/specs/3-client-portal/tickets/S-9008.md: frontmatter: no closing \"---\"; fix the file\n"

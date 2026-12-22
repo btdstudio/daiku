@@ -1,0 +1,6 @@
+args = ["estimate", "set", "1", "--piece", "Cancelling=S-9004", "--piece", "The rest=S-9001,S-9002,S-9003,S-9005,S-9006"]
+workspace = "estimate-planned-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: --piece \"Cancelling\": ticket S-9004 depends on S-9003, which is in the later piece \"The rest\"; move one of them\n"

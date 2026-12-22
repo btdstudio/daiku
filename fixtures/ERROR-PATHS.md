@@ -459,18 +459,23 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `estimate-set-both-sizes`, `estimate-set-range-no-reason`, `estimate-set-unknown-flag` |
+| args | `estimate-set-both-sizes`, `estimate-set-planned-piece-order`, `estimate-set-planned-pieces-flag`, `estimate-set-range-no-reason`, `estimate-set-unknown-flag` |
 | context | `estimate-set-outside-workspace` |
-| order | `estimate-set-given` |
+| order | `estimate-set-given`, `estimate-set-planned-short-history` |
 | unsafe | `estimate-set-through-symlink` |
 | corrupt | `estimate-set-corrupt-record`, `estimate-set-damaged-markers` |
-| other | `estimate-set-days`, `estimate-set-git`, `estimate-set-help-flag`, `estimate-set-little-history`, `estimate-set-pieces`, `estimate-set-range`, `estimate-set-start`, `estimate-set-vcs-none` |
+| other | `estimate-set-days`, `estimate-set-git`, `estimate-set-help-flag`, `estimate-set-little-history`, `estimate-set-pieces`, `estimate-set-planned-changed`, `estimate-set-planned-days`, `estimate-set-planned-days-cleared`, `estimate-set-planned-git`, `estimate-set-planned-history`, `estimate-set-range`, `estimate-set-start`, `estimate-set-vcs-none` |
 
 ## daiku estimate revise
 
 | Class | Cases |
 | --- | --- |
-| other | `estimate-revise-help-flag` |
+| args | `estimate-revise-build-change`, `estimate-revise-no-reason`, `estimate-revise-other-plan`, `estimate-revise-unknown-plan` |
+| context | `estimate-revise-outside-workspace` |
+| order | `estimate-revise-draft`, `estimate-revise-existing-document`, `estimate-revise-no-tickets`, `estimate-revise-not-approved` |
+| unsafe | `estimate-revise-through-symlink` |
+| corrupt | `estimate-revise-bad-ticket`, `estimate-revise-corrupt-record` |
+| other | `estimate-revise-git`, `estimate-revise-given`, `estimate-revise-help-flag`, `estimate-revise-plan`, `estimate-revise-planned-given`, `estimate-revise-vcs-none` |
 
 ## daiku estimate list
 
@@ -481,7 +486,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `estimate-list-corrupt-record` |
-| other | `estimate-list`, `estimate-list-control-chars`, `estimate-list-help-flag` |
+| other | `estimate-list`, `estimate-list-control-chars`, `estimate-list-help-flag`, `estimate-list-planned` |
 
 ## daiku estimate show
 
@@ -492,7 +497,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `estimate-show-corrupt-record` |
-| other | `estimate-show`, `estimate-show-control-chars`, `estimate-show-given`, `estimate-show-given-edited`, `estimate-show-help-flag`, `estimate-show-override`, `estimate-show-unknown` |
+| other | `estimate-show`, `estimate-show-control-chars`, `estimate-show-given`, `estimate-show-given-edited`, `estimate-show-help-flag`, `estimate-show-override`, `estimate-show-planned`, `estimate-show-planned-control-chars`, `estimate-show-planned-draft`, `estimate-show-unknown` |
 
 ## daiku estimate give
 
@@ -500,10 +505,10 @@ The classes:
 | --- | --- |
 | args | `estimate-give-missing-id` |
 | context | `estimate-give-outside-workspace` |
-| order | `estimate-give-no-range`, `estimate-give-stale-block`, `estimate-give-twice` |
+| order | `estimate-give-no-range`, `estimate-give-planned-no-pieces`, `estimate-give-stale-block`, `estimate-give-twice` |
 | unsafe | `estimate-give-through-symlink` |
 | corrupt | `estimate-give-corrupt-record`, `estimate-give-damaged-markers` |
-| other | `estimate-give`, `estimate-give-control-chars`, `estimate-give-git`, `estimate-give-help-flag`, `estimate-give-refused`, `estimate-give-vcs-none`, `estimate-give-warned` |
+| other | `estimate-give`, `estimate-give-control-chars`, `estimate-give-git`, `estimate-give-help-flag`, `estimate-give-planned`, `estimate-give-planned-changed`, `estimate-give-refused`, `estimate-give-vcs-none`, `estimate-give-warned` |
 
 ## daiku estimate export
 
@@ -514,7 +519,7 @@ The classes:
 | order | `estimate-export-given-edited`, `estimate-export-no-range`, `estimate-export-stale-block` |
 | unsafe | `estimate-export-through-symlink` |
 | corrupt | `estimate-export-corrupt-record`, `estimate-export-damaged-markers` |
-| other | `estimate-export-control-chars`, `estimate-export-git`, `estimate-export-given`, `estimate-export-help-flag`, `estimate-export-out-vcs-none`, `estimate-export-page-edited`, `estimate-export-refused` |
+| other | `estimate-export-control-chars`, `estimate-export-git`, `estimate-export-given`, `estimate-export-help-flag`, `estimate-export-out-vcs-none`, `estimate-export-page-edited`, `estimate-export-planned`, `estimate-export-refused` |
 
 ## daiku estimate history
 

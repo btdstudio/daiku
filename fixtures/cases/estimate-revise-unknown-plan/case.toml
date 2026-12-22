@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "9-missing"]
+workspace = "estimate-plan"
+
+[expect]
+exit = 1
+stderr = "daiku: \"9-missing\" isn't a known change; pass a plan change's full name, such as 3-customer-portal\n"

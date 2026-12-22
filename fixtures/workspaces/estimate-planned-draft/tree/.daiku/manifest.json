@@ -1,0 +1,21 @@
+{
+  "version": "dev",
+  "files": {
+    ".gitignore": "0cd0f6da3164ed8f0f1afced0b9f42589749a32571ad6df50e327b53664f95a0",
+    "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
+    "README.md": "d88b3a7133932b8dcd8c6fb3c077fe99c0906e8ec2e856120e6f992492240b3e",
+    "estimates/context.md": "f17779213bbe710cfac4e7924535223b19e6561c8f58c322e984a00ea9e7d583",
+    "estimates/output-examples/claude-artifact.md": "63366f5c1de88d4749c5ee608b55752a84464470c3a1e2e243b795a98c4a5313",
+    "estimates/output.md": "a42e30391f6a77ed6ec6a798d59165c4c71e20273277f9570766fb689beac3bd",
+    "estimates/personas/estimator.md": "f570012b02d291936f71ab1303ccd0c2721791bd0a3e44be541604aa9b5b3f66",
+    "estimates/templates/first.md": "41c69a5fc4af00ac431e8bcf09041d93ddba0a6ebb376c8e695f7719372ca20b",
+    "estimates/templates/refined.md": "9dc2ab2f9b02ea0aeb90a18438d88c81995a6bcf3495ca77429d4464f6fd0fd4",
+    "ideas/context.md": "9a325bee7d5a1cc575110e6608c959106757663d39b4a14c33825e21c318a8ee",
+    "ideas/personas/facilitator.md": "54b66c748dbf749d28ac12c4f8ae6cb863e4af4ab3761e617de09202aceac8c7",
+    "ideas/templates/log-entry.md": "90c007c811836e0c152d7214ff4adaa49547a5498390504126c430a769a37ba6",
+    "ideas/templates/summary.md": "f19359ad59da1efe3d9ab47427c1cee7071a2d525299031b6005846bb5e35a2a",
+    "references/context.md": "37a300907889076595376b053023254855ab6aa79a48f66cc16b1c7d69fc8be8",
+    "sync-examples/github.md": "7f8c85a8ce4a58d1f01d400b658764a2e71b9b9d2b40e7689de2a6540a275e96",
+    "sync.md": "1512a9f183953398018961e03b15e39f93cb3145ab0564cd2bd6b942beb4d372"
+  }
+}

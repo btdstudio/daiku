@@ -1,0 +1,16 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "3-client-portal"]
+workspace = "estimate-plan"
+env = { DAIKU_NOW = "2026-01-20T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1: version 2 (estimates/1-customer-portal/v2.md)
+plan: 3-client-portal, 6 tickets
+  portal: 3 tickets, 12 finished builds over 12 active days, enough for a range
+  web: 3 tickets, 12 finished builds over 12 active days, enough for a range
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+  "+ f estimates/1-customer-portal/v2.md",
+]

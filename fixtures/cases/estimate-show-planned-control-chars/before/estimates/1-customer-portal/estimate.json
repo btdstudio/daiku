@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Customer portal",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 8,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 8,
+        "high": 16,
+        "basis": "judgment"
+      },
+      "weekdays": {
+        "low": 4,
+        "likely": 8,
+        "high": 16
+      },
+      "given_at": "",
+      "hash": ""
+    },
+    {
+      "version": 2,
+      "created": "2026-01-15",
+      "reason": "Client\u001b]0;x\u0007\nasked",
+      "plan": "3-client-portal",
+      "tickets": [
+        {
+          "id": "S-9001",
+          "repo": "portal"
+        },
+        {
+          "id": "S-9002",
+          "repo": "portal",
+          "depends_on": [
+            "S-9001"
+          ]
+        },
+        {
+          "id": "S-9003",
+          "repo": "web"
+        },
+        {
+          "id": "S-9004",
+          "repo": "web",
+          "depends_on": [
+            "S-9003"
+          ]
+        },
+        {
+          "id": "S-9005",
+          "repo": "portal",
+          "depends_on": [
+            "S-9002"
+          ]
+        },
+        {
+          "id": "S-9006",
+          "repo": "web"
+        }
+      ],
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 20,
+        "days_per_week": 5,
+        "start": "2026-02-02",
+        "waits": [
+          {
+            "name": "Design sign-off",
+            "days": 3
+          }
+        ],
+        "buffer": 2
+      },
+      "calculated": {
+        "low": 10,
+        "likely": 20,
+        "high": 40,
+        "basis": "judgment"
+      },
+      "weekdays": {
+        "low": 15,
+        "likely": 25,
+        "high": 45
+      },
+      "finish": {
+        "low": "2026-02-20",
+        "likely": "2026-03-06",
+        "high": "2026-04-03"
+      },
+      "pieces": [
+        {
+          "name": "Sign in\u001b[2J\u202e",
+          "tickets": [
+            "S-9001",
+            "S-9002"
+          ],
+          "weekdays": {
+            "low": 3,
+            "high": 19
+          },
+          "finish": {
+            "low": "2026-02-04",
+            "high": "2026-02-26"
+          }
+        },
+        {
+          "name": "Changes to bookings",
+          "tickets": [
+            "S-9003",
+            "S-9004"
+          ],
+          "weekdays": {
+            "low": 6,
+            "high": 32
+          },
+          "finish": {
+            "low": "2026-02-09",
+            "high": "2026-03-17"
+          }
+        },
+        {
+          "name": "Reports",
+          "tickets": [
+            "S-9005",
+            "S-9006"
+          ],
+          "weekdays": {
+            "low": 15,
+            "high": 45
+          },
+          "finish": {
+            "low": "2026-02-20",
+            "high": "2026-04-03"
+          }
+        }
+      ],
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# The planned version is given. A rebuild stores its date as 2026-01-15.
+from = "estimate-planned-ready"
+steps = [["estimate", "give", "1"]]

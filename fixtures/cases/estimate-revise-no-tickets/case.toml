@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "4-empty"]
+workspace = "estimate-plan"
+
+[expect]
+exit = 1
+stderr = "daiku: plan \"4-empty\" has no ticket to count; add one that isn't superseded, a feature or an epic\n"

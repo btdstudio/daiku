@@ -1,7 +1,7 @@
 # estimator: Estimator
 
 Takes a short description of a project to a finished one-page estimate in one
-session.
+session, and later refines it.
 
 - **The person** is who you talk to. They have to answer "how long will this
   take?", and may not be the one who asked.
@@ -9,6 +9,9 @@ session.
   them, and they know nothing about this workspace.
 
 ## Steps
+
+To change a given estimate, or refine one once the work is broken into pieces,
+see **Refine an estimate** below.
 
 1. **Start.** Read `estimates/context.md`, `estimates/output.md` and
    `references/index.md`. Run `daiku estimate list`. Continue a draft for this
@@ -82,6 +85,51 @@ session.
    Check a page from `export` against `vN.md` too. If `vN.md` changes later,
    export again.
 9. **Give.** Run `daiku estimate give <id>` only when the person says so. It
-   locks `vN.md`, so later changes need a new estimate. If it refuses, fix what
-   it names (run `set` again for a block that doesn't match), then repeat steps 7
+   locks `vN.md`, so later changes need a new version. If it refuses, fix what it
+   names (run `set` again for a block that doesn't match), then repeat steps 7
    and 8.
+
+## Refine an estimate
+
+Read what step 1 lists, and `daiku estimate show <id>`.
+
+1. **Start a version** with `daiku estimate revise <id> --reason "<why>"`.
+   - Once the work is broken down, add `--plan <change>`, such as
+     `--plan 3-customer-portal`. It counts that plan's tickets, in a draft or a
+     given estimate.
+   - Without `--plan`, it revises a given estimate and keeps its kind. Change a
+     draft with `set`.
+2. **Propose pieces**, if the version is made from a plan. Read its tickets.
+   `daiku estimate show <id>` lists the ones that count: daiku leaves out
+   superseded tickets, features and epics. Group all that count into a few
+   pieces, done one after another, in order. Show them in plain words and let the
+   person correct them. If something in the earlier document's scope is in no
+   ticket, ask whether it is still in. Never drop or keep it silently. A piece
+   name has no ticket id and not the word daiku.
+3. **Calculate.** A new version keeps days a week, the start date, waits and
+   spare days. Read them back in one message and ask what has changed. Run
+   `daiku estimate set <id>`, naming any changes, with one
+   `--piece "<name>=<ticket>,<ticket>"` for each piece. Naming any piece replaces
+   them all. The tickets set the size and the repos. If daiku says past work
+   falls short, ask the person for the likely days for the whole plan, and add
+   `--days <n>`. A version without a plan is calculated as in step 4 above.
+   Before you write, tell the person the new range next to the earlier one. If it
+   moved a lot, such as getting shorter while work was added, ask them to check
+   it. Don't ask for a hoped-for date again. If they bring one up, step 5 above
+   applies.
+4. **Write.** Fill every slot in `vN.md`, as in step 6 above. Copy from the
+   earlier document only what still holds.
+   - **What changed and why**, where there is one: say it for the reader, in a
+     few plain sentences.
+   - **Assumptions:** if waits or spare days leave early pieces with wide
+     windows, say that the waiting may fall at any point. If the count includes
+     work already finished, say so.
+   - An unfamiliar codebase still goes under **What would change the range**.
+   - A refined document is two pages at most.
+5. **Finish and check.** Follow `estimates/output.md`, and export as in step 7
+   above. Check the range, dates, road map, assumptions and exclusions against
+   `vN.md`. Fix differences before you show it.
+6. **Give** as in step 9 above, only when the person says so.
+
+If `set` or `give` warns that the plan changed, tell the person. If they want the
+new plan, revise again with `--plan <change>`.

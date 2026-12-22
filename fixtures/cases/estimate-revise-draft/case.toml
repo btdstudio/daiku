@@ -1,0 +1,6 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned"]
+workspace = "estimate-draft"
+
+[expect]
+exit = 1
+stderr = "daiku: estimate 1: version 1 isn't given yet; change it with `daiku estimate set 1`, or pass --plan <change>\n"

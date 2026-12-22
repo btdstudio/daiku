@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Customer portal",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 8,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 8,
+        "high": 16,
+        "basis": "judgment"
+      },
+      "weekdays": {
+        "low": 4,
+        "likely": 8,
+        "high": 16
+      },
+      "given_at": "",
+      "hash": ""
+    },
+    {
+      "version": 2,
+      "created": "2026-01-15",
+      "reason": "The work is planned",
+      "plan": "3-client-portal",
+      "tickets": [
+        {
+          "id": "S-9001",
+          "repo": "portal"
+        },
+        {
+          "id": "S-9002",
+          "repo": "portal",
+          "depends_on": [
+            "S-9001"
+          ]
+        },
+        {
+          "id": "S-9003",
+          "repo": "web"
+        },
+        {
+          "id": "S-9004",
+          "repo": "web",
+          "depends_on": [
+            "S-9003"
+          ]
+        },
+        {
+          "id": "S-9005",
+          "repo": "portal",
+          "depends_on": [
+            "S-9002"
+          ]
+        },
+        {
+          "id": "S-9006",
+          "repo": "web"
+        }
+      ],
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

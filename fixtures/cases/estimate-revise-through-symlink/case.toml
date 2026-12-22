@@ -1,0 +1,7 @@
+args = ["estimate", "revise", "1", "--reason", "The work is planned", "--plan", "3-client-portal"]
+workspace = "estimate-plan"
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stderr = "daiku: won't write estimates/1-customer-portal/v2.md: estimates/1-customer-portal/v2.md is a symlink, which could lead outside the workspace; replace the link with a real folder or file\n"
