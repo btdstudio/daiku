@@ -303,8 +303,8 @@ func TestFilePageMatchesDrawing(t *testing.T) {
 	}
 	press(m, "G")
 	rows = bodyRows(m)
-	if got := unpad(rows[len(rows)-1]); got != wt[len(wt)-1] {
-		t.Errorf("G: last row %q", got)
+	if got := unpad(rows[len(rows)-1-endPad]); got != wt[len(wt)-1] || unpad(rows[len(rows)-1]) != "" {
+		t.Errorf("G: last text row %q, last row %q", got, unpad(rows[len(rows)-1]))
 	}
 }
 
@@ -384,7 +384,7 @@ func TestStripGateWordsAndColour(t *testing.T) {
 		"implement": "complete", "test": "not started", "review": "not started", "security": "not started",
 		"ship": "in-progress",
 	}
-	rows := detailLines(l, m.detailW(), 60)
+	rows := detailLines(l, m.detailW(), 60, 0)
 	header := map[string]bool{}
 	var sawFile, sawReason, sawSel bool
 	seen := map[string]bool{}
@@ -454,4 +454,42 @@ func TestStripGateWordsAndColour(t *testing.T) {
 // unpad is a file row without the pane's padding.
 func unpad(row string) string {
 	return strings.TrimRight(strings.TrimPrefix(row, "  "), " ")
+}
+
+// A file is at most maxWidth wide and centred in its pane, and shrinks with it.
+func TestFileMaxWidth(t *testing.T) {
+	for _, c := range []struct{ w, maxW, pad, in int }{
+		{200, 100, 50, 100}, {201, 100, 50, 100}, {105, 100, 2, 100},
+		{104, 100, 2, 100}, {103, 100, 2, 99}, {80, 100, 2, 76},
+		{39, 100, 0, 39}, {39, 20, 9, 20}, {200, 0, 2, 196},
+	} {
+		if p, in := filePad(c.w, c.maxW), fileInner(c.w, c.maxW); p != c.pad || in != c.in {
+			t.Errorf("w %d, max %d: pad %d, inner %d, want %d, %d", c.w, c.maxW, p, in, c.pad, c.in)
+		}
+	}
+
+	long := strings.Repeat("word ", 100)
+	l := &level{kind: lvFile, title: shown.Lit("a.txt"), text: shown.Doc([]byte(long))}
+	l.rewrap(fileInner(200, 100), 10)
+	for i, s := range detailLines(l, 200, 5, 100) {
+		p := shown.Plain(shown.Frame([]shown.Shown{s}, 200, 1))
+		if !strings.HasPrefix(p, strings.Repeat(" ", 50)) || strings.HasPrefix(p, strings.Repeat(" ", 51)) || shown.Width(s) > 150 {
+			t.Errorf("line %d is not centred: %q", i, p)
+		}
+	}
+}
+
+// Scrolled to its end, a file has one blank line under it.
+func TestFileEndPadding(t *testing.T) {
+	const h = 10 // the title and 9 lines
+	for _, n := range []int{8, 9, 30} {
+		l := &level{kind: lvFile, title: shown.Lit("a.txt"), text: shown.Doc([]byte(strings.Repeat("x\n", n)))}
+		l.rewrap(40, h-1)
+		l.off = len(l.wrapped)
+		l.clamp(h - 1)
+		rows := detailLines(l, 80, h, 0)
+		if shown.Width(rows[h-1]) != 0 || shown.Width(rows[h-2]) == 0 {
+			t.Errorf("%d lines: want the last line, then one blank", n)
+		}
+	}
 }

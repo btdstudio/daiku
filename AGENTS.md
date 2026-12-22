@@ -109,8 +109,9 @@ model) and `main`.
   wire, so the pty harness accepts BEL or ST.
 - **Settings (`tui.json`).** `ui.loadSettings` reads `$XDG_CONFIG_HOME/daiku/tui.json`
   (`~/.config/daiku/` when that is unset or relative), then `<workspace>/.daiku/tui.json`,
-  which overrides it. Keys: `layout` (`left`, `right`, `top`) and `editor` (the command `e`
-  runs, before `$NVIM`, `$VISUAL` and `$EDITOR`). `editor` is read only from the global
+  which overrides it. Keys: `layout` (`left`, `right`, `top`), `maxWidth` (the widest a
+  file is drawn, centred in its pane: columns from 20, `0` for no limit, default 100) and
+  `editor` (the command `e` runs, before `$NVIM`, `$VISUAL` and `$EDITOR`). `editor` is read only from the global
   file, because a workspace can be someone else's repo. A bad file or value is skipped
   with a warning on the status line. The viewer never writes the file.
 - **Goldens** are in `internal/ui/testdata/golden/`, ANSI stripped, over copies of

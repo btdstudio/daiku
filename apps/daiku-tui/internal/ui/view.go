@@ -84,7 +84,7 @@ func (m *Model) body() []shown.Shown {
 	default:
 		list = true
 		if _, _, split := m.panes(m.w); m.top() != nil && (m.zoomed() || (!split && m.layout != layoutTop)) {
-			return detailLines(m.top(), m.w, bh)
+			return detailLines(m.top(), m.w, bh, m.maxWidth)
 		}
 		ts := &m.tabs[m.tab]
 		lh := m.listH()

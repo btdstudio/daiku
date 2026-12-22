@@ -90,7 +90,7 @@ func TestRereadKeepsOffset(t *testing.T) {
 		writeFile(t, root, string(rel), short)
 		batch(m)
 		l = m.top()
-		if l.off != max(len(l.wrapped)-m.fileH(), 0) {
+		if l.off != max(len(l.wrapped)+endPad-m.fileH(), 0) {
 			t.Errorf("%s: off %d not clamped (lines %d)", rel, l.off, len(l.wrapped))
 		}
 	}
@@ -115,7 +115,7 @@ func TestRereadFileOverStrip(t *testing.T) {
 	// Shorter than the offset: clamped.
 	writeFile(t, m.root, string(p), "# short\n")
 	batch(m)
-	if l := m.top(); len(m.stack) != 2 || l.off != max(len(l.wrapped)-m.fileH(), 0) || !strings.Contains(shownText(l), "short") {
+	if l := m.top(); len(m.stack) != 2 || l.off != max(len(l.wrapped)+endPad-m.fileH(), 0) || !strings.Contains(shownText(l), "short") {
 		t.Errorf("file over strip not clamped: off %d lines %d", l.off, len(l.wrapped))
 	}
 }

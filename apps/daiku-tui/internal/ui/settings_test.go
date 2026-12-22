@@ -212,3 +212,31 @@ func TestLayoutRightTopCycleAndZoom(t *testing.T) {
 		t.Fatalf("after second L in detail: layout=%v, want layoutRight", m.layout)
 	}
 }
+
+func TestSettingsMaxWidth(t *testing.T) {
+	root := copyFixture(t, "next-mixed")
+	cfg := t.TempDir()
+	global := filepath.Join(cfg, "daiku", "tui.json")
+	local := filepath.Join(root, ".daiku", "tui.json")
+	for _, c := range []struct {
+		global, local string
+		want          int
+		warns         bool
+	}{
+		{`{}`, `{}`, defaultMaxWidth, false},
+		{`{"maxWidth":72}`, `{}`, 72, false},
+		{`{"maxWidth":72}`, `{"maxWidth":0}`, 0, false},
+		{`{"maxWidth":72}`, `{"maxWidth":null}`, 72, false},
+		{`{"maxWidth":72}`, `{"maxWidth":19}`, 72, true},
+		{`{"maxWidth":-1}`, `{}`, defaultMaxWidth, true},
+		{`{"maxWidth":80.5}`, `{}`, defaultMaxWidth, true},
+		{`{"maxWidth":"80"}`, `{"maxWidth":20}`, 20, true},
+	} {
+		writeTUISettings(t, global, c.global)
+		writeTUISettings(t, local, c.local)
+		m := openWithDirs(t, root, env.Dirs{Config: cfg}, 120, 40)
+		if m.maxWidth != c.want || strings.Contains(plainNote(m), "maxWidth") != c.warns {
+			t.Errorf("%s then %s: maxWidth %d, note %q", c.global, c.local, m.maxWidth, plainNote(m))
+		}
+	}
+}

@@ -19,12 +19,20 @@ const (
 	layoutTop
 )
 
+// A file's width limit in columns: the default, and the least one accepted
+// besides 0 (no limit).
+const (
+	defaultMaxWidth = 100
+	leastMaxWidth   = 20
+)
+
 // Settings warnings (lint rule 1: Lit takes consts).
 const (
 	noteSettings        = "tui.json: "
 	noteSettingsJSON    = "tui.json: invalid JSON"
 	noteLayoutType      = "tui.json: layout must be a string"
 	noteLayoutUnknown   = "tui.json: unknown layout "
+	noteMaxWidth        = "tui.json: maxWidth must be 0 or a whole number from 20"
 	noteEditorType      = "tui.json: editor must be a string"
 	noteEditorWords     = "tui.json: editor must be a command string"
 	noteEditorWorkspace = "tui.json: editor is read only from the global tui.json"
@@ -36,7 +44,7 @@ const (
 // is skipped with a warning, and the value from before it stays; the first
 // warning is the one shown. editor comes only from the global file: a
 // workspace may be someone else's repo, and must not pick the program e runs.
-func (m *Model) loadSettings() (layoutMode, envValue, shown.Shown) {
+func (m *Model) loadSettings() (layoutMode, envValue, int, shown.Shown) {
 	type file struct {
 		path   string
 		global bool
@@ -53,7 +61,7 @@ func (m *Model) loadSettings() (layoutMode, envValue, shown.Shown) {
 		files = append(files, file{filepath.Join(m.root, ".daiku", "tui.json"), false})
 	}
 
-	mode, editor, note := layoutLeft, envValue(""), shown.Lit("")
+	mode, editor, maxW, note := layoutLeft, envValue(""), defaultMaxWidth, shown.Lit("")
 	warn := func(n shown.Shown) {
 		if shown.Width(note) == 0 {
 			note = n
@@ -88,6 +96,14 @@ func (m *Model) loadSettings() (layoutMode, envValue, shown.Shown) {
 				warn(noteJoin(shown.Lit(noteLayoutUnknown), shown.Show(s)))
 			}
 		}
+		if v, ok := raw["maxWidth"]; ok && string(v) != "null" {
+			var n int
+			if json.Unmarshal(v, &n) != nil || n != 0 && n < leastMaxWidth {
+				warn(shown.Lit(noteMaxWidth))
+			} else {
+				maxW = n
+			}
+		}
 		if v, ok := raw["editor"]; ok && string(v) != "null" {
 			var s string
 			switch {
@@ -104,7 +120,7 @@ func (m *Model) loadSettings() (layoutMode, envValue, shown.Shown) {
 			}
 		}
 	}
-	return mode, editor, note
+	return mode, editor, maxW, note
 }
 
 func (m *Model) cycleLayout() tea.Cmd {

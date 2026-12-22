@@ -261,28 +261,43 @@ func (m *Model) top() *level {
 // detailW is the width the detail pane draws at.
 func (m *Model) detailW() int {
 	if m.zoomed() || m.layout == layoutTop {
-		return fileInner(m.w)
+		return fileInner(m.w, m.maxWidth)
 	}
 	_, r, _ := m.panes(m.w)
-	return fileInner(r)
+	return fileInner(r, m.maxWidth)
 }
 
-// filePad is the blank cells kept on each side of a file in a w-wide pane:
-// filePadW from filePadMin up, none below.
-func filePad(w int) int {
+// filePad is the blank cells before a file in a w-wide pane: filePadW from
+// filePadMin up, none below, and more when maxW (0 for no limit) caps the
+// file's width, so that it is centred.
+func filePad(w, maxW int) int {
+	pad := 0
 	if w >= filePadMin {
-		return filePadW
+		pad = filePadW
 	}
-	return 0
+	if maxW > 0 {
+		pad = max(pad, (w-maxW)/2)
+	}
+	return pad
 }
 
 const (
 	filePadW   = 2
 	filePadMin = 40
+
+	// endPad is the blank lines under a file scrolled to its end.
+	endPad = 1
 )
 
-// fileInner is the width a file wraps at in a w-wide pane.
-func fileInner(w int) int { return max(w-2*filePad(w), 1) }
+// fileInner is the width a file wraps at in a w-wide pane, at most maxW when
+// that is above 0.
+func fileInner(w, maxW int) int {
+	in := max(w-2*filePad(w, maxW), 1)
+	if maxW > 0 {
+		in = min(in, maxW)
+	}
+	return in
+}
 
 // fileH is the lines a file shows under its path line.
 func (m *Model) fileH() int { return max(m.detailH()-1, 1) }
@@ -620,8 +635,10 @@ func (l *level) rewrap(w, h int) {
 	l.clamp(h)
 }
 
+// clamp keeps the offset in range for h lines. A file scrolls endPad lines past
+// its end.
 func (l *level) clamp(h int) {
-	l.off = min(max(l.off, 0), max(len(l.wrapped)-h, 0))
+	l.off = min(max(l.off, 0), max(len(l.wrapped)+endPad-h, 0))
 }
 
 // refit re-wraps the file levels and re-reveals the strip levels, after a

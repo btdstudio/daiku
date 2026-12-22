@@ -82,17 +82,18 @@ type Model struct {
 	reloadErr error // the last reload failed; the old view stays
 	warns     []outcome.Warning
 
-	stack  []level // the detail, at most two levels
-	host   Host
-	editor envValue    // configured "editor" command from tui.json, "" when unset
-	note   shown.Shown // the hand-off message, cleared by the next key
-	seq    int         // the last read token
+	stack    []level // the detail, at most two levels
+	host     Host
+	maxWidth int         // the widest a file is drawn, 0 for no limit
+	editor   envValue    // configured "editor" command from tui.json, "" when unset
+	note     shown.Shown // the hand-off message, cleared by the next key
+	seq      int         // the last read token
 }
 
 // New returns the model for the workspace at root.
 func New(root string, e env.Env) *Model {
 	m := &Model{root: root, env: e, w: 80, h: 24, leftPct: 40, topPct: 40}
-	m.layout, m.editor, m.note = m.loadSettings()
+	m.layout, m.editor, m.maxWidth, m.note = m.loadSettings()
 	return m
 }
 
