@@ -678,6 +678,45 @@ func TestMarkdownItemBlocks(t *testing.T) {
 	}
 }
 
+// Rules, HTML blocks and tables in an item get their own lines too. A rule
+// shrinks to fit, and no text is lost.
+func TestMarkdownItemRulesHTMLTables(t *testing.T) {
+	table := "| a | b |\n  |--|--|\n  | 1 | 2 |\n"
+	rule := func(n int) string { return strings.Repeat("─", n) }
+	for _, c := range []struct {
+		name, src string
+		w         int
+		want      []string
+	}{
+		{"rule", "- a\n\n  ---\n\n  b\n- c\n  ***\n- d\n", 40, []string{
+			"• a", "", "  " + rule(32), "", "  b", "• c", "", "  " + rule(32), "• d"}},
+		{"narrow rule", "- a\n  - b\n\n    ***\n- c\n", 28, []string{
+			"• a", "  • b", "", "    " + rule(24), "• c"}},
+		{"quoted rule", "> - a\n>\n>   ---\n> - b\n", 28, []string{
+			"│", "│• a", "│", "│  " + rule(25), "│• b"}},
+		{"html", "- a\n\n  <div>x</div>\n\n- b\n\n  <p>\n  one\n  </p>\n\n  c\n", 28, []string{
+			"• a", "", "  x", "• b", "", "  one", "", "  c"}},
+		{"hidden html", "- a\n\n  <!-- x -->\n\n  b\n- c\n\n  <!-- x -->\n- d\n", 28, []string{
+			"• a", "", "  b", "• c", "• d"}},
+		{"table", "- a\n\n  " + table + "\n  b\n- c\n", 23, []string{
+			"• a", "", "   a        │ b", "  " + rule(10) + "┼" + rule(10), "   1        │ 2", "", "  b", "• c"}},
+		{"first", "- ***\n- <div>x</div>\n- " + table + "- b\n", 23, []string{
+			"•", "  " + rule(21), "• x", "•", "   a        │ b", "  " + rule(10) + "┼" + rule(10), "   1        │ 2", "• b"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l, _ := lines(t, c.src, c.w)
+			p := plain(l)
+			for i := range p {
+				p[i] = strings.TrimRight(p[i], " ")
+			}
+			got, want := strings.Join(p, "\n"), strings.Join(c.want, "\n")
+			if got != want {
+				t.Errorf("got\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
+
 // The blank lines added in a quoted list leave its bar's colour alone.
 func TestMarkdownItemBlocksBar(t *testing.T) {
 	l, _ := lines(t, "> - a\n>\n>   p\n>\n>   > q\n>\n>   # H\n> - b\n", 28)
@@ -704,7 +743,7 @@ func TestMarkdownItemBlocksDeep(t *testing.T) {
 func TestMarkdownItemHangHostile(t *testing.T) {
 	bad := "x\x1b[31m\u202e\a\x00\r\u2028\x17\x1c\x1d\x1e\x1fy "
 	for _, w := range []int{12, 20, 40} {
-		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n\n    "+strings.Repeat(bad, 6)+"\n\n    > "+strings.Repeat(bad, 6)+"\n\n    # "+strings.Repeat(bad, 6)+"\n", w)
+		l, _ := lines(t, "- "+strings.Repeat(bad, 6)+"\n  - [ ] "+strings.Repeat(bad, 6)+"\n\n    "+strings.Repeat(bad, 6)+"\n\n    > "+strings.Repeat(bad, 6)+"\n\n    # "+strings.Repeat(bad, 6)+"\n\n    ---\n\n    <p>"+strings.Repeat(bad, 6)+"</p>\n\n    | a |\n    |--|\n    | "+strings.Repeat(bad, 6)+" |\n", w)
 		assertSafe(t, "hang", l)
 		for _, s := range l {
 			if Width(s) > w {

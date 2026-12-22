@@ -2,11 +2,13 @@ package shown
 
 import (
 	"bytes"
+	"strings"
 
 	"charm.land/glamour/v2/ansi"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
+	astext "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
@@ -31,15 +33,16 @@ func renderMD(src string, w int) (string, error) {
 		}), 1000),
 	)))
 	doc := md.Parser().Parse(text.NewReader([]byte(src)))
-	// Text nodes point into the source, so the marks go after its end.
+	// Text nodes point into the source, so the marks and the rule go after its
+	// end.
 	marked := []byte(src)
-	mark := func(m string) text.Segment {
+	add := func(m string) text.Segment {
 		start := len(marked)
-		marked = append(marked, "\n"+m...)
+		marked = append(marked, m...)
 		return text.NewSegment(start, len(marked))
 	}
-	markParas(doc, mark(paraMark))
-	indentBlocks(doc, mark(noGap), mark(oneGap))
+	markParas(doc, add("\n"+paraMark))
+	indentBlocks(doc, add("\n"+noGap), add("\n"+oneGap), add("\n"+strings.Repeat("─", ruleW)), w)
 	var b bytes.Buffer
 	b.Grow(len(src) * 3)
 	err := md.Renderer().Render(&b, marked, doc)
@@ -62,18 +65,19 @@ func markParas(doc ast.Node, mark text.Segment) {
 	})
 }
 
-// indentBlocks puts each quote in a list item, and each heading that isn't the
-// item's first block, in a list of its own. Glamour then indents it like a
-// nested list and wraps it to the narrower width. Without the indent,
-// listItems would take its lines for the item's text. A heading that comes first
-// stays on the item's line. none and one are the marks for the gap before and
-// after each.
-func indentBlocks(doc ast.Node, none, one text.Segment) {
+// indentBlocks puts each block in a list item that needs lines of its own (see
+// ownLines) in a list of its own. Glamour then indents it like a nested list
+// and wraps it to the narrower width. Without the indent, listItems would take
+// its lines for the item's text. A heading or HTML block that comes first stays
+// on the item's line. none and one are the marks for the gap before and after
+// each. rule is a line break and a horizontal rule, cut to fit the w-wide
+// output.
+func indentBlocks(doc ast.Node, none, one, rule text.Segment, w int) {
 	var found []ast.Node
 	// The walker returns no error, so neither does Walk.
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if entering && n.Parent() != nil && n.Parent().Kind() == ast.KindListItem &&
-			(n.Kind() == ast.KindBlockquote || n.Kind() == ast.KindHeading) {
+			ownLines(n.Kind()) {
 			found = append(found, n)
 		}
 		return ast.WalkContinue, nil
@@ -86,16 +90,52 @@ func indentBlocks(doc ast.Node, none, one text.Segment) {
 		if gapAfter(n) {
 			after = one
 		}
-		if n.Kind() == ast.KindHeading && n.PreviousSibling() == nil {
+		if n.PreviousSibling() == nil && (n.Kind() == ast.KindHeading || n.Kind() == ast.KindHTMLBlock) {
 			n.Parent().InsertAfter(n.Parent(), n, ast.NewTextSegment(after))
 			continue
 		}
 		l := ast.NewList('-')
 		n.Parent().ReplaceChild(n.Parent(), n, l)
 		l.AppendChild(l, ast.NewTextSegment(before))
-		l.AppendChild(l, n)
+		switch n.Kind() {
+		case ast.KindThematicBreak:
+			// Glamour's own rule has one width, and would wrap.
+			width := min(ruleW, max(w-indentOf(l), 1))
+			l.AppendChild(l, ast.NewTextSegment(text.NewSegment(rule.Start, rule.Start+len("\n")+width*len("─"))))
+		case ast.KindHTMLBlock:
+			// Glamour starts HTML with no line break, unlike the other blocks.
+			l.AppendChild(l, ast.NewTextSegment(text.NewSegment(rule.Start, rule.Start+len("\n"))))
+			l.AppendChild(l, n)
+		default:
+			l.AppendChild(l, n)
+		}
 		l.AppendChild(l, ast.NewTextSegment(after))
 	}
+}
+
+// indentOf is the columns Glamour puts before the text in list l: 2 for each
+// list inside another, and 1 for each quote.
+func indentOf(l ast.Node) int {
+	in, lists := 0, 0
+	for n := l; n != nil; n = n.Parent() {
+		switch n.Kind() {
+		case ast.KindList:
+			lists++
+		case ast.KindBlockquote:
+			in++
+		}
+	}
+	return in + 2*(lists-1)
+}
+
+// ownLines reports whether a block of kind k in a list item gets lines of its
+// own. Text, code and nested lists are laid out without it.
+func ownLines(k ast.NodeKind) bool {
+	switch k {
+	case ast.KindBlockquote, ast.KindHeading, ast.KindThematicBreak, ast.KindHTMLBlock, astext.KindTable:
+		return true
+	}
+	return false
 }
 
 // gapAfter reports whether a blank line follows n, a block in a list item. None
