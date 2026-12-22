@@ -4,18 +4,19 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
-## Unreleased
+## 0.17.0
 
-daiku makes a first estimate: a range for how long a project will take, in a one-page
-document you can hand over the same day.
+daiku estimates how long a project will take: a range, in a one-page document you can
+hand over the same day. When the project ships, compare the range with what happened,
+and later estimates learn from it.
 
 ### Estimates
 
 - **A new room, `estimates/`.** The first `daiku estimate new` creates it, with an
   estimator persona for your agent. In an existing workspace, `daiku update` tells your
   agent about it in `AGENTS.md`.
-- **Eight commands.** `daiku estimate new`, `set`, `revise`, `give`, `export`, `list`,
-  `show` and `history`. `list`, `show` and `history` take `--json`.
+- **Nine commands.** `daiku estimate new`, `set`, `revise`, `give`, `export`, `compare`,
+  `list`, `show` and `history`. `list`, `show` and `history` take `--json`.
 - **A range from past work or from judgment.** Give a number of pieces, and daiku uses a
   repo's shipped builds (at least 10, over at least 10 active days). Give your own likely
   days, and the range is 50% to 200% of them. You can override it, with a reason. The
@@ -23,8 +24,8 @@ document you can hand over the same day.
 - **Calendar time.** Days per week, waits, a buffer and a start date turn work days into
   days, weeks or months, with dates once there's a start.
 - **A lock.** `give` records the date and a hash of the document. It refuses ticket ids,
-  the word daiku and unfilled slots. After it, daiku changes nothing in that estimate,
-  and `show` reports a hand edit.
+  the word daiku and unfilled slots. After it, daiku never changes that version's
+  document, and `show` reports a hand edit.
 - **Refine it from a plan.** `revise` starts a new version and leaves earlier ones as
   they were. With `--plan`, the range comes from the plan's tickets. Group them into
   pieces, and the document gets a road map with a window for each.
@@ -32,6 +33,16 @@ document you can hand over the same day.
   drawn, to print or save as PDF from a browser.
 - **Your output format.** `estimates/output.md` says how your agent delivers the
   document. By default it's a local file, and nothing is published.
+
+### Comparing and learning
+
+- **Compare with what happened.** Once every ticket of the plan has shipped,
+  `daiku estimate compare` says whether each given version's range held, how long the
+  work took and which tickets were added or removed. `--days` records the days of work.
+- **A reminder.** `daiku status` says when an estimate is ready to compare.
+- **Later estimates learn.** A new range is scaled by past comparisons on the same
+  basis, past work or judgment. daiku tells you when past estimates ran high or low. The
+  document doesn't mention it. A range you gave is never scaled.
 
 ## 0.16.0
 
