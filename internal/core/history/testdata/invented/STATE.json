@@ -1,0 +1,26 @@
+{
+  "changes": {
+    "S-9001": {"loop": "build", "repos": ["app"]},
+    "S-9002": {"loop": "build", "repos": ["app"]},
+    "S-9003": {"loop": "build", "repos": ["app"]},
+    "S-9004": {"loop": "build", "repos": ["app"]},
+    "S-9005": {"loop": "build", "repos": ["app"]},
+    "S-9006": {"loop": "build", "repos": ["app"]},
+    "S-9007": {"loop": "build", "repos": ["app"]},
+    "S-9008": {"loop": "build", "repos": ["app"]},
+    "S-9009": {"loop": "build", "repos": ["app"]},
+    "S-9010": {"loop": "build", "repos": ["app"]},
+    "S-9011": {"loop": "build", "repos": ["app"]},
+    "S-9012": {"loop": "build", "repos": ["app"]},
+    "S-9013": {"loop": "build", "repos": ["app"]},
+    "S-9014": {"loop": "build", "repos": ["app"]},
+    "S-9015": {"loop": "build", "repos": ["app"]},
+    "S-9016": {"loop": "build", "repos": ["app"]},
+    "S-9017": {"loop": "build", "repos": ["app"]},
+    "S-9018": {"loop": "build", "repos": ["app"]},
+    "S-9101": {"loop": "build", "repos": ["web"]},
+    "S-9102": {"loop": "build", "repos": ["web"]},
+    "S-9103": {"loop": "build", "repos": ["web"]},
+    "1-invented-plan": {"loop": "plan", "repos": ["app"]}
+  }
+}
