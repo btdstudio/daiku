@@ -15,7 +15,7 @@ import (
 
 // Rooms are the rooms with an AGENTS.md fragment, in the order their sections
 // follow the root's.
-var Rooms = []string{"plan", "build"}
+var Rooms = []string{"plan", "build", "estimates"}
 
 // Assemble returns the root fragment followed by each given room's fragment, in
 // Rooms order whatever order they're passed in. A room without a fragment

@@ -19,12 +19,12 @@ func hashBytes(data []byte) string {
 var roomPath = regexp.MustCompile(`^(0[0-6]_[a-z]+|specs)(/|$)`)
 
 // scaffoldFS finds a scaffold file by the path zumen's tests used: AGENTS.md is
-// the assembled file with the plan room, a room folder is in the plan tree, and
-// anything else is in the root tree.
+// the assembled file with the plan and estimates rooms, a plan room folder is in
+// the plan tree, and anything else is in the root tree.
 func scaffoldText(t *testing.T, rel string) string {
 	t.Helper()
 	if rel == "AGENTS.md" {
-		text, err := agents.Assemble("plan")
+		text, err := agents.Assemble("plan", "estimates")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +46,7 @@ func scaffoldText(t *testing.T, rel string) string {
 func scaffoldMarkdown(t *testing.T) map[string]string {
 	t.Helper()
 	files := map[string]string{"AGENTS.md": scaffoldText(t, "AGENTS.md")}
-	for prefix, fsys := range map[string]fs.FS{"": scaffold.RootFS, "plan/": scaffold.PlanFS} {
+	for prefix, fsys := range map[string]fs.FS{"": scaffold.RootFS, "plan/": scaffold.PlanFS, "estimates/": scaffold.EstimatesFS} {
 		err := fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || len(rel) < 3 || rel[len(rel)-3:] != ".md" {
 				return err

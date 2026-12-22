@@ -121,8 +121,13 @@ func lintDocs(rooms []lintRoom) []string {
 
 // scaffoldRooms are the embedded rooms' docs: each room's tree and its AGENTS.md
 // fragment. The root tree and root.md introduce both loops, so they aren't
-// linted.
+// linted. The estimates room belongs to neither loop, so it's linted against
+// both.
 func scaffoldRooms() []lintRoom {
+	estimates := []lintSource{
+		{prefix: "scaffold/estimates", fsys: scaffold.EstimatesFS},
+		{prefix: "scaffold/agents", fsys: scaffold.AgentsFS, file: "estimates.md"},
+	}
 	return []lintRoom{
 		{name: BuildRoom, owner: PlanRoom, foreign: planOnlyTerms, sources: []lintSource{
 			{prefix: "scaffold/build", fsys: scaffold.BuildFS},
@@ -132,5 +137,7 @@ func scaffoldRooms() []lintRoom {
 			{prefix: "scaffold/plan", fsys: scaffold.PlanFS},
 			{prefix: "scaffold/agents", fsys: scaffold.AgentsFS, file: "plan.md"},
 		}},
+		{name: EstimatesRoom, owner: PlanRoom, foreign: planOnlyTerms, sources: estimates},
+		{name: EstimatesRoom, owner: BuildRoom, foreign: buildOnlyTerms, sources: estimates},
 	}
 }

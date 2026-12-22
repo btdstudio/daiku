@@ -17,6 +17,11 @@ used yet has no sections here.
   facilitator (`ideas/personas/facilitator.md`). When it's ready,
   `daiku idea promote <id> --title "Title" --repo <name>` turns it into a plan
   change, with the idea's summary as its intake.
+- **Estimate how long something takes**: `daiku estimate new "Title"` creates the
+  `estimates/` room and a first estimate. Work it with the estimator
+  (`estimates/personas/estimator.md`): a few questions, a range daiku calculates
+  and a one-page document. `daiku estimate give <id>` locks it once the person
+  hands it over.
 - **Plan an initiative**: `daiku change new "Title"` (add `--repo <name>` for
   each repo in scope) creates the `plan/` room and a plan change: research,
   spec, architecture and tickets, ending in tickets published to a PM tool.
@@ -114,6 +119,7 @@ For example, in Claude Code: `opus`, `sonnet`, `haiku`.
 ├── .daiku/               # settings + manifest (committed under vcs: git), active change + repo paths (local)
 ├── references/           # reference files + your own index.md (daiku never edits it)
 ├── ideas/                # ideas, one <n>-<slug>/ folder each (summary.md, log.md)
+├── estimates/            # the estimates room, once `daiku estimate new` has run
 ├── plan/                 # the plan room, once `daiku change new` has run
 └── build/                # the build room, once `daiku build new` has run
 ```

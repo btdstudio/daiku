@@ -28,6 +28,9 @@ const PlanRoom = "plan"
 // BuildRoom is the build room's folder.
 const BuildRoom = "build"
 
+// EstimatesRoom is the estimates room's folder.
+const EstimatesRoom = "estimates"
+
 type (
 	Manifest = scaffold.Manifest
 	Options  = scaffold.Options
@@ -48,9 +51,13 @@ type UpdateReport struct {
 }
 
 var engine = scaffold.Engine{
-	Tool:  "daiku",
-	FS:    embedded.RootFS,
-	Rooms: map[string]fs.FS{PlanRoom: embedded.PlanFS, BuildRoom: embedded.BuildFS},
+	Tool: "daiku",
+	FS:   embedded.RootFS,
+	Rooms: map[string]fs.FS{
+		PlanRoom:      embedded.PlanFS,
+		BuildRoom:     embedded.BuildFS,
+		EstimatesRoom: embedded.EstimatesFS,
+	},
 	// build/tickets/ (the inbox) can exist before the build room is first used, so
 	// the room is there once its 01_design/ is.
 	RoomMarkers: map[string]string{BuildRoom: "01_design"},
@@ -147,6 +154,11 @@ func EnsureBuild(dir string) (created bool, err error) { return ensureRoom(dir, 
 // AGENTS.md sections in. It reports whether it created the room; once plan/
 // exists it does nothing.
 func EnsurePlan(dir string) (created bool, err error) { return ensureRoom(dir, PlanRoom) }
+
+// EnsureEstimates adds the estimates room the first time it's needed and merges
+// its AGENTS.md sections in. It reports whether it created the room; once
+// estimates/ exists it does nothing.
+func EnsureEstimates(dir string) (created bool, err error) { return ensureRoom(dir, EstimatesRoom) }
 
 // ensureRoom adds room through the engine and merges its AGENTS.md sections in.
 func ensureRoom(dir, room string) (created bool, err error) {

@@ -29,9 +29,10 @@ func TestRootOnlyNamesEveryWayIn(t *testing.T) {
 		}
 	}
 	for cmd, purpose := range map[string]string{
-		"daiku idea new":   "Think an idea through",
-		"daiku change new": "Plan an initiative",
-		"daiku build new":  "Build a ticket",
+		"daiku idea new":     "Think an idea through",
+		"daiku change new":   "Plan an initiative",
+		"daiku build new":    "Build a ticket",
+		"daiku estimate new": "Estimate how long something takes",
 	} {
 		if !strings.Contains(start, cmd) || !strings.Contains(start, purpose) {
 			t.Errorf("How to start doesn't name %s with %q:\n%s", cmd, purpose, start)
@@ -128,5 +129,25 @@ func TestMergeKeepsTheirSectionAndAddsTheRoom(t *testing.T) {
 	}
 	if again, _ := Merge(got, full); again != got {
 		t.Error("merge isn't idempotent")
+	}
+}
+
+// S-0070 R1: the estimates room's sections follow build's, whatever order the
+// rooms are passed in.
+func TestAssembleWithEstimates(t *testing.T) {
+	both, err := Assemble("plan", "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := Assemble("estimates", "build", "plan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(all, strings.TrimRight(both, "\n")) {
+		t.Error("the estimates sections don't follow the build sections")
+	}
+	got := headings(t, all)[len(headings(t, both)):]
+	if want := []string{"Estimates", "Estimates routing"}; strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("estimates sections = %v, want %v", got, want)
 	}
 }
