@@ -38,6 +38,9 @@ func heading(n int, color string) ansi.StyleBlock {
 	return ansi.StyleBlock{StylePrimitive: p}
 }
 
+// ruleW is the width of a horizontal rule.
+const ruleW = 32
+
 // mdStyle is the viewer's style, built in code. Colours are the 16 ANSI
 // indexes "0" to "15", so output never carries 256-colour or truecolour SGR.
 func mdStyle() ansi.StyleConfig {
@@ -61,7 +64,7 @@ func mdStyle() ansi.StyleConfig {
 		H5:            heading(5, ""),
 		H6:            heading(6, ""),
 		HorizontalRule: ansi.StylePrimitive{
-			Format: "\n" + strings.Repeat("─", 32) + "\n",
+			Format: "\n" + strings.Repeat("─", ruleW) + "\n",
 		},
 		Item:        ansi.StylePrimitive{BlockPrefix: itemMark + "• " + textMark},
 		Enumeration: ansi.StylePrimitive{BlockPrefix: itemMark + ". " + textMark},
