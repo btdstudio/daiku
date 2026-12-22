@@ -76,7 +76,7 @@ output against them.
 | `idea list` | the ideas | [`Success_IdeaList.json`](json-schema/Success_IdeaList.json) |
 | `idea show <id>` | `{"summary": <the summary file's text>}` | [`Success_IdeaSummary.json`](json-schema/Success_IdeaSummary.json) |
 | `estimate list` | each estimate's id, title, status, range and basis | [`Success_EstimateList.json`](json-schema/Success_EstimateList.json) |
-| `estimate show <id>` | one estimate: answers, ranges, wording and document path | [`Success_Estimate.json`](json-schema/Success_Estimate.json) |
+| `estimate show <id>` | one estimate: answers, ranges, wording, document path, plan, tickets, road map and version history (see [`estimate show`](#estimate-show)) | [`Success_Estimate.json`](json-schema/Success_Estimate.json) |
 | `estimate history` | the finished projects, and each repo's past work | [`Success_EstimateHistory.json`](json-schema/Success_EstimateHistory.json) |
 | `tickets check` | `errors`, `warnings` and `count` | [`Success_TicketsCheck.json`](json-schema/Success_TicketsCheck.json) |
 | `tickets status` | the buckets, and the tickets that couldn't be read | [`Success_TicketsStatus.json`](json-schema/Success_TicketsStatus.json) |
@@ -93,6 +93,21 @@ output against them.
 
 `--json` can go anywhere among the arguments. Text that isn't valid UTF-8 in your
 files comes through as U+FFFD, since JSON strings can't hold raw bytes.
+
+### `estimate show`
+
+Most members describe the latest version. `plan`, `tickets` and `pieces` are for a
+version made with `daiku estimate revise --plan`: otherwise `plan` is null and the
+lists are empty. `versions` is there for every estimate. No list is ever null.
+
+- `plan`: the plan change's name, or null.
+- `tickets`: each with `id`, `repo` (null when it has none) and `path`, its file
+  relative to the root.
+- `pieces`: the road map in order, each with `name`, `tickets`, `weekdays`
+  (`low` and `high`, from the start), `finish` (`low` and `high` dates, or null
+  with no start date) and `words`, as the document says it.
+- `versions`: every version, each with `version`, `created`, `reason` (or null)
+  and `given` (a date, or null).
 
 ### Which invocations are reads
 

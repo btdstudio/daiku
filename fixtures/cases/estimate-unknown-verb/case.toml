@@ -7,9 +7,11 @@ stderr = '''
 daiku estimate: unknown verb "frob"
 usage:
   daiku estimate new <title> [--idea <id>] create a first estimate in estimates/
-  daiku estimate set <id> [--repo <name> | --no-repo] [--pieces <n|low-high> | --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> | --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]
+  daiku estimate set <id> [--repo <name> | --no-repo] [--pieces <n|low-high> | --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> | --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>] [--piece <name>=<ticket>,<ticket>]...
                                            answer an estimate's questions and calculate its range
   daiku estimate give <id>                 lock an estimate once you hand it over
+  daiku estimate revise <id> --reason <r> [--plan <change>]
+                                           start a new version of an estimate
   daiku estimate export <id> [--out <path>]
                                            write an estimate as a page to print
   daiku estimate list                      list estimates with their ranges

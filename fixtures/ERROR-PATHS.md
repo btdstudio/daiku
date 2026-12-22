@@ -466,6 +466,12 @@ The classes:
 | corrupt | `estimate-set-corrupt-record`, `estimate-set-damaged-markers` |
 | other | `estimate-set-days`, `estimate-set-git`, `estimate-set-help-flag`, `estimate-set-little-history`, `estimate-set-pieces`, `estimate-set-range`, `estimate-set-start`, `estimate-set-vcs-none` |
 
+## daiku estimate revise
+
+| Class | Cases |
+| --- | --- |
+| other | `estimate-revise-help-flag` |
+
 ## daiku estimate list
 
 | Class | Cases |

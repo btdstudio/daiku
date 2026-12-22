@@ -116,7 +116,8 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku idea reopen <id> --reason <r>` | reopen a parked or dropped idea, with a reason |
 | `daiku idea promote <id> --title <t> [--repo <name\|path>]... [--rev <r>]` | start a plan change from an idea: its intake is the idea's summary, and an idea can be promoted more than once |
 | `daiku estimate new <title> [--idea <id>]` | create a first estimate in `estimates/`; creates the room the first time |
-| `daiku estimate set <id> [--repo <name> \| --no-repo] [--pieces <n\|low-high> \| --days <n>] [--days-per-week <1-7>] [--start <date> \| --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>]` | answer an estimate's questions, calculate its range and write it into the document |
+| `daiku estimate set <id> [--repo <name> \| --no-repo] [--pieces <n\|low-high> \| --days <n>] [--days-per-week <1-7>] [--start <date> \| --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>] [--piece <name>=<ticket>,<ticket>]...` | answer an estimate's questions, calculate its range and write it into the document |
+| `daiku estimate revise <id> --reason <r> [--plan <change>]` | start a new version of an estimate; with `--plan`, the range comes from that plan's tickets and the document gets a road map |
 | `daiku estimate give <id>` | lock an estimate once you hand it over; refuses ticket ids, the word daiku and unfilled slots |
 | `daiku estimate export <id> [--out <path>]` | write an estimate as one HTML page to print or save as PDF; replaces only an unchanged page of its own |
 | `daiku estimate list` | list estimates with their ranges |

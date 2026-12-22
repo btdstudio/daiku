@@ -256,7 +256,7 @@ func TestGroupHelpListsEveryVerb(t *testing.T) {
 		"repo":       {"add", "list", "path", "doctor", "archive", "unarchive"},
 		"references": {"check"},
 		"idea":       {"new", "list", "show", "park", "drop", "reopen", "promote"},
-		"estimate":   {"new", "set", "give", "export", "list", "show", "history"},
+		"estimate":   {"new", "set", "give", "revise", "export", "list", "show", "history"},
 	} {
 		var out bytes.Buffer
 		if code, ok := Help([]string{group, "--help"}, &out); !ok || code != 0 {

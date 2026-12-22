@@ -485,13 +485,13 @@ func TestEstimateExportRefusesAndListsEveryLine(t *testing.T) {
 	}
 }
 
-// A given estimate's text is locked, so the remedy is a new one.
+// A given estimate's text is locked, so the remedy is a new version.
 func TestEstimateExportRefusesAGivenEstimate(t *testing.T) {
 	root := draft(t, "", "- Payments", "  - Refunds")
 	mustEstimate(t, root, "give", "1")
 	before := snapshot(t, root)
 	code, out, errOut := estimateRun(t, root, "export", "1")
-	want := "daiku: estimate 1 isn't exported: nothing is written; these lines of estimates/1-portal/v1.md are locked, so make a new one with `daiku estimate new <title>`\n" +
+	want := "daiku: estimate 1 isn't exported: nothing is written; these lines of estimates/1-portal/v1.md are locked, so start a new version with `daiku estimate revise 1 --reason <r>`\n" +
 		fmt.Sprintf("line %d: a nested list: \"  - Refunds\"\n", lineOf(t, root, "  - Refunds"))
 	if code != 1 || out != "" || errOut != want {
 		t.Errorf("export = %d, %q, %q\nwant %q", code, out, errOut, want)
@@ -591,5 +591,283 @@ func TestEstimateExportSamePageUnderBothVCS(t *testing.T) {
 	}
 	if pages["git"] != pages["none"] {
 		t.Error("the page differs under vcs git")
+	}
+}
+
+// planRoot is estimateRoot with the repo portal, an estimate titled title, and an
+// approved plan of three tickets: two in portal, and one with no repo.
+func planRoot(t *testing.T, title string) string {
+	t.Helper()
+	root := estimateRoot(t)
+	shippedRepo(t, root)
+	mustEstimate(t, root, "new", title)
+	state := ideaFile(t, root, "STATE.json")
+	putFile(t, root, "STATE.json", []byte(strings.Replace(state, `{"changes": {`, `{"changes": {"3-shop": {"loop": "plan", "gates": {"breakdown": "approved"}},`, 1)))
+	for id, lines := range map[string]string{"S-9001": "repo: portal\n", "S-9002": "repo: portal\ndepends_on: [S-9001]\n", "S-9003": ""} {
+		planFile(t, root, id, lines)
+	}
+	return root
+}
+
+func planFile(t *testing.T, root, id, lines string) {
+	t.Helper()
+	putFile(t, root, "plan/specs/3-shop/tickets/"+id+".md", []byte("---\nschema: 1\nid: "+id+"\ntype: story\ntitle: Work\nstatus: draft\n"+lines+"---\n"))
+}
+
+func TestEstimateReviseSetShow(t *testing.T) {
+	root := planRoot(t, "Portal")
+	out := mustEstimate(t, root, "revise", "1", "--plan", "3-shop", "--reason", "The work is planned")
+	want := "estimate 1: version 2 (estimates/1-portal/v2.md)\n" +
+		"plan: 3-shop, 3 tickets\n" +
+		"  portal: 2 tickets, 12 finished builds over 12 active days, enough for a range\n" +
+		"  no repo: 1 ticket\n" +
+		"`daiku estimate set 1` will need --days <n>: past work can't give a range for every ticket\n"
+	if out != want {
+		t.Errorf("revise = %q\nwant %q", out, want)
+	}
+	wantLines(t, mustEstimate(t, root, "show", "1"), "plan: plan/specs/3-shop/", "size: 3 tickets",
+		"pieces: none yet", "  1: 2026-01-05, not given", "  2: 2026-01-05, not given; reason: The work is planned")
+
+	out = mustEstimate(t, root, "set", "1", "--days", "8")
+	want = "estimate 1: 4 to 16 days of work, most likely 8\n" +
+		"basis: judgment only\n" +
+		"history: none used\n" +
+		"pieces: none yet; name them with --piece \"<name>=<ticket>,<ticket>\"\n" +
+		"document: estimates/1-portal/v2.md\n"
+	if out != want {
+		t.Errorf("set = %q\nwant %q", out, want)
+	}
+
+	// The name splits at the last "=", and ids may have spaces around them.
+	out = mustEstimate(t, root, "set", "1", "--piece", "Sign=in= S-9001 , S-9002", "--piece", "Pay=S-9003")
+	wantLines(t, out, "pieces:",
+		"  Sign=in: about 1 to 3 weeks from when we start",
+		"  Pay: about 1 to 4 weeks from when we start")
+
+	out = mustEstimate(t, root, "show", "1")
+	wantLines(t, out, "plan: plan/specs/3-shop/", "tickets:",
+		"  S-9001 (portal): plan/specs/3-shop/tickets/S-9001.md",
+		"  S-9003 (no repo): plan/specs/3-shop/tickets/S-9003.md",
+		"size: 8 days of work", "pieces:",
+		"  Sign=in (S-9001, S-9002): about 1 to 3 weeks from when we start",
+		"  Pay (S-9003): about 1 to 4 weeks from when we start",
+		"versions:", "document: estimates/1-portal/v2.md")
+	if strings.Contains(out, "\nrepo: ") {
+		t.Errorf("show of a planned version has a repo line: %q", out)
+	}
+
+	// With the third ticket in portal, past work covers the plan.
+	planFile(t, root, "S-9003", "repo: portal\n")
+	code, out, errOut := estimateRun(t, root, "set", "1")
+	if code != 0 || !strings.HasPrefix(errOut, `warning: daiku: plan "3-shop" no longer matches version 2: tickets changed (S-9003)`) {
+		t.Errorf("set = %d, %q, %q", code, out, errOut)
+	}
+	out = mustEstimate(t, root, "revise", "1", "--reason", "r", "--plan", "3-shop")
+	if strings.Contains(out, "--days") {
+		t.Errorf("revise = %q", out)
+	}
+	mustEstimate(t, root, "set", "1", "--piece", "All=S-9001,S-9002,S-9003")
+	out = mustEstimate(t, root, "set", "1")
+	wantLines(t, out, "basis: past work, 12 finished builds", "history: repo portal")
+	// Its size is its tickets, since no days were given.
+	wantLines(t, mustEstimate(t, root, "show", "1"), "size: 3 tickets")
+	if out := mustEstimate(t, root, "set", "1", "--range", "1/2/3", "--reason", "r"); !strings.Contains(out, "(past work, 12 finished builds)\n") {
+		t.Errorf("set = %q", out)
+	}
+}
+
+func TestEstimateSetClearsDaysAndDropsARange(t *testing.T) {
+	root := planRoot(t, "Portal")
+	planFile(t, root, "S-9003", "repo: web\n")
+	mustEstimate(t, root, "revise", "1", "--plan", "3-shop", "--reason", "r")
+	mustEstimate(t, root, "set", "1", "--days", "8", "--range", "1/2/3", "--reason", "r")
+	wantLines(t, mustEstimate(t, root, "set", "1", "--days", "8"),
+		"dropped your range: --days was named again; give --range and --reason to set it again")
+
+	// web ships enough for past work to cover the plan.
+	var changes []string
+	log := ideaFile(t, root, "LOG.md")
+	for i := range 12 {
+		changes = append(changes, fmt.Sprintf(`"S-%d": {"loop": "build", "repos": ["web"]},`, 9101+i))
+		log += fmt.Sprintf("- 2001-03-%02dT12:00:00.000Z S-%d: ship → complete\n", i+1, 9101+i)
+	}
+	state := ideaFile(t, root, "STATE.json")
+	putFile(t, root, "STATE.json", []byte(strings.Replace(state, `{"changes": {`, `{"changes": {`+strings.Join(changes, ""), 1)))
+	putFile(t, root, "LOG.md", []byte(log))
+	wantLines(t, mustEstimate(t, root, "set", "1"), "basis: past work, 24 finished builds", "history: repos portal, web",
+		"cleared --days 8: every repo now has enough past work")
+}
+
+func TestEstimateReviseRefusals(t *testing.T) {
+	root := planRoot(t, "Portal")
+	before := snapshot(t, root)
+	for _, c := range []struct {
+		args []string
+		has  string
+	}{
+		{[]string{"revise"}, "usage: daiku estimate revise"},
+		{[]string{"revise", "x", "--reason", "r"}, "invalid id: x"},
+		{[]string{"revise", "1"}, `the reason is ""`},
+		{[]string{"revise", "1", "--reason", "r"}, "isn't given yet"},
+		{[]string{"revise", "1", "--reason", "r", "--plan", ""}, "--plan is empty"},
+		{[]string{"revise", "1", "--reason", "r", "--plan", "9-none"}, "isn't a known change"},
+		{[]string{"revise", "1", "--reason", "r", "--plan", "3-shop", "--json"}, `unknown flag "--json"`},
+		{[]string{"set", "1", "--piece", "Pay"}, `--piece "Pay" has no "="`},
+		{[]string{"set", "1", "--days", "3", "--piece", "Pay=S-9001"}, "only a planned version has pieces"},
+	} {
+		code, out, errOut := estimateRun(t, root, c.args...)
+		if code != 1 || out != "" || !strings.Contains(errOut, c.has) {
+			t.Errorf("%q = %d, %q, %q; want %q", c.args, code, out, errOut, c.has)
+		}
+	}
+	if !mapsEqual(before, snapshot(t, root)) {
+		t.Error("a refusal changed the workspace")
+	}
+}
+
+// A given estimate is revised, and a changed plan warns at give.
+func TestEstimateReviseGiveAndExport(t *testing.T) {
+	root := planRoot(t, "Portal")
+	mustEstimate(t, root, "set", "1", "--days", "8")
+	fillIn(t, root)
+	mustEstimate(t, root, "give", "1")
+	code, _, errOut := estimateRun(t, root, "set", "1", "--days", "3")
+	if code != 1 || !strings.Contains(errOut, "start a new version with `daiku estimate revise 1 --reason <r>`") {
+		t.Errorf("set = %d, %q", code, errOut)
+	}
+	if out := mustEstimate(t, root, "revise", "1", "--reason", "r"); out != "estimate 1: version 2 (estimates/1-portal/v2.md)\n" {
+		t.Errorf("revise = %q", out)
+	}
+	mustEstimate(t, root, "revise", "1", "--reason", "r", "--plan", "3-shop")
+	mustEstimate(t, root, "set", "1", "--days", "8", "--piece", "All=S-9001,S-9002,S-9003")
+	const doc = "estimates/1-portal/v3.md"
+	text := regexp.MustCompile(`\[FILL IN:[^\]]*\]`).ReplaceAllString(ideaFile(t, root, doc), "Words")
+	putFile(t, root, doc, []byte(text+strings.Repeat("word ", estimate.PlannedWordLimit)+"\n"))
+	code, out, errOut := estimateRun(t, root, "export", "1")
+	if code != 0 || !regexp.MustCompile(`^warning: the document has [0-9]+ words, over the limit of 800; it may not fit two pages\n$`).MatchString(errOut) {
+		t.Errorf("export = %d, %q, %q", code, out, errOut)
+	}
+	planFile(t, root, "S-9004", "repo: portal\n")
+	code, out, errOut = estimateRun(t, root, "give", "1")
+	if code != 0 || !strings.HasPrefix(errOut, `warning: daiku: plan "3-shop" no longer matches version 3: tickets added (S-9004)`) ||
+		out != "estimate 1 given on 2026-01-05: version 3 is locked ("+doc+")\n" {
+		t.Errorf("give = %d, %q, %q", code, out, errOut)
+	}
+}
+
+// N5, AC29.
+func TestEstimatePlannedTextIsEscaped(t *testing.T) {
+	root := planRoot(t, "T\x1b\u202e")
+	const hostile = "a\x1b[2J\nb\u202e"
+	mustEstimate(t, root, "revise", "1", "--plan", "3-shop", "--reason", hostile)
+	out := mustEstimate(t, root, "set", "1", "--days", "3", "--piece", "p\u202e=S-9001,S-9002,S-9003")
+	wantLines(t, out, `  p\u202e: about 1 to 6 working days from when we start`)
+	out = mustEstimate(t, root, "show", "1")
+	wantLines(t, out, `  p\u202e (S-9001, S-9002, S-9003): about 1 to 6 working days from when we start`,
+		`  2: 2026-01-05, not given; reason: a\x1b[2J\nb\u202e`)
+	if strings.ContainsAny(out, "\x1b\u202e") {
+		t.Errorf("show = %q", out)
+	}
+}
+
+// S-0072 AC27: revise and set of a planned version write the same files under
+// vcs git and none. Under git they make no commit, and the only changes are under
+// estimates/.
+func TestEstimateRevisePlannedMakesNoCommit(t *testing.T) {
+	files := map[string]string{}
+	for _, vcs := range []string{"none", "git"} {
+		root := planRoot(t, "Portal")
+		var head string
+		if vcs == "git" {
+			gitRepo(t, root)
+			settings := filepath.Join(root, ".daiku", "settings.json")
+			data, err := os.ReadFile(settings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			changed := strings.Replace(string(data), `"vcs": "none"`, `"vcs": "git"`, 1)
+			if changed == string(data) {
+				t.Fatalf("no vcs none to change in:\n%s", data)
+			}
+			if err := os.WriteFile(settings, []byte(changed), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			git(t, root, "add", "-A")
+			git(t, root, "commit", "-q", "-m", "before revise")
+			head = strings.TrimSpace(git(t, root, "rev-parse", "HEAD"))
+		}
+		mustEstimate(t, root, "revise", "1", "--plan", "3-shop", "--reason", "The work is planned")
+		mustEstimate(t, root, "set", "1", "--days", "8", "--piece", "All=S-9001,S-9002,S-9003")
+		if vcs == "git" {
+			if got := strings.TrimSpace(git(t, root, "rev-parse", "HEAD")); got != head {
+				t.Errorf("HEAD moved from %s to %s", head, got)
+			}
+			// Porcelain lines start with a two-column status, so only the newline goes.
+			for _, line := range strings.Split(strings.TrimRight(git(t, root, "status", "--porcelain"), "\n"), "\n") {
+				if len(line) < 4 || !strings.HasPrefix(line[3:], "estimates/") {
+					t.Errorf("status has a change outside estimates/: %q", line)
+				}
+			}
+		}
+		files[vcs] = ideaFile(t, root, "estimates/1-portal/v2.md") + ideaFile(t, root, "estimates/1-portal/estimate.json")
+	}
+	if files["git"] != files["none"] {
+		t.Error("the files differ under vcs git")
+	}
+}
+
+// S-0072 AC25: show and list of a planned version validate against their schemas,
+// and each ticket and document path they give is a real file.
+func TestEstimatePlannedJSONMatchesItsSchema(t *testing.T) {
+	list, show := compile(t, "Success_EstimateList.json"), compile(t, "Success_Estimate.json")
+	root := planRoot(t, "Portal")
+	mustEstimate(t, root, "revise", "1", "--plan", "3-shop", "--reason", "The work is planned")
+	mustEstimate(t, root, "set", "1", "--days", "8", "--piece", "Sign in=S-9001,S-9002", "--piece", "Pay=S-9003")
+	out := mustEstimate(t, root, "show", "1", "--json")
+	if err := validate(t, show, out); err != nil {
+		t.Errorf("show: %v\n%s", err, out)
+	}
+	if err := validate(t, list, mustEstimate(t, root, "list", "--json")); err != nil {
+		t.Errorf("list: %v", err)
+	}
+	var env struct {
+		Data struct {
+			Document string `json:"document"`
+			Tickets  []struct {
+				Path string `json:"path"`
+			} `json:"tickets"`
+			Pieces []struct {
+				Name string `json:"name"`
+			} `json:"pieces"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.Data.Tickets) != 3 || len(env.Data.Pieces) != 2 {
+		t.Errorf("tickets = %d, pieces = %d", len(env.Data.Tickets), len(env.Data.Pieces))
+	}
+	for _, p := range append([]string{env.Data.Document}, func() []string {
+		var out []string
+		for _, tk := range env.Data.Tickets {
+			out = append(out, tk.Path)
+		}
+		return out
+	}()...) {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err != nil {
+			t.Errorf("link %s: %v", p, err)
+		}
+	}
+}
+
+// S-0072 AC16, R27: set has no flag for a date the person hopes for. --start is
+// the day work begins, and that is all a date can be.
+func TestEstimateSetHasNoFlagForAHopedForDate(t *testing.T) {
+	root := planRoot(t, "Portal")
+	for _, flag := range []string{"--finish", "--by", "--deadline", "--target", "--due", "--hope", "--until", "--finish-by"} {
+		code, out, errOut := estimateRun(t, root, "set", "1", flag, "2027-03-01")
+		if code != 1 || out != "" || !strings.Contains(errOut, `unknown flag "`+flag+`"`) {
+			t.Errorf("%s = %d, %q, %q; want an unknown flag", flag, code, out, errOut)
+		}
 	}
 }
