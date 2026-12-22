@@ -150,4 +150,15 @@ func TestAssembleWithEstimates(t *testing.T) {
 	if want := []string{"Estimates", "Estimates routing"}; strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("estimates sections = %v, want %v", got, want)
 	}
+	// S-0072 R31: the root text and the room's section both name revise.
+	root, err := Assemble()
+	if err != nil {
+		t.Fatal(err)
+	}
+	section := strings.TrimPrefix(all, strings.TrimRight(both, "\n"))
+	for name, text := range map[string]string{"root": root, "estimates": section} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), "daiku estimate revise") {
+			t.Errorf("the %s text doesn't name revise", name)
+		}
+	}
 }
