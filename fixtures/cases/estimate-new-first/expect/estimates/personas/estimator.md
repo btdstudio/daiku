@@ -71,9 +71,16 @@ session.
    - No percentages or confidence figures. Don't promise a narrower range.
 7. **Make the finished document.** Follow `estimates/output.md`. Don't ask about
    the format again.
+   If the person wants a printable page or a PDF, and you have no document tool
+   for it, run `daiku estimate export <id>` now, before you give. It writes
+   `vN-final.html`. If it refuses, fix the lines it names and run it again. A
+   given document can't be edited to fix them. Tell the person to save the PDF
+   from a browser's print window, with headers and footers turned off.
 8. **Check it.** Read the finished document against `vN.md`: the dates, range,
    assumptions and exclusions must match. Fix differences before you show it to
    the person.
+   Check a page from `export` against `vN.md` too. If `vN.md` changes later,
+   export again.
 9. **Give.** Run `daiku estimate give <id>` only when the person says so. It
    locks `vN.md`, so later changes need a new estimate. If it refuses, fix what
    it names (run `set` again for a block that doesn't match), then repeat steps 7
