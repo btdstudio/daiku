@@ -502,6 +502,72 @@ func TestEstimatorRefines(t *testing.T) {
 	}
 }
 
+// S-0073 R36, D15: the persona covers each step of comparing.
+func TestEstimatorCompares(t *testing.T) {
+	data, err := fs.ReadFile(scaffold.EstimatesFS, "personas/estimator.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, part, ok := strings.Cut(string(data), "\n## Compare with what happened\n")
+	if !ok {
+		t.Fatal("the persona has no ## Compare with what happened")
+	}
+	part, _, _ = strings.Cut(part, "\n## ")
+	text := strings.Join(strings.Fields(part), " ")
+	for _, want := range []string{
+		"`daiku status` says an estimate is ready", "when the person asks",
+		"Ask once", "how many days of work it took", "all of it", "skip",
+		"daiku estimate compare <id> --days <n>", "without `--days`",
+		"doesn't know the plan, ask which", "`--plan <change>`",
+		"each version's result in plain words", "shorter", "longer", "inside",
+		"Mondays to Fridays from start to finish", "weekend work can make a project read short",
+		"run it again",
+		"finished outside daiku", "superseded",
+		"for the person, not the client", "Nothing in a given document changes",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the comparing part lacks %q", want)
+		}
+	}
+}
+
+// S-0073 R29, R36, D15: after a correction the person is told, the document
+// isn't, and a size it states is the corrected one.
+func TestEstimatorSaysACorrection(t *testing.T) {
+	steps := estimatorSteps(t)
+	calculate := strings.Join(strings.Fields(steps[stepWith(t, steps, "daiku estimate set <id>")]), " ")
+	for _, want := range []string{"past estimates ran high or low", "tell the person", "already allows for it", "Never put it in the document"} {
+		if !strings.Contains(calculate, want) {
+			t.Errorf("the calculating step lacks %q", want)
+		}
+	}
+	write := strings.Join(strings.Fields(steps[stepWith(t, steps, "**Write the document.**")]), " ")
+	if want := "use the corrected most likely days"; !strings.Contains(write, want) {
+		t.Errorf("the writing step lacks %q", want)
+	}
+	text := estimateDoc(t, "personas/estimator.md")
+	_, refine, _ := strings.Cut(text, "## Refine an estimate")
+	refine, _, _ = strings.Cut(refine, "## Compare with what happened")
+	for _, want := range []string{"past estimates ran high or low", "out of the document", "use the corrected most likely days"} {
+		if !strings.Contains(refine, want) {
+			t.Errorf("the refining part lacks %q", want)
+		}
+	}
+}
+
+// S-0073 R37: context.md covers the comparison and what learns from it.
+func TestEstimatesContextCompares(t *testing.T) {
+	text := estimateDoc(t, "context.md")
+	for _, want := range []string{
+		"`comparison`", "`correction`", "daiku estimate compare <id> [--days <n>] [--plan <change>]",
+		"first given version of each compared estimate", "same basis", "active days", "never scaled",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("context.md lacks %q", want)
+		}
+	}
+}
+
 // S-0070 R34: output.md writes a local file and publishes nothing unasked.
 func TestEstimatesOutput(t *testing.T) {
 	text := estimateDoc(t, "output.md")
@@ -659,5 +725,17 @@ func TestUpdateKeepsAnEditedOutputFile(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); string(got) != "mine\n" || !slices.Contains(rep.Skipped, "estimates/output.md") {
 		t.Errorf("output.md = %q, report = %+v", got, rep)
+	}
+}
+
+// S-0073 R37: comparing has its own routing row, which reads no plan's tickets.
+func TestEstimatesRoutingCompares(t *testing.T) {
+	text := scaffoldText(t, "AGENTS.md")
+	for _, want := range []string{
+		"| Compare an estimate with what happened | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/<n>-<slug>/*`, `references/index.md` | `plan/specs/*`, the repos |",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("AGENTS.md lacks %q", want)
+		}
 	}
 }
