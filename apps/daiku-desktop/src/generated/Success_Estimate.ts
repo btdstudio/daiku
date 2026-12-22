@@ -40,6 +40,14 @@ export interface Estimate {
   idea: number | null;
   override: EstimateOverride | null;
   /**
+   * The road map, in order.
+   */
+  pieces: EstimateRoadmapPiece[];
+  /**
+   * The plan change a planned version's tickets come from; null otherwise.
+   */
+  plan: string | null;
+  /**
    * The range the reader is told, in days of work; null until there is one.
    */
   range: EstimateRange | null;
@@ -48,8 +56,13 @@ export interface Estimate {
    */
   shipped: number | null;
   status: "draft" | "given";
+  tickets: EstimateTicket[];
   title: Text;
   version: number;
+  /**
+   * Every version, oldest first.
+   */
+  versions: EstimateVersion[];
   /**
    * The document's answer, in markdown; null with no range.
    */
@@ -111,11 +124,75 @@ export interface EstimateOverride {
   [k: string]: unknown;
 }
 /**
+ * A group of tickets, and when it and everything above it are finished.
+ */
+export interface EstimateRoadmapPiece {
+  /**
+   * Null with no start date.
+   */
+  finish: EstimateDates | null;
+  name: Text;
+  tickets: string[];
+  weekdays: EstimateWindow;
+  /**
+   * The window as the document has it.
+   */
+  words: string;
+  [k: string]: unknown;
+}
+/**
+ * The date each end of a window falls on, `YYYY-MM-DD`.
+ */
+export interface EstimateDates {
+  high: string;
+  low: string;
+  [k: string]: unknown;
+}
+/**
+ * A low and high number of weekdays from the start.
+ */
+export interface EstimateWindow {
+  high: number;
+  low: number;
+  [k: string]: unknown;
+}
+/**
  * A low, likely and high number of days of work.
  */
 export interface EstimateRange {
   high: number;
   likely: number;
   low: number;
+  [k: string]: unknown;
+}
+/**
+ * One ticket of a planned version.
+ */
+export interface EstimateTicket {
+  id: string;
+  /**
+   * `plan/specs/<plan>/tickets/<id>.md`, relative to the root.
+   */
+  path: string;
+  repo: string | null;
+  [k: string]: unknown;
+}
+/**
+ * One version's history.
+ */
+export interface EstimateVersion {
+  /**
+   * `YYYY-MM-DD`.
+   */
+  created: string;
+  /**
+   * The day it was given, `YYYY-MM-DD`; null for a draft.
+   */
+  given: string | null;
+  /**
+   * Why the version was made; null for the first.
+   */
+  reason: Text | null;
+  version: number;
   [k: string]: unknown;
 }

@@ -40,7 +40,18 @@ stdout = '''
     "override": null,
     "wording": "**About 1 to 4 weeks from when we start, most likely about 2 weeks.**\n\nBased on judgment, not on past work.\n",
     "document": "estimates/1-customer-portal/v1.md",
-    "documentState": null
+    "documentState": null,
+    "plan": null,
+    "tickets": [],
+    "pieces": [],
+    "versions": [
+      {
+        "version": 1,
+        "created": "2026-01-15",
+        "reason": null,
+        "given": null
+      }
+    ]
   },
   "warnings": []
 }

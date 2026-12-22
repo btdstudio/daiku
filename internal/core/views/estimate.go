@@ -1,10 +1,13 @@
 package views
 
 import (
+	"path"
+
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/forecast"
 	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/plan/estimate"
+	planlayout "github.com/btdstudio/daiku/internal/plan/layout"
 )
 
 // An estimate's status.
@@ -69,9 +72,49 @@ type EstimateAnswers struct {
 	Buffer      int             `json:"buffer"`
 }
 
-// Estimate is one estimate's last version in full (Estimate.json). Wording is
-// the answer as the document has it, in markdown. DocumentState is null for a
-// draft.
+// EstimateTicket is one ticket of a planned version. Path is relative to the
+// root.
+type EstimateTicket struct {
+	ID   string  `json:"id"`
+	Repo *string `json:"repo"`
+	Path string  `json:"path"`
+}
+
+// EstimateWindow is a low and high number of weekdays from the start.
+type EstimateWindow struct {
+	Low  int `json:"low"`
+	High int `json:"high"`
+}
+
+// EstimateDates is the date each end of a window falls on.
+type EstimateDates struct {
+	Low  string `json:"low"`
+	High string `json:"high"`
+}
+
+// EstimateRoadmapPiece is a group of tickets, and when it and everything above
+// it are finished. Words is that as the document has it. Finish is null with no
+// start date.
+type EstimateRoadmapPiece struct {
+	Name     string         `json:"name"`
+	Tickets  []string       `json:"tickets"`
+	Weekdays EstimateWindow `json:"weekdays"`
+	Finish   *EstimateDates `json:"finish"`
+	Words    string         `json:"words"`
+}
+
+// EstimateVersion is one version's history.
+type EstimateVersion struct {
+	Version int     `json:"version"`
+	Created string  `json:"created"`
+	Reason  *string `json:"reason"`
+	Given   *string `json:"given"`
+}
+
+// Estimate is one estimate's last version in full (Estimate.json), with every
+// version's history. Wording is the answer as the document has it, in markdown.
+// DocumentState is null for a draft. Plan is null, and Tickets and Pieces are
+// empty, for a version that isn't planned. No list is null.
 type Estimate struct {
 	EstimateRow
 	Idea          *int                `json:"idea"`
@@ -83,6 +126,11 @@ type Estimate struct {
 	Wording       *string             `json:"wording"`
 	Document      string              `json:"document"`
 	DocumentState *string             `json:"documentState"`
+
+	Plan     *string                `json:"plan"`
+	Tickets  []EstimateTicket       `json:"tickets"`
+	Pieces   []EstimateRoadmapPiece `json:"pieces"`
+	Versions []EstimateVersion      `json:"versions"`
 }
 
 func ptrIf[T comparable](v T) *T {
@@ -124,6 +172,18 @@ func NewEstimate(e estimate.Estimate) Estimate {
 			DaysPerWeek: a.DaysPerWeek, Start: ptrIf(a.Start), Waits: []EstimateWait{}, Buffer: a.Buffer,
 		},
 		Document: e.Document(v),
+		Plan:     ptrIf(v.Plan),
+		Tickets:  []EstimateTicket{},
+		Pieces:   []EstimateRoadmapPiece{},
+		Versions: []EstimateVersion{},
+	}
+	for _, t := range v.Tickets {
+		out.Tickets = append(out.Tickets, EstimateTicket{
+			ID: t.ID, Repo: ptrIf(t.Repo), Path: path.Join(planlayout.SpecsDir, v.Plan, "tickets", t.ID+".md"),
+		})
+	}
+	for _, old := range e.Versions {
+		out.Versions = append(out.Versions, EstimateVersion{old.Version, old.Created, ptrIf(old.Reason), ptrIf(old.GivenAt)})
 	}
 	if p := a.PieceCount; p != nil {
 		out.Answers.PieceCount = &EstimatePieces{p.Low, p.High}
@@ -133,8 +193,17 @@ func NewEstimate(e estimate.Estimate) Estimate {
 	}
 	if c := v.Calculated; c != nil {
 		out.Calculated = &EstimateCalculated{EstimateRange: EstimateRange(c.Range), Basis: string(c.Basis)}
-		if c.Basis == forecast.BasisHistory && v.Sample != nil {
-			out.Calculated.Shipped = &v.Sample.Shipped
+		if c.Basis == forecast.BasisHistory {
+			shipped := 0
+			if v.Sample != nil {
+				shipped = v.Sample.Shipped
+			}
+			for _, s := range v.Samples {
+				shipped += s.Shipped
+			}
+			if v.Sample != nil || v.Samples != nil {
+				out.Calculated.Shipped = &shipped
+			}
 		}
 	}
 	if o := v.Override; o != nil {
@@ -143,6 +212,17 @@ func NewEstimate(e estimate.Estimate) Estimate {
 	if r, ok := v.Reading(); ok {
 		answer := estimate.Answer(r)
 		out.Wording = &answer
+		words := estimate.PieceWords(r, v.Pieces)
+		for i, p := range v.Pieces {
+			piece := EstimateRoadmapPiece{Name: p.Name, Tickets: append([]string{}, p.Tickets...), Weekdays: EstimateWindow(p.Weekdays)}
+			if p.Finish != nil {
+				piece.Finish = &EstimateDates{p.Finish.Low, p.Finish.High}
+			}
+			if words != nil {
+				piece.Words = words[i]
+			}
+			out.Pieces = append(out.Pieces, piece)
+		}
 	}
 	return out
 }

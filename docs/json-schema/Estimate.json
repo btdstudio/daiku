@@ -13,11 +13,15 @@
     "id",
     "idea",
     "override",
+    "pieces",
+    "plan",
     "range",
     "shipped",
     "status",
+    "tickets",
     "title",
     "version",
+    "versions",
     "wording"
   ],
   "properties": {
@@ -91,6 +95,20 @@
         }
       ]
     },
+    "pieces": {
+      "description": "The road map, in order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/EstimateRoadmapPiece"
+      }
+    },
+    "plan": {
+      "description": "The plan change a planned version's tickets come from; null otherwise.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "range": {
       "description": "The range the reader is told, in days of work; null until there is one.",
       "allOf": [
@@ -121,12 +139,25 @@
         "given"
       ]
     },
+    "tickets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/EstimateTicket"
+      }
+    },
     "title": {
       "$ref": "#/definitions/Text"
     },
     "version": {
       "type": "integer",
       "format": "int64"
+    },
+    "versions": {
+      "description": "Every version, oldest first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/EstimateVersion"
+      }
     },
     "wording": {
       "description": "The document's answer, in markdown; null with no range.",
@@ -248,6 +279,22 @@
         }
       }
     },
+    "EstimateDates": {
+      "description": "The date each end of a window falls on, `YYYY-MM-DD`.",
+      "type": "object",
+      "required": [
+        "high",
+        "low"
+      ],
+      "properties": {
+        "high": {
+          "type": "string"
+        },
+        "low": {
+          "type": "string"
+        }
+      }
+    },
     "EstimateOverride": {
       "description": "The range the person gave instead.",
       "type": "object",
@@ -316,6 +363,108 @@
         }
       }
     },
+    "EstimateRoadmapPiece": {
+      "description": "A group of tickets, and when it and everything above it are finished.",
+      "type": "object",
+      "required": [
+        "finish",
+        "name",
+        "tickets",
+        "weekdays",
+        "words"
+      ],
+      "properties": {
+        "finish": {
+          "description": "Null with no start date.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EstimateDates"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "$ref": "#/definitions/Text"
+        },
+        "tickets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "weekdays": {
+          "$ref": "#/definitions/EstimateWindow"
+        },
+        "words": {
+          "description": "The window as the document has it.",
+          "type": "string"
+        }
+      }
+    },
+    "EstimateTicket": {
+      "description": "One ticket of a planned version.",
+      "type": "object",
+      "required": [
+        "id",
+        "path",
+        "repo"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "description": "`plan/specs/<plan>/tickets/<id>.md`, relative to the root.",
+          "type": "string"
+        },
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "EstimateVersion": {
+      "description": "One version's history.",
+      "type": "object",
+      "required": [
+        "created",
+        "given",
+        "reason",
+        "version"
+      ],
+      "properties": {
+        "created": {
+          "description": "`YYYY-MM-DD`.",
+          "type": "string"
+        },
+        "given": {
+          "description": "The day it was given, `YYYY-MM-DD`; null for a draft.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Why the version was made; null for the first.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
     "EstimateWait": {
       "description": "Time spent waiting on someone, in weekdays.",
       "type": "object",
@@ -330,6 +479,24 @@
         },
         "name": {
           "$ref": "#/definitions/Text"
+        }
+      }
+    },
+    "EstimateWindow": {
+      "description": "A low and high number of weekdays from the start.",
+      "type": "object",
+      "required": [
+        "high",
+        "low"
+      ],
+      "properties": {
+        "high": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "low": {
+          "type": "integer",
+          "format": "int64"
         }
       }
     },

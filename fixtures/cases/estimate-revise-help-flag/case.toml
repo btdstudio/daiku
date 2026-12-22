@@ -1,0 +1,16 @@
+args = ["estimate", "revise", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate revise <id> --reason <r> [--plan <change>]
+
+start a new version of an estimate
+
+No earlier version changes. Without --plan the estimate must have been given,
+and the new version is the same kind as the last one.
+
+  --reason   why there is a new version
+  --plan     take the range from this plan change's tickets; its breakdown
+             must be approved
+'''

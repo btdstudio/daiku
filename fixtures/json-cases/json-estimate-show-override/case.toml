@@ -53,7 +53,18 @@ stdout = '''
     },
     "wording": "**About 2 to 4 weeks from when we start, most likely about 3 weeks.**\n\nBased on judgment, not on past work.\n\nStarting 2 February 2026, we expect to finish between the week of 9 February 2026 and the week of 23 February 2026, most likely the week of 16 February 2026.\n",
     "document": "estimates/1-customer-portal/v1.md",
-    "documentState": null
+    "documentState": null,
+    "plan": null,
+    "tickets": [],
+    "pieces": [],
+    "versions": [
+      {
+        "version": 1,
+        "created": "2026-01-15",
+        "reason": null,
+        "given": null
+      }
+    ]
   },
   "warnings": []
 }
