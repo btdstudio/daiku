@@ -73,7 +73,8 @@ func TestScaffoldCommitWordingIsConditional(t *testing.T) {
 }
 
 // N6: each room's text names only its own loop's phases. The build room never
-// calls a phase intake or plan, and the plan room never calls one ticket or tasks.
+// calls a phase intake or plan, the plan room never calls one ticket or tasks, and
+// the estimates room does neither.
 func TestRoomsNameOnlyTheirOwnPhases(t *testing.T) {
 	buildBans := regexp.MustCompile(`\bintake\b|\*\*plan\*\*|\bplan phase|plan →|→ plan\b`)
 	planBans := regexp.MustCompile(`\*\*ticket\*\*|\*\*tasks\*\*|ticket →|→ tasks\b|\btasks phase`)
@@ -82,11 +83,9 @@ func TestRoomsNameOnlyTheirOwnPhases(t *testing.T) {
 			t.Errorf("%s names another loop's phase: %q", name, m)
 		}
 	}
-	for name, fsys := range map[string]fs.FS{"build/": scaffold.BuildFS, "plan/": scaffold.PlanFS} {
-		bans := planBans
-		if name == "build/" {
-			bans = buildBans
-		}
+	bothBans := regexp.MustCompile(buildBans.String() + "|" + planBans.String())
+	for name, fsys := range map[string]fs.FS{"build/": scaffold.BuildFS, "plan/": scaffold.PlanFS, "estimates/": scaffold.EstimatesFS} {
+		bans := map[string]*regexp.Regexp{"build/": buildBans, "plan/": planBans, "estimates/": bothBans}[name]
 		err := fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
@@ -99,7 +98,7 @@ func TestRoomsNameOnlyTheirOwnPhases(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for room, bans := range map[string]*regexp.Regexp{"build.md": buildBans, "plan.md": planBans} {
+	for room, bans := range map[string]*regexp.Regexp{"build.md": buildBans, "plan.md": planBans, "estimates.md": bothBans} {
 		data, err := fs.ReadFile(scaffold.AgentsFS, room)
 		if err != nil {
 			t.Fatal(err)

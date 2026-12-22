@@ -1,6 +1,7 @@
 package icm
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -23,9 +24,16 @@ func TestQALintChecksFragments(t *testing.T) {
 }
 
 // The embedded lint covers each room's tree and its own fragment, and no
-// other: the build room is checked against plan terms and the reverse.
+// other: the build room is checked against plan terms and the reverse, and the
+// estimates room against both.
 func TestQAScaffoldRoomsWiring(t *testing.T) {
-	want := map[string]string{BuildRoom: "scaffold/build+scaffold/agents/build.md", PlanRoom: "scaffold/plan+scaffold/agents/plan.md"}
+	want := map[string]string{
+		BuildRoom:     "scaffold/build+scaffold/agents/build.md",
+		PlanRoom:      "scaffold/plan+scaffold/agents/plan.md",
+		EstimatesRoom: "scaffold/estimates+scaffold/agents/estimates.md",
+	}
+	terms := map[string][]string{PlanRoom: planOnlyTerms, BuildRoom: buildOnlyTerms}
+	var checked []string
 	for _, r := range scaffoldRooms() {
 		var parts []string
 		for _, s := range r.sources {
@@ -38,13 +46,14 @@ func TestQAScaffoldRoomsWiring(t *testing.T) {
 		if got := strings.Join(parts, "+"); got != want[r.name] {
 			t.Errorf("%s room lints %s, want %s", r.name, got, want[r.name])
 		}
-		other := map[string][]string{BuildRoom: planOnlyTerms, PlanRoom: buildOnlyTerms}[r.name]
-		if strings.Join(r.foreign, ",") != strings.Join(other, ",") || r.owner == r.name {
+		if strings.Join(r.foreign, ",") != strings.Join(terms[r.owner], ",") || r.owner == r.name {
 			t.Errorf("%s room is checked against the wrong list (owner %s)", r.name, r.owner)
 		}
+		checked = append(checked, r.name+"<"+r.owner)
 	}
-	if len(scaffoldRooms()) != 2 {
-		t.Fatalf("%d rooms linted, want 2", len(scaffoldRooms()))
+	slices.Sort(checked)
+	if got, want := strings.Join(checked, " "), "build<plan estimates<build estimates<plan plan<build"; got != want {
+		t.Fatalf("linted %q, want %q", got, want)
 	}
 }
 

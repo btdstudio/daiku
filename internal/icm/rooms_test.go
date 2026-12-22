@@ -29,7 +29,7 @@ func agentsText(t *testing.T, dir string) string {
 }
 
 // AC1: init in an empty folder writes only the root: the root files, .daiku/,
-// ideas/ and references/, and no plan/ or build/.
+// ideas/ and references/, and no plan/, build/ or estimates/.
 func TestScaffoldIsRootOnly(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	dir := t.TempDir()
@@ -41,7 +41,7 @@ func TestScaffoldIsRootOnly(t *testing.T) {
 			t.Errorf("init didn't write %s", rel)
 		}
 	}
-	for _, rel := range []string{"plan", "build", "specs", "00_intake"} {
+	for _, rel := range []string{"plan", "build", "estimates", "specs", "00_intake"} {
 		if exists(filepath.Join(dir, rel)) {
 			t.Errorf("init wrote %s", rel)
 		}
@@ -87,6 +87,68 @@ func TestEnsurePlan(t *testing.T) {
 	}
 	if agentsText(t, dir) != before {
 		t.Error("second EnsurePlan changed AGENTS.md")
+	}
+}
+
+// S-0070 R1: EnsureEstimates creates estimates/ once and merges its AGENTS.md
+// sections. init and update never do.
+func TestEnsureEstimates(t *testing.T) {
+	dir := scaffoldWorkspace(t)
+	if _, err := Update(dir); err != nil {
+		t.Fatal(err)
+	}
+	if exists(filepath.Join(dir, "estimates")) || strings.Contains(agentsText(t, dir), "## Estimates") {
+		t.Fatal("init or update brought in the estimates room")
+	}
+	created, err := EnsureEstimates(dir)
+	if err != nil || !created {
+		t.Fatalf("created = %v, err = %v", created, err)
+	}
+	for _, rel := range []string{"context.md", "templates/first.md"} {
+		if !exists(filepath.Join(dir, "estimates", filepath.FromSlash(rel))) {
+			t.Errorf("estimates/%s missing", rel)
+		}
+	}
+	if exists(filepath.Join(dir, "plan")) || exists(filepath.Join(dir, "build")) {
+		t.Error("EnsureEstimates created another room")
+	}
+	text := agentsText(t, dir)
+	for _, h := range []string{"## Estimates\n", "## Estimates routing\n"} {
+		if !strings.Contains(text, h) {
+			t.Errorf("AGENTS.md lacks %q", h)
+		}
+	}
+	m, err := ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Files["estimates/templates/first.md"] == "" {
+		t.Error("manifest doesn't list the estimates room")
+	}
+	if again, err := EnsureEstimates(dir); err != nil || again {
+		t.Fatalf("second EnsureEstimates = %v, %v", again, err)
+	}
+	if agentsText(t, dir) != text {
+		t.Error("second EnsureEstimates changed AGENTS.md")
+	}
+}
+
+// S-0070 N2: update keeps an edited estimates room file.
+func TestUpdateKeepsAnEditedEstimatesFile(t *testing.T) {
+	dir := scaffoldWorkspace(t)
+	if _, err := EnsureEstimates(dir); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "estimates", "context.md")
+	if err := os.WriteFile(path, []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Update(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "mine\n" || !slices.Contains(rep.Skipped, "estimates/context.md") {
+		t.Errorf("context.md = %q, report = %+v", got, rep)
 	}
 }
 
@@ -335,11 +397,14 @@ func TestFirstUseRoomsMatchScaffold(t *testing.T) {
 		if _, err := EnsureBuild(dir); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := EnsureEstimates(dir); err != nil {
+			t.Fatal(err)
+		}
 		return dir
 	}
 	t.Run("git", func(t *testing.T) {
 		dir := setup(t, "git")
-		for prefix, fsys := range map[string]fs.FS{"plan/": scaffold.PlanFS, "build/": scaffold.BuildFS} {
+		for prefix, fsys := range map[string]fs.FS{"plan/": scaffold.PlanFS, "build/": scaffold.BuildFS, "estimates/": scaffold.EstimatesFS} {
 			err := fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
 				if err != nil || d.IsDir() || d.Name() == ".DS_Store" {
 					return err
@@ -369,7 +434,7 @@ func TestFirstUseRoomsMatchScaffold(t *testing.T) {
 		if !maps.Equal(m.Files, goldenFiles(t)) {
 			t.Error("the manifest's files differ from the golden manifest")
 		}
-		want, err := agents.Assemble("plan", "build")
+		want, err := agents.Assemble("plan", "build", "estimates")
 		if err != nil {
 			t.Fatal(err)
 		}

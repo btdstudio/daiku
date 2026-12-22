@@ -17,7 +17,7 @@ import (
 //go:embed all:files
 var files embed.FS
 
-// FS is the whole embedded scaffold: root/, plan/, build/ and agents/.
+// FS is the whole embedded scaffold: root/, plan/, build/, estimates/ and agents/.
 var FS = mustSub(files, "files")
 
 // RootFS is the tree `daiku init` writes at the workspace root.
@@ -28,6 +28,10 @@ var PlanFS = mustSub(FS, "plan")
 
 // BuildFS is the build room's tree, written under build/ the first time it's used.
 var BuildFS = mustSub(FS, "build")
+
+// EstimatesFS is the estimates room's tree, written under estimates/ the first
+// time it's used.
+var EstimatesFS = mustSub(FS, "estimates")
 
 // AgentsFS holds the AGENTS.md fragments: root.md, and one <room>.md per room.
 // They're assembled, never copied out as they are.

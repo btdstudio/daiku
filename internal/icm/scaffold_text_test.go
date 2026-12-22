@@ -1,10 +1,15 @@
 package icm
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/btdstudio/daiku/internal/scaffold"
 )
 
 // Scaffold text for diagrams, the narrative and requirement citations (S-0030).
@@ -123,6 +128,7 @@ func TestScaffoldGuidanceText(t *testing.T) {
 		{"AGENTS.md", "**Think an idea through**: `daiku idea new \"Title\"`"},
 		{"AGENTS.md", "- Ideas: `ideas/<n>-<slug>/summary.md|log.md`"},
 		{"AGENTS.md", "ideas/ # ideas, one <n>-<slug>/ folder each (summary.md, log.md)"},
+		{"AGENTS.md", "estimates/ # the estimates room, once `daiku estimate new` has run"},
 		{"sync.md", "only for a ticket that has a parent"},
 		{"sync-examples/github.md", "needed only when the change has epics or features"},
 		{"sync.md", "Its parent (if it has one)"},
@@ -252,5 +258,268 @@ func TestOneSyncFileAtTheRoot(t *testing.T) {
 	}
 	if text := scaffoldText(t, "sync.md"); !strings.Contains(text, "## fetch") || !strings.Contains(text, "## push") {
 		t.Error("sync.md doesn't define both push and fetch")
+	}
+}
+
+// S-0070 R20, R22: the first estimate template has its six sections in order,
+// daiku's two blocks in the answer and timeline, slots for the rest, and a label
+// that promises nothing about the range.
+func TestFirstEstimateTemplate(t *testing.T) {
+	data, err := fs.ReadFile(scaffold.EstimatesFS, "templates/first.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	lines := strings.Split(text, "\n")
+	if lines[0] != "# <title>" || !strings.Contains(text, "<date>") {
+		t.Error("the template lacks `# <title>` or `<date>`")
+	}
+	last := -1
+	for _, want := range []string{
+		"## The answer", "<!-- daiku:answer", "<!-- /daiku:answer",
+		"## Scope",
+		"## Timeline", "<!-- daiku:timeline", "<!-- /daiku:timeline",
+		"## Assumptions", "## Exclusions", "## What would change the range",
+	} {
+		var at []int
+		for i, l := range lines {
+			if strings.HasPrefix(l, want) {
+				at = append(at, i)
+			}
+		}
+		if len(at) != 1 || at[0] <= last {
+			t.Fatalf("%q is on lines %v, want once, after line %d", want, at, last)
+		}
+		last = at[0]
+		if strings.HasPrefix(want, "<!--") && !strings.HasSuffix(lines[last], "-->") {
+			t.Errorf("marker line %q doesn't end at its -->", lines[last])
+		}
+	}
+	if h := strings.Count(text, "\n## "); h != 6 {
+		t.Errorf("%d sections, want 6", h)
+	}
+	flat := strings.Join(strings.Fields(text), " ")
+	for _, want := range []string{"first estimate", "refine it once the work is broken into pieces", "[FILL IN: "} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the template lacks %q", want)
+		}
+	}
+	// The reader sees everything but the marker lines.
+	reader := regexp.MustCompile(`(?m)^<!-- .*-->$`).ReplaceAllString(text, "")
+	if m := regexp.MustCompile(`(?i)\b(daiku|gates?|phases?|intake|breakdown|tickets?|rooms?|narrow\w*)\b|\{\{|<!--`).FindString(reader); m != "" {
+		t.Errorf("the reader's text has %q", m)
+	}
+	if words := len(strings.Fields(reader)); words > 300 {
+		t.Errorf("%d words, too long for one page", words)
+	}
+}
+
+// S-0070 D3, D4: context.md says new uses the built-in template and a given
+// version is locked, and the room has no engine template syntax.
+func TestEstimatesContext(t *testing.T) {
+	data, err := fs.ReadFile(scaffold.EstimatesFS, "context.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(string(data)), " ")
+	for _, want := range []string{
+		"`daiku estimate new` uses a built-in copy of `templates/first.md`",
+		"A given version is locked",
+		"estimate.json", "v1.md", "vcs: git",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("context.md lacks %q", want)
+		}
+	}
+}
+
+// estimateDoc is an estimates room file with its whitespace collapsed, so
+// rewrapping a paragraph can't hide a phrase.
+func estimateDoc(t *testing.T, rel string) string {
+	t.Helper()
+	data, err := fs.ReadFile(scaffold.EstimatesFS, rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(strings.Fields(string(data)), " ")
+}
+
+// estimatorSteps splits the persona into its numbered steps.
+func estimatorSteps(t *testing.T) []string {
+	t.Helper()
+	data, err := fs.ReadFile(scaffold.EstimatesFS, "personas/estimator.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, how, ok := strings.Cut(string(data), "\n## Steps\n")
+	if !ok {
+		t.Fatal("the persona has no ## Steps")
+	}
+	how, _, _ = strings.Cut(how, "\n## ")
+	steps := regexp.MustCompile(`(?m)^\d+\. `).Split(how, -1)[1:]
+	if len(steps) == 0 {
+		t.Fatal("the persona has no numbered steps")
+	}
+	return steps
+}
+
+// stepWith is the number of the first step that holds want.
+func stepWith(t *testing.T, steps []string, want string) int {
+	t.Helper()
+	for i, s := range steps {
+		if strings.Contains(strings.Join(strings.Fields(s), " "), want) {
+			return i
+		}
+	}
+	t.Fatalf("no step has %q", want)
+	return 0
+}
+
+// S-0070 R31: at most six questions, all skippable.
+func TestEstimatorAsksAtMostSixQuestions(t *testing.T) {
+	steps := estimatorSteps(t)
+	ask := steps[stepWith(t, steps, "at most six questions")]
+	var got []string
+	for _, m := range regexp.MustCompile(`(?m)^\s+- \*\*([^*]+)\.\*\*`).FindAllStringSubmatch(ask, -1) {
+		got = append(got, m[1])
+	}
+	if want := "Scope|Similar work|Familiarity|Outside dependencies|Availability|Start date"; strings.Join(got, "|") != want {
+		t.Errorf("questions = %q, want %q", got, want)
+	}
+	if !strings.Contains(ask, "skip") {
+		t.Error("the questions aren't said to be skippable")
+	}
+}
+
+// S-0070 R31: the hoped-for date comes after the range, and never moves it.
+func TestEstimatorAsksTheHopedForDateAfterTheRange(t *testing.T) {
+	steps := estimatorSteps(t)
+	set, hoped := stepWith(t, steps, "daiku estimate set <id>"), stepWith(t, steps, "hoped-for date")
+	if hoped <= set {
+		t.Errorf("the hoped-for date is in step %d, set in step %d", hoped+1, set+1)
+	}
+	if strings.Contains(strings.ToLower(strings.Join(steps[:hoped], "")), "hope") {
+		t.Error("a step before the range mentions the hoped-for date")
+	}
+	if !strings.Contains(steps[hoped], "never") {
+		t.Error("the step doesn't say what the date never changes")
+	}
+}
+
+// S-0070 R35: give is run once, after the check, and only when told to.
+func TestEstimatorGivesOnlyWhenToldTo(t *testing.T) {
+	steps := estimatorSteps(t)
+	give := stepWith(t, steps, "daiku estimate give <id>")
+	if give != len(steps)-1 || !strings.Contains(strings.Join(strings.Fields(steps[give]), " "), "only when the person says so") {
+		t.Errorf("give is in step %d of %d:\n%s", give+1, len(steps), steps[give])
+	}
+	check := stepWith(t, steps, "against `vN.md`")
+	if check >= give {
+		t.Error("the check against vN.md comes after give")
+	}
+	for _, want := range []string{"dates", "range", "assumptions", "exclusions", "before"} {
+		if !strings.Contains(steps[check], want) {
+			t.Errorf("the check step lacks %q", want)
+		}
+	}
+}
+
+// S-0070 R16, R23, R32, R33, R35: the persona names its commands, with flags
+// that exist, and covers what the requirements ask of the agent.
+func TestEstimatorCovers(t *testing.T) {
+	text := estimateDoc(t, "personas/estimator.md")
+	for _, want := range []string{
+		"daiku estimate new", "daiku estimate set <id>", "daiku estimate history", "daiku estimate give <id>",
+		"--no-repo", "--pieces", "--days <n>", "your own judgment", "Assumptions", "Exclusions",
+		"What would change the range", "unfamiliar", "--range <low>/<likely>/<high> --reason",
+		"`estimates/output.md`", "the reader", "plain",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the persona lacks %q", want)
+		}
+	}
+	flags := []string{"--idea", "--repo", "--no-repo", "--pieces", "--days", "--days-per-week",
+		"--start", "--no-start", "--wait", "--no-wait", "--buffer", "--range", "--reason"}
+	for _, f := range regexp.MustCompile(`--[a-z][a-z-]*`).FindAllString(text, -1) {
+		if !slices.Contains(flags, f) {
+			t.Errorf("the persona names %s, which estimate doesn't take", f)
+		}
+	}
+}
+
+// S-0070 R34: output.md writes a local file and publishes nothing unasked.
+func TestEstimatesOutput(t *testing.T) {
+	text := estimateDoc(t, "output.md")
+	for _, want := range []string{"local file", "Publish nothing unless the person asks", "output-examples/", "hidden comment lines"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output.md lacks %q", want)
+		}
+	}
+	for _, rel := range []string{"output.md", "personas/estimator.md", "context.md", "output-examples/claude-artifact.md"} {
+		if strings.Contains(strings.ToLower(estimateDoc(t, rel)), "export") {
+			t.Errorf("%s names export", rel)
+		}
+	}
+	starter := estimateDoc(t, "output-examples/claude-artifact.md")
+	for _, want := range []string{"Claude", "artifact", "private", "Sharing", "hidden comment lines"} {
+		if !strings.Contains(starter, want) {
+			t.Errorf("the starter lacks %q", want)
+		}
+	}
+}
+
+// S-0070 R34: third-party tool names appear only in output-examples/.
+func TestEstimatesRoomNamesToolsOnlyInExamples(t *testing.T) {
+	files := map[string]string{}
+	err := fs.WalkDir(scaffold.EstimatesFS, ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(rel, "output-examples/") {
+			return err
+		}
+		data, err := fs.ReadFile(scaffold.EstimatesFS, rel)
+		files[rel] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	section, err := fs.ReadFile(scaffold.AgentsFS, "estimates.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["agents/estimates.md"] = string(section)
+	for rel, text := range files {
+		for _, tool := range []string{"obsidian", "notion", "confluence", "chatgpt", "claude", "gemini", "copilot", "slack", "github", "google", "miro", "figma", "jira"} {
+			if strings.Contains(strings.ToLower(text), tool) {
+				t.Errorf("%s names %q", rel, tool)
+			}
+		}
+	}
+}
+
+// S-0070: the routing row names the persona and what it reads.
+func TestEstimatesRoutingNamesTheEstimator(t *testing.T) {
+	text := scaffoldText(t, "AGENTS.md")
+	want := "| Make a first estimate | `estimates/` | estimator | `standard` | `estimates/context.md`, `estimates/output.md`,"
+	if !strings.Contains(text, want) {
+		t.Errorf("AGENTS.md lacks %q", want)
+	}
+}
+
+// S-0070 N2, AC10: update keeps an edited output.md.
+func TestUpdateKeepsAnEditedOutputFile(t *testing.T) {
+	dir := scaffoldWorkspace(t)
+	if _, err := EnsureEstimates(dir); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "estimates", "output.md")
+	if err := os.WriteFile(path, []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Update(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "mine\n" || !slices.Contains(rep.Skipped, "estimates/output.md") {
+		t.Errorf("output.md = %q, report = %+v", got, rep)
 	}
 }
