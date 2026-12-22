@@ -17,9 +17,8 @@
                                         │                                                           
                                         │  1. first                                                 
                                         │  2. second                                                
-                                        │    • nested a                                             
-                                        │    • nested b                                             
-                                        │                                                           
+                                        │     • nested a                                            
+                                        │     • nested b                                            
                                         │                                                           
                                         │  • bullet                                                 
                                         │  [x] done                                                 
@@ -27,4 +26,5 @@
                                         │                                                           
                                         │   Name                      │ Value                       
                                         │  ───────────────────────────┼───────────────────────────  
+                                        │   a                         │ 1                           
  Next: start research for 3-billing · 5d                                              Build  ? help 

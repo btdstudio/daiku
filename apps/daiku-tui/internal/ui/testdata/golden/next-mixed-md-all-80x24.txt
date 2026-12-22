@@ -17,8 +17,8 @@
                                 │                                               
                                 │  1. first                                     
                                 │  2. second                                    
-                                │    • nested a                                 
-                                │    • nested b                                 
+                                │     • nested a                                
+                                │     • nested b                                
                                 │                                               
-                                │                                               
+                                │  • bullet                                     
  Next: start research for 3-billing · 5d                          Build  ? help 

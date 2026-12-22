@@ -90,7 +90,7 @@ const minHang = 10
 // inside an item become spaces. An item's later paragraphs start under its text
 // after a blank line.
 func listItems(out string, w int) string {
-	if !strings.Contains(out, itemMark) {
+	if !strings.ContainsAny(out, itemMark+noGap+oneGap) {
 		return out
 	}
 	lines := setGaps(strings.Split(out, "\n"))
