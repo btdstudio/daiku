@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1.md: missing marker <!-- /daiku:timeline -->; put that line back\n"

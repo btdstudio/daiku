@@ -1,0 +1,15 @@
+# vcs: none in a git repo, writing to a path of your own.
+args = ["estimate", "export", "1", "--out", "portal.html"]
+workspace = "estimate-ready"
+git = true
+
+[expect]
+exit = 0
+stdout = '''
+wrote portal.html
+to save it as a PDF, open it in a browser, choose Print, then Save as PDF
+turn off "Headers and footers" in the print window: they can show where the file is
+'''
+changes = [
+  "+ f portal.html",
+]

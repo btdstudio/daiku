@@ -1,0 +1,7 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-ready"
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stderr = "daiku: won't write estimates/1-customer-portal/v1-final.html: estimates/1-customer-portal/v1-final.html is a symlink, which could lead outside the workspace; replace the link with a real folder or file\n"

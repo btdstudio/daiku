@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-given"
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1.md has changed since it was given on 2026-01-15; restore that text, or make a new one with `daiku estimate new <title>`\n"

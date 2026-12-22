@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1-final.html was edited or isn't a page from `daiku estimate export`; move or delete it, or pass another --out\n"

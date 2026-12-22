@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1", "--out", "shared/portal.html"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: --out shared/portal.html: its folder doesn't exist; create the folder, or pass another --out\n"

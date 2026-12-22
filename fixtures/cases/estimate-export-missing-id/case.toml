@@ -1,0 +1,6 @@
+args = ["estimate", "export"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "usage: daiku estimate export <id> [--out <path>]\n"

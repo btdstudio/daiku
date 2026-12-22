@@ -1,0 +1,14 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = '''
+daiku: estimate 1 isn't exported: nothing is written; fix these lines of estimates/1-customer-portal/v1.md, then run `daiku estimate export 1` again
+line 40: a nested list: "  - Refunds"
+line 41: a ticket id: "- See S-9001 and X-77 for the detail."
+line 42: the word daiku: "- We plan this with daiku."
+line 43: a slot to fill in: "- [FILL IN: who signs this off]"
+line 45: italics: "- This is *not* a promise."
+warning: line 44: a word the reader may not know: "- The next phase starts after this."
+'''

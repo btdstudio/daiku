@@ -1,0 +1,6 @@
+args = ["estimate", "export", "1"]
+workspace = "estimate-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: estimates/1-customer-portal/v1.md: the block on line 22 doesn't match estimate.json; run `daiku estimate set 1` again\n"

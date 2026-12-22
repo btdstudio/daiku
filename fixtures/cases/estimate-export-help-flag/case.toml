@@ -1,0 +1,17 @@
+args = ["estimate", "export", "--help"]
+
+[expect]
+exit = 0
+stdout = '''
+usage: daiku estimate export <id> [--out <path>]
+
+write an estimate as a page to print
+
+Writes one HTML file, vN-final.html in the estimate's folder.
+To save it as a PDF, open it in a browser, choose Print, then Save as PDF,
+with "Headers and footers" turned off.
+
+  --out      write here instead: a .html or .htm file in a folder that exists
+
+Only a page daiku wrote and nobody has changed is replaced.
+'''

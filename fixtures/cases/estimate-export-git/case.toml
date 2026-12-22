@@ -1,0 +1,17 @@
+# A draft, edited since its last export: the unchanged page is replaced.
+# Nothing is committed or logged.
+args = ["estimate", "export", "1"]
+workspace = "git-estimate-ready"
+git = true
+
+[expect]
+exit = 0
+stdout = '''
+wrote estimates/1-customer-portal/v1-final.html
+to save it as a PDF, open it in a browser, choose Print, then Save as PDF
+turn off "Headers and footers" in the print window: they can show where the file is
+'''
+stderr = "warning: line 40: a word the reader may not know: \"- The next phase of the work\"\n"
+changes = [
+  "~ f estimates/1-customer-portal/v1-final.html",
+]
