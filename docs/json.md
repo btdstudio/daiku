@@ -75,8 +75,8 @@ output against them.
 | `adr show <number>` | one ADR | [`Success_Adr.json`](json-schema/Success_Adr.json) |
 | `idea list` | the ideas | [`Success_IdeaList.json`](json-schema/Success_IdeaList.json) |
 | `idea show <id>` | `{"summary": <the summary file's text>}` | [`Success_IdeaSummary.json`](json-schema/Success_IdeaSummary.json) |
-| `estimate list` | each estimate's id, title, status, range and basis | [`Success_EstimateList.json`](json-schema/Success_EstimateList.json) |
-| `estimate show <id>` | one estimate: answers, ranges, wording, document path, plan, tickets, road map and version history (see [`estimate show`](#estimate-show)) | [`Success_Estimate.json`](json-schema/Success_Estimate.json) |
+| `estimate list` | each estimate's id, title, status, range, basis and `compareState` | [`Success_EstimateList.json`](json-schema/Success_EstimateList.json) |
+| `estimate show <id>` | one estimate: answers, ranges, wording, document path, plan, tickets, road map, version history and comparison (see [`estimate show`](#estimate-show)) | [`Success_Estimate.json`](json-schema/Success_Estimate.json) |
 | `estimate history` | the finished projects, and each repo's past work | [`Success_EstimateHistory.json`](json-schema/Success_EstimateHistory.json) |
 | `tickets check` | `errors`, `warnings` and `count` | [`Success_TicketsCheck.json`](json-schema/Success_TicketsCheck.json) |
 | `tickets status` | the buckets, and the tickets that couldn't be read | [`Success_TicketsStatus.json`](json-schema/Success_TicketsStatus.json) |
@@ -108,6 +108,28 @@ lists are empty. `versions` is there for every estimate. No list is ever null.
   with no start date) and `words`, as the document says it.
 - `versions`: every version, each with `version`, `created`, `reason` (or null)
   and `given` (a date, or null).
+
+`correction` is null unless past comparisons scaled `range`. It has `direction`
+(`"high"` when past estimates ran high, else `"low"`), `count` (how many were
+used) and `likely`, the likely days of work before the correction. It is null for
+a range you gave.
+
+`compareState`, on each `estimate list` row too, is `"ready"` when `daiku estimate
+compare <id>` would work now, `"compared"` once there is a comparison, and null
+otherwise.
+
+`comparison` is null until `daiku estimate compare` has run. It has `plan`,
+`compared` (a date), `tickets` (how many were counted, or null), `days` (of work, or null), `activeDays` (or null),
+`learnsFrom` (`"days"`, `"activeDays"`, or null when nothing is learned) and
+`versions`, the compared ones. Each version has:
+
+- `version`, `plan` (null for a first estimate), `given`, `basis` and `shipped`.
+- `range`: its `low` and `high` length in weekdays.
+- `from`, `to`, `weekdays` (the elapsed time) and `result` (`"inside"`,
+  `"shorter"` or `"longer"`). All four are null when the time wasn't recorded.
+- `scope`: null when no ticket list was recorded. Otherwise `added` and `removed`
+  ticket ids, each empty when none were.
+- `teaches`: whether later estimates learn from it.
 
 ### Which invocations are reads
 

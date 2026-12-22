@@ -22,6 +22,10 @@ export interface EstimateRow {
    * What `range` rests on; null with no range.
    */
   basis: "history" | "judgment" | null;
+  /**
+   * Whether the estimate can be compared with what happened, or has been; null otherwise.
+   */
+  compareState: "ready" | "compared" | null;
   id: number;
   /**
    * The range the reader is told, in days of work; null until there is one.

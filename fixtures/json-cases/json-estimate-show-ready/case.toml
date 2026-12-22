@@ -1,0 +1,152 @@
+args = ["estimate", "show", "1", "--json"]
+workspace = "estimate-shipped"
+
+[expect]
+exit = 0
+stdout = '''
+{
+  "schema": 1,
+  "data": {
+    "id": 1,
+    "title": "Customer portal",
+    "status": "given",
+    "range": {
+      "low": 10,
+      "likely": 20,
+      "high": 40
+    },
+    "basis": "judgment",
+    "shipped": null,
+    "compareState": "ready",
+    "idea": null,
+    "version": 2,
+    "given": "2026-01-15",
+    "answers": {
+      "repo": null,
+      "repoChoice": null,
+      "pieceCount": null,
+      "days": 20,
+      "daysPerWeek": 5,
+      "start": "2026-02-02",
+      "waits": [
+        {
+          "name": "Design sign-off",
+          "days": 3
+        }
+      ],
+      "buffer": 2
+    },
+    "calculated": {
+      "low": 10,
+      "likely": 20,
+      "high": 40,
+      "basis": "judgment",
+      "shipped": null
+    },
+    "correction": null,
+    "override": null,
+    "wording": "**About 3 to 9 weeks from when we start, most likely about 5 weeks.**\n\nBased on judgment, not on past work.\n\nStarting 2 February 2026, we expect to finish between the week of 16 February 2026 and the week of 30 March 2026, most likely the week of 2 March 2026.\n",
+    "document": "estimates/1-customer-portal/v2.md",
+    "documentState": "unchanged",
+    "plan": "3-client-portal",
+    "tickets": [
+      {
+        "id": "S-9001",
+        "repo": "portal",
+        "path": "plan/specs/3-client-portal/tickets/S-9001.md"
+      },
+      {
+        "id": "S-9002",
+        "repo": "portal",
+        "path": "plan/specs/3-client-portal/tickets/S-9002.md"
+      },
+      {
+        "id": "S-9003",
+        "repo": "web",
+        "path": "plan/specs/3-client-portal/tickets/S-9003.md"
+      },
+      {
+        "id": "S-9004",
+        "repo": "web",
+        "path": "plan/specs/3-client-portal/tickets/S-9004.md"
+      },
+      {
+        "id": "S-9005",
+        "repo": "portal",
+        "path": "plan/specs/3-client-portal/tickets/S-9005.md"
+      },
+      {
+        "id": "S-9006",
+        "repo": "web",
+        "path": "plan/specs/3-client-portal/tickets/S-9006.md"
+      }
+    ],
+    "pieces": [
+      {
+        "name": "Sign in and bookings",
+        "tickets": [
+          "S-9001",
+          "S-9002"
+        ],
+        "weekdays": {
+          "low": 3,
+          "high": 19
+        },
+        "finish": {
+          "low": "2026-02-04",
+          "high": "2026-02-26"
+        },
+        "words": "between the week of 2 February 2026 and the week of 23 February 2026"
+      },
+      {
+        "name": "Changes to bookings",
+        "tickets": [
+          "S-9003",
+          "S-9004"
+        ],
+        "weekdays": {
+          "low": 6,
+          "high": 32
+        },
+        "finish": {
+          "low": "2026-02-09",
+          "high": "2026-03-17"
+        },
+        "words": "between the week of 9 February 2026 and the week of 16 March 2026"
+      },
+      {
+        "name": "Reports",
+        "tickets": [
+          "S-9005",
+          "S-9006"
+        ],
+        "weekdays": {
+          "low": 15,
+          "high": 45
+        },
+        "finish": {
+          "low": "2026-02-20",
+          "high": "2026-04-03"
+        },
+        "words": "between the week of 16 February 2026 and the week of 30 March 2026"
+      }
+    ],
+    "versions": [
+      {
+        "version": 1,
+        "created": "2026-01-15",
+        "reason": null,
+        "given": "2026-01-15"
+      },
+      {
+        "version": 2,
+        "created": "2026-01-15",
+        "reason": "The work is planned",
+        "given": "2026-01-15"
+      }
+    ],
+    "comparison": null
+  },
+  "warnings": []
+}
+'''

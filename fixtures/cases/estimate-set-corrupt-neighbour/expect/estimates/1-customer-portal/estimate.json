@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Customer portal",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 10,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "calculated": {
+        "low": 5,
+        "likely": 10,
+        "high": 20,
+        "basis": "judgment"
+      },
+      "weekdays": {
+        "low": 5,
+        "likely": 10,
+        "high": 20
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

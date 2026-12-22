@@ -25,7 +25,7 @@ func runEstimate(root string, args []string) int {
 	}
 	verbs := map[string]func(string, []string) error{
 		"new": estimateNew, "set": estimateSet, "give": estimateGive, "revise": estimateRevise,
-		"export": estimateExport, "list": estimateList, "show": estimateShow, "history": estimateHistory,
+		"export": estimateExport, "compare": estimateCompare, "list": estimateList, "show": estimateShow, "history": estimateHistory,
 	}
 	run, ok := verbs[args[0]]
 	if !ok {
@@ -254,6 +254,7 @@ func estimateSet(root string, args []string) error {
 	warn(res.Warnings)
 	fmt.Fprintf(Stdout, "estimate %d: %s\n", e.ID, daysText(*view.Range))
 	fmt.Fprintf(Stdout, "basis: %s\n", basisText(*view.Basis, view.Shipped))
+	printCorrection(view)
 	if c := view.Calculated; view.Override != nil {
 		fmt.Fprintf(Stdout, "calculated: %s (%s)\n", daysText(c.EstimateRange), basisText(c.Basis, c.Shipped))
 	}
@@ -484,6 +485,141 @@ func estimateExport(root string, args []string) error {
 	return nil
 }
 
+func estimateCompare(root string, args []string) error {
+	pos, flags, err := estimateArgs("compare", args, map[string]bool{"--days": true, "--plan": true})
+	if err != nil {
+		return err
+	}
+	arg, err := onePositional("compare", pos, "give one id")
+	if err != nil {
+		return err
+	}
+	id, err := parseIdeaID(arg)
+	if err != nil {
+		return err
+	}
+	var days *int
+	if v := flags["--days"]; v != nil {
+		n, err := wholeNumber("--days", v[0])
+		if err != nil {
+			return err
+		}
+		days = &n
+	}
+	plan := ""
+	if v := flags["--plan"]; v != nil {
+		// Compare reads "" as no --plan.
+		if plan = v[0]; plan == "" {
+			return errors.New("daiku estimate compare: --plan is empty; name a plan change (see daiku estimate compare --help)")
+		}
+	}
+	res, err := estimate.Compare(root, id, plan, days, Env.Now().Format(time.DateOnly), Env.Now().Location())
+	if err != nil {
+		return err
+	}
+	view := views.NewEstimate(res.Estimate)
+	printComparison(view.ID, *view.Comparison)
+	return nil
+}
+
+// printCorrection tells the person that past comparisons scaled e's range. It
+// gives no percentage or factor (S-0073 D14).
+func printCorrection(e views.Estimate) {
+	c := e.Correction
+	if c == nil || e.Basis == nil {
+		return
+	}
+	basis := "judgment only"
+	if forecast.Basis(*e.Basis) == forecast.BasisHistory {
+		basis = "past work"
+	}
+	fmt.Fprintf(Stdout, "past estimates ran %s (%d compared, %s): most likely was %s before the correction\n",
+		c.Direction, c.Count, basis, counted(c.Likely, "day"))
+}
+
+// printComparison prints what estimate id's comparison found.
+func printComparison(id int, c views.EstimateComparison) {
+	tickets := ""
+	if c.Tickets != nil {
+		tickets = ": " + counted(*c.Tickets, "ticket") + ", all shipped"
+	}
+	fmt.Fprintf(Stdout, "estimate %d compared with plan %s%s\n", id, field(c.Plan), tickets)
+	if c.Days != nil {
+		fmt.Fprintf(Stdout, "days of work: %d\n", *c.Days)
+	} else {
+		fmt.Fprintf(Stdout, "days of work: not recorded; add them with `daiku estimate compare %d --days <n>`\n", id)
+	}
+	var teach []string
+	for _, v := range c.Versions {
+		if v.Teaches {
+			teach = append(teach, strconv.Itoa(v.Version))
+		}
+		kind := "first estimate"
+		if v.Plan != nil {
+			kind = "made from the plan"
+		}
+		fmt.Fprintf(Stdout, "version %d (%s, given on %s, %s)\n", v.Version, kind, field(v.Given), basisText(v.Basis, v.Shipped))
+		length := fmt.Sprintf("%d to %d weekdays", v.Range.Low, v.Range.High)
+		if v.Range.Low == v.Range.High {
+			length = counted(v.Range.Low, "weekday")
+		}
+		fmt.Fprintf(Stdout, "  range: %s from start to finish\n", length)
+		if v.Weekdays == nil {
+			fmt.Fprintln(Stdout, "  took: not recorded")
+		} else {
+			result := "inside the range"
+			if *v.Result != "inside" {
+				result = *v.Result + " than the range"
+			}
+			fmt.Fprintf(Stdout, "  took: %s, %s to %s, %s\n", counted(*v.Weekdays, "weekday"), optional(v.From), optional(v.To), result)
+		}
+		fmt.Fprintf(Stdout, "  scope: %s\n", scopeText(v.Scope))
+	}
+	switch {
+	case c.LearnsFrom != nil:
+		word := "version "
+		if len(teach) > 1 {
+			word = "versions "
+		}
+		var from string
+		if *c.LearnsFrom == "days" {
+			from = counted(*c.Days, "day") + " of work you gave"
+		} else {
+			from = counted(*c.ActiveDays, "active day") + " from the log"
+		}
+		fmt.Fprintf(Stdout, "later estimates learn from %s%s, using %s\n", word, strings.Join(teach, " and "), from)
+	case c.Days == nil && c.ActiveDays == nil:
+		fmt.Fprintln(Stdout, "later estimates learn nothing from it: no days of work are recorded, and the log gives no active days")
+	default:
+		fmt.Fprintln(Stdout, "later estimates learn nothing from it: a recorded number is below 1 or above 10000")
+	}
+}
+
+// optional is *s as field shows it, or "" for a hand-edited record that lacks it.
+func optional(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return field(*s)
+}
+
+func scopeText(s *views.EstimateScope) string {
+	if s == nil {
+		return "no ticket list was recorded"
+	}
+	var parts []string
+	if len(s.Added) > 0 {
+		parts = append(parts, "added "+field(strings.Join(s.Added, ", ")))
+	}
+	if len(s.Removed) > 0 {
+		parts = append(parts, "removed "+field(strings.Join(s.Removed, ", ")))
+	}
+	if parts == nil {
+		return "no tickets added or removed"
+	}
+	return strings.Join(parts, "; ")
+}
+
 func estimateHistory(root string, args []string) error {
 	if len(args) != 0 {
 		return fmt.Errorf("%s", usageLine("estimate", "history"))
@@ -535,6 +671,11 @@ func estimateList(root string, args []string) error {
 			line += "no range yet"
 		} else {
 			line += fmt.Sprintf("%s (%s)", daysText(*r.Range), basisText(*r.Basis, r.Shipped))
+		}
+		if s := r.CompareState; s != nil && *s == views.EstimateReady {
+			line += ", ready to compare"
+		} else if s != nil {
+			line += ", compared"
 		}
 		fmt.Fprintln(Stdout, line)
 	}
@@ -627,6 +768,7 @@ func estimateShow(root string, args []string) error {
 		line("range", daysText(*e.Range))
 		line("basis", basisText(*e.Basis, e.Shipped))
 	}
+	printCorrection(e)
 	if c := e.Calculated; c != nil {
 		line("calculated range", fmt.Sprintf("%s (%s)", daysText(c.EstimateRange), basisText(c.Basis, c.Shipped)))
 	}
@@ -679,6 +821,9 @@ func estimateShow(root string, args []string) error {
 		}
 	}
 	line("document", document)
+	if c := e.Comparison; c != nil {
+		printComparison(e.ID, *c)
+	}
 	return nil
 }
 
@@ -698,7 +843,7 @@ func daysText(r views.EstimateRange) string {
 
 func basisText(basis string, shipped *int) string {
 	if forecast.Basis(basis) == forecast.BasisHistory && shipped != nil {
-		return fmt.Sprintf("past work, %d finished builds", *shipped)
+		return "past work, " + counted(*shipped, "finished build")
 	}
 	return "judgment only"
 }

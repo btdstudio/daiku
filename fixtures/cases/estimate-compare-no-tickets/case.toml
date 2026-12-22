@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1", "--plan", "4-empty-plan"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: plan \"4-empty-plan\" has no ticket to count; add one that isn't superseded, a feature or an epic\n"

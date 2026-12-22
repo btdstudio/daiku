@@ -1,0 +1,18 @@
+args = ["estimate", "compare", "1", "--plan", "3-client-portal"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 0
+stdout = '''
+estimate 1 compared with plan 3-client-portal: 6 tickets, all shipped
+days of work: not recorded; add them with `daiku estimate compare 1 --days <n>`
+version 1 (first estimate, given on 2026-01-15, judgment only)
+  range: 4 to 16 weekdays from start to finish
+  took: 20 weekdays, 2026-01-05 to 2026-01-30, longer than the range
+  scope: no ticket list was recorded
+later estimates learn from version 1, using 10 active days from the log
+'''
+changes = [
+  "~ f estimates/1-customer-portal/estimate.json",
+]

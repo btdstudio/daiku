@@ -17,7 +17,8 @@ stdout = '''
         "high": 16
       },
       "basis": "judgment",
-      "shipped": null
+      "shipped": null,
+      "compareState": null
     }
   ],
   "warnings": [

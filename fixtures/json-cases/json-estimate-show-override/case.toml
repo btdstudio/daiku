@@ -17,6 +17,7 @@ stdout = '''
     },
     "basis": "judgment",
     "shipped": null,
+    "compareState": null,
     "idea": null,
     "version": 1,
     "given": null,
@@ -45,6 +46,7 @@ stdout = '''
       "basis": "history",
       "shipped": 12
     },
+    "correction": null,
     "override": {
       "low": 5,
       "likely": 8,
@@ -64,7 +66,8 @@ stdout = '''
         "reason": null,
         "given": null
       }
-    ]
+    ],
+    "comparison": null
   },
   "warnings": []
 }

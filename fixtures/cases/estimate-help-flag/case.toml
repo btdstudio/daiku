@@ -12,6 +12,8 @@ usage:
                                            start a new version of an estimate
   daiku estimate export <id> [--out <path>]
                                            write an estimate as a page to print
+  daiku estimate compare <id> [--days <n>] [--plan <change>]
+                                           compare an estimate with what happened
   daiku estimate list                      list estimates with their ranges
   daiku estimate show <id>                 show an estimate's answers, range and wording
   daiku estimate history                   list finished projects and each repo's past work

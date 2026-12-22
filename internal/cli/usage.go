@@ -89,6 +89,8 @@ var commands = []command{
 		notes: "No earlier version changes. Without --plan the estimate must have been given,\nand the new version is the same kind as the last one.\n\n  --reason   why there is a new version\n  --plan     take the range from this plan change's tickets; its breakdown\n             must be approved\n"},
 	{path: []string{"estimate", "export"}, synopsis: "daiku estimate export <id> [--out <path>]", summary: "write an estimate as a page to print",
 		notes: "Writes one HTML file, vN-final.html in the estimate's folder.\nTo save it as a PDF, open it in a browser, choose Print, then Save as PDF,\nwith \"Headers and footers\" turned off.\n\n  --out      write here instead: a .html or .htm file in a folder that exists\n\nOnly a page daiku wrote and nobody has changed is replaced.\n"},
+	{path: []string{"estimate", "compare"}, synopsis: "daiku estimate compare <id> [--days <n>] [--plan <change>]", summary: "compare an estimate with what happened",
+		notes: "Every ticket of the plan must have shipped. Run it again to add the days.\n\n  --days     roughly how many days of work it took\n  --plan     the plan change, when the estimate doesn't know it\n"},
 	{path: []string{"estimate", "list"}, synopsis: "daiku estimate list", summary: "list estimates with their ranges"},
 	{path: []string{"estimate", "show"}, synopsis: "daiku estimate show <id>", summary: "show an estimate's answers, range and wording"},
 	{path: []string{"estimate", "history"}, synopsis: "daiku estimate history", summary: "list finished projects and each repo's past work"},

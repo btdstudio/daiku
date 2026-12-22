@@ -1,0 +1,12 @@
+{
+  "repos": {
+    "portal": {
+      "remote": "https://github.com/org/portal",
+      "defaultBranch": "main"
+    },
+    "web": {
+      "remote": "https://github.com/org/web",
+      "defaultBranch": "main"
+    }
+  }
+}

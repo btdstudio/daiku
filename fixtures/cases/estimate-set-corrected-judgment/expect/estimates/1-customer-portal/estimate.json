@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "id": 1,
+  "title": "Customer portal",
+  "versions": [
+    {
+      "version": 1,
+      "created": "2026-01-15",
+      "answers": {
+        "repo": "",
+        "repo_choice": "",
+        "days": 10,
+        "days_per_week": 5,
+        "start": "",
+        "waits": [],
+        "buffer": 0
+      },
+      "calculated": {
+        "low": 4,
+        "likely": 8,
+        "high": 17,
+        "basis": "judgment"
+      },
+      "correction": {
+        "likely": 10,
+        "from": [
+          {
+            "estimate": 2,
+            "version": 1,
+            "actual": 4,
+            "likely": 8
+          }
+        ]
+      },
+      "weekdays": {
+        "low": 4,
+        "likely": 8,
+        "high": 17
+      },
+      "given_at": "",
+      "hash": ""
+    }
+  ]
+}

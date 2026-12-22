@@ -17,6 +17,7 @@ stdout = '''
     },
     "basis": "judgment",
     "shipped": null,
+    "compareState": null,
     "idea": null,
     "version": 1,
     "given": null,
@@ -37,6 +38,7 @@ stdout = '''
       "basis": "judgment",
       "shipped": null
     },
+    "correction": null,
     "override": null,
     "wording": "**About 1 to 4 weeks from when we start, most likely about 2 weeks.**\n\nBased on judgment, not on past work.\n",
     "document": "estimates/1-customer-portal/v1.md",
@@ -51,7 +53,8 @@ stdout = '''
         "reason": null,
         "given": null
       }
-    ]
+    ],
+    "comparison": null
   },
   "warnings": []
 }

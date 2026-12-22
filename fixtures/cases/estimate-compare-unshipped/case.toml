@@ -1,0 +1,7 @@
+args = ["estimate", "compare", "1"]
+workspace = "estimate-shipped"
+env = { DAIKU_NOW = "2026-01-30T12:00:00Z" }
+
+[expect]
+exit = 1
+stderr = "daiku: plan \"3-client-portal\" has tickets that haven't shipped: S-9005, S-9006; ship them, or supersede one that was finished outside daiku\n"

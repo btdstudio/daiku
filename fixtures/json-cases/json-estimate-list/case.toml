@@ -17,7 +17,8 @@ stdout = '''
         "high": 16
       },
       "basis": "judgment",
-      "shipped": null
+      "shipped": null,
+      "compareState": null
     },
     {
       "id": 2,
@@ -29,7 +30,8 @@ stdout = '''
         "high": 16
       },
       "basis": "history",
-      "shipped": 12
+      "shipped": 12,
+      "compareState": null
     }
   ],
   "warnings": []
