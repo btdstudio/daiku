@@ -55,11 +55,11 @@ func TestWorkedExamples(t *testing.T) {
 		want Result
 	}{
 		{"likely 8", ok(t)(FromJudgment(8, nil)),
-			Result{Range: Range{4, 8, 16}, Basis: "judgment", Scale: 1}},
+			Result{Range: Range{4, 8, 16}, Basis: BasisJudgment, Scale: 1}},
 		{"likely 5", ok(t)(FromJudgment(5, nil)),
-			Result{Range: Range{2, 5, 10}, Basis: "judgment", Scale: 1}},
+			Result{Range: Range{2, 5, 10}, Basis: BasisJudgment, Scale: 1}},
 		{"one a day, 3 tickets", ok(t)(FromHistory(3, 10, days(10, 10), nil)),
-			Result{Range: Range{3, 3, 4}, Basis: "history", Shipped: 10, Scale: 1}},
+			Result{Range: Range{3, 3, 4}, Basis: BasisHistory, Shipped: 10, Scale: 1}},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, c.got, c.want)
@@ -112,7 +112,7 @@ func TestEstimatePicksTheBasis(t *testing.T) {
 		Tickets: 3, LikelyDays: 8, Shipped: 10, Daily: days(10, 10),
 		HistoryRatios: []float64{16}, JudgmentRatios: []float64{1.0 / 16},
 	}
-	want := Result{Range: Range{6, 6, 8}, Basis: "history", Shipped: 10}
+	want := Result{Range: Range{6, 6, 8}, Basis: BasisHistory, Shipped: 10}
 	got := ok(t)(Estimate(req))
 	got.Scale = 0
 	if got != want {
@@ -126,7 +126,7 @@ func TestEstimatePicksTheBasis(t *testing.T) {
 		change(&r)
 		got := ok(t)(Estimate(r))
 		got.Scale = 0
-		if want := (Result{Range: Range{2, 4, 8}, Basis: "judgment"}); got != want {
+		if want := (Result{Range: Range{2, 4, 8}, Basis: BasisJudgment}); got != want {
 			t.Errorf("%s: %+v, want %+v", name, got, want)
 		}
 		_, err := FromHistory(r.Tickets, r.Shipped, r.Daily, nil)
@@ -214,6 +214,39 @@ func TestLimits(t *testing.T) {
 	wantError(t, err, "10000")
 	_, err = FromHistory(3, 10, days(10, 10), huge)
 	wantError(t, err, "10000")
+}
+
+func TestFromPieces(t *testing.T) {
+	// One build a day on half the days, so each count has its own range.
+	daily, ratios := days(20, 10), []float64{1.5}
+	for _, c := range []struct{ low, mid, high int }{{5, 8, 10}, {5, 6, 6}, {7, 7, 7}, {1, 501, 1000}} {
+		one := func(tickets int) Result { return ok(t)(FromHistory(tickets, 12, daily, ratios)) }
+		low, mid, high := one(c.low), one(c.mid), one(c.high)
+		want := Result{
+			Range: Range{low.Low, mid.Likely, high.High},
+			Basis: BasisHistory, Shipped: 12, Scale: low.Scale,
+		}
+		if got := ok(t)(FromPieces(c.low, c.high, 12, daily, ratios)); got != want {
+			t.Errorf("%d-%d: %+v, want %+v", c.low, c.high, got, want)
+		}
+	}
+}
+
+func TestFromPiecesErrors(t *testing.T) {
+	for _, c := range []struct {
+		low, high int
+		parts     []string
+	}{
+		{10, 5, []string{"piece", "10-5"}},
+		{0, 5, []string{"piece", "0-5"}},
+		{-3, -3, []string{"piece", "-3--3"}},
+		{5, 1001, []string{"1001", "1000"}},
+	} {
+		_, err := FromPieces(c.low, c.high, 10, days(10, 10), nil)
+		wantError(t, err, c.parts...)
+	}
+	_, err := FromPieces(5, 10, 9, days(10, 9), nil)
+	wantError(t, err, "shipped", "active days")
 }
 
 func TestRepeats(t *testing.T) {
