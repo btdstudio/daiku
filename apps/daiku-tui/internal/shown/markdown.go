@@ -64,12 +64,16 @@ func Markdown(raw []byte, w int, links bool) (lines []Shown, fb Fallback) {
 // The renderer's output carries control bytes in lists. An item's first line
 // has two: itemMark after the item's lead (its list's indent, then a number or a
 // task box when it has one) and textMark where its text starts. paraMark
-// starts each later paragraph of an item. File text never carries them: Doc and
-// escapeRefs turn controls into visible escapes, and filterSGR drops any left.
+// starts each later paragraph of an item. noGap and oneGap, each on a line of
+// its own, say how many blank lines go there. File text never carries them: Doc
+// and escapeRefs turn controls into visible escapes, and filterSGR drops any
+// left.
 const (
 	itemMark = "\x1f"
 	textMark = "\x1e"
 	paraMark = "\x1d"
+	noGap    = "\x1c"
+	oneGap   = "\x17"
 )
 
 const (
@@ -89,17 +93,14 @@ func listItems(out string, w int) string {
 	if !strings.Contains(out, itemMark) {
 		return out
 	}
-	lines := strings.Split(out, "\n")
+	lines := setGaps(strings.Split(out, "\n"))
 	res := make([]string, 0, len(lines))
 	heads := map[string]string{} // an item's lead to its latest head, both plain
 	for i := 0; i < len(lines); i++ {
 		l := lines[i]
 		if p := strings.Index(l, paraMark); p >= 0 {
 			lead := l[:p]
-			for len(res) > 0 && bare(res[len(res)-1]) == bare(lead) {
-				res = res[:len(res)-1]
-			}
-			res = append(res, strings.TrimRight(lead, " "))
+			res = append(dropBlank(res, lead), blankLine(lead))
 			body, orig, n := itemText(lines[i:], lead, p+len(paraMark))
 			i += n - 1
 			col := max(ansi.StringWidth(heads[ansi.Strip(lead)]), ansi.StringWidth(lead))
@@ -125,6 +126,48 @@ func listItems(out string, w int) string {
 		res = append(res, hang(head, lead, body, w, orig)...)
 	}
 	return strings.Join(res, "\n")
+}
+
+// setGaps replaces each noGap or oneGap line, and the blank lines around it,
+// with the blank lines it asks for.
+func setGaps(lines []string) []string {
+	res := make([]string, 0, len(lines))
+	for i := 0; i < len(lines); i++ {
+		m := strings.IndexAny(lines[i], noGap+oneGap)
+		if m < 0 {
+			res = append(res, lines[i])
+			continue
+		}
+		lead := lines[i][:m]
+		res = dropBlank(res, lead)
+		if strings.HasPrefix(lines[i][m:], oneGap) {
+			res = append(res, blankLine(lead))
+		}
+		for i+1 < len(lines) && bare(lines[i+1]) == bare(lead) &&
+			!strings.ContainsAny(lines[i+1], noGap+oneGap+paraMark+itemMark) {
+			i++
+		}
+	}
+	return res
+}
+
+// blankLine is a line of only the lead. The lead stops inside a styled run, so
+// a reset keeps its colour off the next line.
+func blankLine(lead string) string {
+	l := strings.TrimRight(lead, " ")
+	if strings.Contains(l, "\x1b") {
+		l += "\x1b[m"
+	}
+	return l
+}
+
+// dropBlank drops the blank lines at the end of l. A line of only the lead
+// counts as blank.
+func dropBlank(l []string, lead string) []string {
+	for len(l) > 0 && bare(l[len(l)-1]) == bare(lead) {
+		l = l[:len(l)-1]
+	}
+	return l
 }
 
 // itemText joins the text that starts at lines[0][from:] with the lines that

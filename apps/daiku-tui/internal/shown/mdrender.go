@@ -15,7 +15,7 @@ import (
 
 // renderMD renders src with Glamour's renderer, w cells wide. It sets up what
 // glamour.NewTermRenderer does, but parses and renders in two steps so that
-// markParas can run between them.
+// markParas and indentBlocks can run between them.
 func renderMD(src string, w int) (string, error) {
 	md := goldmark.New(
 		goldmark.WithExtensions(extension.GFM, extension.DefinitionList),
@@ -31,9 +31,15 @@ func renderMD(src string, w int) (string, error) {
 		}), 1000),
 	)))
 	doc := md.Parser().Parse(text.NewReader([]byte(src)))
-	// Text nodes point into the source, so the mark goes after its end.
-	marked := []byte(src + "\n" + paraMark)
-	markParas(doc, text.NewSegment(len(src), len(marked)))
+	// Text nodes point into the source, so the marks go after its end.
+	marked := []byte(src)
+	mark := func(m string) text.Segment {
+		start := len(marked)
+		marked = append(marked, "\n"+m...)
+		return text.NewSegment(start, len(marked))
+	}
+	markParas(doc, mark(paraMark))
+	indentBlocks(doc, mark(noGap), mark(oneGap))
 	var b bytes.Buffer
 	b.Grow(len(src) * 3)
 	err := md.Renderer().Render(&b, marked, doc)
@@ -54,4 +60,55 @@ func markParas(doc ast.Node, mark text.Segment) {
 		}
 		return ast.WalkSkipChildren, nil
 	})
+}
+
+// indentBlocks puts each quote in a list item, and each heading that isn't the
+// item's first block, in a list of its own. Glamour then indents it like a
+// nested list and wraps it to the narrower width. Without the indent,
+// listItems would take its lines for the item's text. A heading that comes first
+// stays on the item's line. none and one are the marks for the gap before and
+// after each.
+func indentBlocks(doc ast.Node, none, one text.Segment) {
+	var found []ast.Node
+	// The walker returns no error, so neither does Walk.
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if entering && n.Parent() != nil && n.Parent().Kind() == ast.KindListItem &&
+			(n.Kind() == ast.KindBlockquote || n.Kind() == ast.KindHeading) {
+			found = append(found, n)
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, n := range found {
+		before, after := one, none
+		if n.PreviousSibling() == nil {
+			before = none
+		}
+		if gapAfter(n) {
+			after = one
+		}
+		if n.Kind() == ast.KindHeading && n.PreviousSibling() == nil {
+			n.Parent().InsertAfter(n.Parent(), n, ast.NewTextSegment(after))
+			continue
+		}
+		l := ast.NewList('-')
+		n.Parent().ReplaceChild(n.Parent(), n, l)
+		l.AppendChild(l, ast.NewTextSegment(before))
+		l.AppendChild(l, n)
+		l.AppendChild(l, ast.NewTextSegment(after))
+	}
+}
+
+// gapAfter reports whether a blank line follows n, a block in a list item. None
+// does before the next item, before a list in the same item, or at the end of
+// the quote or document around the list.
+func gapAfter(n ast.Node) bool {
+	for n.NextSibling() == nil {
+		n = n.Parent()
+		if n == nil || n.Kind() != ast.KindListItem && n.Kind() != ast.KindList {
+			return false
+		}
+	}
+	next := n.NextSibling()
+	return next.Kind() != ast.KindListItem &&
+		(next.Kind() != ast.KindList || n.Parent().Kind() != ast.KindListItem)
 }
