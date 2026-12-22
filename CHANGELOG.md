@@ -4,6 +4,30 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## Unreleased
+
+daiku makes a first estimate: a range for how long a project will take, in a one-page
+document you can hand over the same day.
+
+### Estimates
+
+- **A new room, `estimates/`.** The first `daiku estimate new` creates it, with an
+  estimator persona for your agent. In an existing workspace, `daiku update` tells your
+  agent about it in `AGENTS.md`.
+- **Six commands.** `daiku estimate new`, `set`, `give`, `list`, `show` and `history`.
+  `list`, `show` and `history` take `--json`.
+- **A range from past work or from judgment.** Give a number of pieces, and daiku uses a
+  repo's shipped builds (at least 10, over at least 10 active days). Give your own likely
+  days, and the range is 50% to 200% of them. You can override it, with a reason. The
+  document says what the range is based on.
+- **Calendar time.** Days per week, waits, a buffer and a start date turn work days into
+  days, weeks or months, with dates once there's a start.
+- **A lock.** `give` records the date and a hash of the document. It refuses ticket ids,
+  the word daiku and unfilled slots. After it, daiku changes nothing in that estimate,
+  and `show` reports a hand edit.
+- **Your output format.** `estimates/output.md` says how your agent delivers the
+  document. By default it's a local file, and nothing is published.
+
 ## 0.16.0
 
 Lists in the terminal viewer are tighter and laid out correctly, and long lines are easier
