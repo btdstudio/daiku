@@ -1,0 +1,6 @@
+args = ["build", "new", "S-0002"]
+workspace = "plan-closed-change"
+
+[expect]
+exit = 1
+stderr = "daiku: S-0002's plan 1-auth-flow is closed (pass --force to override)\n"
