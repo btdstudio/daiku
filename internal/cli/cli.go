@@ -200,6 +200,7 @@ func runChange(root string, args []string) int {
 		return 1
 	}
 	printCreatedChange(st, sourceID)
+	warnAgentsLeft(room)
 	return 0
 }
 
@@ -216,30 +217,30 @@ type changeSpec struct {
 // so a failure there leaves no intake or spec folder behind, and removes the intake
 // if seeding then fails. The first write adds the plan room if the workspace
 // doesn't have it yet; room reports that. It prints nothing.
-func newChange(root string, spec changeSpec) (st state.State, sourceID int, room bool, err error) {
+func newChange(root string, spec changeSpec) (st state.State, sourceID int, room newRoom, err error) {
 	registered, err := changeRepos(root, spec.Repos)
 	if err != nil {
-		return state.State{}, 0, false, err
+		return state.State{}, 0, newRoom{}, err
 	}
 	repo := ""
 	if len(spec.Repos) > 0 {
 		repo = spec.Repos[0]
 	}
 	if _, err := state.LoadState(root); err != nil {
-		return state.State{}, 0, false, err
+		return state.State{}, 0, newRoom{}, err
 	}
 	loaded, err := settings.LoadSettings(root)
 	if err != nil {
-		return state.State{}, 0, false, err
+		return state.State{}, 0, newRoom{}, err
 	}
 	sourceDir := loaded.Effective.SourceDir
 	floor, err := intakeFloor(root, sourceDir)
 	if err != nil {
-		return state.State{}, 0, false, err
+		return state.State{}, 0, newRoom{}, err
 	}
 	id, err := state.NextChangeId(root)
 	if err != nil {
-		return state.State{}, 0, false, err
+		return state.State{}, 0, newRoom{}, err
 	}
 	slug := state.Slugify(spec.Title)
 	if slug == "" {
@@ -250,11 +251,10 @@ func newChange(root string, spec changeSpec) (st state.State, sourceID int, room
 	if repo != "" {
 		src = source.SOURCE_REPO
 	}
-	added, err := icm.EnsureRoom(root, icm.PlanRoom)
+	room, err = addRoom(root, icm.PlanRoom)
 	if err != nil {
-		return state.State{}, 0, false, err
+		return state.State{}, 0, newRoom{}, err
 	}
-	room = added.Created
 	created, err := source.WriteNewSource(root, sourceDir, source.NewSourceOptions{
 		Title: spec.Title, Source: src, Repo: repo, Rev: spec.Rev, Body: spec.Body, After: floor, Idea: spec.Idea,
 	})
@@ -262,7 +262,7 @@ func newChange(root string, spec changeSpec) (st state.State, sourceID int, room
 		return state.State{}, 0, room, err
 	}
 	rel := filepath.ToSlash(filepath.Join(sourceDir, fmt.Sprintf("%d.md", created.ID)))
-	st, err = state.SeedChange(root, name, repo != "", []string{rel}, registered...)
+	st, err = state.SeedChangeWith(root, name, repo != "", []string{rel}, state.With{Files: room.Files}, registered...)
 	if err != nil {
 		// Only a race or an I/O fault gets here; don't leave an intake that no
 		// change records.
@@ -270,13 +270,6 @@ func newChange(root string, spec changeSpec) (st state.State, sourceID int, room
 		return state.State{}, 0, room, err
 	}
 	return st, created.ID, room, nil
-}
-
-// printRoom reports a room this command created, even when a later step failed.
-func printRoom(created bool) {
-	if created {
-		fmt.Fprintf(Stdout, "created room %s/\n", icm.PlanRoom)
-	}
 }
 
 // printCreatedChange prints what `change new` reports for a new change.

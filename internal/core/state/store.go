@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -527,6 +528,9 @@ type SeedOptions struct {
 	// Paths are extra files to commit with the new change, relative to root, such
 	// as an intake file its record points at.
 	Paths []string
+	// Extra are more files or folders to commit with the new change, relative to
+	// root. Unlike Paths, one that git ignores is left out.
+	Extra []string
 	// Refresh runs the store's Refresh once the change is saved, and commits what
 	// it wrote with the new change, as a transition does. A build seeds with it,
 	// so its plan's overview lists the build at once (S-0042).
@@ -616,7 +620,76 @@ func (s Store) Seed(root, name, loop string, opts SeedOptions) (Change, error) {
 	if opts.Refresh {
 		paths = append(paths, s.refresh(root, c)...)
 	}
+	if s.commits() {
+		paths = append(paths, s.notIgnored(root, opts.Extra)...)
+	}
 	return c, s.Record(root, lines, paths...)
+}
+
+// notIgnored is paths without those `git add` would fail on because git ignores
+// them: an ignored untracked path, and anything in an ignored folder, tracked or
+// not. When git can't tell, it keeps the path, and the commit reports what is
+// wrong.
+func (s Store) notIgnored(root string, paths []string) []string {
+	if len(paths) == 0 {
+		return nil
+	}
+	// The paths' folders, and the paths that are folders.
+	var dirs []string
+	for _, p := range paths {
+		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err == nil && info.IsDir() {
+			dirs = append(dirs, p)
+		}
+		for d := path.Dir(p); d != "."; d = path.Dir(d) {
+			dirs = append(dirs, d)
+		}
+	}
+	ignored := s.checkIgnore(root, paths)
+	// Only --no-index reports an ignored folder that holds tracked files.
+	ignoredDirs := s.checkIgnore(root, dirs, "--no-index")
+	return slices.DeleteFunc(slices.Clone(paths), func(p string) bool {
+		if slices.Contains(ignored, p) {
+			return true
+		}
+		for d := p; d != "."; d = path.Dir(d) {
+			if slices.Contains(ignoredDirs, d) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// checkIgnore is those of paths that `git check-ignore` reports.
+func (s Store) checkIgnore(root string, paths []string, flags ...string) []string {
+	if len(paths) == 0 {
+		return nil
+	}
+	args := append([]string{"-c", "core.quotePath=false", "check-ignore"}, flags...)
+	// Exit 1 means none is ignored.
+	out, err := s.gitStdout(root, append(append(args, "--"), paths...)...)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.TrimSpace(out), "\n")
+}
+
+// Uncommitted reports whether path, relative to root, has changes git hasn't
+// committed: staged, unstaged, untracked or deleted. It is false when the store
+// doesn't commit, outside a git repo, and for an untracked path git ignores.
+func (s Store) Uncommitted(root, path string) (bool, error) {
+	if !s.commits() {
+		return false, nil
+	}
+	if _, err := s.git(root, "rev-parse", "--is-inside-work-tree"); err != nil {
+		return false, nil
+	}
+	// --untracked-files overrides a status.showUntrackedFiles=no.
+	out, err := s.gitStdout(root, "status", "--porcelain", "--untracked-files=normal", "--", path)
+	if err != nil {
+		return false, errs.Wrap("GitStatus", fmt.Errorf("%s: %v", s.tool(), err))
+	}
+	return strings.TrimSpace(out) != "", nil
 }
 
 func transitionLine(name, phase, status, reason string) string {
@@ -844,6 +917,20 @@ func (s Store) git(root string, args ...string) (string, error) {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("git %s: %v: %s", args[0], err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}
+
+// gitStdout is git for output that is read as a result: a warning on stderr isn't
+// part of it. The error still holds stderr.
+func (s Store) gitStdout(root string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = root
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return string(out), fmt.Errorf("git %s: %v: %s", args[0], err, strings.TrimSpace(stderr.String()))
 	}
 	return string(out), nil
 }

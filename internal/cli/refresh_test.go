@@ -32,14 +32,14 @@ func head(t *testing.T, root string) string {
 	return strings.TrimSpace(git(t, root, "rev-parse", "HEAD"))
 }
 
-// inHead fails unless the last commit includes path and nothing under plan/specs/
-// is left uncommitted.
+// inHead fails unless the last commit includes path and nothing daiku wrote in the
+// plan room, AGENTS.md or the manifest is left uncommitted.
 func inHead(t *testing.T, root, step, path string) {
 	t.Helper()
 	if files := git(t, root, "show", "--name-only", "--format=", "HEAD"); !strings.Contains(files, path+"\n") {
 		t.Fatalf("%s: HEAD lacks %s:\n%s", step, path, files)
 	}
-	if status := git(t, root, "status", "--porcelain", "--", "specs"); strings.TrimSpace(status) != "" {
+	if status := git(t, root, "status", "--porcelain", "--", "plan", "AGENTS.md", ".daiku/manifest.json"); strings.TrimSpace(status) != "" {
 		t.Fatalf("%s: left uncommitted:\n%s", step, status)
 	}
 }
@@ -121,7 +121,7 @@ func TestOverviewRegeneratedIntoCommits(t *testing.T) {
 	if code := runTickets(root, []string{"unfreeze", "S-0001", "--reason", "rework"}); code != 0 {
 		t.Fatal("unfreeze")
 	}
-	if status := git(t, root, "status", "--porcelain", "--", "specs"); strings.TrimSpace(status) != "" {
+	if status := git(t, root, "status", "--porcelain", "--", "plan", "AGENTS.md", ".daiku/manifest.json"); strings.TrimSpace(status) != "" {
 		t.Fatalf("unfreeze left uncommitted:\n%s", status)
 	}
 	current(t, root, "unfreeze")

@@ -201,6 +201,8 @@ func ideaPromote(root string, args []string) int {
 		return 1
 	}
 	printCreatedChange(st, sourceID)
+	// The change is committed by now, so warn however marking the idea goes.
+	defer warnAgentsLeft(room)
 	if _, err := idea.MarkPromoted(root, id, st.Name, date); err != nil {
 		fmt.Fprintf(Stderr, "daiku: created change %s, but couldn't update idea %d: %v; add the change to its changes line by hand\n", st.Name, id, err)
 		return 1

@@ -13,9 +13,34 @@ synthesis skipped
 git_log = '''
 daiku: 1-auth-flow: created
 
+M	.daiku/manifest.json
+M	AGENTS.md
 M	LOG.md
 M	STATE.json
+A	plan/00_intake/.gitkeep
 A	plan/00_intake/1.md
+A	plan/00_intake/context.md
+A	plan/01_research/context.md
+A	plan/01_research/personas/researcher.md
+A	plan/01_research/templates/notes.md
+A	plan/02_explore/context.md
+A	plan/02_explore/personas/explorer.md
+A	plan/02_explore/templates/findings.md
+A	plan/02_explore/templates/synthesis.md
+A	plan/03_spec/context.md
+A	plan/03_spec/personas/analyst.md
+A	plan/03_spec/templates/functional-spec.md
+A	plan/04_architecture/adr/.gitkeep
+A	plan/04_architecture/context.md
+A	plan/04_architecture/personas/architect.md
+A	plan/04_architecture/templates/adr.md
+A	plan/04_architecture/templates/architecture.md
+A	plan/05_breakdown/context.md
+A	plan/05_breakdown/personas/architect.md
+A	plan/05_breakdown/templates/ticket.md
+A	plan/06_publish/context.md
+A	plan/06_publish/personas/publisher.md
+A	plan/specs/.gitkeep
 A	plan/specs/1-auth-flow/.gitkeep
 '''
 changes = [

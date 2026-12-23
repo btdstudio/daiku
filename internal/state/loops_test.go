@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	core "github.com/btdstudio/daiku/internal/core/state"
@@ -133,5 +134,20 @@ func TestGatesFollowTheChangesLoop(t *testing.T) {
 	}
 	if MachineFor(BuildLoop).Phases[0].Name != "ticket" || MachineFor("").Phases[0].Name != "intake" {
 		t.Fatal("MachineFor picked the wrong machine")
+	}
+}
+
+// SeedBuildWith logs its notes, and under vcs: none nothing is uncommitted.
+func TestSeedBuildWith(t *testing.T) {
+	root := localRoot(t)
+	if _, err := SeedBuildWith(root, "N-0001", "api", "build/tickets/N-0001.md", With{Files: []string{"AGENTS.md"}, Notes: []string{"a note"}}); err != nil {
+		t.Fatal(err)
+	}
+	log, err := os.ReadFile(filepath.Join(root, "LOG.md"))
+	if err != nil || !strings.Contains(string(log), "N-0001: a note") {
+		t.Fatalf("LOG.md = %q, %v", log, err)
+	}
+	if got, err := Uncommitted(root, "LOG.md"); got || err != nil {
+		t.Fatalf("Uncommitted = %v, %v", got, err)
 	}
 }

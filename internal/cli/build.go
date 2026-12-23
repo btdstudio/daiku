@@ -73,17 +73,16 @@ func buildNew(root string, args []string) error {
 	if err := state.CheckOverview(root, state.State{Name: id, Loop: state.BuildLoop, Sources: []string{rel}}); err != nil {
 		return err
 	}
-	room, err := icm.EnsureRoom(root, icm.BuildRoom)
+	room, err := addRoom(root, icm.BuildRoom)
 	if err != nil {
 		return err
 	}
-	if room.Created {
-		fmt.Fprintln(Stdout, "created room build/")
-	}
-	if _, err := state.SeedBuild(root, id, t.Repo, rel, notes...); err != nil {
+	printRoom(room)
+	if _, err := state.SeedBuildWith(root, id, t.Repo, rel, state.With{Files: room.Files, Notes: notes}); err != nil {
 		return err
 	}
 	fmt.Fprintf(Stdout, "created build %s for %s (%s)\n", id, t.Repo, rel)
+	warnAgentsLeft(room)
 	return nil
 }
 
