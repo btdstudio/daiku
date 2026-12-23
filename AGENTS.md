@@ -329,7 +329,8 @@ CI also vets and lints the `check` and `measure` tags. Never use `./apps/daiku-d
 
 Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 
-Changes to `scripts/rerun-starved.py` also run `python3 scripts/tests/rerun-starved-test.py`.
+Changes to `scripts/rerun-starved.py`, which decides what `rerun-macos.yml` reruns, also
+run `python3 scripts/tests/rerun-starved-test.py`.
 
 CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for every pull request
 and push to `main`. Its separate `macos` job runs on push to `main` and on
@@ -343,8 +344,14 @@ checked from then on; there's no list to add it to.
   builds the bundle and launches it). `.githooks/pre-push` runs it on a Mac when a push
   changes Go code or fixtures, picking the parts by path; `git push --no-verify` skips it.
   Turn the hooks on once per clone: `git config core.hooksPath .githooks`.
-- `rerun-macos.yml` reruns a macOS job that GitHub cancelled because it had no runner, up
-  to three times. It never reruns a job that ran.
+- `rerun-macos.yml` reruns the macOS jobs that GitHub cancelled because they had no
+  runner, in CI, App, Release dry run and Release smoke, except runs started by a pull
+  request.
+  - A macOS job is one with a `macos` runner label, whatever its name.
+  - All starved jobs are rerun: at once, or one per attempt if another job didn't pass.
+  - A run gets at most three reruns, shared by its starved jobs. A rerun by hand counts.
+  - A job that got a runner and failed is never rerun.
+  - Add a new workflow with macOS jobs to its `workflows` list.
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
   fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
   is slow on Windows.
