@@ -26,7 +26,7 @@ Usage:
                                            create an ADR in plan/04_architecture/adr/
   daiku adr list                           list ADRs (the default verb)
   daiku adr show <number>                  show an ADR
-  daiku build new <ticket-id>              build a ticket in its repo; creates build/ the first time
+  daiku build new <ticket-id> [--force]    build a ticket in its repo; creates build/ the first time
   daiku change new <title> [--repo <name|path>]... [--rev <r>] [--body <b>]
                                            create a plan change + intake + switch
   daiku change close <change> --reason <r> close a change

@@ -1002,3 +1002,16 @@ func TestRecordFoldsCommitSubject(t *testing.T) {
 		t.Errorf("commit missing LOG.md:\n%s", files)
 	}
 }
+
+func TestSeedLogsNotes(t *testing.T) {
+	root, s := t.TempDir(), store()
+	if _, err := s.Seed(root, "1-x", planLoop, SeedOptions{Notes: []string{"override: a", "override: b"}}); err != nil {
+		t.Fatal(err)
+	}
+	log, _ := os.ReadFile(s.LogPath(root))
+	created := strings.Index(string(log), "1-x: created")
+	a, b := strings.Index(string(log), "1-x: override: a"), strings.Index(string(log), "1-x: override: b")
+	if created < 0 || a < created || b < a {
+		t.Fatalf("log:\n%s", log)
+	}
+}

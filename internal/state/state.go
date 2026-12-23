@@ -266,13 +266,14 @@ func SeedChange(root, name string, hasRepo bool, sources []string, repos ...stri
 // and makes it active. Its one source is the ticket's path, relative to root: the
 // ticket is read in place, never copied. Its plan's overview, if the plan is here,
 // is refreshed to list it. Under vcs: git the ticket is committed
-// with the new change, so a clone has what the record points at.
-func SeedBuild(root, id, repo, source string) (State, error) {
+// with the new change, so a clone has what the record points at. Notes are logged
+// with the new change.
+func SeedBuild(root, id, repo, source string, notes ...string) (State, error) {
 	s, err := storeAt(root)
 	if err != nil {
 		return State{}, err
 	}
-	return s.Seed(root, id, BuildLoop, core.SeedOptions{Sources: []string{source}, Repos: []string{repo}, Paths: []string{source}, Refresh: true})
+	return s.Seed(root, id, BuildLoop, core.SeedOptions{Sources: []string{source}, Repos: []string{repo}, Paths: []string{source}, Refresh: true, Notes: notes})
 }
 
 // AdvanceGate sets a gate on the active change, logs it with any notes, and

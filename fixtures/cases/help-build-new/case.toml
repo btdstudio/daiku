@@ -3,11 +3,13 @@ args = ["help", "build", "new"]
 [expect]
 exit = 0
 stdout = '''
-usage: daiku build new <ticket-id>
+usage: daiku build new <ticket-id> [--force]
 
 build a ticket in its repo; creates build/ the first time
 
 Named by the ticket id, in its repo. The ticket is read in place:
 plan/specs/<n>-<slug>/tickets/ for a ready or published planned ticket, else
 build/tickets/.
+
+  --force    build a closed or blocked ticket, or one from a closed plan (logged); only when a human says so
 '''
