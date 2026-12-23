@@ -329,6 +329,8 @@ CI also vets and lints the `check` and `measure` tags. Never use `./apps/daiku-d
 
 Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 
+Changes to `scripts/rerun-starved.py` also run `python3 scripts/tests/rerun-starved-test.py`.
+
 CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for every pull request
 and push to `main`. Its separate `macos` job runs on push to `main` and on
 `workflow_dispatch` only, not on pull requests: macOS runners share a small pool and

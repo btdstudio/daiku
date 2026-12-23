@@ -78,6 +78,10 @@ jobs:
       - name: gofmt
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal)"
+      # The choice of which starved macOS jobs to rerun.
+      - name: test the macOS rerun decision
+        if: runner.os == 'Linux'
+        run: python3 scripts/tests/rerun-starved-test.py
       - name: go vet
         run: go vet $GO_PKGS
       - name: staticcheck
