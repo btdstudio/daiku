@@ -147,10 +147,11 @@ func ideaStatus(root, verb string, args []string) int {
 	return 0
 }
 
-// ideaPromote starts a change from an idea. It checks the idea first, creates the
-// change and intake through newChange, as `change new` does, and then records the
-// change on the idea. If that last step fails the change is valid, so it's kept,
-// and the error says how to finish by hand.
+// ideaPromote starts a change from an idea. It checks the idea first, then creates
+// the change and intake through newChange, as `change new` does. The change is
+// recorded on the idea just before the commit, so one commit holds both. If that
+// step fails the change is valid, so it's kept, and the error says how to finish
+// by hand.
 func ideaPromote(root string, args []string) int {
 	var idArg, title, rev string
 	var repos []string
@@ -194,17 +195,32 @@ func ideaPromote(root string, args []string) int {
 	}
 	date := today()
 	body := fmt.Sprintf("Promoted from idea `%s/` on %s.\n\n%s", i.Dir, date, i.Body)
-	st, sourceID, room, err := newChange(root, changeSpec{Title: title, Rev: rev, Body: body, Repos: repos, Idea: id})
+	// marked is the change the idea was to record, "" if marking never ran.
+	var marked string
+	var markErr error
+	mark := func(change string) {
+		marked = change
+		_, markErr = idea.MarkPromoted(root, id, change, date)
+	}
+	reportMark := func() {
+		fmt.Fprintf(Stderr, "daiku: created change %s, but couldn't update idea %d: %v; add the change to its changes line by hand\n", marked, id, markErr)
+	}
+	st, sourceID, room, err := newChange(root, changeSpec{Title: title, Rev: rev, Body: body, Repos: repos, Idea: id,
+		Files: []string{i.Dir}, Saved: mark})
 	printRoom(room)
 	if err != nil {
 		fmt.Fprintln(Stderr, err)
+		// A failed commit keeps the change, so say the idea needs finishing too.
+		if markErr != nil {
+			reportMark()
+		}
 		return 1
 	}
 	printCreatedChange(st, sourceID)
 	// The change is committed by now, so warn however marking the idea goes.
 	defer warnAgentsLeft(room)
-	if _, err := idea.MarkPromoted(root, id, st.Name, date); err != nil {
-		fmt.Fprintf(Stderr, "daiku: created change %s, but couldn't update idea %d: %v; add the change to its changes line by hand\n", st.Name, id, err)
+	if markErr != nil {
+		reportMark()
 		return 1
 	}
 	fmt.Fprintf(Stdout, "idea %d: promoted\n", id)

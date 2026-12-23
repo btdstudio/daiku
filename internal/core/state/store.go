@@ -531,6 +531,9 @@ type SeedOptions struct {
 	// Extra are more files or folders to commit with the new change, relative to
 	// root. Unlike Paths, one that git ignores is left out.
 	Extra []string
+	// Saved, if set, runs once the change is saved and before it is logged and
+	// committed, so what it writes to Paths or Extra goes in the same commit.
+	Saved func()
 	// Refresh runs the store's Refresh once the change is saved, and commits what
 	// it wrote with the new change, as a transition does. A build seeds with it,
 	// so its plan's overview lists the build at once (S-0042).
@@ -619,6 +622,9 @@ func (s Store) Seed(root, name, loop string, opts SeedOptions) (Change, error) {
 	paths = append(paths, opts.Paths...)
 	if opts.Refresh {
 		paths = append(paths, s.refresh(root, c)...)
+	}
+	if opts.Saved != nil {
+		opts.Saved()
 	}
 	if s.commits() {
 		paths = append(paths, s.notIgnored(root, opts.Extra)...)

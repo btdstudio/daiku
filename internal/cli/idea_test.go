@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -332,5 +334,192 @@ func TestIdeaNoVerbOrAnUnknownOne(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Join(root, "ideas")); len(entries) != 0 {
 		t.Errorf("a refused verb created %v", entries)
+	}
+}
+
+// ideaWorkspace is committedWorkspace with idea 1 left uncommitted, and the plan
+// room already there when withPlan is set.
+func ideaWorkspace(t *testing.T, withPlan bool) string {
+	t.Helper()
+	root := committedWorkspace(t)
+	if withPlan {
+		runClean(t, root, roomCommands[0].run)
+	}
+	mustIdea(t, root, "new", "An idea")
+	return root
+}
+
+// AC3, AC8: the idea's folder goes in the change's commit, leaving nothing.
+func TestIdeaPromoteCommitsTheIdea(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		withPlan bool
+	}{{"no plan room", false}, {"plan room there", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := ideaWorkspace(t, tc.withPlan)
+			before := commits(t, root)
+			code, out, errOut := ideaRun(t, root, "promote", "1", "--title", "Go")
+			if code != 0 || errOut != "" || !strings.HasSuffix(out, "idea 1: promoted\n") {
+				t.Fatalf("promote = %d, %q, %q", code, out, errOut)
+			}
+			if got := porcelain(t, root); got != "" {
+				t.Errorf("left uncommitted:\n%s", got)
+			}
+			if after := commits(t, root); after != before+1 {
+				t.Errorf("commits: %d to %d, want one more", before, after)
+			}
+			files := headFiles(t, root)
+			for _, want := range []string{"ideas/1-an-idea/summary.md\n", "ideas/1-an-idea/log.md\n", "STATE.json\n"} {
+				if !strings.Contains(files, want) {
+					t.Errorf("HEAD lacks %q:\n%s", want, files)
+				}
+			}
+			if summary := git(t, root, "show", "HEAD:ideas/1-an-idea/summary.md"); !strings.Contains(summary, "status: promoted") {
+				t.Errorf("committed summary:\n%s", summary)
+			}
+		})
+	}
+}
+
+// AC4: another idea's folder and the person's staged work stay out.
+func TestIdeaPromoteLeavesOtherWork(t *testing.T) {
+	root := ideaWorkspace(t, false)
+	mustIdea(t, root, "new", "Another")
+	writeFile(t, root, "staged.txt", "mine\n")
+	git(t, root, "add", "staged.txt")
+	staged := git(t, root, "diff", "--cached")
+	mustIdea(t, root, "promote", "1", "--title", "Go")
+	if got := git(t, root, "diff", "--cached"); got != staged {
+		t.Errorf("staged diff changed:\n%s", got)
+	}
+	want := "A  staged.txt\n?? ideas/2-another/log.md\n?? ideas/2-another/summary.md\n"
+	if got := porcelain(t, root); got != want {
+		t.Errorf("status =\n%swant\n%s", got, want)
+	}
+}
+
+// AC5: an edited AGENTS.md is left out and warned about.
+func TestIdeaPromoteLeavesAnEditedAgentsFile(t *testing.T) {
+	root := ideaWorkspace(t, false)
+	data := ideaFile(t, root, "AGENTS.md")
+	writeFile(t, root, "AGENTS.md", data+"\n## Mine\n\nnotes\n")
+	code, _, errOut := ideaRun(t, root, "promote", "1", "--title", "Go")
+	if code != 0 || !strings.HasPrefix(errOut, agentsWarning) {
+		t.Fatalf("promote = %d, %q", code, errOut)
+	}
+	if got := porcelain(t, root); got != " M AGENTS.md\n" {
+		t.Errorf("status = %q", got)
+	}
+}
+
+// AC6: under vcs: none, promote runs no git.
+func TestIdeaPromoteRunsNoGitUnderVCSNone(t *testing.T) {
+	root := vcsWorkspace(t, `{"vcs": "none"}`)
+	mustIdea(t, root, "new", "An idea")
+	marker := fakeGit(t)
+	code, _, errOut := ideaRun(t, root, "promote", "1", "--title", "Go")
+	if code != 0 || errOut != "" {
+		t.Fatalf("promote = %d, %q", code, errOut)
+	}
+	if calls, err := os.ReadFile(marker); err == nil {
+		t.Fatalf("ran git: %s", calls)
+	}
+}
+
+// D4: an ignored ideas/ still promotes, without the idea.
+func TestIdeaPromoteWithIgnoredIdeas(t *testing.T) {
+	root := committedWorkspace(t)
+	writeFile(t, root, ".git/info/exclude", "ideas/\n")
+	mustIdea(t, root, "new", "An idea")
+	code, _, errOut := ideaRun(t, root, "promote", "1", "--title", "Go")
+	if code != 0 || errOut != "" {
+		t.Fatalf("promote = %d, %q", code, errOut)
+	}
+	if files := headFiles(t, root); strings.Contains(files, "ideas/") || !strings.Contains(files, "plan/00_intake/1.md") {
+		t.Errorf("HEAD:\n%s", files)
+	}
+	if got := porcelain(t, root); got != "" {
+		t.Errorf("left uncommitted:\n%s", got)
+	}
+}
+
+// D4: so does an idea committed before ideas/ was ignored.
+func TestIdeaPromoteWithTrackedIgnoredIdeas(t *testing.T) {
+	root := ideaWorkspace(t, false)
+	commitAll(t, root)
+	writeFile(t, root, ".git/info/exclude", "ideas/\n")
+	code, _, errOut := ideaRun(t, root, "promote", "1", "--title", "Go")
+	if code != 0 || errOut != "" {
+		t.Fatalf("promote = %d, %q", code, errOut)
+	}
+	if files := headFiles(t, root); strings.Contains(files, "ideas/") || !strings.Contains(files, "plan/00_intake/1.md") {
+		t.Errorf("HEAD:\n%s", files)
+	}
+	want := " M ideas/1-an-idea/log.md\n M ideas/1-an-idea/summary.md\n"
+	if got := porcelain(t, root); got != want {
+		t.Errorf("status =\n%swant\n%s", got, want)
+	}
+}
+
+// A failed commit is reported, and then a failed marking too.
+func TestIdeaPromoteReportsAFailedCommit(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file modes don't apply")
+	}
+	const commitErr = "daiku: state saved but not committed: git commit: exit status 1: refused\n"
+	const markStart = "daiku: created change 1-kept, but couldn't update idea 1: "
+	const markEnd = "; add the change to its changes line by hand\n"
+	for _, markFails := range []bool{false, true} {
+		t.Run(fmt.Sprintf("marking fails %v", markFails), func(t *testing.T) {
+			root := ideaWorkspace(t, false)
+			hook := filepath.Join(root, ".git", "hooks", "pre-commit")
+			writeFile(t, root, ".git/hooks/pre-commit", "#!/bin/sh\necho refused\nexit 1\n")
+			if err := os.Chmod(hook, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if markFails {
+				log := filepath.Join(root, "ideas", "1-an-idea", "log.md")
+				if err := os.Chmod(log, 0o444); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { os.Chmod(log, 0o644) })
+			}
+			code, out, errOut := ideaRun(t, root, "promote", "1", "--title", "Kept")
+			if code != 1 || out != "created room plan/\n" {
+				t.Fatalf("promote = %d, %q, %q", code, out, errOut)
+			}
+			if !markFails {
+				if errOut != commitErr {
+					t.Errorf("stderr = %q, want %q", errOut, commitErr)
+				}
+				return
+			}
+			if !strings.HasPrefix(errOut, commitErr+markStart) || !strings.HasSuffix(errOut, markEnd) || strings.Count(errOut, "\n") != 2 {
+				t.Errorf("stderr = %q", errOut)
+			}
+		})
+	}
+}
+
+// D6: an idea that can't be marked gives the same error, with the change committed.
+func TestIdeaPromoteCommitsWhenMarkingFails(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file modes don't apply")
+	}
+	root := ideaWorkspace(t, false)
+	log := filepath.Join(root, "ideas", "1-an-idea", "log.md")
+	if err := os.Chmod(log, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(log, 0o644) })
+	code, out, errOut := ideaRun(t, root, "promote", "1", "--title", "Kept")
+	if code != 1 || !strings.Contains(out, "created change 1-kept") || strings.Contains(out, "promoted") {
+		t.Fatalf("promote = %d, %q, %q", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "created change 1-kept, but couldn't update idea 1") || !strings.Contains(errOut, "by hand") {
+		t.Errorf("error = %q", errOut)
+	}
+	if files := headFiles(t, root); !strings.Contains(files, "plan/00_intake/1.md\n") || !strings.Contains(files, "STATE.json\n") {
+		t.Errorf("HEAD:\n%s", files)
 	}
 }
