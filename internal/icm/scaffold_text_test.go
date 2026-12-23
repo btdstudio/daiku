@@ -21,7 +21,7 @@ func TestScaffoldArchitectureTemplateDiagrams(t *testing.T) {
 	if _, err := Scaffold(dir, Options{NoGit: true}, "none"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := EnsurePlan(dir); err != nil {
+	if _, err := EnsureRoom(dir, PlanRoom); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "plan", "04_architecture", "templates", "architecture.md"))
@@ -677,7 +677,7 @@ func TestEstimatesRoutingRefines(t *testing.T) {
 // file and adds the refined template.
 func TestUpdateAddsTheRefinedTemplate(t *testing.T) {
 	dir := scaffoldWorkspace(t)
-	if _, err := EnsureEstimates(dir); err != nil {
+	if _, err := EnsureRoom(dir, EstimatesRoom); err != nil {
 		t.Fatal(err)
 	}
 	const rel = "estimates/templates/refined.md"
@@ -712,7 +712,7 @@ func TestUpdateAddsTheRefinedTemplate(t *testing.T) {
 // S-0070 N2, AC10: update keeps an edited output.md.
 func TestUpdateKeepsAnEditedOutputFile(t *testing.T) {
 	dir := scaffoldWorkspace(t)
-	if _, err := EnsureEstimates(dir); err != nil {
+	if _, err := EnsureRoom(dir, EstimatesRoom); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "estimates", "output.md")

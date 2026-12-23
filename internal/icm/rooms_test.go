@@ -56,19 +56,19 @@ func TestScaffoldIsRootOnly(t *testing.T) {
 	}
 }
 
-// AC3: EnsurePlan creates plan/ and adds its AGENTS.md sections; a second call
+// AC3: EnsureRoom creates plan/ and adds its AGENTS.md sections; a second call
 // creates nothing.
-func TestEnsurePlan(t *testing.T) {
+func TestEnsureRoomPlan(t *testing.T) {
 	dir := scaffoldWorkspace(t)
-	created, err := EnsurePlan(dir)
-	if err != nil || !created {
-		t.Fatalf("created = %v, err = %v", created, err)
+	first, err := EnsureRoom(dir, PlanRoom)
+	if err != nil || !first.Created {
+		t.Fatalf("room = %+v, err = %v", first, err)
 	}
 	if !exists(filepath.Join(dir, "plan", "00_intake", "context.md")) || !exists(filepath.Join(dir, "plan", "specs")) {
 		t.Error("plan room files missing")
 	}
 	if exists(filepath.Join(dir, "build")) {
-		t.Error("EnsurePlan created build/")
+		t.Error("the plan room created build/")
 	}
 	if text := agentsText(t, dir); !strings.Contains(text, "## Plan loop") || !strings.Contains(text, "## How to start") {
 		t.Errorf("AGENTS.md lacks the plan sections:\n%s", text)
@@ -81,18 +81,18 @@ func TestEnsurePlan(t *testing.T) {
 		t.Error("manifest doesn't list the plan room")
 	}
 	before := agentsText(t, dir)
-	again, err := EnsurePlan(dir)
-	if err != nil || again {
-		t.Fatalf("second EnsurePlan = %v, %v", again, err)
+	again, err := EnsureRoom(dir, PlanRoom)
+	if err != nil || again.Created {
+		t.Fatalf("second EnsureRoom = %+v, %v", again, err)
 	}
 	if agentsText(t, dir) != before {
-		t.Error("second EnsurePlan changed AGENTS.md")
+		t.Error("second EnsureRoom changed AGENTS.md")
 	}
 }
 
-// S-0070 R1: EnsureEstimates creates estimates/ once and merges its AGENTS.md
+// S-0070 R1: EnsureRoom creates estimates/ once and merges its AGENTS.md
 // sections. init and update never do.
-func TestEnsureEstimates(t *testing.T) {
+func TestEnsureRoomEstimates(t *testing.T) {
 	dir := scaffoldWorkspace(t)
 	if _, err := Update(dir); err != nil {
 		t.Fatal(err)
@@ -100,9 +100,9 @@ func TestEnsureEstimates(t *testing.T) {
 	if exists(filepath.Join(dir, "estimates")) || strings.Contains(agentsText(t, dir), "## Estimates") {
 		t.Fatal("init or update brought in the estimates room")
 	}
-	created, err := EnsureEstimates(dir)
-	if err != nil || !created {
-		t.Fatalf("created = %v, err = %v", created, err)
+	first, err := EnsureRoom(dir, EstimatesRoom)
+	if err != nil || !first.Created {
+		t.Fatalf("room = %+v, err = %v", first, err)
 	}
 	for _, rel := range []string{"context.md", "templates/first.md"} {
 		if !exists(filepath.Join(dir, "estimates", filepath.FromSlash(rel))) {
@@ -110,7 +110,7 @@ func TestEnsureEstimates(t *testing.T) {
 		}
 	}
 	if exists(filepath.Join(dir, "plan")) || exists(filepath.Join(dir, "build")) {
-		t.Error("EnsureEstimates created another room")
+		t.Error("the estimates room created another room")
 	}
 	text := agentsText(t, dir)
 	for _, h := range []string{"## Estimates\n", "## Estimates routing\n"} {
@@ -125,18 +125,18 @@ func TestEnsureEstimates(t *testing.T) {
 	if m.Files["estimates/templates/first.md"] == "" {
 		t.Error("manifest doesn't list the estimates room")
 	}
-	if again, err := EnsureEstimates(dir); err != nil || again {
-		t.Fatalf("second EnsureEstimates = %v, %v", again, err)
+	if again, err := EnsureRoom(dir, EstimatesRoom); err != nil || again.Created {
+		t.Fatalf("second EnsureRoom = %+v, %v", again, err)
 	}
 	if agentsText(t, dir) != text {
-		t.Error("second EnsureEstimates changed AGENTS.md")
+		t.Error("second EnsureRoom changed AGENTS.md")
 	}
 }
 
 // S-0070 N2: update keeps an edited estimates room file.
 func TestUpdateKeepsAnEditedEstimatesFile(t *testing.T) {
 	dir := scaffoldWorkspace(t)
-	if _, err := EnsureEstimates(dir); err != nil {
+	if _, err := EnsureRoom(dir, EstimatesRoom); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "estimates", "context.md")
@@ -156,7 +156,7 @@ func TestUpdateKeepsAnEditedEstimatesFile(t *testing.T) {
 // for the rooms that exist.
 func TestUpdateKeepsTheirSectionAndRefreshesRooms(t *testing.T) {
 	dir := scaffoldWorkspace(t)
-	if _, err := EnsurePlan(dir); err != nil {
+	if _, err := EnsureRoom(dir, PlanRoom); err != nil {
 		t.Fatal(err)
 	}
 	text := agentsText(t, dir)
@@ -308,11 +308,11 @@ func TestScaffoldSkipsAnUnmergeableAgents(t *testing.T) {
 
 // Spec R5, R8: the build room appears on first use, with its rooms and inbox,
 // and its AGENTS.md sections; it never brings plan/.
-func TestEnsureBuild(t *testing.T) {
+func TestEnsureRoomBuild(t *testing.T) {
 	dir := scaffoldWorkspace(t)
-	created, err := EnsureBuild(dir)
-	if err != nil || !created {
-		t.Fatalf("created = %v, err = %v", created, err)
+	first, err := EnsureRoom(dir, BuildRoom)
+	if err != nil || !first.Created {
+		t.Fatalf("room = %+v, err = %v", first, err)
 	}
 	for _, rel := range []string{"01_design/context.md", "02_implementation/personas/coder.md", "03_testing/context.md", "04_refactoring/personas/security.md", "tickets"} {
 		if !exists(filepath.Join(dir, "build", filepath.FromSlash(rel))) {
@@ -320,22 +320,22 @@ func TestEnsureBuild(t *testing.T) {
 		}
 	}
 	if exists(filepath.Join(dir, "plan")) {
-		t.Error("EnsureBuild created plan/")
+		t.Error("the build room created plan/")
 	}
 	if text := agentsText(t, dir); !strings.Contains(text, "## Build loop") || strings.Contains(text, "## Plan loop") {
 		t.Errorf("AGENTS.md doesn't have exactly the build sections:\n%s", text)
 	}
 	before := agentsText(t, dir)
-	if again, err := EnsureBuild(dir); err != nil || again {
-		t.Fatalf("second EnsureBuild = %v, %v", again, err)
+	if again, err := EnsureRoom(dir, BuildRoom); err != nil || again.Created {
+		t.Fatalf("second EnsureRoom = %+v, %v", again, err)
 	}
 	if agentsText(t, dir) != before {
-		t.Error("second EnsureBuild changed AGENTS.md")
+		t.Error("second EnsureRoom changed AGENTS.md")
 	}
 }
 
 // An inbox written before the room (tickets new --inbox) doesn't count as the
-// build room: AGENTS.md has no build sections, update leaves it, and EnsureBuild
+// build room: AGENTS.md has no build sections, update leaves it, and EnsureRoom
 // still creates the room around the ticket.
 func TestInboxBeforeTheBuildRoom(t *testing.T) {
 	dir := scaffoldWorkspace(t)
@@ -353,19 +353,19 @@ func TestInboxBeforeTheBuildRoom(t *testing.T) {
 	if strings.Contains(agentsText(t, dir), "## Build loop") || exists(filepath.Join(dir, "build", "01_design")) {
 		t.Fatal("an inbox alone brought in the build room")
 	}
-	if created, err := EnsureBuild(dir); err != nil || !created {
-		t.Fatalf("EnsureBuild = %v, %v", created, err)
+	if r, err := EnsureRoom(dir, BuildRoom); err != nil || !r.Created {
+		t.Fatalf("EnsureRoom = %+v, %v", r, err)
 	}
 	if got, _ := os.ReadFile(ticket); string(got) != "mine\n" {
 		t.Fatalf("the inbox ticket changed: %q", got)
 	}
 	if !strings.Contains(agentsText(t, dir), "## Build loop") {
-		t.Fatal("no build sections after EnsureBuild")
+		t.Fatal("no build sections after EnsureRoom")
 	}
 }
 
 // N3: a symlinked build/ is refused, and nothing is written where it points.
-func TestEnsureBuildRefusesASymlink(t *testing.T) {
+func TestEnsureRoomRefusesASymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks need privileges on Windows")
 	}
@@ -373,7 +373,7 @@ func TestEnsureBuildRefusesASymlink(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(dir, "build")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := EnsureBuild(dir); err == nil || !strings.Contains(err.Error(), "symlink") {
+	if _, err := EnsureRoom(dir, BuildRoom); err == nil || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("err = %v", err)
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
@@ -391,13 +391,13 @@ func TestFirstUseRoomsMatchScaffold(t *testing.T) {
 		if _, err := Scaffold(dir, Options{NoGit: true}, vcs); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := EnsurePlan(dir); err != nil {
+		if _, err := EnsureRoom(dir, PlanRoom); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := EnsureBuild(dir); err != nil {
+		if _, err := EnsureRoom(dir, BuildRoom); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := EnsureEstimates(dir); err != nil {
+		if _, err := EnsureRoom(dir, EstimatesRoom); err != nil {
 			t.Fatal(err)
 		}
 		return dir
@@ -457,4 +457,45 @@ func TestFirstUseRoomsMatchScaffold(t *testing.T) {
 			t.Error("vcs: none didn't write .gitignore")
 		}
 	})
+}
+
+// Room lists what adding a room wrote, so a command can commit it. Agents is
+// false when AGENTS.md already holds the room's sections.
+func TestEnsureRoomReportsWhatItWrote(t *testing.T) {
+	dir := scaffoldWorkspace(t)
+	want := []string{WorkspaceDir + "/manifest.json"}
+	err := fs.WalkDir(scaffold.PlanFS, ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() == ".DS_Store" {
+			return err
+		}
+		want = append(want, PlanRoom+"/"+rel)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(want)
+	check := func(step string, agentsWritten bool) {
+		t.Helper()
+		room, err := EnsureRoom(dir, PlanRoom)
+		if err != nil || !room.Created || room.Agents != agentsWritten {
+			t.Fatalf("%s: room = %+v, err = %v", step, room, err)
+		}
+		got := slices.Clone(room.Files)
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: Files = %q, want %q", step, got, want)
+		}
+	}
+	check("new room", true)
+
+	room, err := EnsureRoom(dir, PlanRoom)
+	if err != nil || room.Created || room.Agents || room.Files != nil {
+		t.Errorf("a room that's there = %+v, %v", room, err)
+	}
+
+	if err := os.RemoveAll(filepath.Join(dir, PlanRoom)); err != nil {
+		t.Fatal(err)
+	}
+	check("sections already there", false)
 }
