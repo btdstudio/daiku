@@ -83,9 +83,14 @@ daiku build new N-0001         # creates the build room and a build change
 | Command | Purpose |
 |---|---|
 | `daiku init [dir] [--no-git] [--force]` | scaffold a daiku workspace, root only (`--no-git`: a local workspace, vcs: none; `--force`: overwrite existing files) |
-| `daiku tui [args]` | start the read-only terminal viewer, `daiku-tui`, in this folder |
 | `daiku update` | refresh managed files to the installed version |
 | `daiku status [<plan-change>]` | show the active change and every open change by room and repo, or a plan's tickets and their builds |
+| `daiku artifacts <change>` | list a change's files by phase, then its other files |
+| `daiku read [--change <change> \| --ticket] <path>` | print a workspace file, a change's file or a ticket, capped at 1 MiB |
+| `daiku next` | list what is waiting on you: gates to approve, phases to start, tickets ready to build |
+| `daiku watch --json` | stream workspace changes as JSON lines, for tools; stops when stdin closes |
+| `daiku view --json` | print the Build and Plan views and the next step as JSON, for tools |
+| `daiku tui [args]` | start the read-only terminal viewer, `daiku-tui`, in this folder |
 | `daiku settings` | show/merge settings |
 | `daiku switch [--all] [<change>]` | list changes (`--all` includes closed ones), or switch the active change |
 | `daiku source new --title <t> [--repo <path>] [--rev <r>] [--body <b>]` | add an intake source to `plan/00_intake/` |
@@ -103,6 +108,7 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku tickets pull <file>` | record a ticket an agent fetched from a PM tool (through `sync.md`) as `build/tickets/X-<pm-id>.md`; pulling the same item again replaces it |
 | `daiku tickets check` | validate every ticket: schema, parents, cycles, repos, readiness, drift. Errors (`✗`) exit 1; warnings (`!`) don't |
 | `daiku tickets status` | list tickets by draft, ready, published and drifted |
+| `daiku tickets list` | list every ticket with its status and repo, from every plan and the inbox |
 | `daiku tickets order` | list tickets in publish order |
 | `daiku tickets ready <id>... \| --all [--force]` | ready draft tickets once breakdown is approved, all or none |
 | `daiku tickets mark-published <id> --external <tool>=<item-id> [--force]` | record a PM tool's id and freeze the ticket; needs publish in-progress (`--force` overrides only that), a valid ready mark, and published predecessors |
@@ -116,9 +122,9 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku idea reopen <id> --reason <r>` | reopen a parked or dropped idea, with a reason |
 | `daiku idea promote <id> --title <t> [--repo <name\|path>]... [--rev <r>]` | start a plan change from an idea: its intake is the idea's summary, and an idea can be promoted more than once |
 | `daiku estimate new <title> [--idea <id>]` | create a first estimate in `estimates/`; creates the room the first time |
-| `daiku estimate set <id> [--repo <name> \| --no-repo] [--pieces <n\|low-high> \| --days <n>] [--days-per-week <1-7>] [--start <date> \| --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>] [--piece <name>=<ticket>,<ticket>]...` | answer an estimate's questions, calculate its range and write it into the document |
-| `daiku estimate revise <id> --reason <r> [--plan <change>]` | start a new version of an estimate; with `--plan`, the range comes from that plan's tickets and the document gets a road map |
+| `daiku estimate set <id> [--repo <name> \| --no-repo] [--pieces <n\|low-high> \| --days <n>] [--days-per-week <1-7>] [--start <YYYY-MM-DD> \| --no-start] [--wait <name>=<days>]... [--no-wait] [--buffer <days>] [--range <low>/<likely>/<high> --reason <r>] [--piece <name>=<ticket>,<ticket>]...` | answer an estimate's questions, calculate its range and write it into the document |
 | `daiku estimate give <id>` | lock an estimate once you hand it over; refuses ticket ids, the word daiku and unfilled slots |
+| `daiku estimate revise <id> --reason <r> [--plan <change>]` | start a new version of an estimate; with `--plan`, the range comes from that plan's tickets and the document gets a road map |
 | `daiku estimate export <id> [--out <path>]` | write an estimate as one HTML page to print or save as PDF; replaces only an unchanged page of its own |
 | `daiku estimate compare <id> [--days <n>] [--plan <change>]` | compare an estimate's given versions with its plan once every ticket has shipped |
 | `daiku estimate list` | list estimates with their ranges |
@@ -129,6 +135,8 @@ daiku build new N-0001         # creates the build room and a build change
 | `daiku repo list` | list repos and their local paths |
 | `daiku repo path <name> <path>` | set a repo's local path |
 | `daiku repo doctor [--clone] [--into <dir>]` | check repos; `--clone` fetches missing ones |
+| `daiku repo archive <name> [--reason <r>]` | mark a repo archived: it stays in `repo list`, but `repo doctor` doesn't clone it, and `change new` and `build new` refuse it; open builds can go on |
+| `daiku repo unarchive <name>` | make an archived repo live again |
 | `daiku env` | print harness flags (`--add-dir <path>`) for the active change's repos |
 | `daiku commit [git commit args]` | commit what's staged in the active build's repo, one reviewed group at a time |
 | `daiku pr [--template \| --body-file <path>] [title]` | open a pull request from the active build's repo, its body started from a PR template and linking its ticket; `--template` prints the template, `--body-file` takes the filled-in text |
