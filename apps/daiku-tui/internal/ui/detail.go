@@ -682,15 +682,13 @@ func (m *Model) pressDetail(a action) tea.Cmd {
 			return nil
 		}
 		m.zoom = !m.zoom
-		m.relayout(&m.tabs[m.tab])
-		return m.refit()
+		return m.fitPanes()
 	case actLayout:
 		return m.cycleLayout()
 	case actClose:
 		if m.zoomed() {
 			m.zoom = false
-			m.relayout(&m.tabs[m.tab])
-			return m.refit()
+			return m.fitPanes()
 		}
 		m.stack = m.stack[:len(m.stack)-1]
 	case actReload:
