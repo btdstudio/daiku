@@ -1,15 +1,21 @@
 name: Rerun starved macOS jobs
 
-# GitHub sometimes has no macOS runner and cancels the job after 15 minutes. This
-# reruns such a job, up to three times. A job that got a runner is never rerun, so a
-# real failure stays red. Pull requests have no macOS jobs.
+# GitHub sometimes has no macOS runner and cancels the job after 15 minutes. When a run
+# of a workflow listed below ends, this reruns every job with a macOS runner label that
+# got no runner. A job that got a runner and failed is never rerun, so a real failure
+# stays red. Runs started by a pull request aren't rerun.
+#
+# A run gets at most three reruns, shared by all its starved jobs, and a rerun by hand
+# counts as one. scripts/rerun-starved.py decides what to rerun. Add a new workflow with
+# macOS jobs to the list.
 on:
   workflow_run:
-    workflows: [CI, App]
+    workflows: [CI, App, Release dry run, Release smoke]
     types: [completed]
 
 permissions:
   actions: write
+  contents: read
 
 jobs:
   rerun:
@@ -24,14 +30,28 @@ jobs:
       RUN_ID: ${{ github.event.workflow_run.id }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
-      - name: Rerun a job that never got a runner
+      # No ref, so this is main's script, never the finished run's branch.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Rerun the jobs that never got a runner
         run: |
-          job=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '
-            [.jobs[] | select(.conclusion == "cancelled" and (.runner_name // "") == ""
-              and (.steps | length) == 0 and (.name | test("macos")))][0].id // empty')
-          if [ -z "$job" ]; then
-            echo "Every macOS job got a runner; nothing to rerun."
-            exit 0
-          fi
-          echo "Rerunning job $job (attempt $ATTEMPT had no runner)."
-          gh run rerun --job "$job"
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          flags=$(python3 scripts/rerun-starved.py "$ATTEMPT" <<<"$jobs")
+          case $flags in
+            "")
+              echo "No macOS job was starved; nothing to rerun."
+              ;;
+            --failed)
+              echo "Rerunning every starved job (attempt $ATTEMPT had no runner for them)."
+              gh run rerun "$RUN_ID" --failed
+              ;;
+            "--job "*)
+              echo "Rerunning starved job ${flags#--job } only, because another job didn't pass."
+              gh run rerun --job "${flags#--job }"
+              ;;
+            *)
+              echo "Unexpected answer from rerun-starved.py: $flags"
+              exit 1
+              ;;
+          esac
