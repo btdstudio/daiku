@@ -208,10 +208,10 @@ The classes:
 | --- | --- |
 | args | `build-new-extra-argument`, `build-new-missing-id`, `build-new-unknown-flag` |
 | context | `build-new-archived-repo`, `build-new-outside-workspace`, `build-new-unregistered-repo` |
-| order | `build-new-draft-ticket` |
+| order | `build-new-blocked-ticket`, `build-new-closed-plan`, `build-new-closed-ticket`, `build-new-closed-ticket-gates-auto`, `build-new-draft-ticket`, `build-new-force-draft-ticket` |
 | unsafe | `build-new-through-symlink` |
 | corrupt | `build-new-corrupt-front-matter`, `build-new-corrupt-repos`, `build-new-corrupt-state`, `build-new-invalid-global` |
-| other | `build-new`, `build-new-again`, `build-new-epic`, `build-new-git`, `build-new-help-flag`, `build-new-inbox-ticket`, `build-new-pulled-ticket`, `build-new-ready-ticket`, `build-new-unknown-ticket` |
+| other | `build-new`, `build-new-again`, `build-new-epic`, `build-new-force`, `build-new-git`, `build-new-help-flag`, `build-new-inbox-ticket`, `build-new-pulled-ticket`, `build-new-ready-ticket`, `build-new-unknown-ticket` |
 
 ## daiku change new
 

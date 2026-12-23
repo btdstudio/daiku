@@ -1,0 +1,6 @@
+args = ["build", "new", "N-0002"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stderr = "daiku: N-0002 is blocked: N-0001 isn't done, N-0099 isn't in this workspace (pass --force to override)\n"
