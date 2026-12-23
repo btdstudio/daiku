@@ -114,11 +114,11 @@ func Scaffold(dir string, opts Options, vcs string) (Report, error) {
 	var unmergeable errUnmergeable
 	switch {
 	case errors.As(err, &unmergeable):
-		rep.NotMerged = map[string]string{agentsFile: unmergeable.reason}
+		rep.NotMerged = map[string]string{AgentsFile: unmergeable.reason}
 	case err != nil:
 		return rep, err
 	case written:
-		rep.Written = append(rep.Written, agentsFile)
+		rep.Written = append(rep.Written, AgentsFile)
 	}
 	return rep, nil
 }
@@ -145,40 +145,40 @@ func Update(dir string) (UpdateReport, error) {
 	return rep, mergeAgentsFile(dir, &rep)
 }
 
-// EnsureBuild adds the build room the first time it's needed and merges its
-// AGENTS.md sections in. It reports whether it created the room; once the room
-// is there it does nothing. An inbox folder alone doesn't count as the room.
-func EnsureBuild(dir string) (created bool, err error) { return ensureRoom(dir, BuildRoom) }
+// HasRoom reports whether the workspace at dir has room. An inbox folder alone
+// doesn't count as the build room.
+func HasRoom(dir, room string) bool { return engine.HasRoom(dir, room) }
 
-// EnsurePlan adds the plan room the first time it's needed and merges its
-// AGENTS.md sections in. It reports whether it created the room; once plan/
-// exists it does nothing.
-func EnsurePlan(dir string) (created bool, err error) { return ensureRoom(dir, PlanRoom) }
+// Room is what EnsureRoom did.
+type Room struct {
+	Created bool
+	// Files are the room's files and the manifest, relative to the workspace.
+	Files []string
+	// Agents reports that AGENTS.md was written.
+	Agents bool
+}
 
-// EnsureEstimates adds the estimates room the first time it's needed and merges
-// its AGENTS.md sections in. It reports whether it created the room; once
-// estimates/ exists it does nothing.
-func EnsureEstimates(dir string) (created bool, err error) { return ensureRoom(dir, EstimatesRoom) }
-
-// ensureRoom adds room through the engine and merges its AGENTS.md sections in.
-func ensureRoom(dir, room string) (created bool, err error) {
+// EnsureRoom adds room the first time it's needed and merges its AGENTS.md
+// sections in. A room that's there already is left alone, and Room is empty.
+func EnsureRoom(dir, room string) (Room, error) {
 	loaded, err := settings.LoadSettings(dir)
 	if err != nil {
-		return false, err
+		return Room{}, err
 	}
 	e := engine
 	e.VCS = loaded.VCS
 	rep, err := e.EnsureRoom(dir, room)
 	if err != nil || !rep.Created {
-		return false, err
+		return Room{}, err
 	}
-	if _, _, err := WriteAgents(dir, false); err != nil {
-		return true, err
-	}
-	return true, nil
+	r := Room{Created: true, Files: append(rep.Written, WorkspaceDir+"/manifest.json")}
+	written, merged, err := WriteAgents(dir, false)
+	r.Agents = written || merged
+	return r, err
 }
 
-const agentsFile = "AGENTS.md"
+// AgentsFile is the workspace's root map.
+const AgentsFile = "AGENTS.md"
 
 // rooms lists the rooms present in dir, for AGENTS.md assembly.
 func rooms(dir string) []string {
@@ -194,7 +194,7 @@ func rooms(dir string) []string {
 // errUnmergeable reports why a person's AGENTS.md couldn't be merged.
 type errUnmergeable struct{ reason string }
 
-func (e errUnmergeable) Error() string { return "daiku: can't merge " + agentsFile + ": " + e.reason }
+func (e errUnmergeable) Error() string { return "daiku: can't merge " + AgentsFile + ": " + e.reason }
 
 // WriteAgents assembles AGENTS.md from the root fragment and the fragments of
 // the rooms dir has. A missing file (or force) gets the assembled text; an
@@ -202,14 +202,14 @@ func (e errUnmergeable) Error() string { return "daiku: can't merge " + agentsFi
 // written reports a new or replaced file, merged a changed merge. A file that
 // can't be merged is left alone and the reason returned as an errUnmergeable.
 func WriteAgents(dir string, force bool) (written, merged bool, err error) {
-	if link := workspace.ThroughSymlink(dir, agentsFile); link != "" {
-		return false, false, fmt.Errorf("daiku: won't write %s: %s is a symlink, which could lead outside the workspace", agentsFile, link)
+	if link := workspace.ThroughSymlink(dir, AgentsFile); link != "" {
+		return false, false, fmt.Errorf("daiku: won't write %s: %s is a symlink, which could lead outside the workspace", AgentsFile, link)
 	}
 	assembled, err := agents.Assemble(rooms(dir)...)
 	if err != nil {
 		return false, false, err
 	}
-	path := filepath.Join(dir, agentsFile)
+	path := filepath.Join(dir, AgentsFile)
 	user, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && force) {
 		return true, false, os.WriteFile(path, []byte(assembled), 0o644)
@@ -239,17 +239,17 @@ func mergeAgentsFile(dir string, rep *UpdateReport) error {
 		if rep.NotMerged == nil {
 			rep.NotMerged = map[string]string{}
 		}
-		rep.NotMerged[agentsFile] = unmergeable.reason
-		rep.Skipped = append(rep.Skipped, agentsFile)
+		rep.NotMerged[AgentsFile] = unmergeable.reason
+		rep.Skipped = append(rep.Skipped, AgentsFile)
 		return nil
 	case err != nil:
 		return err
 	case written:
-		rep.Updated = append(rep.Updated, agentsFile)
+		rep.Updated = append(rep.Updated, AgentsFile)
 	case merged:
-		rep.Merged = append(rep.Merged, agentsFile)
+		rep.Merged = append(rep.Merged, AgentsFile)
 	default:
-		rep.Unchanged = append(rep.Unchanged, agentsFile)
+		rep.Unchanged = append(rep.Unchanged, AgentsFile)
 	}
 	return nil
 }

@@ -211,9 +211,11 @@ func New(root, title string, ideaID int, today string) (Created, error) {
 	}
 	doc := strings.NewReplacer("<title>", title, "<date>", date.Format("2 January 2006")).Replace(string(tmpl))
 
-	if c.RoomCreated, err = icm.EnsureEstimates(root); err != nil {
+	room, err := icm.EnsureRoom(root, icm.EstimatesRoom)
+	if err != nil {
 		return Created{}, errs.Wrap("EstimateRoom", err)
 	}
+	c.RoomCreated = room.Created
 	slug := kiso.Slugify(title)
 	if slug == "" {
 		slug = "estimate"

@@ -250,10 +250,11 @@ func newChange(root string, spec changeSpec) (st state.State, sourceID int, room
 	if repo != "" {
 		src = source.SOURCE_REPO
 	}
-	room, err = icm.EnsurePlan(root)
+	added, err := icm.EnsureRoom(root, icm.PlanRoom)
 	if err != nil {
 		return state.State{}, 0, false, err
 	}
+	room = added.Created
 	created, err := source.WriteNewSource(root, sourceDir, source.NewSourceOptions{
 		Title: spec.Title, Source: src, Repo: repo, Rev: spec.Rev, Body: spec.Body, After: floor, Idea: spec.Idea,
 	})
