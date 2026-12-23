@@ -247,7 +247,20 @@ func CheckGate(st State, phase, status string) error {
 // two there's nothing to synthesize, so those start skipped. Under vcs: git,
 // sources are committed with it, so a clone has what the record points at.
 func SeedChange(root, name string, hasRepo bool, sources []string, repos ...string) (State, error) {
-	opts := core.SeedOptions{Sources: sources, Repos: repos, Paths: sources}
+	return SeedChangeWith(root, name, hasRepo, sources, With{}, repos...)
+}
+
+// With is what else goes in a new change's commit.
+type With struct {
+	// Files are files or folders to commit too, unless git ignores them.
+	Files []string
+	// Notes are logged with the new change.
+	Notes []string
+}
+
+// SeedChangeWith is SeedChange with more in its commit.
+func SeedChangeWith(root, name string, hasRepo bool, sources []string, with With, repos ...string) (State, error) {
+	opts := core.SeedOptions{Sources: sources, Repos: repos, Paths: sources, Extra: with.Files, Notes: with.Notes}
 	opts.Skip = map[string]string{}
 	if !hasRepo {
 		opts.Skip["explore"] = NoRepoReason
@@ -266,14 +279,28 @@ func SeedChange(root, name string, hasRepo bool, sources []string, repos ...stri
 // and makes it active. Its one source is the ticket's path, relative to root: the
 // ticket is read in place, never copied. Its plan's overview, if the plan is here,
 // is refreshed to list it. Under vcs: git the ticket is committed
-// with the new change, so a clone has what the record points at. Notes are logged
-// with the new change.
-func SeedBuild(root, id, repo, source string, notes ...string) (State, error) {
+// with the new change, so a clone has what the record points at.
+func SeedBuild(root, id, repo, source string) (State, error) {
+	return SeedBuildWith(root, id, repo, source, With{})
+}
+
+// Uncommitted reports whether path has changes git hasn't committed; see
+// core.Store.Uncommitted.
+func Uncommitted(root, path string) (bool, error) {
+	s, err := storeAt(root)
+	if err != nil {
+		return false, err
+	}
+	return s.Uncommitted(root, path)
+}
+
+// SeedBuildWith is SeedBuild with more in its commit.
+func SeedBuildWith(root, id, repo, source string, with With) (State, error) {
 	s, err := storeAt(root)
 	if err != nil {
 		return State{}, err
 	}
-	return s.Seed(root, id, BuildLoop, core.SeedOptions{Sources: []string{source}, Repos: []string{repo}, Paths: []string{source}, Refresh: true, Notes: notes})
+	return s.Seed(root, id, BuildLoop, core.SeedOptions{Sources: []string{source}, Repos: []string{repo}, Paths: []string{source}, Refresh: true, Extra: with.Files, Notes: with.Notes})
 }
 
 // AdvanceGate sets a gate on the active change, logs it with any notes, and

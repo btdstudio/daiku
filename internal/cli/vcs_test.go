@@ -301,7 +301,7 @@ func TestTicketsReadyCommitsOnce(t *testing.T) {
 			t.Fatalf("HEAD lacks %s:\n%s", want, files)
 		}
 	}
-	if status := git(t, root, "status", "--porcelain", "--", "specs"); strings.TrimSpace(status) != "" {
+	if status := git(t, root, "status", "--porcelain", "--", "plan", "AGENTS.md", ".daiku/manifest.json"); strings.TrimSpace(status) != "" {
 		t.Fatalf("ticket files left uncommitted:\n%s", status)
 	}
 }
@@ -334,7 +334,7 @@ func TestTicketsMarkPublishedCommitsOnce(t *testing.T) {
 	if !strings.Contains(diff, "override:") || !strings.Contains(diff, "S-0001 published to github") {
 		t.Fatalf("HEAD's LOG.md change lacks a line:\n%s", diff)
 	}
-	if status := git(t, root, "status", "--porcelain", "--", "specs", "LOG.md"); strings.TrimSpace(status) != "" {
+	if status := git(t, root, "status", "--porcelain", "--", "plan", "AGENTS.md", ".daiku/manifest.json", "LOG.md"); strings.TrimSpace(status) != "" {
 		t.Fatalf("left uncommitted:\n%s", status)
 	}
 }

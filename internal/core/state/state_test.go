@@ -1015,3 +1015,119 @@ func TestSeedLogsNotes(t *testing.T) {
 		t.Fatalf("log:\n%s", log)
 	}
 }
+
+// Extra goes in the seed commit, except what git ignores.
+func TestSeedCommitsExtraUnlessIgnored(t *testing.T) {
+	root, s := gitRepo(t)
+	for rel, body := range map[string]string{".gitignore": "skip.md\n", "keep.md": "k", "skip.md": "s", "mine.md": "m"} {
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Seed(root, "1-x", planLoop, SeedOptions{Extra: []string{"keep.md", "skip.md"}}); err != nil {
+		t.Fatal(err)
+	}
+	files := run(t, root, "show", "--name-only", "--format=", "HEAD")
+	if !strings.Contains(files, "keep.md\n") || strings.Contains(files, "skip.md") || strings.Contains(files, "mine.md") {
+		t.Fatalf("seed commit:\n%s", files)
+	}
+}
+
+// `git add` fails on a tracked file in an ignored folder, so it is left out too.
+// A tracked file an ignore rule names is added as usual.
+func TestSeedExtraWithTrackedIgnoredFiles(t *testing.T) {
+	root, s := gitRepo(t)
+	write := func(body string) {
+		t.Helper()
+		for _, rel := range []string{"top.md", "dir/in.md"} {
+			if err := os.WriteFile(filepath.Join(root, rel), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := os.Mkdir(filepath.Join(root, "dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write("one")
+	run(t, root, "add", "top.md", "dir")
+	run(t, root, "commit", "-q", "-m", "tracked")
+	write("two")
+	if err := os.WriteFile(filepath.Join(root, ".git", "info", "exclude"), []byte("top.md\ndir/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Seed(root, "1-x", planLoop, SeedOptions{Extra: []string{"top.md", "dir/in.md", "dir"}}); err != nil {
+		t.Fatal(err)
+	}
+	files := run(t, root, "show", "--name-only", "--format=", "HEAD")
+	if !strings.Contains(files, "top.md\n") || strings.Contains(files, "dir/in.md") {
+		t.Fatalf("seed commit:\n%s", files)
+	}
+}
+
+// What git prints on stderr, such as a warning, isn't a change. GIT_TRACE makes
+// every git command print there, on every platform. A failure still reports it.
+func TestUncommittedReadsOnlyStdout(t *testing.T) {
+	root, s := gitRepo(t)
+	t.Setenv("GIT_TRACE", "1")
+	if got, err := s.Uncommitted(root, "README.md"); got || err != nil {
+		t.Errorf("a clean file = %v, %v; want false", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Uncommitted(root, "README.md"); !got || err != nil {
+		t.Errorf("a changed file = %v, %v; want true", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".git", "index"), []byte("not an index"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Uncommitted(root, "README.md"); err == nil || !strings.Contains(err.Error(), "index file") {
+		t.Errorf("err = %v, want git's stderr", err)
+	}
+}
+
+func TestUncommitted(t *testing.T) {
+	root, s := gitRepo(t)
+	write := func(rel, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(step, rel string, want bool) {
+		t.Helper()
+		got, err := s.Uncommitted(root, rel)
+		if err != nil || got != want {
+			t.Errorf("%s: Uncommitted(%q) = %v, %v; want %v", step, rel, got, err, want)
+		}
+	}
+	check("clean", "README.md", false)
+	check("missing", "new.md", false)
+	write("new.md", "n")
+	check("untracked", "new.md", true)
+	run(t, root, "config", "status.showUntrackedFiles", "no")
+	check("untracked, hidden from status", "new.md", true)
+	write("README.md", "changed\n")
+	check("unstaged", "README.md", true)
+	run(t, root, "add", "README.md")
+	check("staged", "README.md", true)
+	run(t, root, "rm", "-qf", "README.md")
+	check("deleted", "README.md", true)
+	write(".gitignore", "ignored.md\n")
+	write("ignored.md", "i")
+	check("ignored", "ignored.md", false)
+
+	off := s
+	off.Commit = false
+	if got, err := off.Uncommitted(root, "new.md"); got || err != nil {
+		t.Errorf("a store that doesn't commit = %v, %v", got, err)
+	}
+	if got, err := s.Uncommitted(t.TempDir(), "new.md"); got || err != nil {
+		t.Errorf("outside a git repo = %v, %v", got, err)
+	}
+	// A git failure inside a repo is an error.
+	write(".git/index", "not an index")
+	if _, err := s.Uncommitted(root, "new.md"); err == nil {
+		t.Error("a corrupt index gave no error")
+	}
+}

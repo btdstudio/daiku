@@ -11,9 +11,28 @@ created build S-0002 for api (plan/specs/1-auth-flow/tickets/S-0002.md)
 git_log = '''
 daiku: S-0002: created
 
+M	.daiku/manifest.json
+M	AGENTS.md
 M	LOG.md
 M	STATE.json
+A	build/01_design/context.md
+A	build/01_design/personas/analyst.md
+A	build/01_design/personas/architect.md
+A	build/01_design/templates/design.md
+A	build/01_design/templates/requirements.md
+A	build/02_implementation/context.md
+A	build/02_implementation/personas/coder.md
+A	build/03_testing/context.md
+A	build/03_testing/personas/qa.md
+A	build/03_testing/reports/.gitkeep
+A	build/04_refactoring/context.md
+A	build/04_refactoring/personas/reviewer.md
+A	build/04_refactoring/personas/security.md
+A	build/04_refactoring/reviews/.gitkeep
+A	build/05_ship/context.md
+A	build/05_ship/templates/pull-request.md
 A	build/api/changes/S-0002/.gitkeep
+A	build/tickets/.gitkeep
 M	plan/specs/1-auth-flow/README.md
 '''
 changes = [
