@@ -34,17 +34,11 @@ func List(root string) ([]*ticket.Ticket, []ticket.Problem, error) {
 	}
 	sort.Slice(tickets, func(i, j int) bool { return tickets[i].ID < tickets[j].ID })
 	for _, t := range tickets {
-		if planned(t.ID) {
+		if ticket.IsPlanned(t.ID) {
 			problems = append(problems, ticket.Problem{ID: t.ID, Message: "planned tickets live under plan/specs/, not in " + layout.TicketsDir + "/"})
 		}
 	}
 	return tickets, problems, nil
-}
-
-// planned reports whether id is a planned ticket's (E-, F-, S- or T-).
-func planned(id string) bool {
-	prefix, _, ok := strings.Cut(id, "-")
-	return ok && prefix != ticket.NativePrefix && prefix != ticket.PulledPrefix
 }
 
 // NormalizeID accepts a full id, or the number of a native ticket: "1" and "N-0001"

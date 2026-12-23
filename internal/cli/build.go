@@ -90,7 +90,7 @@ func findBuildTicket(root, id string) (*ticket.Ticket, string, error) {
 		}
 	}
 	if p := inbox.Path(root, id); isFile(p) {
-		if plannedID(id) {
+		if ticket.IsPlanned(id) {
 			return nil, "", fmt.Errorf("daiku: %s is a planned ticket in the inbox; planned tickets live under plan/specs/", id)
 		}
 		found = append(found, p)
@@ -129,7 +129,7 @@ func checkBuildable(root string, t *ticket.Ticket) error {
 	if problems := ticket.ValidateFile(t); len(problems) > 0 {
 		return fmt.Errorf("daiku: invalid ticket: %s", problems[0])
 	}
-	if plannedID(t.ID) && t.Status != ticket.StatusReady && t.Status != ticket.StatusPublished {
+	if ticket.IsPlanned(t.ID) && t.Status != ticket.StatusReady && t.Status != ticket.StatusPublished {
 		return fmt.Errorf("daiku: %s is %s; only a ready or published planned ticket can be built", t.ID, t.Status)
 	}
 	if t.Repo == "" {
@@ -143,15 +143,9 @@ func checkBuildable(root string, t *ticket.Ticket) error {
 		return fmt.Errorf("daiku: %s's repo %q isn't registered; run `daiku repo add %s <remote>`", t.ID, t.Repo, t.Repo)
 	}
 	if reg.IsArchived(t.Repo) {
-		return archivedRepoError(t.Repo)
+		return reg.ArchivedError(t.Repo)
 	}
 	return nil
-}
-
-// plannedID reports whether id is a planned ticket's (E-, F-, S- or T-).
-func plannedID(id string) bool {
-	prefix, _, _ := strings.Cut(id, "-")
-	return prefix != ticket.NativePrefix && prefix != ticket.PulledPrefix
 }
 
 func isFile(p string) bool {

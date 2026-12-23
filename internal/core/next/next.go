@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/btdstudio/daiku/internal/build/inbox"
+	"github.com/btdstudio/daiku/internal/build/buildable"
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/outcome"
 	"github.com/btdstudio/daiku/internal/core/repos"
@@ -64,75 +64,11 @@ func stamp(c *state.State) *string {
 	return &s
 }
 
-// gathered is a ticket with where it came from.
-type gathered struct {
-	t            *ticket.Ticket
-	change       string
-	changeClosed bool
-	inbox        bool
-}
-
-// plannedID reports whether id is a planned ticket's (not N- or X-).
-func plannedID(id string) bool {
-	prefix, _, _ := strings.Cut(id, "-")
-	return prefix != ticket.NativePrefix && prefix != ticket.PulledPrefix
-}
-
-func buildableStatus(t *ticket.Ticket) bool {
-	if plannedID(t.ID) {
-		return t.Status == ticket.StatusReady || t.Status == ticket.StatusPublished
-	}
-	return t.Status != ticket.StatusClosed
-}
-
-// gather reads every ticket of every plan change and the inbox. Unreadable
-// files come back as problems, their ids relative to the root.
-func gather(root string) ([]gathered, []ticket.Problem, error) {
-	changes, err := state.PlanChanges(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	var out []gathered
-	var bad []ticket.Problem
-	for _, c := range changes {
-		ts, b, err := ticket.LoadDir(filepath.Join(state.ChangeDir(root, c.Name), "tickets"))
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, t := range ts {
-			out = append(out, gathered{t: t, change: c.Name, changeClosed: c.Status == core.Closed})
-		}
-		bad = append(bad, b...)
-	}
-	ts, b, err := inbox.List(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, t := range ts {
-		out = append(out, gathered{t: t, inbox: true})
-	}
-	return out, append(bad, b...), nil
-}
-
-// done reports whether dependency id is done: its build shipped, or a ticket
-// with that id is closed. An unknown id isn't.
-func done(id string, changes map[string]*state.State, all []gathered) bool {
-	if c := changes[id]; c != nil && c.Loop == state.BuildLoop && c.Gates["ship"] == core.Complete {
-		return true
-	}
-	for _, g := range all {
-		if g.t.ID == id && g.t.Status == ticket.StatusClosed {
-			return true
-		}
-	}
-	return false
-}
-
 // buildSince is the latest updatedAt among the dependencies' builds, else the
 // plan's, else nil.
-func buildSince(g gathered, changes map[string]*state.State) *string {
+func buildSince(g buildable.Found, changes map[string]*state.State) *string {
 	var best *string
-	for _, d := range g.t.DependsOn {
+	for _, d := range g.Ticket.DependsOn {
 		if s := stamp(changes[d]); s != nil && (best == nil || *s > *best) {
 			best = s
 		}
@@ -140,7 +76,7 @@ func buildSince(g gathered, changes map[string]*state.State) *string {
 	if best != nil {
 		return best
 	}
-	return stamp(changes[g.change])
+	return stamp(changes[g.Plan])
 }
 
 // Next lists what is waiting on the person. It fails only on an IO or state
@@ -196,7 +132,7 @@ func Next(root string, _ env.Env) (views.NextList, []outcome.Warning, error) {
 	sort.SliceStable(approves, func(i, j int) bool { return sinceLess(approves[i].since, approves[j].since) })
 	sort.SliceStable(starts, func(i, j int) bool { return sinceLess(starts[i].since, starts[j].since) })
 
-	all, bad, err := gather(root)
+	all, bad, err := buildable.Gather(root)
 	if err != nil {
 		return views.NextList{}, nil, err
 	}
@@ -210,38 +146,27 @@ func Next(root string, _ env.Env) (views.NextList, []outcome.Warning, error) {
 	if err != nil {
 		warns = append(warns, outcome.Warning{Message: fmt.Sprintf("repos: %v; no tickets offered to build", err)})
 	} else {
+		check := buildable.Checker{Changes: changes, Tickets: all, Repos: reg}
 		counts := map[string]int{}
 		for _, g := range all {
-			counts[g.t.ID]++
+			counts[g.Ticket.ID]++
 		}
-		var kept []gathered
+		var kept []buildable.Found
 		for _, g := range all {
-			t := g.t
+			t := g.Ticket
 			if counts[t.ID] != 1 ||
 				// `build new` finds a ticket by its file name.
 				!strings.HasSuffix(filepath.ToSlash(t.Path), "/"+t.ID+".md") ||
-				(g.inbox && plannedID(t.ID)) ||
+				(g.Plan == "" && ticket.IsPlanned(t.ID)) ||
 				changes[t.ID] != nil ||
-				len(ticket.ValidateFile(t)) > 0 ||
-				!buildableStatus(t) ||
-				g.changeClosed ||
-				t.Repo == "" {
+				len(check.Refusals(t, g.Plan)) > 0 {
 				continue
 			}
-			if _, ok := reg.Repos[t.Repo]; !ok || reg.IsArchived(t.Repo) {
-				continue
-			}
-			ready := true
-			for _, d := range t.DependsOn {
-				ready = ready && done(d, changes, all)
-			}
-			if ready {
-				kept = append(kept, g)
-			}
+			kept = append(kept, g)
 		}
 		ts := make([]*ticket.Ticket, len(kept))
 		for i, g := range kept {
-			ts[i] = g.t
+			ts[i] = g.Ticket
 		}
 		order := make([]int, len(kept))
 		if ordered, err := ticket.Order(ts); err != nil {
@@ -262,8 +187,8 @@ func Next(root string, _ env.Env) (views.NextList, []outcome.Warning, error) {
 		for _, i := range order {
 			g := kept[i]
 			builds = append(builds, views.NextItem{
-				Kind: "build", Ticket: g.t.ID, Title: g.t.Title, Repo: g.t.Repo,
-				Change: g.change, Since: buildSince(g, changes),
+				Kind: "build", Ticket: g.Ticket.ID, Title: g.Ticket.Title, Repo: g.Ticket.Repo,
+				Change: g.Plan, Since: buildSince(g, changes),
 			})
 		}
 	}

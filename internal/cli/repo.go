@@ -208,8 +208,3 @@ func dirExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
 }
-
-// archivedRepoError refuses new work on an archived repo.
-func archivedRepoError(name string) error {
-	return fmt.Errorf("daiku: repo %q is archived; run `daiku repo unarchive %s` to work on it", name, name)
-}

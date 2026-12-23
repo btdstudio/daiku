@@ -1339,3 +1339,14 @@ func TestMarkPublishedRefusalMessages(t *testing.T) {
 		t.Errorf("drifted: err = %v, want %q", err, want)
 	}
 }
+
+func TestIsPlanned(t *testing.T) {
+	for id, want := range map[string]bool{
+		"E-0001": true, "F-0001": true, "S-0001": true, "T-0001": true,
+		"N-0001": false, "X-12": false, "X-AB-1": false, "S0001": false, "": false,
+	} {
+		if got := IsPlanned(id); got != want {
+			t.Errorf("IsPlanned(%q) = %v, want %v", id, got, want)
+		}
+	}
+}
