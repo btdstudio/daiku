@@ -254,13 +254,15 @@ func SeedChange(root, name string, hasRepo bool, sources []string, repos ...stri
 type With struct {
 	// Files are files or folders to commit too, unless git ignores them.
 	Files []string
+	// Saved runs once the change is saved, before the commit.
+	Saved func()
 	// Notes are logged with the new change.
 	Notes []string
 }
 
 // SeedChangeWith is SeedChange with more in its commit.
 func SeedChangeWith(root, name string, hasRepo bool, sources []string, with With, repos ...string) (State, error) {
-	opts := core.SeedOptions{Sources: sources, Repos: repos, Paths: sources, Extra: with.Files, Notes: with.Notes}
+	opts := core.SeedOptions{Sources: sources, Repos: repos, Paths: sources, Extra: with.Files, Saved: with.Saved, Notes: with.Notes}
 	opts.Skip = map[string]string{}
 	if !hasRepo {
 		opts.Skip["explore"] = NoRepoReason
@@ -300,7 +302,7 @@ func SeedBuildWith(root, id, repo, source string, with With) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	return s.Seed(root, id, BuildLoop, core.SeedOptions{Sources: []string{source}, Repos: []string{repo}, Paths: []string{source}, Refresh: true, Extra: with.Files, Notes: with.Notes})
+	return s.Seed(root, id, BuildLoop, core.SeedOptions{Sources: []string{source}, Repos: []string{repo}, Paths: []string{source}, Refresh: true, Extra: with.Files, Saved: with.Saved, Notes: with.Notes})
 }
 
 // AdvanceGate sets a gate on the active change, logs it with any notes, and

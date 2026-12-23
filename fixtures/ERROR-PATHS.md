@@ -442,7 +442,7 @@ The classes:
 | order | `idea-promote-parked` |
 | unsafe | `idea-promote-through-symlink` |
 | corrupt | `idea-promote-corrupt-state`, `idea-promote-corrupt-summary` |
-| other | `idea-promote`, `idea-promote-help-flag`, `idea-promote-archived-repo`, `idea-promote-non-utf8`, `idea-promote-unknown`, `idea-promote-with-repo` |
+| other | `idea-promote`, `idea-promote-help-flag`, `idea-promote-archived-repo`, `idea-promote-git`, `idea-promote-non-utf8`, `idea-promote-unknown`, `idea-promote-with-repo` |
 
 ## daiku estimate new
 

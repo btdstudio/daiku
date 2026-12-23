@@ -210,6 +210,10 @@ type changeSpec struct {
 	Title, Rev, Body string
 	Repos            []string
 	Idea             int
+	// Files and Saved go to state.With: more to commit, and a step to run before
+	// the commit, given the change's name.
+	Files []string
+	Saved func(change string)
 }
 
 // newChange writes a change's intake and seeds the change, which `change new` and
@@ -262,7 +266,11 @@ func newChange(root string, spec changeSpec) (st state.State, sourceID int, room
 		return state.State{}, 0, room, err
 	}
 	rel := filepath.ToSlash(filepath.Join(sourceDir, fmt.Sprintf("%d.md", created.ID)))
-	st, err = state.SeedChangeWith(root, name, repo != "", []string{rel}, state.With{Files: room.Files}, registered...)
+	with := state.With{Files: append(room.Files, spec.Files...)}
+	if spec.Saved != nil {
+		with.Saved = func() { spec.Saved(name) }
+	}
+	st, err = state.SeedChangeWith(root, name, repo != "", []string{rel}, with, registered...)
 	if err != nil {
 		// Only a race or an I/O fault gets here; don't leave an intake that no
 		// change records.

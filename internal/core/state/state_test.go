@@ -1131,3 +1131,22 @@ func TestUncommitted(t *testing.T) {
 		t.Error("a corrupt index gave no error")
 	}
 }
+
+// Saved runs once the change is saved, and what it writes is in the seed commit.
+func TestSeedRunsSavedBeforeTheCommit(t *testing.T) {
+	root, s := gitRepo(t)
+	saved := func() {
+		if changes, err := s.ReadChanges(root); err != nil || changes["1-x"].Name != "1-x" {
+			t.Errorf("the change wasn't saved yet: %v, %v", changes, err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "late.md"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Seed(root, "1-x", planLoop, SeedOptions{Extra: []string{"late.md"}, Saved: saved}); err != nil {
+		t.Fatal(err)
+	}
+	if files := run(t, root, "show", "--name-only", "--format=", "HEAD"); !strings.Contains(files, "late.md\n") {
+		t.Fatalf("seed commit:\n%s", files)
+	}
+}
