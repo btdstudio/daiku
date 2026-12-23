@@ -516,6 +516,12 @@ const (
 	pulledPattern  = `X-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*`
 )
 
+// IsPlanned reports whether id is a planned ticket's (E-, F-, S- or T-).
+func IsPlanned(id string) bool {
+	prefix, _, ok := strings.Cut(id, "-")
+	return ok && prefix != NativePrefix && prefix != PulledPrefix
+}
+
 // idRe is the grammar for planned and native ids: a prefix and a four-digit
 // sequence.
 var idRe = regexp.MustCompile(`^` + plannedPattern + `$`)

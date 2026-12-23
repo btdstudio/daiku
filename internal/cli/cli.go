@@ -315,7 +315,7 @@ func changeRepos(root string, args []string) ([]string, error) {
 	var registered []string
 	for _, a := range args {
 		if reg.IsArchived(a) {
-			return nil, archivedRepoError(a)
+			return nil, reg.ArchivedError(a)
 		}
 		if _, ok := reg.Repos[a]; ok {
 			registered = append(registered, a)

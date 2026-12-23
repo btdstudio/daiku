@@ -305,6 +305,11 @@ func (r *Registry) Unarchive(name string) error {
 // IsArchived reports whether name is a registered, archived repo.
 func (r Registry) IsArchived(name string) bool { return r.Repos[name].Archived }
 
+// ArchivedError refuses new work on the archived repo name.
+func (r Registry) ArchivedError(name string) *errs.Error {
+	return errs.New("ArchivedRepo", fmt.Sprintf("daiku: repo %q is archived; run `daiku repo unarchive %s` to work on it", name, name))
+}
+
 // LiveCount is how many registered repos are not archived.
 func (r Registry) LiveCount() int {
 	n := 0
