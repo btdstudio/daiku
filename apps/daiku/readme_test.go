@@ -21,7 +21,6 @@ func readme(t *testing.T) string {
 // The README's command table lists every command, in usage order, so it can't
 // drift from `daiku help`.
 func TestReadmeCommandTableMatchesUsage(t *testing.T) {
-	t.Skip("S-0040: README describes the Rust CLI until switchover")
 	var rows []string
 	for _, line := range strings.Split(readme(t), "\n") {
 		if !strings.HasPrefix(line, "| `daiku ") {
