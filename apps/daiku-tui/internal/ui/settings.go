@@ -125,8 +125,5 @@ func (m *Model) loadSettings() (layoutMode, envValue, int, shown.Shown) {
 
 func (m *Model) cycleLayout() tea.Cmd {
 	m.layout = (m.layout + 1) % 3
-	ts := &m.tabs[m.tab]
-	m.reveal(ts)
-	m.relayout(ts)
-	return m.refit()
+	return m.fitPanes()
 }

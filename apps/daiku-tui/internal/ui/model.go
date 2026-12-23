@@ -203,11 +203,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.resize = false
 		}
 		m.helpOff = min(m.helpOff, helpMax(len(m.helpRows()), m.bodyH()))
-		for i := range m.tabs {
-			m.reveal(&m.tabs[i])
-			m.relayout(&m.tabs[i])
-		}
-		return m, m.refit()
+		return m, m.fitPanes()
 	case loaded:
 		return m, m.viewLoaded(msg)
 	case watchBatch:
@@ -339,14 +335,14 @@ func (m *Model) press(k key) tea.Cmd {
 	case actZoom:
 		if m.canZoom() {
 			m.zoom = !m.zoom
-			m.relayout(ts)
+			return m.fitPanes()
 		}
 	case actLayout:
 		return m.cycleLayout()
 	case actClose:
 		if m.zoomed() {
 			m.zoom = false
-			m.relayout(ts)
+			return m.fitPanes()
 		}
 	case actLeft:
 		if board {
@@ -447,11 +443,7 @@ func (m *Model) pressResize(k key) tea.Cmd {
 			return nil
 		}
 	}
-	for i := range m.tabs {
-		m.reveal(&m.tabs[i])
-		m.relayout(&m.tabs[i])
-	}
-	return m.refit()
+	return m.fitPanes()
 }
 
 // step moves the list selection by rows, or the board's by cards.
@@ -486,6 +478,16 @@ func (m *Model) move(ts *tabState, n int) { ts.move(n, m.listH()) }
 
 // reveal scrolls so the selection is visible, and clamps the scroll.
 func (m *Model) reveal(ts *tabState) { ts.reveal(m.listH()) }
+
+// fitPanes brings both tabs and the open detail levels in line with the panes'
+// size. Call it after anything that changes that size.
+func (m *Model) fitPanes() tea.Cmd {
+	for i := range m.tabs {
+		m.reveal(&m.tabs[i])
+		m.relayout(&m.tabs[i])
+	}
+	return m.refit()
+}
 
 // tabName is the active tab's label.
 func (m *Model) tabName() shown.Shown {
