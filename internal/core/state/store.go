@@ -531,6 +531,8 @@ type SeedOptions struct {
 	// it wrote with the new change, as a transition does. A build seeds with it,
 	// so its plan's overview lists the build at once (S-0042).
 	Refresh bool
+	// Notes are logged after "created", as "<name>: <note>".
+	Notes []string
 }
 
 // Seed creates a change folder in a loop and records its initial machine (the
@@ -577,6 +579,9 @@ func (s Store) Seed(root, name, loop string, opts SeedOptions) (Change, error) {
 	}
 	first := m.Phases[0].Name
 	lines := []string{name + ": created"}
+	for _, n := range opts.Notes {
+		lines = append(lines, name+": "+n)
+	}
 	for _, p := range m.Phases {
 		if reason, ok := opts.Skip[p.Name]; ok {
 			if err := m.SetGate(&c, p.Name, Skipped, reason); err != nil {

@@ -5,5 +5,5 @@ workspace = "plan-published"
 exit = 1
 stderr = '''
 usage:
-  daiku build new <ticket-id>              build a ticket in its repo; creates build/ the first time
+  daiku build new <ticket-id> [--force]    build a ticket in its repo; creates build/ the first time
 '''

@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/btdstudio/daiku/internal/build/inbox"
+	"github.com/btdstudio/daiku/internal/core/next"
 	"github.com/btdstudio/daiku/internal/core/ticket"
 	"github.com/btdstudio/daiku/internal/state"
 )
@@ -350,6 +353,21 @@ func TestBuildNewRefusals(t *testing.T) {
 		name, id, want string
 		setup          func(t *testing.T, root string)
 	}{
+		{"closed ticket", "N-0002", "daiku: N-0002 is closed (pass --force to override)\n", func(t *testing.T, root string) {
+			writeInbox(t, root, "N-0002", strings.Replace(native("N-0002", "api"), "status: draft", "status: closed", 1))
+		}},
+		{"blocked", "N-0003", "daiku: N-0003 is blocked: N-0001 isn't done, N-0099 isn't in this workspace (pass --force to override)\n", func(t *testing.T, root string) {
+			writeInbox(t, root, "N-0003", strings.Replace(native("N-0003", "api"), "labels: []", "depends_on: [N-0001, N-0099]\nlabels: []", 1))
+		}},
+		{"closed plan", "N-0004", "daiku: N-0004's plan 1-old is closed (pass --force to override)\n", func(t *testing.T, root string) {
+			if code := runChange(root, []string{"new", "Old"}); code != 0 {
+				t.Fatal("change new")
+			}
+			writeTicket(t, root, "1-old", native("N-0004", "api"), "N-0004")
+			if code := runChange(root, []string{"close", "1-old", "--reason", "dropped"}); code != 0 {
+				t.Fatal("change close")
+			}
+		}},
 		{"not an id", "../x", "isn't a ticket id", nil},
 		{"unknown", "N-0009", "no ticket N-0009", nil},
 		{"unregistered repo", "N-0005", `repo "web" isn't registered`, func(t *testing.T, root string) {
@@ -375,13 +393,13 @@ func TestBuildNewRefusals(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup(t, root)
 			}
-			before := readFile(t, filepath.Join(root, "STATE.json"))
+			before := untouched(t, root)
 			code, stderr := captureStderr(t, func() int { return runBuild(root, []string{"new", tc.id}) })
 			if code != 1 || !strings.Contains(stderr, tc.want) {
 				t.Fatalf("build new %s = %d, stderr %q", tc.id, code, stderr)
 			}
-			if readFile(t, filepath.Join(root, "STATE.json")) != before {
-				t.Fatal("a refused build new changed STATE.json")
+			if after := untouched(t, root); after != before {
+				t.Fatalf("a refused build new wrote:\n%s\nwas:\n%s", after, before)
 			}
 		})
 	}
@@ -518,5 +536,187 @@ func TestReopenBeforeImplementSkipsTheLock(t *testing.T) {
 	}
 	if log := readLog(t, root); strings.Contains(log, "override") {
 		t.Fatalf("reopen to tasks logged an override:\n%s", log)
+	}
+}
+
+// untouched is what a refused build new must leave alone: STATE.json, LOG.md,
+// the active change and build/.
+func untouched(t *testing.T, root string) string {
+	t.Helper()
+	active, err := state.ReadActive(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := "active " + active + "\n" + readLog(t, root)
+	if data, err := os.ReadFile(filepath.Join(root, "STATE.json")); err == nil {
+		out += string(data)
+	}
+	filepath.WalkDir(filepath.Join(root, "build"), func(p string, d fs.DirEntry, err error) error {
+		if err == nil {
+			out += p + "\n"
+			if !d.IsDir() {
+				out += readFile(t, p)
+			}
+		}
+		return nil
+	})
+	return out
+}
+
+// writeTicket puts text in plan change change's tickets/ folder as id.md.
+func writeTicket(t *testing.T, root, change, text, id string) {
+	t.Helper()
+	dir := filepath.Join(state.ChangeDir(root, change), "tickets")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id+".md"), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// AC7: --force logs each reason it gets past, and no other refusal yields to it.
+func TestBuildNewForce(t *testing.T) {
+	closed := "---\nschema: 1\nid: N-0002\ntype: task\ntitle: x\nrepo: api\ndepends_on: [N-0099]\nlabels: []\nstatus: closed\n---\n\n"
+	t.Run("several reasons", func(t *testing.T) {
+		root := inboxRoot(t)
+		if code := runChange(root, []string{"new", "Old"}); code != 0 {
+			t.Fatal("change new")
+		}
+		writeTicket(t, root, "1-old", closed, "N-0002")
+		if code := runChange(root, []string{"close", "1-old", "--reason", "dropped"}); code != 0 {
+			t.Fatal("change close")
+		}
+		code, stderr := captureStderr(t, func() int { return runBuild(root, []string{"new", "--force", "N-0002"}) })
+		reasons := []string{
+			"daiku: N-0002 is closed",
+			"daiku: N-0002's plan 1-old is closed",
+			"daiku: N-0002 is blocked: N-0099 isn't in this workspace",
+		}
+		if code != 0 || stderr != "warning: "+strings.Join(reasons, "\nwarning: ")+"\n" {
+			t.Fatalf("build new --force = %d: %q", code, stderr)
+		}
+		log := readLog(t, root)
+		for _, r := range reasons {
+			if !strings.Contains(log, "N-0002: override: "+r+"\n") {
+				t.Errorf("LOG.md lacks %q:\n%s", r, log)
+			}
+		}
+	})
+	t.Run("nothing to override", func(t *testing.T) {
+		root := inboxRoot(t)
+		code, stderr := captureStderr(t, func() int { return runBuild(root, []string{"new", "N-0001", "--force"}) })
+		if code != 0 || stderr != "" || strings.Contains(readLog(t, root), "override") {
+			t.Fatalf("build new --force = %d: %q\n%s", code, stderr, readLog(t, root))
+		}
+	})
+	t.Run("can't be overridden", func(t *testing.T) {
+		root := readyWorkspace(t, "breakdown")
+		before := untouched(t, root)
+		code, stderr := captureStderr(t, func() int { return runBuild(root, []string{"new", "S-0001", "--force"}) })
+		if code != 1 || stderr != "daiku: S-0001 is draft; only a ready or published planned ticket can be built\n" {
+			t.Fatalf("build new --force = %d: %q", code, stderr)
+		}
+		if untouched(t, root) != before {
+			t.Fatal("a refused build new wrote")
+		}
+	})
+}
+
+// AC5: build new accepts exactly the tickets next offers to build.
+func TestBuildNewAgreesWithNext(t *testing.T) {
+	root := buildRoot(t)
+	if code := repoCmd(root, "archive", "web"); code != 0 {
+		t.Fatal("repo archive")
+	}
+	for _, title := range []string{"Open", "Old"} {
+		if code := runChange(root, []string{"new", title, "--repo", "api"}); code != 0 {
+			t.Fatal("change new")
+		}
+	}
+	if err := os.MkdirAll(inbox.Dir(root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	add := func(change string, tk ticket.Ticket) {
+		t.Helper()
+		tk.Title, tk.Body = "x", "\n## Acceptance criteria\n\n- [ ] AC1: Given a user, When they log in, Then they see the dashboard\n"
+		out, err := ticket.New(tk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Status == ticket.StatusReady {
+			if err := out.MarkReady(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ids = append(ids, tk.ID)
+		if change != "" {
+			writeTicket(t, root, change, string(out.Bytes()), tk.ID)
+		} else if err := os.WriteFile(inbox.Path(root, tk.ID), out.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	native := func(id string, deps ...string) ticket.Ticket {
+		return ticket.Ticket{ID: id, Type: ticket.Task, Repo: "api", DependsOn: deps}
+	}
+	planned := func(id, status string) ticket.Ticket {
+		return ticket.Ticket{ID: id, Type: ticket.Story, Repo: "api", Status: status}
+	}
+	closed := native("N-0003")
+	closed.Status = ticket.StatusClosed
+	invalid := native("N-0004")
+	invalid.Type = ticket.Story
+	unregistered := native("N-0005")
+	unregistered.Repo = "nope"
+	archived := native("N-0006")
+	archived.Repo = "web"
+	add("", native("N-0001"))
+	add("", native("N-0002", "N-0003")) // a closed ticket is done
+	add("", closed)
+	add("", invalid)
+	add("", unregistered)
+	add("", archived)
+	add("", native("N-0007", "N-0001"))
+	add("", native("N-0008", "N-0099"))
+	// ticket.New writes no external id, which a pulled ticket needs.
+	pulled := "---\nschema: 1\nid: X-12\ntype: task\ntitle: x\nrepo: api\nlabels: []\nstatus: draft\nexternal:\n  github: \"#12\"\n---\n\n"
+	if err := os.WriteFile(inbox.Path(root, "X-12"), []byte(pulled), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ids = append(ids, "X-12")
+	add("1-open", planned("S-0001", ticket.StatusReady))
+	add("1-open", planned("S-0002", ticket.StatusDraft))
+	add("1-open", ticket.Ticket{ID: "E-0001", Type: ticket.Epic, Status: ticket.StatusReady})
+	add("2-old", planned("S-0003", ticket.StatusReady))
+	if code := runChange(root, []string{"close", "2-old", "--reason", "dropped"}); code != 0 {
+		t.Fatal("change close")
+	}
+
+	list, _, err := next.Next(root, Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offered []string
+	for _, item := range list.Items {
+		if item.Kind == "build" {
+			offered = append(offered, item.Ticket)
+		}
+	}
+	var accepted []string
+	for _, id := range ids {
+		fresh := t.TempDir()
+		if err := os.CopyFS(fresh, os.DirFS(root)); err != nil {
+			t.Fatal(err)
+		}
+		if code, _ := captureStderr(t, func() int { return runBuild(fresh, []string{"new", id}) }); code == 0 {
+			accepted = append(accepted, id)
+		}
+	}
+	slices.Sort(offered)
+	slices.Sort(accepted)
+	want := []string{"N-0001", "N-0002", "S-0001", "X-12"}
+	if !slices.Equal(accepted, want) || !slices.Equal(offered, want) {
+		t.Fatalf("build new accepts %v, next offers %v, want %v", accepted, offered, want)
 	}
 }

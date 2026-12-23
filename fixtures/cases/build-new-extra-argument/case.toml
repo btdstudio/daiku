@@ -3,4 +3,4 @@ workspace = "plan-published"
 
 [expect]
 exit = 1
-stderr = "usage: daiku build new <ticket-id>\n"
+stderr = "usage: daiku build new <ticket-id> [--force]\n"
