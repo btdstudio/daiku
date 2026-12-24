@@ -8,9 +8,10 @@ import (
 
 // CheckPath refuses a path that isn't safe to write under root: one that lies
 // outside root, or whose path from root passes through a symlink, including a
-// symlink in the final file's place. A committed symlink could otherwise send a
-// write anywhere the person can write. path is the file's full path, joined to
-// root; a path that doesn't exist yet is fine.
+// symlink in the final file's place, or one that CheckRegular refuses. A
+// committed symlink could otherwise send a write anywhere the person can write.
+// path is the file's full path, joined to root; a path that doesn't exist yet is
+// fine.
 func CheckPath(root, path string) error {
 	rel, err := filepath.Rel(root, path)
 	if err != nil || !filepath.IsLocal(rel) {
@@ -18,6 +19,9 @@ func CheckPath(root, path string) error {
 	}
 	if link := ThroughSymlink(root, filepath.ToSlash(rel)); link != "" {
 		return fmt.Errorf("daiku: won't write %s: %s is a symlink, which could lead outside the workspace", filepath.ToSlash(rel), link)
+	}
+	if CheckRegular(path) != nil {
+		return fmt.Errorf("daiku: won't write %s: %w", filepath.ToSlash(rel), ErrNotRegular)
 	}
 	return nil
 }

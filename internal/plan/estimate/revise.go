@@ -108,7 +108,7 @@ func writeVersion(root string, e Estimate, doc []byte) error {
 	docFile := filepath.Join(root, filepath.FromSlash(rel))
 	for _, p := range []string{filepath.Join(root, filepath.FromSlash(e.Dir), recordFile), docFile} {
 		if err := workspace.CheckPath(root, p); err != nil {
-			return errs.WrapMsg("EstimatePath", err.Error()+"; replace the link with a real folder or file", err)
+			return pathRefusal(err)
 		}
 	}
 	fail := func(path string, err error) error {

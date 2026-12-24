@@ -190,7 +190,7 @@ func Set(root string, id int, c Change, loc *time.Location) (SetResult, error) {
 	docFile := filepath.Join(root, filepath.FromSlash(rel))
 	for _, p := range []string{filepath.Join(root, filepath.FromSlash(e.Dir), recordFile), docFile} {
 		if err := workspace.CheckPath(root, p); err != nil {
-			return SetResult{}, errs.WrapMsg("EstimatePath", err.Error()+"; replace the link with a real folder or file", err)
+			return SetResult{}, pathRefusal(err)
 		}
 	}
 	res.Warnings = warnings
