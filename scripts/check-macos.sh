@@ -3,7 +3,8 @@
 #
 #   scripts/check-macos.sh [core] [desktop]     # default: both
 #
-# core:    go test, the file watcher with -race, the fixture cases, the pty harness.
+# core:    go test, the file watcher with -race, then scripts/check-cli.sh (the fixture
+#          cases and the pty harness).
 # desktop: vet, staticcheck and tests for the desktop's Go code.
 #
 # Prints one line per step, and a step's output only if it fails.
@@ -30,6 +31,7 @@ export GOWORK=off
 tmp=$(mktemp -d)
 dist=apps/daiku-desktop/dist
 stub='<!doctype html><!-- check-macos.sh stub -->'
+# shellcheck disable=SC2329 # run by the trap
 cleanup() {
   # Remove the stub page, but never a real build.
   if [ "$(cat "$dist/index.html" 2>/dev/null)" = "$stub" ]; then
@@ -41,46 +43,14 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-fail=0
-step() {
-  local name=$1 start=$SECONDS
-  shift
-  if "$@" >"$tmp/log" 2>&1; then
-    echo "ok   $name ($((SECONDS - start))s)"
-  else
-    echo "FAIL $name ($((SECONDS - start))s)"
-    cat "$tmp/log"
-    fail=1
-  fi
-}
-
-build() {
-  # daiku-tui gets its own folder: tui-not-found fails if it sits beside daiku.
-  mkdir -p "$tmp/bin" "$tmp/tui" &&
-    CGO_ENABLED=0 go build -buildvcs=false -o "$tmp/bin/daiku" ./apps/daiku &&
-    CGO_ENABLED=0 go build -o "$tmp/bin/daiku-fixtures" ./apps/daiku-fixtures &&
-    CGO_ENABLED=0 go build -buildvcs=false -o "$tmp/tui/daiku-tui" ./apps/daiku-tui &&
-    CGO_ENABLED=0 go build -buildvcs=false -tags panictest -o "$tmp/tui/daiku-tui-panic" ./apps/daiku-tui
-}
-
-cases() { "$tmp/bin/daiku-fixtures" check --bin "$tmp/bin/daiku" --cases "$1"; }
-
-pty() {
-  # Build the workspace in a copy: the runner writes next to its recipes.
-  cp -R fixtures/workspaces "$tmp/workspaces" &&
-    rm -rf "$tmp/workspaces/next-mixed/tree" &&
-    "$tmp/bin/daiku-fixtures" workspaces --bin "$tmp/bin/daiku" --workspaces "$tmp/workspaces" next-mixed &&
-    python3 scripts/tui-pty-check.py --bin "$tmp/tui/daiku-tui" \
-      --panic-bin "$tmp/tui/daiku-tui-panic" --workspace "$tmp/workspaces/next-mixed/tree"
-}
+# shellcheck source=scripts/step.sh
+. scripts/step.sh
 
 if [ "$core" -eq 1 ]; then
   step "go test" go test ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
   step "go test -race on the file watcher" go test -race ./internal/watch/...
-  step "build" build
-  step "fixture cases" cases fixtures/cases
-  step "--json cases" cases fixtures/json-cases
-  step "daiku-tui pty harness" pty
+  # Not in a step, so that each of its lines shows as it comes.
+  scripts/check-cli.sh cases tui || fail=1
 fi
 
 if [ "$desktop" -eq 1 ]; then

@@ -25,6 +25,7 @@ on:
       - "docs/json-schema/**"
       - "scripts/bundle-macos.sh"
       - "scripts/check-macos.sh"
+      - "scripts/step.sh"
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
@@ -75,6 +76,7 @@ jobs:
             ':(glob)docs/json-schema/**' \
             ':(glob)scripts/bundle-macos.sh' \
             ':(glob)scripts/check-macos.sh' \
+            ':(glob)scripts/step.sh' \
             ':(glob).github/workflows/app.yml' || code=$?
           case $code in
             0) echo "run=false" >> "$GITHUB_OUTPUT" ;;
