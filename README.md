@@ -12,6 +12,8 @@ kind of work, created the first time it's used:
 The filesystem is the architecture; no framework or runtime is required after
 scaffold.
 
+![The daiku cycle: Ideas, Estimates, Plan, and Build in a clockwise loop](docs/daiku-cycle.svg)
+
 ## Attribution
 
 The Interpretable Context Methodology (ICM) that daiku implements is inspired
