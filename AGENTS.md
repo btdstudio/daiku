@@ -364,6 +364,8 @@ checked from then on; there's no list to add it to.
   Only `apps/daiku-tui/internal/ui` has them: name no test `TestBound*` elsewhere, or
   Linux skips it.
 - `ci.yml` doesn't run when only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change.
+- Every action in a workflow is pinned: `uses: owner/action@<full commit SHA> # v1.2.3`.
+  `internal/workflows_test.go` checks it.
 
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and import rule on
 Ubuntu, and vets and builds it on Windows, for every pull request and push to `main`. The
