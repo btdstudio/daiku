@@ -386,6 +386,7 @@ then on; there's no list to add it to.
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
   fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
   is slow on Windows.
+- Both Windows jobs keep temporary files (`TEMP`, `TMP`) on `D:`, which is faster.
 - The `lint` job also checks the Windows files. No Windows job lints.
   `internal/workflows_test.go` checks that.
 - `-race` runs on Linux, except for `apps/daiku-tui/internal/shown`, and on macOS for
