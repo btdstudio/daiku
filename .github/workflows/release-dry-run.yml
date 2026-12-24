@@ -10,9 +10,16 @@ name: Release dry run
 
 on:
   pull_request:
+    # Only files a release uses. Add a new release script by name.
     paths:
       - .goreleaser.yaml
-      - scripts/**
+      - scripts/install.sh
+      - scripts/install.ps1
+      - scripts/release-check.py
+      - scripts/release-smoke.py
+      - scripts/changelog-section.py
+      - scripts/tests/install-test.sh
+      - scripts/tests/install-test.ps1
       - internal/core/version/**
       - apps/daiku/**
       - go.mod
@@ -21,6 +28,9 @@ on:
       - .github/workflows/release-dry-run.yml
       - .github/workflows/release.yml
       - .github/workflows/release-smoke.yml
+      # Last, so they take these out of the folders above.
+      - "!**/*_test.go"
+      - "!**/*.md"
   workflow_dispatch:
 
 permissions:

@@ -442,7 +442,9 @@ section as the notes. A `-alpha.N` version makes a prerelease.
 
 - To change how releases are built, edit `.goreleaser.yaml` or `release.yml`.
   `release-dry-run.yml` runs a goreleaser snapshot, the smoke script and both
-  installers on pull requests that touch them, so it proves the change before a tag.
+  installers on pull requests that change what a release uses, so it proves the change
+  before a tag. Its `paths` name each release script, so add a new one there. Go tests
+  and Markdown don't start it.
   It doesn't run on a push to `main`. Start it by hand to check `main` or a branch:
   `gh workflow run "Release dry run" --ref <branch>`.
 - To release: add a `## <version>` section to `CHANGELOG.md`, merge, then an admin
