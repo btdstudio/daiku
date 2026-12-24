@@ -901,12 +901,7 @@ func (s Store) commit(root, message string, paths []string) error {
 	}
 	// `git commit --only` refuses a path git knows nothing about, such as an empty
 	// folder, so keep only the paths that have something to commit.
-	var changed []string
-	for _, p := range paths {
-		if _, err := s.git(root, "diff", "--cached", "--quiet", "--", p); err != nil {
-			changed = append(changed, p)
-		}
-	}
+	changed := s.staged(root, paths)
 	if len(changed) == 0 {
 		return nil
 	}
@@ -915,6 +910,40 @@ func (s Store) commit(root, message string, paths []string) error {
 		return failed(err)
 	}
 	return nil
+}
+
+// staged is those of paths with something staged: a staged file, or a folder that
+// holds one. It asks git once, however many paths there are. It is every path, so
+// that git commit reports what is wrong, if the diff fails or lists a file that
+// is in none of them as spelled: on macOS git answers in composed Unicode.
+func (s Store) staged(root string, paths []string) []string {
+	// -z leaves names unquoted, --no-renames lists a rename's old name too, and
+	// --relative names files from root, which may be below the repo's top.
+	args := []string{"diff", "--cached", "--name-only", "--no-renames", "--relative", "-z", "--"}
+	out, err := s.gitStdout(root, append(args, paths...)...)
+	if err != nil {
+		return paths
+	}
+	has := make([]bool, len(paths))
+	for _, file := range strings.FieldsFunc(out, func(r rune) bool { return r == 0 }) {
+		found := false
+		for i, p := range paths {
+			p = path.Clean(filepath.ToSlash(p))
+			if p == "." || file == p || strings.HasPrefix(file, p+"/") {
+				has[i], found = true, true
+			}
+		}
+		if !found {
+			return paths
+		}
+	}
+	var staged []string
+	for i, p := range paths {
+		if has[i] {
+			staged = append(staged, p)
+		}
+	}
+	return staged
 }
 
 func (s Store) git(root string, args ...string) (string, error) {
