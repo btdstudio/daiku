@@ -1,17 +1,16 @@
 name: CI
 
-# Skipped when only the desktop app, its docs or the changelog change. app.yml covers
-# the desktop, including its import rule and the Windows compile.
+# A push to main that changes only the desktop app, its docs or the changelog doesn't
+# start this workflow. A pull request always does, because a required check that never
+# starts blocks the merge. There the changes job skips the tests for those same paths,
+# and CI result is the required check. app.yml covers the desktop, including its import
+# rule and the Windows compile.
 # Pull requests run on Ubuntu and Windows only; macOS runs on pushes to main and when
 # this workflow is dispatched on a branch, because macOS runners share a small pool
 # and queue for minutes. Dispatch a branch to get the macOS checks on a pull request:
 #   gh workflow run CI --ref <branch>
 on:
   pull_request:
-    paths-ignore:
-      - "apps/daiku-desktop/**"
-      - "docs/app/**"
-      - "CHANGELOG.md"
   push:
     branches: [main]
     paths-ignore:
@@ -30,6 +29,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decides whether a pull request needs the tests. Keep its paths the same as push's
+  # paths-ignore above; internal/workflows_test.go checks it.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # The checkout is the pull request merged into its base, so HEAD^1 is the base and
+      # the diff is what the pull request changes. Depth 2 fetches HEAD^1.
+      # git diff --quiet exits 0 for no change and 1 for a change. Any other code is an
+      # error and fails the job, so it never reads as nothing to run.
+      - id: diff
+        run: |
+          code=0
+          git diff --quiet HEAD^1 HEAD -- \
+            ':(glob,exclude)apps/daiku-desktop/**' \
+            ':(glob,exclude)docs/app/**' \
+            ':(glob,exclude)CHANGELOG.md' || code=$?
+          case $code in
+            0) echo "run=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+
   # Lints and tests the Go packages, then checks the Go daiku against every case
   # with the Go fixtures runner. On Linux, npm ci puts node_modules (which holds a Go
   # package) in place, so vet and staticcheck prove GO_PKGS stays off it. The rule
@@ -38,6 +66,9 @@ jobs:
   # macOS is not in this matrix on pull requests: see the macos job below.
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
+    needs: changes
+    # On a push or a manual run changes is skipped, and !cancelled() lets this run.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -189,3 +220,25 @@ jobs:
           cache-dependency-path: go.sum
       - name: macOS checks
         run: scripts/check-macos.sh core
+
+  # The required check. A new job goes in its needs. Renaming it needs the main ruleset
+  # changed too. A skipped job counts as passed, so always() makes this one run after a
+  # failure or a cancel. Pull requests only: on a push, its failure for a starved macOS
+  # job would make rerun-macos.yml rerun one starved job per attempt.
+  result:
+    name: CI result
+    if: always() && github.event_name == 'pull_request'
+    needs: [changes, go, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job passed, or had nothing to do
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<<"$NEEDS"
+          jq -e '
+            .changes.result == "success" and
+            all(.[]; .result == "success" or .result == "skipped") and
+            if .changes.outputs.run == "true"
+            then all(del(.changes, .macos)[]; .result == "success")
+            else .changes.outputs.run == "false" end' <<<"$NEEDS"
