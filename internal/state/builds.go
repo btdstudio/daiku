@@ -17,7 +17,7 @@ import (
 func BuildTicket(root string, c State) *ticket.Ticket {
 	for _, src := range c.Sources {
 		path := filepath.Join(root, filepath.FromSlash(src))
-		data, err := os.ReadFile(path)
+		data, err := workspace.ReadFile(path)
 		if err != nil {
 			continue
 		}

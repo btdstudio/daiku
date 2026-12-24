@@ -84,7 +84,7 @@ func Load(root, tool string) (Registry, error) {
 }
 
 func readJSON(tool, path string, into any) error {
-	data, err := os.ReadFile(path)
+	data, err := workspace.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

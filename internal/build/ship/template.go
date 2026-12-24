@@ -12,6 +12,7 @@ import (
 
 	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/ticket"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/scaffold"
 	"github.com/btdstudio/daiku/internal/text"
 )
@@ -228,7 +229,7 @@ func TemplateSource(root, repoDir string) (Template, []string, error) {
 	if found != nil {
 		return Template{OriginRepo, found.Rel, found.Text}, warnings, nil
 	}
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(WorkspaceTemplate)))
+	data, err := workspace.ReadFile(filepath.Join(root, filepath.FromSlash(WorkspaceTemplate)))
 	switch {
 	case err == nil:
 		if !utf8.Valid(data) {

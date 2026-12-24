@@ -197,7 +197,7 @@ func Load(root string, id int) (Idea, error) {
 }
 
 func load(root string, f folder) (Idea, error) {
-	raw, err := os.ReadFile(summaryPath(root, f))
+	raw, err := workspace.ReadFile(summaryPath(root, f))
 	if err != nil {
 		return Idea{}, errs.New("IdeaUnreadable", fmt.Sprintf("daiku: cannot read %s/%s/summary.md: %v", Dir, f.name, err))
 	}
@@ -273,7 +273,7 @@ func apply(root string, id int, today string, c change) (Idea, error) {
 		return Idea{}, c.refuse(i)
 	}
 	path := summaryPath(root, f)
-	raw, err := os.ReadFile(path)
+	raw, err := workspace.ReadFile(path)
 	if err != nil {
 		return Idea{}, err
 	}
@@ -370,7 +370,7 @@ func MarkPromoted(root string, id int, changeName, today string) (Idea, error) {
 func appendLog(root string, f folder, today, text string) error {
 	path := filepath.Join(roomDir(root), f.name, "log.md")
 	prefix := ""
-	if existing, err := os.ReadFile(path); err == nil && len(existing) > 0 && existing[len(existing)-1] != '\n' {
+	if existing, err := workspace.ReadFile(path); err == nil && len(existing) > 0 && existing[len(existing)-1] != '\n' {
 		prefix = "\n" // a hand edit left no final newline
 	}
 	file, err := workspace.OpenFile(root, path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)

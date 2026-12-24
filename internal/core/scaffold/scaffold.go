@@ -287,7 +287,7 @@ func (e Engine) manifestPath(dir string) string {
 
 // ReadManifest reads .<tool>/manifest.json.
 func (e Engine) ReadManifest(dir string) (Manifest, error) {
-	data, err := os.ReadFile(e.manifestPath(dir))
+	data, err := workspace.ReadFile(e.manifestPath(dir))
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -383,7 +383,7 @@ func (e Engine) recordLocal(dir string) (string, error) {
 	rel := filepath.ToSlash(filepath.Join(filepath.Base(workspace.Dir(dir, e.Tool)), "settings.json"))
 	m := map[string]any{}
 	created := true
-	data, err := os.ReadFile(file)
+	data, err := workspace.ReadFile(file)
 	switch {
 	case err == nil:
 		created = false
@@ -481,7 +481,7 @@ func (e Engine) Update(dir string) (UpdateReport, error) {
 	}
 	for rel, nextHash := range next.Files {
 		dest := filepath.Join(dir, filepath.FromSlash(rel))
-		curData, err := os.ReadFile(dest)
+		curData, err := workspace.ReadFile(dest)
 		if err != nil {
 			if err := e.writeManaged(dir, rel); err != nil {
 				return rep, err

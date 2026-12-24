@@ -11,6 +11,7 @@ import (
 	"github.com/btdstudio/daiku/internal/build/inbox"
 	"github.com/btdstudio/daiku/internal/core/repos"
 	"github.com/btdstudio/daiku/internal/core/ticket"
+	coreworkspace "github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/icm"
 	"github.com/btdstudio/daiku/internal/state"
 )
@@ -121,7 +122,7 @@ func findBuildTicket(root, id string) (*ticket.Ticket, string, string, error) {
 		}
 		return nil, "", "", fmt.Errorf("daiku: ticket %s is in more than one place: %s", id, strings.Join(rels, ", "))
 	}
-	data, err := os.ReadFile(found[0])
+	data, err := coreworkspace.ReadFile(found[0])
 	if err != nil {
 		return nil, "", "", err
 	}

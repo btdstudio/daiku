@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/btdstudio/daiku/internal/core/ticket"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 )
 
 // Ported from tomo issues (af54ad2): the store moved to build/tickets/.
@@ -231,5 +233,23 @@ func TestReadParseErrorShowsSlashedPath(t *testing.T) {
 	_, err := Read(root, "N-0001")
 	if want := "daiku: " + filepath.ToSlash(Path(root, "N-0001")) + ": "; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("err = %v, want it to hold %q", err, want)
+	}
+}
+
+// A special file is reported as one, not as a missing ticket.
+func TestReadRefusesASpecialFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links to a device")
+	}
+	root := t.TempDir()
+	path := Path(root, "N-0001")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(os.DevNull, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(root, "N-0001"); !errors.Is(err, workspace.ErrNotRegular) || !strings.Contains(err.Error(), "cannot read ticket N-0001") {
+		t.Errorf("Read = %v", err)
 	}
 }

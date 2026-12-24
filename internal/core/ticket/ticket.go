@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/btdstudio/daiku/internal/core/errs"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -883,7 +884,7 @@ func LoadDir(dir string) ([]*Ticket, []Problem, error) {
 			continue
 		}
 		path := filepath.Join(dir, e.Name())
-		data, err := os.ReadFile(path)
+		data, err := workspace.ReadFile(path)
 		if err != nil {
 			return nil, nil, errs.Wrap("Io", err)
 		}

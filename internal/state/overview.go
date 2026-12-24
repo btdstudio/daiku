@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -81,7 +80,7 @@ func Overview(root, change string) (merged, existing []byte, rel string, err err
 	if err != nil {
 		return nil, nil, rel, err
 	}
-	existing, err = os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	existing, err = workspace.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, rel, err
 	}

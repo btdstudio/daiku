@@ -113,7 +113,7 @@ func (s Spec[T]) ProjectPath(root string) string {
 
 // ReadIfExists parses a JSON object file, returning an empty map when absent.
 func (s Spec[T]) ReadIfExists(file string) (map[string]any, error) {
-	data, err := os.ReadFile(file)
+	data, err := workspace.ReadFile(file)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return map[string]any{}, nil

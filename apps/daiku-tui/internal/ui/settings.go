@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 )
 
 type layoutMode int
@@ -68,7 +69,7 @@ func (m *Model) loadSettings() (layoutMode, envValue, int, shown.Shown) {
 		}
 	}
 	for _, f := range files {
-		data, err := os.ReadFile(f.path)
+		data, err := workspace.ReadFile(f.path)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}

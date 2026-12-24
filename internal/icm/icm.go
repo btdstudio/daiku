@@ -210,7 +210,7 @@ func WriteAgents(dir string, force bool) (written, merged bool, err error) {
 		return false, false, err
 	}
 	path := filepath.Join(dir, AgentsFile)
-	user, err := os.ReadFile(path)
+	user, err := workspace.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) || (err == nil && force) {
 		return true, false, os.WriteFile(path, []byte(assembled), 0o644)
 	}
