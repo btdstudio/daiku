@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 540" width="860" height="540" role="img" aria-labelledby="title desc">
+  <title id="title">The daiku cycle</title>
+  <desc id="desc">A circular diagram showing how work flows clockwise through daiku's four rooms: Ideas (optional), Estimates (optional), Plan (gated), and Build (gated), with shipped work feeding history and learning back into future ideas and estimates.</desc>
+
+  <style>
+    text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    /* Light mode (default) */
+    .card-bg { fill: #f8f7f4; }
+    .center-bg { fill: #ffffff; stroke: #d0d7de; }
+    .ring { fill: none; stroke: #d0d7de; stroke-dasharray: 4 6; }
+    .ink { fill: #1f2328; }
+    .muted { fill: #57606a; }
+    .arrow { fill: none; stroke: #6e7781; stroke-width: 2.25; stroke-linecap: round; }
+    .arrowhead { fill: #6e7781; }
+    .pill-bg { fill: #f0f2f5; }
+
+    .ideas-stroke { stroke: #d97706; }
+    .ideas-ink { fill: #b45309; }
+    .est-stroke { stroke: #0d9488; }
+    .est-ink { fill: #0f766e; }
+    .plan-stroke { stroke: #2563eb; }
+    .plan-ink { fill: #1d4ed8; }
+    .build-stroke { stroke: #16a34a; }
+    .build-ink { fill: #15803d; }
+
+    /* Dark mode */
+    @media (prefers-color-scheme: dark) {
+      .card-bg { fill: #161b22; }
+      .center-bg { fill: #0d1117; stroke: #30363d; }
+      .ring { stroke: #30363d; }
+      .ink { fill: #e6edf3; }
+      .muted { fill: #8b949e; }
+      .arrow { stroke: #8b949e; }
+      .arrowhead { fill: #8b949e; }
+      .pill-bg { fill: #21262d; }
+
+      .ideas-stroke { stroke: #fbbf24; }
+      .ideas-ink { fill: #fbbf24; }
+      .est-stroke { stroke: #2dd4bf; }
+      .est-ink { fill: #2dd4bf; }
+      .plan-stroke { stroke: #60a5fa; }
+      .plan-ink { fill: #60a5fa; }
+      .build-stroke { stroke: #4ade80; }
+      .build-ink { fill: #4ade80; }
+    }
+  </style>
+
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" class="arrowhead"/>
+    </marker>
+  </defs>
+
+  <!-- Subtle guide ring -->
+  <circle cx="430" cy="260" r="168" class="ring" stroke-width="1.25"/>
+
+  <!-- Center hub -->
+  <circle cx="430" cy="260" r="68" class="center-bg" stroke-width="1.5"/>
+  <text x="430" y="248" text-anchor="middle" font-size="18" font-weight="700" class="ink">daiku</text>
+  <text x="430" y="268" text-anchor="middle" font-size="12" class="muted">大工 · gated cycle</text>
+  <text x="430" y="287" text-anchor="middle" font-size="10.5" class="muted">human approves</text>
+  <text x="430" y="300" text-anchor="middle" font-size="10.5" class="muted">every gate</text>
+
+  <!-- Clockwise connecting arrows -->
+  <!-- 1. Ideas (top) -> Estimates (right) -->
+  <path d="M 548 86 Q 665 112 690 212" class="arrow" marker-end="url(#arrowhead)"/>
+  <rect x="604" y="114" width="90" height="22" rx="11" class="pill-bg"/>
+  <text x="649" y="129" text-anchor="middle" font-size="11" font-weight="600" class="muted">size &amp; scope</text>
+
+  <!-- 2. Estimates (right) -> Plan (bottom) -->
+  <path d="M 690 308 Q 665 408 580 434" class="arrow" marker-end="url(#arrowhead)"/>
+  <rect x="602" y="378" width="98" height="22" rx="11" class="pill-bg"/>
+  <text x="651" y="393" text-anchor="middle" font-size="11" font-weight="600" class="mono muted">revise --plan</text>
+
+  <!-- 3. Plan (bottom) -> Build (left) -->
+  <path d="M 280 434 Q 195 408 170 308" class="arrow" marker-end="url(#arrowhead)"/>
+  <rect x="166" y="378" width="90" height="22" rx="11" class="pill-bg"/>
+  <text x="211" y="393" text-anchor="middle" font-size="11" font-weight="600" class="muted">ready tickets</text>
+
+  <!-- 4. Build (left) -> Ideas (top) -->
+  <path d="M 170 212 Q 195 112 312 86" class="arrow" marker-end="url(#arrowhead)"/>
+  <rect x="150" y="114" width="122" height="22" rx="11" class="pill-bg"/>
+  <text x="211" y="129" text-anchor="middle" font-size="11" font-weight="600" class="muted">compare &amp; learn</text>
+
+  <!-- Card: Ideas (Top, optional) -->
+  <g>
+    <rect x="320" y="42" width="220" height="82" rx="12" class="card-bg ideas-stroke" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="342" y="69" font-size="14" font-weight="700" class="ideas-ink">Ideas</text>
+    <text x="518" y="69" text-anchor="end" font-size="11.5" class="mono muted">ideas/</text>
+    <text x="342" y="92" font-size="11.5" class="ink">Optional · no gates</text>
+    <text x="342" y="110" font-size="10.5" class="muted">new → shape → promote / park</text>
+  </g>
+
+  <!-- Card: Estimates (Right, optional) -->
+  <g>
+    <rect x="580" y="219" width="240" height="82" rx="12" class="card-bg est-stroke" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="602" y="246" font-size="14" font-weight="700" class="est-ink">Estimates</text>
+    <text x="798" y="246" text-anchor="end" font-size="11.5" class="mono muted">estimates/</text>
+    <text x="602" y="269" font-size="11.5" class="ink">Optional · range &amp; road map</text>
+    <text x="602" y="287" font-size="10.5" class="muted">new → set → give / export → compare</text>
+  </g>
+
+  <!-- Card: Plan (Bottom, gated) -->
+  <g>
+    <rect x="290" y="396" width="280" height="88" rx="12" class="card-bg plan-stroke" stroke-width="2"/>
+    <text x="312" y="423" font-size="14" font-weight="700" class="plan-ink">Plan</text>
+    <text x="548" y="423" text-anchor="end" font-size="11.5" class="mono muted">plan/</text>
+    <text x="312" y="446" font-size="10.5" class="muted">intake → [research → explore → synthesis]</text>
+    <text x="312" y="464" font-size="10.5" class="muted">→ spec → architecture → breakdown → publish</text>
+  </g>
+
+  <!-- Card: Build (Left, gated) -->
+  <g>
+    <rect x="40" y="219" width="260" height="88" rx="12" class="card-bg build-stroke" stroke-width="2"/>
+    <text x="62" y="246" font-size="14" font-weight="700" class="build-ink">Build</text>
+    <text x="278" y="246" text-anchor="end" font-size="11.5" class="mono muted">build/</text>
+    <text x="62" y="269" font-size="10.5" class="muted">ticket → requirements → design → tasks</text>
+    <text x="62" y="287" font-size="10.5" class="muted">→ implement → test → review → [sec] → ship</text>
+  </g>
+
+  <!-- Footer legend -->
+  <text x="430" y="518" text-anchor="middle" font-size="11" class="muted">
+    Dashed borders are optional rooms · you can start directly in plan/ or build/ from any ticket · [brackets] are skippable phases
+  </text>
+</svg>
