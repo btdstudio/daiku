@@ -46,6 +46,7 @@ jobs:
   changes:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # For the push: scripts/already-tested.py reads the pull request and its run.
     permissions:
       contents: read
@@ -120,6 +121,7 @@ jobs:
     # fails.
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -192,6 +194,7 @@ jobs:
     name: app bundle (macos-latest)
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -225,6 +228,7 @@ jobs:
     if: always() && github.event_name == 'pull_request'
     needs: [changes, app, macos]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: every job passed, or had nothing to do
         env:

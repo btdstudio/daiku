@@ -132,11 +132,11 @@ same files (`scripts/already-tested.py`). On Ubuntu it sets up Go and Node, then
 - **Import rules:** `go test ./internal`, which includes the desktop's test in
   `internal/deps_test.go`. It checks the macOS and Windows configurations.
 
-The macOS job builds the bundle,
-runs `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`, then
-repeats the vet, staticcheck and test steps, because only macOS compiles the `_darwin.go`
-files. It runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
-run it on a pull request, dispatch its branch (`gh workflow run App --ref <branch>`).
+The macOS job builds the bundle, runs `check-no-probe.sh` on the bundled binary and
+`purego-check.sh --launches 3`, then repeats the vet, staticcheck and test steps, because
+only macOS compiles the `_darwin.go` files. It runs on push to `main` and on
+`workflow_dispatch` only, because macOS runners queue; to run it on a pull request,
+dispatch its branch (`gh workflow run App --ref <branch>`).
 [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) skips its tests when only the
 desktop changes.
 

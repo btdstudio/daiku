@@ -31,9 +31,9 @@ func unpinnedUses(text string) []int {
 	return bad
 }
 
-// TestWorkflowActionsArePinned fails on an action named by a tag or a branch,
-// which can be moved to other code.
-func TestWorkflowActionsArePinned(t *testing.T) {
+// workflowFiles returns the paths of the workflows. It fails the test on none.
+func workflowFiles(t *testing.T) []string {
+	t.Helper()
 	var files []string
 	for _, pattern := range []string{"*.yml", "*.yaml"} {
 		found, err := filepath.Glob("../.github/workflows/" + pattern)
@@ -45,7 +45,13 @@ func TestWorkflowActionsArePinned(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatal("no workflow found; fix the path in this test")
 	}
-	for _, file := range files {
+	return files
+}
+
+// TestWorkflowActionsArePinned fails on an action named by a tag or a branch,
+// which can be moved to other code.
+func TestWorkflowActionsArePinned(t *testing.T) {
+	for _, file := range workflowFiles(t) {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)
@@ -326,8 +332,8 @@ jobs:
 	}
 }
 
-// linuxChecks are, by workflow, what its Linux job runs for the Windows jobs: they
-// don't lint, and CI skips the import rules there.
+// linuxChecks are, by workflow, what its Linux job runs for Windows. CI's Windows jobs
+// don't lint or run the import rules, and App has no Windows job.
 var linuxChecks = map[string]struct {
 	job      string
 	commands []string
@@ -339,6 +345,8 @@ var linuxChecks = map[string]struct {
 		"go tool staticcheck -matrix ./apps/daiku-tui/... <<<'windows: GOOS=windows -tags=panictest'",
 	}},
 	"app.yml": {"app", []string{
+		`GOOS=windows go build -buildvcs=false -o "$RUNNER_TEMP/daiku-desktop.exe" ./apps/daiku-desktop`,
+		"GOOS=windows go build -buildvcs=false ./apps/daiku-desktop/backend/...",
 		"GOOS=windows go vet $pkgs",
 		"go tool staticcheck -matrix $pkgs <<<'windows: GOOS=windows'",
 		"run: go test ./internal",
@@ -442,6 +450,82 @@ func TestLinuxCheckProblems(t *testing.T) {
 			src = strings.Replace(src, c.old, c.new, n)
 		}
 		got := strings.Join(linuxCheckProblems(src, "go", []string{"GOOS=windows go vet ./x"}), "; ")
+		if (c.want == "" && got != "") || !strings.Contains(got, c.want) {
+			t.Errorf("%q to %q: got %q, want %q", c.old, c.new, got, c.want)
+		}
+	}
+}
+
+// jobTimeout is a job's own timeout. A step's is indented further.
+var jobTimeout = regexp.MustCompile(`^    timeout-minutes:\s*[1-9]\d*\s*(#.*)?$`)
+
+// timeoutProblems returns the jobs that have no timeout.
+// It reads lines, so it expects the layout the workflows have.
+func timeoutProblems(text string) []string {
+	var problems []string
+	jobs := block(strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), "jobs:")
+	if len(jobs) == 0 {
+		return []string{"no jobs found"}
+	}
+	for _, line := range jobs {
+		if m := jobKey.FindStringSubmatch(line); m != nil {
+			if !slices.ContainsFunc(block(jobs, line), jobTimeout.MatchString) {
+				problems = append(problems, fmt.Sprintf("the job `%s` has no timeout-minutes", m[1]))
+			}
+		} else if !strings.HasPrefix(line, "   ") {
+			problems = append(problems, fmt.Sprintf("can't read the job line %q", line))
+		}
+	}
+	return problems
+}
+
+// TestWorkflowJobTimeouts fails on a job without a timeout, which GitHub lets run for
+// six hours.
+func TestWorkflowJobTimeouts(t *testing.T) {
+	for _, file := range workflowFiles(t) {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, problem := range timeoutProblems(string(data)) {
+			t.Errorf("%s: %s", strings.TrimPrefix(filepath.ToSlash(file), "../"), problem)
+		}
+	}
+}
+
+func TestTimeoutProblems(t *testing.T) {
+	const good = `jobs:
+  one:
+    timeout-minutes: 5
+    steps:
+      - run: x
+  # a comment
+  two:
+    runs-on: x
+    timeout-minutes: 10 # why
+`
+	for _, c := range []struct{ old, new, want string }{
+		{"", "", ""},
+		{"\n", "\r\n", ""},
+		{"    timeout-minutes: 5\n", "", "`one` has no timeout-minutes"},
+		{"    timeout-minutes: 10", "    # timeout-minutes: 10", "`two` has no timeout-minutes"},
+		{"      - run: x", "      - run: x\n        timeout-minutes: 1", ""},
+		{"    timeout-minutes: 5\n    steps:\n      - run: x", "    steps:\n      - run: x\n        timeout-minutes: 1", "`one` has no"},
+		{"  two:\n", "  \"two\":\n", "can't read the job line"},
+		{"jobs:", "other:", "no jobs found"},
+	} {
+		src := good
+		if c.old != "" {
+			if !strings.Contains(src, c.old) {
+				t.Fatalf("%q is not in the good workflow", c.old)
+			}
+			n := 1
+			if c.new == "\r\n" {
+				n = -1
+			}
+			src = strings.Replace(src, c.old, c.new, n)
+		}
+		got := strings.Join(timeoutProblems(src), "; ")
 		if (c.want == "" && got != "") || !strings.Contains(got, c.want) {
 			t.Errorf("%q to %q: got %q, want %q", c.old, c.new, got, c.want)
 		}
