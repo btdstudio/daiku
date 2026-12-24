@@ -233,8 +233,8 @@ may not set `PATH`, `HOME`, `TZ`, `LANG`, `LC_ALL`, `USERPROFILE`, `SystemRoot`,
 anything starting with `XDG_`, `GIT_`, `LD_` or `DYLD_`.
 
 The `tui-not-found` case fails if a `daiku-tui` sits beside the `--bin` daiku, so run
-`check` with a daiku built into a folder that holds no `daiku-tui`. CI keeps the
-viewer in `$RUNNER_TEMP/tui` for this reason.
+`check` with a daiku built into a folder that holds no `daiku-tui`.
+`scripts/check-cli.sh` builds the viewer into a folder of its own for this reason.
 
 A case that writes through a symlink, or uses `tools`, carries `skip_on = ["windows"]`.
 `daiku pr` cases that get as far as running `gh` use `tools = ["git"]`, so `gh` is
@@ -361,11 +361,15 @@ it skips them). Its `lint` job runs `gofmt`, `go vet` and staticcheck on Linux. 
 job runs the rest on Linux and Windows. Its separate `macos` job runs on push to `main`
 and on `workflow_dispatch` only, not on pull requests: macOS runners share a small pool
 and queue for minutes. The `macos` job runs `go test` for every package, the
-`internal/watch` race test, the fixture cases and the pty harness. The import rules run on
-Linux only. Dispatch a branch to get the `macos` job on a pull request
+`internal/watch` race test, the fixture cases, their coverage and the pty harness. The
+import rules run on Linux only. Dispatch a branch to get the `macos` job on a pull request
 (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is checked from
 then on; there's no list to add it to.
 
+- `scripts/check-cli.sh [cases] [tui]` builds the CLI and the viewer and checks them, for
+  the `go` job and `check-macos.sh core`. `cases` checks both case folders and coverage.
+  `tui` builds the viewer and, except on Windows, runs the pty harness. `scripts/step.sh`
+  prints its lines and `check-macos.sh`'s.
 - `scripts/check-macos.sh [core] [desktop]` is what the macOS jobs run (the App job also
   builds the bundle and launches it). `.githooks/pre-push` runs it on a Mac when a push
   changes Go code or fixtures, picking the parts by path; `git push --no-verify` skips it.

@@ -115,8 +115,9 @@ only.
 The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml). Its jobs
 run for pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
 `apps/daiku/**`, `internal/**`, `fixtures/json-cases/**`, `go.mod`, `go.sum`,
-`docs/json-schema/**`, `scripts/bundle-macos.sh`, `scripts/check-macos.sh` or the
-workflow. Every pull request starts the workflow, and `App result` is its required check.
+`docs/json-schema/**`, `scripts/bundle-macos.sh`, `scripts/check-macos.sh`,
+`scripts/step.sh` or the workflow. Every pull request starts the workflow, and
+`App result` is its required check.
 A push to `main` skips the Ubuntu job if the merged pull request already passed it on the
 same files (`scripts/already-tested.py`). On Ubuntu it sets up Go and Node, then runs:
 
