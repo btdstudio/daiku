@@ -216,6 +216,16 @@ func readTimeline(block []string) (printhtml.Timeline, bool) {
 	return t, true
 }
 
+// pathRefusal refuses a path that workspace.CheckPath did. The advice about a
+// link is left off where the message already says what to do.
+func pathRefusal(err error) error {
+	msg := err.Error()
+	if !errors.Is(err, workspace.ErrNotRegular) {
+		msg += "; replace the link with a real folder or file"
+	}
+	return errs.WrapMsg("EstimatePath", msg, err)
+}
+
 // checkTarget says whether the page's target is there, and refuses one that
 // mustn't be replaced (D19 to D21). path is how messages name it, and inside is
 // set for the default path.
@@ -225,7 +235,7 @@ func checkTarget(root, path, full string, inside bool) (exists bool, err error) 
 	}
 	if inside {
 		if err := workspace.CheckPath(root, full); err != nil {
-			return false, errs.WrapMsg("EstimatePath", err.Error()+"; replace the link with a real folder or file", err)
+			return false, pathRefusal(err)
 		}
 	} else {
 		// Not filepath.Dir, which would tidy "a/b/.." past a link.

@@ -566,6 +566,9 @@ func writeFile(dest string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
 	}
+	if err := workspace.CheckRegular(dest); err != nil {
+		return err
+	}
 	return os.WriteFile(dest, data, 0o644)
 }
 
