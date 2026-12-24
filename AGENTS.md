@@ -334,12 +334,12 @@ Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 Changes to `scripts/rerun-starved.py`, which decides what `rerun-macos.yml` reruns, also
 run `python3 scripts/tests/rerun-starved-test.py`.
 
-Changes to `scripts/already-tested.py`, which tells whether the files a push put on
-`main` already passed on their pull request, also run
+Changes to `scripts/already-tested.py`, which decides whether `ci.yml` and `app.yml` skip
+their test jobs on a push to `main`, also run
 `python3 scripts/tests/already-tested-test.py`.
 
 CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for pull requests and
-pushes to `main` (see below for the changes that skip it). Its separate `macos` job runs
+pushes to `main` (see below for when it is skipped). Its separate `macos` job runs
 on push to `main` and on `workflow_dispatch` only, not on pull requests: macOS runners
 share a small pool and queue for minutes. The `macos` job runs `go test` for every package, the
 `internal/watch` race test, the fixture cases and the pty harness; dispatch a branch to get it on a pull
@@ -369,6 +369,19 @@ checked from then on; there's no list to add it to.
   Linux skips it.
 - When only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change, a push to `main`
   doesn't start `ci.yml`. A pull request does, but skips its test jobs.
+- On a push to `main`, `ci.yml` and `app.yml` skip their Linux and Windows test jobs if the
+  merged pull request's own run already passed them on the same files. The log of their
+  `changes` job says what it decided and why (`scripts/already-tested.py`).
+  - They run when in doubt, and when the push changes `go.mod`, `go.sum` or
+    `apps/daiku-desktop/package-lock.json`.
+  - The macOS jobs always run.
+  - To run everything on `main`, start the workflow by hand: `gh workflow run CI --ref main`
+    or `gh workflow run App --ref main`. Rerunning the push's run decides again,
+    so it can skip them again.
+  - That also saves the caches again. GitHub can evict a cache, and `main` may not save it
+    again until the test jobs run there, which makes pull requests slower.
+  - The script looks for the step `tested files are the pull request's own` in the job
+    `changes`. Rename it in the script and both workflows together.
 - `main` requires two checks: `CI result` (`ci.yml`) and `App result` (`app.yml`). Each
   covers its workflow's jobs and reports on every pull request.
   - A new job goes in the result job's `needs`.
@@ -386,7 +399,8 @@ checked from then on; there's no list to add it to.
 
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and import rule on
 Ubuntu, and vets and builds it on Windows, for pull requests and pushes to `main` that
-change the desktop or what it builds on (the paths are under `on.push` in the file). The
+change the desktop or what it builds on (the paths are under `on.push` in the file). On a
+push, those two jobs are skipped if the pull request already passed them (see above). The
 macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,
 and repeats the Go checks, because only macOS compiles the `_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only (`gh workflow run App --ref <branch>`).
 

@@ -12,6 +12,7 @@ import copy
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -399,6 +400,41 @@ class Doubts(Case):
         for args in (["ci.yml"], ["ci.yml", BEFORE, self.sha, "more"]):
             with self.subTest(args=args):
                 self.assertRuns("usage: already-tested.py", args=args)
+
+
+class Workflows(unittest.TestCase):
+    """What the workflows must keep for the decision to be safe."""
+
+    FILES = ("ci.yml", "app.yml")
+
+    def read(self, name):
+        return (SCRIPT.parent.parent / ".github" / "workflows" / name).read_text()
+
+    def test_changes_sets_the_marker_step(self):
+        marker = f"- name: {MARKER}\n        if: steps.own.outputs.same == 'true'\n"
+        # HEAD^2 is the pull request's head.
+        compare = """\
+          git diff --quiet HEAD^2 HEAD || code=$?
+          case $code in
+            0) echo "same=true" >> "$GITHUB_OUTPUT" ;;
+            1) echo "same=false" >> "$GITHUB_OUTPUT" ;;
+"""
+        for name in self.FILES:
+            with self.subTest(workflow=name):
+                changes = self.read(name).split("\n  changes:\n")[1]
+                # The job ends at the next line indented two spaces.
+                changes = re.split(r"(?m)^  (?=\S)", changes)[0]
+                self.assertIn(marker, changes)
+                self.assertIn(compare, changes)
+
+    def test_only_a_clear_false_skips_the_test_jobs(self):
+        # With == 'true', a `changes` that broke would skip them on main.
+        want = "if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}"
+        for name in self.FILES:
+            with self.subTest(workflow=name):
+                lines = [line.strip() for line in self.read(name).splitlines()]
+                used = {line for line in lines if "needs.changes.outputs" in line}
+                self.assertEqual(used, {want})
 
 
 if __name__ == "__main__":

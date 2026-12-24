@@ -4,6 +4,8 @@ name: App
 # does, because a required check that never starts blocks the merge. There the changes
 # job skips the other jobs unless those same paths change, and App result is the
 # required check.
+# On a push to main the changes job skips the Ubuntu and Windows jobs if the merged pull
+# request already passed them on the same files. Dispatch main to run them anyway.
 # Pull requests run the page, script and Go checks on Ubuntu and the compile on
 # Windows. The bundle, the launch checks and the macOS-only Go files need macOS; to
 # avoid the macOS runner queue they run on push to main and when this workflow is
@@ -35,13 +37,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides whether a pull request needs the other jobs. Keep its paths the same as
-  # push's paths above; internal/workflows_test.go checks it.
+  # Decides whether the Ubuntu and Windows jobs run: on a pull request by its paths, on a
+  # push to main by what the pull request already passed. A manual run skips this job and
+  # runs them all. A pull request's macOS job is skipped by its own condition. Keep the
+  # paths the same as push's paths above; internal/workflows_test.go checks it.
   changes:
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # For the push: scripts/already-tested.py reads the pull request and its run.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
-      run: ${{ steps.diff.outputs.run }}
+      run: ${{ steps.diff.outputs.run || steps.push.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +61,7 @@ jobs:
       # git diff --quiet exits 0 for no change and 1 for a change. Any other code is an
       # error and fails the job, so it never reads as nothing to run.
       - id: diff
+        if: github.event_name == 'pull_request'
         run: |
           code=0
           git diff --quiet HEAD^1 HEAD -- \
@@ -69,13 +79,42 @@ jobs:
             1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
             *) exit "$code" ;;
           esac
+      # HEAD^2 is the pull request's head. With no difference from it, the merge with the
+      # base is exactly the pull request's files, so this run tests those files.
+      - id: own
+        if: github.event_name == 'pull_request'
+        run: |
+          code=0
+          git diff --quiet HEAD^2 HEAD || code=$?
+          case $code in
+            0) echo "same=true" >> "$GITHUB_OUTPUT" ;;
+            1) echo "same=false" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      # A record for the push to main: scripts/already-tested.py looks for this step's
+      # name in this job.
+      - name: tested files are the pull request's own
+        if: steps.own.outputs.same == 'true'
+        run: echo "These checks test the pull request's own files."
+      # On a push, run=false only if the pull request's run passed on these same files.
+      # Any failure here leaves run unset, and then the tests run.
+      - id: push
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          PUSHED: ${{ github.sha }}
+        run: python3 scripts/already-tested.py app.yml "$BEFORE" "$PUSHED" >> "$GITHUB_OUTPUT"
 
   app:
     name: app (ubuntu-latest)
     needs: changes
-    # On a push or a manual run changes is skipped, and !cancelled() lets this run. The
-    # same goes for the Windows job.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
+    # Only a clear false skips this. !cancelled() lets it run when changes is skipped or
+    # fails. The same goes for the Windows job.
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,7 +169,7 @@ jobs:
   windows:
     name: app compiles (windows-latest)
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: windows-latest
     env:
       CGO_ENABLED: "0"

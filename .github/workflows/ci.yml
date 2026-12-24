@@ -5,6 +5,8 @@ name: CI
 # starts blocks the merge. There the changes job skips the tests for those same paths,
 # and CI result is the required check. app.yml covers the desktop, including its import
 # rule and the Windows compile.
+# On a push to main the changes job skips the Linux and Windows tests if the merged pull
+# request already passed them on the same files. Dispatch main to run them anyway.
 # Pull requests run on Ubuntu and Windows only; macOS runs on pushes to main and when
 # this workflow is dispatched on a branch, because macOS runners share a small pool
 # and queue for minutes. Dispatch a branch to get the macOS checks on a pull request:
@@ -29,13 +31,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides whether a pull request needs the tests. Keep its paths the same as push's
-  # paths-ignore above; internal/workflows_test.go checks it.
+  # Decides whether the tests run: on a pull request by its paths, on a push to main by
+  # what the pull request already passed. A manual run skips this job and runs them all.
+  # Keep its paths the same as push's paths-ignore above; internal/workflows_test.go
+  # checks it.
   changes:
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # For the push: scripts/already-tested.py reads the pull request and its run.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
-      run: ${{ steps.diff.outputs.run }}
+      run: ${{ steps.diff.outputs.run || steps.push.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +55,7 @@ jobs:
       # git diff --quiet exits 0 for no change and 1 for a change. Any other code is an
       # error and fails the job, so it never reads as nothing to run.
       - id: diff
+        if: github.event_name == 'pull_request'
         run: |
           code=0
           git diff --quiet HEAD^1 HEAD -- \
@@ -57,6 +67,35 @@ jobs:
             1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
             *) exit "$code" ;;
           esac
+      # HEAD^2 is the pull request's head. With no difference from it, the merge with the
+      # base is exactly the pull request's files, so this run tests those files.
+      - id: own
+        if: github.event_name == 'pull_request'
+        run: |
+          code=0
+          git diff --quiet HEAD^2 HEAD || code=$?
+          case $code in
+            0) echo "same=true" >> "$GITHUB_OUTPUT" ;;
+            1) echo "same=false" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      # A record for the push to main: scripts/already-tested.py looks for this step's
+      # name in this job.
+      - name: tested files are the pull request's own
+        if: steps.own.outputs.same == 'true'
+        run: echo "These checks test the pull request's own files."
+      # On a push, run=false only if the pull request's run passed on these same files.
+      # Any failure here leaves run unset, and then the tests run.
+      - id: push
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          PUSHED: ${{ github.sha }}
+        run: python3 scripts/already-tested.py ci.yml "$BEFORE" "$PUSHED" >> "$GITHUB_OUTPUT"
 
   # Lints and tests the Go packages, then checks the Go daiku against every case
   # with the Go fixtures runner. On Linux, npm ci puts node_modules (which holds a Go
@@ -67,8 +106,9 @@ jobs:
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     needs: changes
-    # On a push or a manual run changes is skipped, and !cancelled() lets this run.
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
+    # Only a clear false skips this. !cancelled() lets it run when changes is skipped or
+    # fails.
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
