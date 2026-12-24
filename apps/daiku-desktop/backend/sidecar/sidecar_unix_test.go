@@ -16,6 +16,8 @@ import (
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/internal/testws"
 )
 
+const okEnvelope = `{"schema":1,"data":{}}`
+
 // A bare or relative DAIKU_BIN is never run or searched on PATH.
 func TestARelativeDaikuBinIsRefusedAndNothingSpawns(t *testing.T) {
 	record := filepath.Join(t.TempDir(), "rec")

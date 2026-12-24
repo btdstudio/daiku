@@ -103,7 +103,8 @@ jobs:
   # doesn't depend on the OS, so one OS is enough. Windows is the slowest, so two jobs
   # share it: tui has apps/daiku-tui, core has the rest and the fixture checks.
   # The import rules (internal/deps_test.go) run on Linux only, for every system. Their
-  # tests skip themselves on Windows and macOS in CI.
+  # tests skip themselves on Windows and macOS in CI. Lint runs on Linux only too, and
+  # there also with GOOS=windows for the Windows files.
   # macOS is not in this matrix on pull requests: see the macos job below.
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
@@ -159,14 +160,25 @@ jobs:
         if: runner.os == 'Linux'
         run: python3 scripts/tests/already-tested-test.py
       - name: go vet
+        if: runner.os == 'Linux'
         run: go vet $GO_PKGS
       - name: staticcheck
+        if: runner.os == 'Linux'
         run: go tool staticcheck $GO_PKGS
       - name: vet and staticcheck with the panictest tag
-        if: matrix.part != 'core'
+        if: runner.os == 'Linux'
         run: |
           go vet -tags panictest ./apps/daiku-tui/...
           go tool staticcheck -tags panictest ./apps/daiku-tui/...
+      # `GOOS=windows go tool staticcheck` fails: it builds the tool for Windows too.
+      # -matrix sets GOOS for the check only.
+      - name: vet and staticcheck for Windows
+        if: runner.os == 'Linux'
+        run: |
+          GOOS=windows go vet $GO_PKGS
+          GOOS=windows go vet -tags panictest ./apps/daiku-tui/...
+          go tool staticcheck -matrix $GO_PKGS <<<'windows: GOOS=windows'
+          go tool staticcheck -matrix ./apps/daiku-tui/... <<<'windows: GOOS=windows -tags=panictest'
       # Linux runs the race detector, except on internal/shown: it starts no goroutines,
       # and -race makes it over 10 times slower. macOS runs it on internal/watch only,
       # for the macOS file watcher. The ui tests' time limits apply only without -race, so
@@ -250,7 +262,7 @@ jobs:
   # macOS goes here, not in the PR matrix: its runner pool is small and a PR job can
   # wait minutes for one. This job runs on push to main and on workflow_dispatch, so a
   # macOS-only regression still shows up on main. vet and staticcheck run on Ubuntu
-  # only: no package here has macOS-only files.
+  # only, for Linux and Windows: no package here has macOS-only files.
   macos:
     name: go (macos-latest)
     if: github.event_name != 'pull_request'
