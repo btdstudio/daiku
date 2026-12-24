@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -56,17 +57,18 @@ func gitRepo(t *testing.T, root string) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
 	}
-	for _, args := range [][]string{
-		{"init", "-q"},
-		{"config", "user.name", "test"},
-		{"config", "user.email", "test@example.com"},
-		{"config", "commit.gpgsign", "false"},
-		// No background gc or maintenance: it can still be writing to .git when
-		// the test's temp dir is removed.
-		{"config", "gc.auto", "0"},
-		{"config", "maintenance.auto", "false"},
-	} {
-		git(t, root, args...)
+	git(t, root, "init", "-q")
+	// Written to the file: a git config each would start git five more times.
+	// No background gc or maintenance: it can still be writing to .git when
+	// the test's temp dir is removed.
+	f, err := os.OpenFile(filepath.Join(root, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("[user]\n\tname = test\n\temail = test@example.com\n" +
+		"[commit]\n\tgpgsign = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n")
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
 	}
 }
 

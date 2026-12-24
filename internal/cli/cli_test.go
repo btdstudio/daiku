@@ -17,7 +17,7 @@ import (
 
 // newRoot returns a folder with only daiku's .daiku/ marker, as close to the bare
 // folder zumen's tests used as daiku allows: a room is only added to a workspace,
-// and the marker is what makes one. The vcs is the default (git) with no repo.
+// and the marker is what makes one. It has no repo and no settings of its own.
 func newRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -28,10 +28,18 @@ func newRoot(t *testing.T) string {
 }
 
 // workspace returns an isolated root with one change at intake. It has no repo, so
-// explore and synthesis start skipped.
+// explore and synthesis start skipped. Its global settings set vcs to none, so
+// that tests which aren't about git don't start it.
 func workspace(t *testing.T) string {
 	t.Helper()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	conf := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", conf)
+	if err := os.Mkdir(filepath.Join(conf, "daiku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conf, "daiku", "settings.json"), []byte(`{"vcs": "none"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	root := newRoot(t)
 	if code := runChange(root, []string{"new", "Auth flow"}); code != 0 {
 		t.Fatalf("change new = %d", code)
