@@ -334,6 +334,10 @@ Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 Changes to `scripts/rerun-starved.py`, which decides what `rerun-macos.yml` reruns, also
 run `python3 scripts/tests/rerun-starved-test.py`.
 
+Changes to `scripts/already-tested.py`, which tells whether the files a push put on
+`main` already passed on their pull request, also run
+`python3 scripts/tests/already-tested-test.py`.
+
 CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for pull requests and
 pushes to `main` (see below for the changes that skip it). Its separate `macos` job runs
 on push to `main` and on `workflow_dispatch` only, not on pull requests: macOS runners
