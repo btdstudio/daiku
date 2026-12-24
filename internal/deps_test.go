@@ -1,15 +1,25 @@
 package internal_test
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -103,11 +113,8 @@ var desktopInternal = []string{
 var desktopTargets = []string{module + "/apps/daiku-desktop", module + "/apps/daiku-desktop/backend/..."}
 
 // desktopConfigs are the build configurations the desktop is listed under, so
-// every host checks the same graph. The page is not built in CI's go jobs, so
-// listing uses -e, which tolerates a missing dist/ embed.
-var desktopConfigs = []struct {
-	goos, tags string
-}{
+// every host checks the same graph. The app has no Linux version yet.
+var desktopConfigs = []config{
 	{"darwin", "purego"},
 	{"darwin", "purego,production"},
 	{"darwin", "purego,check"},
@@ -284,126 +291,240 @@ var markdownModules = []string{
 }
 
 func TestCLIDoesNotLinkMarkdownModules(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skip("go not on PATH")
-	}
-	for _, dep := range goList(t, "-deps", module+"/apps/daiku") {
-		for _, m := range markdownModules {
-			if dep == m || strings.HasPrefix(dep, m+"/") {
-				t.Errorf("apps/daiku links %s", dep)
+	cli := module + "/apps/daiku"
+	found := violations{}
+	for _, l := range listAll(t, ruleConfigs, 1, cli) {
+		for dep := range l.reached(cli) {
+			for _, m := range markdownModules {
+				if isPkg(dep, m) {
+					found.add("apps/daiku links "+dep, l.config, false)
+				}
 			}
+		}
+	}
+	found.report(t)
+}
+
+// config is a system and build tags to list packages for.
+type config struct{ goos, tags string }
+
+func (c config) String() string { return strings.TrimSuffix(c.goos+"/"+c.tags, "/") }
+
+// ruleConfigs are the configurations of everything but the desktop.
+var ruleConfigs = []config{
+	{"linux", ""}, {"linux", "panictest,race"},
+	{"darwin", ""}, {"darwin", "panictest,race"},
+	{"windows", ""}, {"windows", "panictest,race"},
+}
+
+// pkgInfo is a package as `go list -json` prints it.
+type pkgInfo struct {
+	ImportPath, ForTest                string
+	Standard, DepOnly                  bool
+	GoFiles, TestGoFiles, XTestGoFiles []string
+	Imports, TestImports, XTestImports []string
+	Deps                               []string
+	Error                              *struct{ Pos, Err string }
+}
+
+// listing is what one `go list` found under one configuration.
+type listing struct {
+	config
+	pkgs map[string]*pkgInfo // everything listed, test variants included
+	own  []*pkgInfo          // the packages asked for
+}
+
+// reached returns pkg and what it reaches, and whether each is standard.
+func (l *listing) reached(pkg string) map[string]bool {
+	deps := map[string]bool{}
+	for _, d := range append([]string{pkg}, l.pkgs[pkg].Deps...) {
+		// Test variants are listed as "path [path.test]".
+		name, _, _ := strings.Cut(d, " ")
+		info := l.pkgs[d]
+		deps[name] = info != nil && info.Standard
+	}
+	return deps
+}
+
+// listAll lists the packages under every configuration at once. The three import
+// rules start here, so this is where they are skipped: CI runs them on Linux only,
+// which checks every system. Elsewhere they run whatever the host.
+func listAll(t *testing.T, configs []config, least int, patterns ...string) []*listing {
+	t.Helper()
+	if os.Getenv("CI") != "" && runtime.GOOS != "linux" {
+		t.Skip("CI runs the import rules in the Linux jobs of ci.yml and app.yml, for every system")
+	}
+	all := make([]*listing, len(configs))
+	errs := make([]error, len(configs))
+	var wg sync.WaitGroup
+	for i, c := range configs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			all[i], errs[i] = list(c, patterns)
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range all {
+		if len(l.own) < least {
+			t.Fatalf("%s: go list found only %d packages", l.config, len(l.own))
+		}
+	}
+	return all
+}
+
+// list runs `go list` under c. The host's system, CPU, cgo and GOFLAGS don't
+// change what it finds.
+func list(c config, patterns []string) (*listing, error) {
+	args := []string{"list", "-e", "-deps", "-test", "-tags", c.tags,
+		"-json=ImportPath,ForTest,Standard,DepOnly,GoFiles,TestGoFiles,XTestGoFiles,Imports,TestImports,XTestImports,Deps,Error"}
+	cmd := exec.Command("go", append(args, patterns...)...)
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=", "GOOS="+c.goos, "GOARCH=amd64", "CGO_ENABLED=0")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	data, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("%s: go list: %v: %s", c, err, stderr.String())
+	}
+	l := &listing{config: c, pkgs: map[string]*pkgInfo{}}
+	for dec := json.NewDecoder(bytes.NewReader(data)); ; {
+		p := new(pkgInfo)
+		if err := dec.Decode(p); err == io.EOF {
+			return l, nil
+		} else if err != nil {
+			return nil, fmt.Errorf("%s: go list: %v", c, err)
+		}
+		// -e reports errors here. One is expected: the desktop's page may not be
+		// built, and its imports are listed all the same.
+		if p.Error != nil && !strings.Contains(p.Error.Err, "pattern all:dist: no matching files found") {
+			return nil, fmt.Errorf("%s: go list: %s: %s %s", c, p.ImportPath, p.Error.Pos, p.Error.Err)
+		}
+		l.pkgs[p.ImportPath] = p
+		if !p.DepOnly && p.ForTest == "" && !strings.HasSuffix(p.ImportPath, ".test") {
+			l.own = append(l.own, p)
 		}
 	}
 }
 
-func goList(t *testing.T, args ...string) []string {
-	t.Helper()
-	return goListEnv(t, nil, args...)
+// violations are what a rule found, each once however many configurations have it.
+type violations map[string]*violation
+
+type violation struct {
+	configs   map[string]bool
+	testsOnly bool
 }
 
-// goListEnv is goList with extra environment entries, such as GOOS=windows.
-func goListEnv(t *testing.T, env []string, args ...string) []string {
-	t.Helper()
-	cmd := exec.Command("go", append([]string{"list"}, args...)...)
-	cmd.Env = append(append(os.Environ(), "GOWORK=off"), env...)
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("go list %v: %v", args, err)
+func (v violations) add(what string, c config, test bool) {
+	if v[what] == nil {
+		v[what] = &violation{configs: map[string]bool{}, testsOnly: true}
 	}
-	return strings.Split(strings.TrimSpace(string(out)), "\n")
+	v[what].configs[c.String()] = true
+	v[what].testsOnly = v[what].testsOnly && test
+}
+
+func (v violations) report(t *testing.T) {
+	t.Helper()
+	for _, what := range slices.Sorted(maps.Keys(v)) {
+		note := ""
+		if v[what].testsOnly {
+			note = ", in tests only"
+		}
+		t.Errorf("%s%s, on %v", what, note, slices.Sorted(maps.Keys(v[what].configs)))
+	}
 }
 
 func TestImportsStayInsideTheAllowlist(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skip("go not on PATH")
-	}
-	pkgs := goList(t, "-f", "{{.ImportPath}}", module+"/internal/...", module+"/apps/daiku", module+"/apps/daiku-tui/...")
-	if len(pkgs) < 20 {
-		t.Fatalf("found only %d packages: %v", len(pkgs), pkgs)
-	}
-	for _, pkg := range pkgs {
-		k := kind(pkg)
-		// A tui package is checked on its direct imports in this module, and on
-		// every third-party package it reaches (the module allowlist).
-		direct := map[string]bool{}
-		if k == "tui" {
-			for _, tags := range []string{"", "panictest"} {
-				for _, imp := range goList(t, "-tags", tags, "-f", `{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}{{"\n"}}{{join .XTestImports "\n"}}`, pkg) {
-					direct[imp] = true
-				}
-			}
-		}
-		for _, test := range []bool{false, true} {
-			args := []string{"-deps", "-f", "{{.ImportPath}} {{.Standard}}"}
-			if k == "tui" {
-				args = append(args, "-tags", "panictest")
-			}
-			if test {
-				args = append(args, "-test")
-			}
-			for _, line := range goList(t, append(args, pkg)...) {
-				// Test variants print as "path [path.test]", and test mains as "path.test".
-				fields := strings.Fields(line)
-				if len(fields) < 2 {
-					continue
-				}
-				dep := strings.TrimSuffix(fields[0], ".test")
-				std := fields[len(fields)-1] == "true"
-				if k == "tui" && strings.HasPrefix(dep, module+"/") && !direct[dep] {
-					continue // reached through a package it may import
-				}
-				if !allowed(k, dep, std, test) {
-					t.Errorf("%s (%s, test=%v) imports %s", pkg, k, test, dep)
-				}
-			}
-		}
-	}
+	all := listAll(t, ruleConfigs, 20, module+"/internal/...", module+"/apps/daiku", module+"/apps/daiku-tui/...")
+	checkImports(t, all)
+	checkAllCompiled(t, all, "../internal", "../apps/daiku", "../apps/daiku-tui")
 }
 
-// TestDesktopImportsStayInsideTheAllowlist lists the desktop packages under each
-// desktopConfigs entry. A package of this module is checked on the direct imports
-// of the desktop's own packages; every third-party package they reach is checked
-// against desktopModules.
 func TestDesktopImportsStayInsideTheAllowlist(t *testing.T) {
-	if _, err := exec.LookPath("go"); err != nil {
-		t.Skip("go not on PATH")
+	all := listAll(t, desktopConfigs, 2, desktopTargets...)
+	for _, l := range all {
+		for _, p := range l.own {
+			if kind(p.ImportPath) != "desktop" {
+				t.Errorf("%s: %s is not a desktop package", l.config, p.ImportPath)
+			}
+		}
 	}
-	for _, c := range desktopConfigs {
-		env := []string{"GOOS=" + c.goos, "CGO_ENABLED=0"}
-		name := c.goos + "/" + c.tags
-		pkgs := goListEnv(t, env, append([]string{"-e", "-tags", c.tags, "-f", "{{.ImportPath}}"}, desktopTargets...)...)
-		if len(pkgs) < 2 {
-			t.Fatalf("%s: found only %d packages: %v", name, len(pkgs), pkgs)
-		}
-		direct := map[string]bool{}
-		for _, line := range goListEnv(t, env, append([]string{"-e", "-tags", c.tags, "-f",
-			`{{join .Imports "\n"}}{{"\n"}}{{join .TestImports "\n"}}{{"\n"}}{{join .XTestImports "\n"}}`}, desktopTargets...)...) {
-			direct[line] = true
-		}
-		for _, pkg := range pkgs {
-			if kind(pkg) != "desktop" {
-				t.Errorf("%s: %s is not a desktop package", name, pkg)
-			}
-		}
-		for _, test := range []bool{false, true} {
-			args := []string{"-e", "-deps", "-tags", c.tags, "-f", "{{.ImportPath}} {{.Standard}}"}
-			if test {
-				args = append(args, "-test")
-			}
-			for _, line := range goListEnv(t, env, append(args, desktopTargets...)...) {
-				fields := strings.Fields(line)
-				if len(fields) < 2 {
-					continue
+	checkImports(t, all)
+	checkAllCompiled(t, all, "../apps/daiku-desktop")
+}
+
+// checkImports applies allowed to everything each package reaches, with and without
+// its tests. For a tui or desktop package, a package of this module is checked only
+// if the package imports it directly.
+func checkImports(t *testing.T, all []*listing) {
+	t.Helper()
+	found := violations{}
+	for _, l := range all {
+		for _, p := range l.own {
+			k := kind(p.ImportPath)
+			direct := slices.Concat(p.Imports, p.TestImports, p.XTestImports)
+			for _, test := range []bool{false, true} {
+				root := p.ImportPath
+				if test {
+					root += ".test"
 				}
-				dep := strings.TrimSuffix(fields[0], ".test")
-				std := fields[len(fields)-1] == "true"
-				if strings.HasPrefix(dep, module+"/") && !direct[dep] {
-					continue // reached through a package it may import
+				if l.pkgs[root] == nil {
+					continue // no tests
 				}
-				if !allowed("desktop", dep, std, test) {
-					t.Errorf("%s (test=%v) imports %s", name, test, dep)
+				for dep, std := range l.reached(root) {
+					dep = strings.TrimSuffix(dep, ".test")
+					if (k == "tui" || k == "desktop") && strings.HasPrefix(dep, module+"/") && !slices.Contains(direct, dep) {
+						continue // reached through a package it may import
+					}
+					if !allowed(k, dep, std, test) {
+						pkg := strings.TrimPrefix(p.ImportPath, module+"/")
+						found.add(fmt.Sprintf("%s (%s) imports %s", pkg, k, dep), l.config, test)
+					}
 				}
 			}
+		}
+	}
+	found.report(t)
+}
+
+// checkAllCompiled fails on a Go file under roots that no configuration compiles,
+// as the rules don't see its imports. Reading every folder here also makes `go test`
+// run the rule again, not reuse a cached pass, when a file or folder changes.
+func checkAllCompiled(t *testing.T, all []*listing, roots ...string) {
+	t.Helper()
+	compiled := map[string]bool{} // paths from the repo root
+	for _, l := range all {
+		for _, p := range l.own {
+			dir := strings.TrimPrefix(p.ImportPath, module+"/")
+			for _, f := range slices.Concat(p.GoFiles, p.TestGoFiles, p.XTestGoFiles) {
+				compiled[path.Join(dir, f)] = true
+			}
+		}
+	}
+	for _, root := range roots {
+		err := filepath.WalkDir(root, func(file string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			// The go command ignores these names.
+			name := d.Name()
+			ignored := strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
+			if d.IsDir() {
+				if file != root && (ignored || name == "testdata" || name == "node_modules") {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			rel := strings.TrimPrefix(filepath.ToSlash(file), "../")
+			if !ignored && strings.HasSuffix(name, ".go") && !compiled[rel] {
+				t.Errorf("no configuration compiles %s, so its imports aren't checked: add one to ruleConfigs or desktopConfigs", rel)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }
