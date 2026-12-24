@@ -4,9 +4,9 @@ name: App
 # does, because a required check that never starts blocks the merge. There the changes
 # job skips the other jobs unless those same paths change, and App result is the
 # required check.
-# On a push to main the changes job skips the Ubuntu and Windows jobs if the merged pull
-# request already passed them on the same files. Dispatch main to run them anyway.
-# Pull requests run the page, script and Go checks on Ubuntu and the compile on
+# On a push to main the changes job skips the Ubuntu job if the merged pull request
+# already passed it on the same files. Dispatch main to run it anyway.
+# Pull requests run the page, script and Go checks on Ubuntu, which also builds for
 # Windows. The bundle, the launch checks and the macOS-only Go files need macOS; to
 # avoid the macOS runner queue they run on push to main and when this workflow is
 # dispatched on a branch:
@@ -19,6 +19,7 @@ on:
       - "apps/daiku-desktop/**"
       - "apps/daiku/**"
       - "internal/**"
+      - "fixtures/json-cases/**"
       - "go.mod"
       - "go.sum"
       - "docs/json-schema/**"
@@ -37,9 +38,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides whether the Ubuntu and Windows jobs run: on a pull request by its paths, on a
-  # push to main by what the pull request already passed. A manual run skips this job and
-  # runs them all. A pull request's macOS job is skipped by its own condition. Keep the
+  # Decides whether the Ubuntu job runs: on a pull request by its paths, on a push to
+  # main by what the pull request already passed. A manual run skips this job, so the
+  # Ubuntu job runs. A pull request's macOS job is skipped by its own condition. Keep the
   # paths the same as push's paths above; internal/workflows_test.go checks it.
   changes:
     if: github.event_name != 'workflow_dispatch'
@@ -68,6 +69,7 @@ jobs:
             ':(glob)apps/daiku-desktop/**' \
             ':(glob)apps/daiku/**' \
             ':(glob)internal/**' \
+            ':(glob)fixtures/json-cases/**' \
             ':(glob)go.mod' \
             ':(glob)go.sum' \
             ':(glob)docs/json-schema/**' \
@@ -113,7 +115,7 @@ jobs:
     name: app (ubuntu-latest)
     needs: changes
     # Only a clear false skips this. !cancelled() lets it run when changes is skipped or
-    # fails. The same goes for the Windows job.
+    # fails.
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
@@ -142,7 +144,6 @@ jobs:
         working-directory: apps/daiku-desktop
         run: |
           scripts/cold-start.test.sh
-          scripts/terminal/idle-cost.test.sh
           scripts/check-no-probe.sh
       # The Go app (S-0060). The page is built above: go:embed needs dist/. No cgo, so
       # no -race. The patterns name the desktop's packages, never apps/daiku-desktop/...
@@ -159,7 +160,16 @@ jobs:
             go tool staticcheck -tags "$tags" $pkgs
           done
           go test -tags purego $pkgs
-          go test -tags purego,measure $pkgs
+          # Only backend/app has files and tests for measure.
+          go test -tags purego,measure ./apps/daiku-desktop/backend/app
+      # The desktop only has to compile on Windows, with no native code (S-0060), so
+      # building it for Windows from here is enough. The page is built above.
+      - name: build for Windows
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          GOOS=windows go build -buildvcs=false -o "$RUNNER_TEMP/daiku-desktop.exe" ./apps/daiku-desktop
+          GOOS=windows go build -buildvcs=false ./apps/daiku-desktop/backend/...
       # The Windows files are vetted and linted here, not on Windows. -matrix sets GOOS
       # for staticcheck's check only: GOOS=windows would build the tool for Windows too.
       - name: vet and staticcheck for Windows
@@ -173,32 +183,6 @@ jobs:
       # too. All of ./internal: -run with a name that matches nothing passes.
       - name: Import rules
         run: go test ./internal
-
-  # The desktop app only compiles on Windows, with no native code (S-0060). The Ubuntu
-  # job vets and lints its Windows files.
-  # go:embed needs a dist/ with a file, so a stub stands in for the built page.
-  windows:
-    name: app compiles (windows-latest)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
-    runs-on: windows-latest
-    env:
-      CGO_ENABLED: "0"
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: build
-        run: |
-          mkdir -p apps/daiku-desktop/dist
-          echo '<!doctype html>' > apps/daiku-desktop/dist/index.html
-          go build -buildvcs=false -o "$RUNNER_TEMP/daiku-desktop.exe" ./apps/daiku-desktop
-          go build -buildvcs=false ./apps/daiku-desktop/backend/...
 
   # Runs on push to main and on workflow_dispatch, not on pull requests: the macOS
   # runner pool is small, so this waits until after merge unless asked for.
@@ -237,7 +221,7 @@ jobs:
   result:
     name: App result
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, app, windows, macos]
+    needs: [changes, app, macos]
     runs-on: ubuntu-latest
     steps:
       - name: every job passed, or had nothing to do

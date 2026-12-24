@@ -15,15 +15,15 @@ workspace=$2
 run=$3
 
 # measureFallback (3 s, backend/app/measure.go) is the app's own wait for a
-# frame. Keep this cap well above it plus start-up.
-cap_s=10
+# frame. Keep this cap well above it plus start-up. COLD_START_CAP_S is for the test.
+cap_s=${COLD_START_CAP_S:-10}
 
 err=$(mktemp)
 trap 'rm -f "$err"' EXIT
 
 out=$(DAIKU_APP_MEASURE_ROOT="$workspace" perl -e "alarm $cap_s; exec @ARGV" "$binary" 2>"$err")
 status=$?
-line=$(printf '%s\n' "$out" | grep -m1 '^ready ' || true)
+line=$(grep -m1 '^ready ' <<<"$out" || true)
 
 if [ -z "$line" ]; then
   if [ "$status" -eq 142 ]; then

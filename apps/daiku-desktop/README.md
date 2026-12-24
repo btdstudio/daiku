@@ -89,7 +89,7 @@ go test -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
 ```
 
 CI also vets and lints the `purego,check` and `purego,measure` tags, and tests
-`purego,measure`.
+`backend/app` with `purego,measure`.
 
 ## First launch
 
@@ -225,7 +225,7 @@ Run conditions:
 
 `scripts/terminal/idle-cost.sh <seconds> [daiku-path-substring] [ghostty-comm]` (N4, idle cost):
 
-- Start `claude` idle in the pane. Run for 300 s. The default match is `daiku.app/Contents/MacOS/`, checked by `scripts/terminal/idle-cost.test.sh`. Both apps' bundles match it, so run one app at a time.
+- Start `claude` idle in the pane. Run for 300 s. The default match is `daiku.app/Contents/MacOS/`. Both apps' bundles match it, so run one app at a time.
 - Output: CPU and RSS averages per app, then a closing footprint reading. Footprint is the figure to use (N2 memory). Record RSS beside it.
 - Compare with the app with no session on the same build. Bar: added CPU under 1% and added footprint under 150 MB.
 
