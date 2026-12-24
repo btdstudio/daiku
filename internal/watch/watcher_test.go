@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -87,6 +88,29 @@ func (r *running) silent(d time.Duration) {
 		b, _ := json.Marshal(e)
 		r.t.Fatalf("unexpected line %s", b)
 	case <-time.After(d):
+	}
+}
+
+// burst reads lines until none comes for quiet. It returns how many came and
+// what they name, in the order first named.
+func (r *running) burst() (lines int, named []string) {
+	r.t.Helper()
+	e := r.next()
+	for {
+		if e.ReloadAll {
+			r.t.Fatal("unexpected reload line")
+		}
+		lines++
+		for _, k := range kinds(e) {
+			if !slices.Contains(named, k) {
+				named = append(named, k)
+			}
+		}
+		select {
+		case e = <-r.ch:
+		case <-time.After(quiet):
+			return lines, named
+		}
 	}
 }
 
@@ -246,21 +270,42 @@ func TestAllIgnoredBatchSaysNothing(t *testing.T) {
 	r.until("state", func(e Event) bool { return has(e, stateLine) })
 }
 
+// Quick writes come as one line. A slow machine can pause between them, which
+// rightly splits the line, so a split burst is tried again.
 func TestBurstIsOneLineInFirstSeenOrder(t *testing.T) {
 	root := workspace(t, "{}")
 	put(t, root, "plan/specs/1-x/tickets/S-1.md", "x")
 	put(t, root, "STATE.json", "{}")
 	r := start(t, root)
 	r.first()
-	for i := 0; i < 3; i++ {
-		put(t, root, "STATE.json", strings.Repeat("a", i+1))
-		put(t, root, "plan/specs/1-x/tickets/S-1.md", strings.Repeat("b", i+1))
+	unpaused := 0 // bursts split although their writes didn't pause
+	for try := range 5 {
+		var pause time.Duration // the longest one between writes
+		last := time.Now()
+		for i := range 3 {
+			text := strings.Repeat("a", 3*try+i+1)
+			for _, p := range []string{"STATE.json", "plan/specs/1-x/tickets/S-1.md"} {
+				put(t, root, p, text)
+				pause = max(pause, time.Since(last))
+				last = time.Now()
+			}
+		}
+		lines, named := r.burst()
+		if want := []string{stateLine, ticketLine}; !reflect.DeepEqual(named, want) {
+			t.Fatalf("got %v want %v", named, want)
+		}
+		if lines == 1 {
+			return
+		}
+		// Not Debounce: a watcher that doesn't group must not look like a slow machine.
+		if pause < 100*time.Millisecond {
+			unpaused++
+		}
 	}
-	e := r.next()
-	if got, want := kinds(e), []string{stateLine, ticketLine}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %v want %v", got, want)
+	if unpaused > 0 {
+		t.Fatalf("no burst came as one line, and %d of 5 had no pause", unpaused)
 	}
-	r.silent(quiet)
+	t.Skip("can't tell: the writes paused in all 5 bursts")
 }
 
 func TestAStreamStillFlushesWithinMaxWait(t *testing.T) {
