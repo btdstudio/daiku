@@ -98,8 +98,7 @@ jobs:
         run: python3 scripts/already-tested.py ci.yml "$BEFORE" "$PUSHED" >> "$GITHUB_OUTPUT"
 
   # Lints the Go packages on Linux, for Linux and for Windows. A job of its own, so it
-  # doesn't lengthen the tests. npm ci puts node_modules (which holds a Go package) in
-  # place, so vet and staticcheck prove GO_PKGS stays off it.
+  # doesn't lengthen the tests.
   lint:
     name: lint
     needs: changes
@@ -118,14 +117,22 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: apps/daiku-desktop/.nvmrc
-          cache: npm
-          cache-dependency-path: apps/daiku-desktop/package-lock.json
-      - name: npm ci
-        working-directory: apps/daiku-desktop
-        run: npm ci
+      # npm ci puts a Go package in apps/daiku-desktop/node_modules, so GO_PKGS must stay
+      # off that folder. A planted file that isn't Go stands in for it: go fails on any
+      # pattern that reaches it.
+      - name: GO_PKGS stays off node_modules
+        run: |
+          modules=./apps/daiku-desktop/node_modules
+          mkdir -p "$modules/planted"
+          echo 'planted: not Go' > "$modules/planted/planted.go"
+          # The plant works only if go list fails on it.
+          if out=$(go list "$modules/..." 2>&1) || ! grep -q planted.go <<<"$out"; then
+            echo "$out"
+            echo "::error::go list doesn't fail on the planted file, so nothing was checked"
+            exit 1
+          fi
+          pkgs=$(go list $GO_PKGS)
+          test -n "$pkgs"
       - name: gofmt
         run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal)"
       - name: go vet
@@ -181,8 +188,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -234,8 +239,6 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

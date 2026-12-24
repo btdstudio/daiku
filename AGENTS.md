@@ -357,7 +357,8 @@ their test jobs on a push to `main`, also run
 `python3 scripts/tests/already-tested-test.py`.
 
 CI (`ci.yml`) runs these checks for pull requests and pushes to `main` (see below for when
-it skips them). Its `lint` job runs `gofmt`, `go vet` and staticcheck on Linux. Its `go`
+it skips them). Its `lint` job runs `gofmt`, `go vet` and staticcheck on Linux, after
+checking with a planted file that `GO_PKGS` stays off `node_modules`. Its `go`
 job runs the rest on Linux and Windows. Its separate `macos` job runs on push to `main`
 and on `workflow_dispatch` only, not on pull requests: macOS runners share a small pool
 and queue for minutes. The `macos` job runs `go test` for every package, the
