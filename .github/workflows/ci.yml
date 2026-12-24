@@ -38,6 +38,7 @@ jobs:
   changes:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # For the push: scripts/already-tested.py reads the pull request and its run.
     permissions:
       contents: read
@@ -104,6 +105,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       GO_PKGS: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
     steps:
@@ -165,6 +167,7 @@ jobs:
     # fails. The same goes for the lint job.
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -237,6 +240,7 @@ jobs:
     name: go (macos-latest)
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -255,6 +259,7 @@ jobs:
     if: always() && github.event_name == 'pull_request'
     needs: [changes, lint, go, macos]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: every job passed, or had nothing to do
         env:

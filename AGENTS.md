@@ -358,12 +358,12 @@ their test jobs on a push to `main`, also run
 
 CI (`ci.yml`) runs these checks for pull requests and pushes to `main` (see below for when
 it skips them). Its `lint` job runs `gofmt`, `go vet` and staticcheck on Linux, after
-checking with a planted file that `GO_PKGS` stays off `node_modules`. Its `go`
-job runs the rest on Linux and Windows. Its separate `macos` job runs on push to `main`
-and on `workflow_dispatch` only, not on pull requests: macOS runners share a small pool
-and queue for minutes. The `macos` job runs `go test` for every package, the
-`internal/watch` race test, the fixture cases, their coverage and the pty harness. The
-import rules run on Linux only. Dispatch a branch to get the `macos` job on a pull request
+checking with a planted file that `GO_PKGS` stays off `node_modules`. Its `go` job runs
+the rest on Linux and Windows. Its separate `macos` job runs on push to `main` and on
+`workflow_dispatch` only, not on pull requests: macOS runners share a small pool and queue
+for minutes. The `macos` job runs `go test` for every package, the `internal/watch` race
+test, the fixture cases, their coverage and the pty harness. The import rules run on Linux
+only. Dispatch a branch to get the `macos` job on a pull request
 (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is checked from
 then on; there's no list to add it to.
 
@@ -418,6 +418,9 @@ then on; there's no list to add it to.
     counts. After pointing one at `main`, push again or close and reopen it.
   - If CI itself is broken, an admin removes the two checks from the `main` ruleset,
     merges the repair, and puts them back.
+- Every job has `timeout-minutes`, about three times its longest passing run or more, so
+  only a hung one reaches it. `internal/workflows_test.go` checks that each has one. A
+  job that times out fails its required check, and isn't rerun as a starved one.
 - Every action in a workflow is pinned: `uses: owner/action@<full commit SHA> # v1.2.3`.
   `internal/workflows_test.go` checks it.
   Dependabot proposes updates weekly in one pull request, seven days after a release at
@@ -426,11 +429,11 @@ then on; there's no list to add it to.
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and
 `go test ./internal` (the import rules) on Ubuntu, where it also builds the desktop for
 Windows and vets and lints its Windows files, for pull requests and pushes to `main` that
-change the desktop or what it builds on (the paths are under `on.push` in the file). On a
-push, that job is skipped if the pull request already passed it (see above). The
-macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,
-and repeats the Go checks (without the Windows build and lint), because only macOS compiles the
-`_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only
+change the desktop or what it builds on (the paths are under `on.push` in the file). On a push, that
+job is skipped if the pull request already passed it (see above). The macOS job builds the
+bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`, and repeats the Go
+checks (without the Windows build and lint), because only macOS compiles the `_darwin.go`
+files. It runs on push to `main` and on `workflow_dispatch` only
 (`gh workflow run App --ref <branch>`).
 
 ## Releases

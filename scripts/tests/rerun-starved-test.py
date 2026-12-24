@@ -115,9 +115,13 @@ class Decision(unittest.TestCase):
         self.assertDecides([cancelled, MAC], "--job 1")
 
     def test_timed_out(self):
-        timed_out = job(6, "mac c", "macos-latest", "timed_out")
-        self.assertDecides([timed_out, PASSED], "")
-        self.assertDecides([timed_out, MAC], "--job 1")
+        # A job over its timeout-minutes had a runner. GitHub can report it as
+        # cancelled, like a starved one, or as timed_out.
+        for conclusion in ("cancelled", "timed_out"):
+            with self.subTest(conclusion=conclusion):
+                timed_out = job(6, "mac c", "macos-latest", conclusion)
+                self.assertDecides([timed_out, PASSED], "")
+                self.assertDecides([timed_out, MAC], "--job 1")
 
     def test_starved_linux_job(self):
         self.assertDecides([LINUX_STARVED, PASSED], "")
