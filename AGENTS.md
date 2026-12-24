@@ -334,10 +334,10 @@ Changes to `apps/daiku-tui` also run the pty harness (see The terminal viewer).
 Changes to `scripts/rerun-starved.py`, which decides what `rerun-macos.yml` reruns, also
 run `python3 scripts/tests/rerun-starved-test.py`.
 
-CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for every pull request
-and push to `main`. Its separate `macos` job runs on push to `main` and on
-`workflow_dispatch` only, not on pull requests: macOS runners share a small pool and
-queue for minutes. The `macos` job runs `go test` for every package, the
+CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for pull requests and
+pushes to `main` (see below for the changes that skip it). Its separate `macos` job runs
+on push to `main` and on `workflow_dispatch` only, not on pull requests: macOS runners
+share a small pool and queue for minutes. The `macos` job runs `go test` for every package, the
 `internal/watch` race test, the fixture cases and the pty harness; dispatch a branch to get it on a pull
 request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
 checked from then on; there's no list to add it to.
@@ -363,14 +363,26 @@ checked from then on; there's no list to add it to.
 - On Linux the `TestBound*` tests run without `-race`, which turns their time limits off.
   Only `apps/daiku-tui/internal/ui` has them: name no test `TestBound*` elsewhere, or
   Linux skips it.
-- `ci.yml` doesn't run when only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change.
+- When only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change, a push to `main`
+  doesn't start `ci.yml`. A pull request does, but skips its test jobs.
+- `main` requires two checks: `CI result` (`ci.yml`) and `App result` (`app.yml`). Each
+  covers its workflow's jobs and reports on every pull request.
+  - A new job goes in the result job's `needs`.
+  - The paths in a `changes` job match the workflow's `push` filter.
+  - `internal/workflows_test.go` checks both.
+  - Renaming a result job needs the `main` ruleset changed too, or no pull request can merge.
+  - Changing a pull request's base branch doesn't run them again, and the old result still
+    counts. After pointing one at `main`, push again or close and reopen it.
+  - If CI itself is broken, an admin removes the two checks from the `main` ruleset,
+    merges the repair, and puts them back.
 - Every action in a workflow is pinned: `uses: owner/action@<full commit SHA> # v1.2.3`.
   `internal/workflows_test.go` checks it.
   Dependabot proposes updates weekly in one pull request, seven days after a release at
   the earliest. Pin an urgent fix by hand: GitHub raises no alerts for pinned actions.
 
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and import rule on
-Ubuntu, and vets and builds it on Windows, for every pull request and push to `main`. The
+Ubuntu, and vets and builds it on Windows, for pull requests and pushes to `main` that
+change the desktop or what it builds on (the paths are under `on.push` in the file). The
 macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,
 and repeats the Go checks, because only macOS compiles the `_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only (`gh workflow run App --ref <branch>`).
 
