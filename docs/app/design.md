@@ -114,23 +114,24 @@ only.
 
 The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml). Its jobs
 run for pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
-`apps/daiku/**`, `internal/**`, `go.mod`, `go.sum`, `docs/json-schema/**`,
-`scripts/bundle-macos.sh`, `scripts/check-macos.sh` or the workflow. Every pull request
-starts the workflow, and `App result` is its required check. A push to `main` skips the
-Ubuntu and Windows jobs if the merged pull request already passed them on the same files
-(`scripts/already-tested.py`). On Ubuntu it sets up Go and Node, then runs:
+`apps/daiku/**`, `internal/**`, `fixtures/json-cases/**`, `go.mod`, `go.sum`,
+`docs/json-schema/**`, `scripts/bundle-macos.sh`, `scripts/check-macos.sh` or the
+workflow. Every pull request starts the workflow, and `App result` is its required check.
+A push to `main` skips the Ubuntu job if the merged pull request already passed it on the
+same files (`scripts/already-tested.py`). On Ubuntu it sets up Go and Node, then runs:
 
 - **Frontend:** `npm ci`, regenerates the types and fails if they differ, then
   `tsc -b`, lint, tests and the build.
-- **Measure script checks:** `cold-start.test.sh`, `idle-cost.test.sh` and
-  `check-no-probe.sh`.
+- **Measure script checks:** `cold-start.test.sh` and `check-no-probe.sh`.
 - **Go app:** `gofmt`; `go vet` and staticcheck for the `purego`, `purego,check` and
-  `purego,measure` tags; tests for `purego` and `purego,measure`.
-- **vet and staticcheck for Windows:** the Windows files, checked on Ubuntu.
+  `purego,measure` tags; tests for `purego`, and `backend/app` again with
+  `purego,measure`.
+- **Windows:** the desktop is built for Windows, and its Windows files are vetted and
+  linted, on Ubuntu.
 - **Import rules:** `go test ./internal`, which includes the desktop's test in
   `internal/deps_test.go`. It checks the macOS and Windows configurations.
 
-A second job only builds the desktop on Windows. The macOS job builds the bundle,
+The macOS job builds the bundle,
 runs `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`, then
 repeats the vet, staticcheck and test steps, because only macOS compiles the `_darwin.go`
 files. It runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
@@ -902,7 +903,7 @@ Designed from a spike, not yet run on a Windows host. The code compiles there
 - **A real Windows run comes first:** start, resize, redraw, and kill of the tree.
   Until then Windows is not claimed.
 - **Packaging** is deferred. Only macOS has a bundle script. CI builds the
-  desktop on Windows, and vets and lints its Windows files on Ubuntu.
+  desktop for Windows, and vets and lints its Windows files, on Ubuntu.
 
 ### Keys
 

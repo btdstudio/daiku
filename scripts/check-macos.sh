@@ -97,7 +97,8 @@ if [ "$desktop" -eq 1 ]; then
     step "desktop staticcheck ($tags)" go tool staticcheck -tags "$tags" "${pkgs[@]}"
   done
   step "desktop go test (purego)" go test -tags purego "${pkgs[@]}"
-  step "desktop go test (purego,measure)" go test -tags purego,measure "${pkgs[@]}"
+  # Only backend/app has files and tests for measure.
+  step "desktop go test (purego,measure)" go test -tags purego,measure ./apps/daiku-desktop/backend/app
 fi
 
 exit "$fail"

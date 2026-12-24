@@ -419,12 +419,12 @@ then on; there's no list to add it to.
   the earliest. Pin an urgent fix by hand: GitHub raises no alerts for pinned actions.
 
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and
-`go test ./internal` (the import rules) on Ubuntu, where it also vets and lints the
-Windows files, and builds it on Windows, for pull requests and pushes to `main` that
+`go test ./internal` (the import rules) on Ubuntu, where it also builds the desktop for
+Windows and vets and lints its Windows files, for pull requests and pushes to `main` that
 change the desktop or what it builds on (the paths are under `on.push` in the file). On a
-push, those two jobs are skipped if the pull request already passed them (see above). The
+push, that job is skipped if the pull request already passed it (see above). The
 macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,
-and repeats the Go checks (without the Windows lint), because only macOS compiles the
+and repeats the Go checks (without the Windows build and lint), because only macOS compiles the
 `_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only
 (`gh workflow run App --ref <branch>`).
 
