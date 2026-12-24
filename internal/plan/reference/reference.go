@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/btdstudio/daiku/internal/core/errs"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 	"io/fs"
 	"os"
 	"path"
@@ -127,7 +128,7 @@ func Check(root string) (Result, error) {
 		return Result{}, errs.Wrap("Io", err)
 	}
 
-	indexText, err := os.ReadFile(filepath.Join(dir, "index.md"))
+	indexText, err := workspace.ReadFile(filepath.Join(dir, "index.md"))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Result{}, errs.Wrap("Io", err)
 	}

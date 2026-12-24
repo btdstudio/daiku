@@ -5,8 +5,8 @@
 package inbox
 
 import (
+	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -54,7 +54,10 @@ func NormalizeID(id string) string {
 func Read(root, id string) (*ticket.Ticket, error) {
 	id = NormalizeID(id)
 	path := Path(root, id)
-	data, err := os.ReadFile(path)
+	data, err := workspace.ReadFile(path)
+	if errors.Is(err, workspace.ErrNotRegular) {
+		return nil, fmt.Errorf("daiku: cannot read ticket %s: %w", id, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("daiku: ticket %s not found at %s", id, filepath.ToSlash(filepath.Join(layout.TicketsDir, id+".md")))
 	}

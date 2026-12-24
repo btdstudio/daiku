@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/btdstudio/daiku/internal/core/errs"
+	coreworkspace "github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/state"
 	"github.com/btdstudio/daiku/internal/text"
 )
@@ -43,7 +43,7 @@ func (e Event) Created() bool { return e.Text == "created" }
 // Events reads every LOG.md line that parses, plans' included, in time order.
 // Equal times keep file order. No log is no events.
 func Events(root string) ([]Event, error) {
-	data, err := os.ReadFile(state.LogPath(root))
+	data, err := coreworkspace.ReadFile(state.LogPath(root))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

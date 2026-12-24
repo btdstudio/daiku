@@ -188,7 +188,7 @@ func ListSources(root, sourceDir string) []Source {
 		}
 		id, _ := strconv.Atoi(m[1])
 		p := filepath.Join(dir, e.Name())
-		raw, err := os.ReadFile(p)
+		raw, err := workspace.ReadFile(p)
 		if err != nil {
 			continue
 		}
@@ -203,7 +203,10 @@ func ListSources(root, sourceDir string) []Source {
 // ReadSource reads one source, erroring if the store has no such source.
 func ReadSource(root, sourceDir string, id int) (Source, error) {
 	p := SourcePath(SourceDir(root, sourceDir), id)
-	raw, err := os.ReadFile(p)
+	raw, err := workspace.ReadFile(p)
+	if errors.Is(err, workspace.ErrNotRegular) {
+		return Source{}, errs.WrapMsg("CannotRead", fmt.Sprintf("daiku: cannot read source %d: %v", id, err), err)
+	}
 	if err != nil {
 		return Source{}, errs.New("SourceNotFound", fmt.Sprintf("daiku: source %d not found at %s", id, filepath.ToSlash(p)))
 	}
@@ -239,7 +242,7 @@ func WriteSource(root, sourceDir string, s Source) (Source, error) {
 		os.Remove(p) // ours: O_EXCL just created it
 		return Source{}, werr
 	}
-	raw, _ := os.ReadFile(p)
+	raw, _ := workspace.ReadFile(p)
 	written := ParseSource(string(raw), s.ID)
 	written.Path = p
 	return written, nil

@@ -23,7 +23,7 @@ func ActivePath(root, tool string) string { return filepath.Join(Dir(root, tool)
 // ReadActive returns the active change's name ("" when none is set).
 func ReadActive(root, tool string) (string, error) {
 	p := ActivePath(root, tool)
-	data, err := os.ReadFile(p)
+	data, err := ReadFile(p)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return "", nil

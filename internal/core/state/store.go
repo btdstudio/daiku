@@ -272,7 +272,7 @@ func (s Store) ReadChanges(root string) (map[string]*Change, error) {
 		}
 	}
 	p := s.StatePath(root)
-	data, err := os.ReadFile(p)
+	data, err := workspace.ReadFile(p)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return map[string]*Change{}, nil

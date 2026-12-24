@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/core/ticket"
+	coreworkspace "github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/plan/adr"
 	"github.com/btdstudio/daiku/internal/settings"
 )
@@ -162,7 +163,7 @@ func loadSpec(root, change string) (ChangeSpec, error) {
 
 // readIfExists reads a file; ok is false if it doesn't exist.
 func readIfExists(path string) (text string, ok bool, err error) {
-	data, err := os.ReadFile(path)
+	data, err := coreworkspace.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", false, nil
 	}

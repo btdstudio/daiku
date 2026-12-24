@@ -1,12 +1,12 @@
 package views
 
 import (
-	"os"
 	"path/filepath"
 
 	"github.com/btdstudio/daiku/internal/core/env"
 	"github.com/btdstudio/daiku/internal/core/errs"
 	"github.com/btdstudio/daiku/internal/core/outcome"
+	"github.com/btdstudio/daiku/internal/core/workspace"
 	"github.com/btdstudio/daiku/internal/plan/adr"
 	"github.com/btdstudio/daiku/internal/plan/idea"
 	"github.com/btdstudio/daiku/internal/plan/reference"
@@ -154,7 +154,7 @@ func IdeaSummaryOf(root string, _ env.Env, id int) (IdeaSummary, []outcome.Warni
 	if err != nil {
 		return IdeaSummary{}, nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(i.Dir), "summary.md"))
+	data, err := workspace.ReadFile(filepath.Join(root, filepath.FromSlash(i.Dir), "summary.md"))
 	if err != nil {
 		return IdeaSummary{}, nil, errs.Wrap("Io", err)
 	}

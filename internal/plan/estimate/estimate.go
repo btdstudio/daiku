@@ -322,7 +322,7 @@ func load(root string, f folder) (Estimate, error) {
 	if workspace.ThroughSymlink(root, rel) != "" {
 		return refuse("EstimatePath", "it is reached through a symlink", "replace the link with a real folder or file")
 	}
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	data, err := workspace.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		return refuse("EstimateUnreadable", "cannot read it: "+text.ShownPathErrorText(err), "make it a readable file")
 	}

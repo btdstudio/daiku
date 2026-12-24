@@ -66,7 +66,7 @@ func readDocument(root, rel string) ([]byte, error) {
 	if workspace.ThroughSymlink(root, rel) != "" {
 		return nil, errs.New("EstimatePath", "daiku: "+rel+": it is reached through a symlink; replace the link with a real folder or file")
 	}
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	data, err := workspace.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		return nil, errs.WrapMsg("EstimateDocument", fmt.Sprintf("daiku: cannot read %s: %s; restore it as a readable file", rel, text.ShownPathErrorText(err)), err)
 	}

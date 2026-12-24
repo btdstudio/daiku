@@ -164,7 +164,7 @@ func List(root, adrDir string) []Record {
 		}
 		n, _ := strconv.Atoi(m[1])
 		p := filepath.Join(dir, e.Name())
-		raw, err := os.ReadFile(p)
+		raw, err := workspace.ReadFile(p)
 		if err != nil {
 			continue
 		}
