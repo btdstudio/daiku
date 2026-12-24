@@ -62,6 +62,11 @@ changing code.
   standard library and itself only. `internal/watch` and `internal/cli` may add
   `fsnotify`. Adding a dependency needs an ADR. ADR-0023 amends this for the `desktop`
   kind (`apps/daiku-desktop`), which has its own module list in the same test.
+- **Where the import rules run.** `go test ./internal` runs them on any OS. They list
+  the packages as Linux, macOS and Windows see them (the desktop as macOS and Windows
+  only). In CI they run on Linux only, and skip elsewhere when `CI` is set. If they
+  report a Go file that no configuration compiles (a new build tag or CPU suffix), add
+  a configuration to `ruleConfigs` or `desktopConfigs`.
 - **No process state in core.** Time, processes and directories come through the `Env`
   the caller passes in (`internal/core/env`), so tests and other clients can replace
   them. Core never reads the process environment or the clock, and never spawns a
@@ -341,9 +346,9 @@ their test jobs on a push to `main`, also run
 CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for pull requests and
 pushes to `main` (see below for when it is skipped). Its separate `macos` job runs
 on push to `main` and on `workflow_dispatch` only, not on pull requests: macOS runners
-share a small pool and queue for minutes. The `macos` job runs `go test` for every package, the
-`internal/watch` race test, the fixture cases and the pty harness; dispatch a branch to get it on a pull
-request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
+share a small pool and queue for minutes. The `macos` job runs `go test` for every package,
+the `internal/watch` race test, the fixture cases and the pty harness. The import rules run
+on Linux only. Dispatch a branch to get the `macos` job on a pull request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
 checked from then on; there's no list to add it to.
 
 - `scripts/check-macos.sh [core] [desktop]` is what the macOS jobs run (the App job also
@@ -397,8 +402,8 @@ checked from then on; there's no list to add it to.
   Dependabot proposes updates weekly in one pull request, seven days after a release at
   the earliest. Pin an urgent fix by hand: GitHub raises no alerts for pinned actions.
 
-`app.yml` runs the desktop's frontend, measure script checks, Go checks and import rule on
-Ubuntu, and vets and builds it on Windows, for pull requests and pushes to `main` that
+`app.yml` runs the desktop's frontend, measure script checks, Go checks and
+`go test ./internal` (the import rules) on Ubuntu, and vets and builds it on Windows, for pull requests and pushes to `main` that
 change the desktop or what it builds on (the paths are under `on.push` in the file). On a
 push, those two jobs are skipped if the pull request already passed them (see above). The
 macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,

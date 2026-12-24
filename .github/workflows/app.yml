@@ -160,9 +160,10 @@ jobs:
           done
           go test -tags purego $pkgs
           go test -tags purego,measure $pkgs
-      # ci.yml skips its tests when only the desktop changes, so the import rule runs here.
-      - name: Desktop import rule
-        run: go test -run '^TestDesktopImportsStayInsideTheAllowlist$' ./internal
+      # ci.yml skips its tests when only the desktop changes, so the import rules run here
+      # too. All of ./internal: -run with a name that matches nothing passes.
+      - name: Import rules
+        run: go test ./internal
 
   # The desktop app only compiles and vets on Windows, with no native code (S-0060).
   # go:embed needs a dist/ with a file, so a stub stands in for the built page.

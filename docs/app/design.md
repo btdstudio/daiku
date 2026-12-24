@@ -126,7 +126,8 @@ Ubuntu and Windows jobs if the merged pull request already passed them on the sa
   `check-no-probe.sh`.
 - **Go app:** `gofmt`; `go vet` and staticcheck for the `purego`, `purego,check` and
   `purego,measure` tags; tests for `purego` and `purego,measure`.
-- **Desktop import rule:** the desktop's test in `internal/deps_test.go`.
+- **Import rules:** `go test ./internal`, which includes the desktop's test in
+  `internal/deps_test.go`. It checks the macOS and Windows configurations.
 
 A second job vets and builds the desktop on Windows. The macOS job builds the bundle,
 runs `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`, then

@@ -102,6 +102,8 @@ jobs:
   # package) in place, so vet and staticcheck prove GO_PKGS stays off it. The rule
   # doesn't depend on the OS, so one OS is enough. Windows is the slowest, so two jobs
   # share it: tui has apps/daiku-tui, core has the rest and the fixture checks.
+  # The import rules (internal/deps_test.go) run on Linux only, for every system. Their
+  # tests skip themselves on Windows and macOS in CI.
   # macOS is not in this matrix on pull requests: see the macos job below.
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
