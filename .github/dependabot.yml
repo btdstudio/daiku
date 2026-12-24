@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Hijacked releases are often caught within days.
+    cooldown:
+      default-days: 7
+    # One pull request for all: each one that touches the release workflows starts
+    # macOS jobs.
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
