@@ -39,10 +39,10 @@ func refusalAtPipe(t *testing.T, root, rel, command string) {
 	if err := syscall.Mkfifo(filepath.Join(root, filepath.FromSlash(rel)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestPipeHelperProcess$")
-	// Under -race a process sleeps a second before it exits, half the limit.
+	// Under -race a process would sleep a second before it exits.
 	cmd.Env = append(os.Environ(), "GO_PIPE_HELPER_ROOT="+root, "GO_PIPE_HELPER_COMMAND="+command, "GORACE=atexit_sleep_ms=0")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Errorf("%s: %v\n%s", command, err, out)

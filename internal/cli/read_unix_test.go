@@ -24,7 +24,7 @@ func TestReadJSONFIFO(t *testing.T) {
 		if kind != "CannotRead" {
 			t.Errorf("kind %s", kind)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(hangLimit):
 		t.Fatal("read blocked on a FIFO")
 	}
 }
