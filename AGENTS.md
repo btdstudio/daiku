@@ -66,6 +66,8 @@ changing code.
   the caller passes in (`internal/core/env`), so tests and other clients can replace
   them. Core never reads the process environment or the clock, and never spawns a
   process itself.
+- **Workspace files are read and written through `internal/core/workspace`**, which
+  refuses pipes, sockets and devices. `internal/fileaccess_test.go` checks it.
 - **Every write goes through `internal/core/workspace`** (`WriteFile`, `MkdirAll`),
   which refuses paths outside the workspace or through a symlink. The one exception is
   `estimate export --out`: the person names the path, which may be outside the workspace.
