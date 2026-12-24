@@ -112,10 +112,12 @@ list (ADR-0019, as amended by ADR-0023), and keeps core, the CLI and the TUI fro
 importing those modules. The CLI's releases build `apps/daiku` and `apps/daiku-tui`
 only.
 
-The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml). It runs
-on pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
+The app's CI is [`.github/workflows/app.yml`](../../.github/workflows/app.yml). Its jobs
+run for pull requests and pushes to `main` that touch `apps/daiku-desktop/**`,
 `apps/daiku/**`, `internal/**`, `go.mod`, `go.sum`, `docs/json-schema/**`,
-`scripts/bundle-macos.sh` or the workflow. On Ubuntu it sets up Go and Node, then runs:
+`scripts/bundle-macos.sh`, `scripts/check-macos.sh` or the workflow. Every pull request
+starts the workflow, and `App result` is its required check. On Ubuntu it sets up Go and
+Node, then runs:
 
 - **Frontend:** `npm ci`, regenerates the types and fails if they differ, then
   `tsc -b`, lint, tests and the build.
@@ -130,7 +132,7 @@ runs `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3
 repeats the vet, staticcheck and test steps, because only macOS compiles the `_darwin.go`
 files. It runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
 run it on a pull request, dispatch its branch (`gh workflow run App --ref <branch>`).
-[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) doesn't run when only the
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) skips its tests when only the
 desktop changes.
 
 ### How the UI gets data
