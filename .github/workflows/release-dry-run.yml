@@ -4,6 +4,9 @@ name: Release dry run
 # checks, the smoke script on the Linux archive, and both installers on four OSes
 # against the snapshot. Nothing here publishes. Not a required check: it is path
 # filtered, and the macOS Intel runner can stall.
+# It runs on pull requests, not on pushes to main. Start it by hand to check main or a
+# branch, for example after a merge whose files differ from its pull request's:
+#   gh workflow run "Release dry run" --ref <branch>
 
 on:
   pull_request:
@@ -18,26 +21,14 @@ on:
       - .github/workflows/release-dry-run.yml
       - .github/workflows/release.yml
       - .github/workflows/release-smoke.yml
-  push:
-    branches: [main]
-    paths:
-      - .goreleaser.yaml
-      - scripts/**
-      - internal/core/version/**
-      - apps/daiku/**
-      - go.mod
-      - go.sum
-      - .gitattributes
-      - .github/workflows/release-dry-run.yml
-      - .github/workflows/release.yml
-      - .github/workflows/release-smoke.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # PR runs share a group per PR and the superseded one is cancelled. Each push
-  # to main gets its own group, so it is never cancelled or dropped.
+  # PR runs share a group per PR and the superseded one is cancelled. Each manual run
+  # gets its own group, so it is never cancelled or dropped.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

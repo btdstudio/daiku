@@ -26,7 +26,7 @@ changing code.
 - `.goreleaser.yaml`: the release config. See Releases below.
 - `.github/workflows/release.yml`: a `v*` tag push builds and publishes the release.
   `scripts/release-check.py` asserts its shape; `release-dry-run.yml` proves the
-  pipeline on pull requests.
+  pipeline on pull requests, and when started by hand.
 - `.github/workflows/release-smoke.yml` and `scripts/release-smoke.py`: after a
   release, download each target's archive, check it and its attestation, run
   `daiku version` and `daiku init`, and install through the release's own installer.
@@ -414,6 +414,8 @@ section as the notes. A `-alpha.N` version makes a prerelease.
 - To change how releases are built, edit `.goreleaser.yaml` or `release.yml`.
   `release-dry-run.yml` runs a goreleaser snapshot, the smoke script and both
   installers on pull requests that touch them, so it proves the change before a tag.
+  It doesn't run on a push to `main`. Start it by hand to check `main` or a branch:
+  `gh workflow run "Release dry run" --ref <branch>`.
 - To release: add a `## <version>` section to `CHANGELOG.md`, merge, then an admin
   pushes the tag `v<version>` on `main`. A tag creates a public release, so ask the
   owner first. `daiku version` prints the tag's version; a local build prints `dev`.
