@@ -309,6 +309,16 @@ go vet -tags panictest ./apps/daiku-tui/... && go tool staticcheck -tags panicte
 go test ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
 ```
 
+The Windows files, from macOS or Linux (CI runs these on Linux; `GOOS=windows go tool
+staticcheck` fails, as it builds the tool for Windows too):
+
+```sh
+GOOS=windows go vet ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+GOOS=windows go vet -tags panictest ./apps/daiku-tui/...
+go tool staticcheck -matrix ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/... <<<'windows: GOOS=windows'
+go tool staticcheck -matrix ./apps/daiku-tui/... <<<'windows: GOOS=windows -tags=panictest'
+```
+
 and the fixture checks, with the binary built outside the tree or ignored (the
 examples call it `./daiku`):
 
@@ -329,6 +339,9 @@ gofmt -l apps/daiku-desktop/*.go apps/daiku-desktop/backend     # prints nothing
 go vet -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
 go tool staticcheck -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
 go test -tags purego ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+# The Windows files (no purego tag).
+GOOS=windows go vet ./apps/daiku-desktop ./apps/daiku-desktop/backend/...
+go tool staticcheck -matrix ./apps/daiku-desktop ./apps/daiku-desktop/backend/... <<<'windows: GOOS=windows'
 ```
 
 CI also vets and lints the `check` and `measure` tags. Never use `./apps/daiku-desktop/...`
@@ -343,13 +356,15 @@ Changes to `scripts/already-tested.py`, which decides whether `ci.yml` and `app.
 their test jobs on a push to `main`, also run
 `python3 scripts/tests/already-tested-test.py`.
 
-CI's `go` job (`ci.yml`) runs these checks on Linux and Windows for pull requests and
-pushes to `main` (see below for when it is skipped). Its separate `macos` job runs
-on push to `main` and on `workflow_dispatch` only, not on pull requests: macOS runners
-share a small pool and queue for minutes. The `macos` job runs `go test` for every package,
+CI's `go` job (`ci.yml`) runs these checks for pull requests and pushes to `main` (see
+below for when it is skipped): all of them on Linux, and all but the lint and the import
+rules on Windows. Its separate `macos` job runs on push to `main` and on
+`workflow_dispatch` only, not on pull requests: macOS runners share a small pool and
+queue for minutes. The `macos` job runs `go test` for every package,
 the `internal/watch` race test, the fixture cases and the pty harness. The import rules run
-on Linux only. Dispatch a branch to get the `macos` job on a pull request (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is
-checked from then on; there's no list to add it to.
+on Linux only. Dispatch a branch to get the `macos` job on a pull request
+(`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is checked from
+then on; there's no list to add it to.
 
 - `scripts/check-macos.sh [core] [desktop]` is what the macOS jobs run (the App job also
   builds the bundle and launches it). `.githooks/pre-push` runs it on a Mac when a push
@@ -366,7 +381,8 @@ checked from then on; there's no list to add it to.
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
   fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
   is slow on Windows.
-- `gofmt` runs on Linux only.
+- `gofmt`, `go vet` and staticcheck run on Linux only, which also checks the Windows files.
+  `internal/workflows_test.go` checks that.
 - `-race` runs on Linux, except for `apps/daiku-tui/internal/shown`, and on macOS for
   `internal/watch` only. If `shown` starts a goroutine, add it back.
 - On Linux the `TestBound*` tests run without `-race`, which turns their time limits off.
@@ -403,11 +419,14 @@ checked from then on; there's no list to add it to.
   the earliest. Pin an urgent fix by hand: GitHub raises no alerts for pinned actions.
 
 `app.yml` runs the desktop's frontend, measure script checks, Go checks and
-`go test ./internal` (the import rules) on Ubuntu, and vets and builds it on Windows, for pull requests and pushes to `main` that
+`go test ./internal` (the import rules) on Ubuntu, where it also vets and lints the
+Windows files, and builds it on Windows, for pull requests and pushes to `main` that
 change the desktop or what it builds on (the paths are under `on.push` in the file). On a
 push, those two jobs are skipped if the pull request already passed them (see above). The
 macOS job builds the bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`,
-and repeats the Go checks, because only macOS compiles the `_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only (`gh workflow run App --ref <branch>`).
+and repeats the Go checks (without the Windows lint), because only macOS compiles the
+`_darwin.go` files. It runs on push to `main` and on `workflow_dispatch` only
+(`gh workflow run App --ref <branch>`).
 
 ## Releases
 

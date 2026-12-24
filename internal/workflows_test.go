@@ -325,3 +325,125 @@ jobs:
 		}
 	}
 }
+
+// linuxChecks are, by workflow, what its Linux job runs for the Windows jobs: they
+// don't lint, and CI skips the import rules there.
+var linuxChecks = map[string]struct {
+	job      string
+	commands []string
+}{
+	"ci.yml": {"go", []string{
+		"GOOS=windows go vet $GO_PKGS",
+		"GOOS=windows go vet -tags panictest ./apps/daiku-tui/...",
+		"go tool staticcheck -matrix $GO_PKGS <<<'windows: GOOS=windows'",
+		"go tool staticcheck -matrix ./apps/daiku-tui/... <<<'windows: GOOS=windows -tags=panictest'",
+	}},
+	"app.yml": {"app", []string{
+		"GOOS=windows go vet $pkgs",
+		"go tool staticcheck -matrix $pkgs <<<'windows: GOOS=windows'",
+		"run: go test ./internal",
+	}},
+}
+
+// linuxCheckProblems returns the commands that the job `id` doesn't run on Linux, and
+// the steps that lint on Windows. A job on Windows is one that names windows-latest.
+// A step with the condition `runner.os == 'Linux'` doesn't run there.
+func linuxCheckProblems(text, id string, commands []string) []string {
+	var problems []string
+	missing := slices.Clone(commands)
+	jobs := block(strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n"), "jobs:")
+	for _, key := range jobs {
+		m := jobKey.FindStringSubmatch(key)
+		if m == nil {
+			continue
+		}
+		job := block(jobs, key)
+		windows := strings.Contains(strings.Join(job, "\n"), "windows-latest")
+		var steps [][]string
+		for _, line := range block(job, "    steps:") {
+			if strings.HasPrefix(line, "      - ") {
+				steps = append(steps, nil)
+			}
+			if len(steps) > 0 {
+				steps[len(steps)-1] = append(steps[len(steps)-1], line)
+			}
+		}
+		for _, step := range steps {
+			linux := slices.Contains(step, "        if: runner.os == 'Linux'")
+			conditional := slices.ContainsFunc(step, func(line string) bool { return strings.HasPrefix(line, "        if:") })
+			for _, line := range step {
+				line = strings.TrimSpace(line)
+				if windows && !linux && (strings.Contains(line, "go vet ") || strings.Contains(line, "go tool staticcheck ")) {
+					problems = append(problems, fmt.Sprintf("the job `%s` lints on Windows: %s", m[1], line))
+				}
+				if m[1] == id && (linux || !conditional) {
+					missing = slices.DeleteFunc(missing, func(c string) bool { return c == line })
+				}
+			}
+		}
+	}
+	for _, c := range missing {
+		problems = append(problems, fmt.Sprintf("the job `%s` doesn't run on Linux: %s", id, c))
+	}
+	return problems
+}
+
+// TestWorkflowLinuxChecks keeps the Windows lint and the import rules from being
+// dropped without notice.
+func TestWorkflowLinuxChecks(t *testing.T) {
+	for file, want := range linuxChecks {
+		data, err := os.ReadFile("../.github/workflows/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, problem := range linuxCheckProblems(string(data), want.job, want.commands) {
+			t.Errorf(".github/workflows/%s: %s", file, problem)
+		}
+	}
+}
+
+func TestLinuxCheckProblems(t *testing.T) {
+	const good = `jobs:
+  go:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: lint
+        if: runner.os == 'Linux'
+        run: |
+          GOOS=windows go vet ./x
+      - run: go test ./x
+  windows:
+    runs-on: windows-latest
+    steps:
+      - run: go build ./x
+`
+	for _, c := range []struct{ old, new, want string }{
+		{"", "", ""},
+		{"\n", "\r\n", ""},
+		{"GOOS=windows go vet ./x", "true", "doesn't run on Linux: GOOS=windows"},
+		{"GOOS=windows go vet", "# GOOS=windows go vet", "doesn't run on Linux: GOOS=windows"},
+		{"if: runner.os == 'Linux'", "if: runner.os == 'Windows'", "doesn't run on Linux"},
+		{"        if: runner.os == 'Linux'\n", "", "`go` lints on Windows"},
+		{"go build ./x", "go vet ./x", "`windows` lints on Windows"},
+		{"go build ./x", "go tool staticcheck ./x", "`windows` lints on Windows"},
+	} {
+		src := good
+		if c.old != "" {
+			if !strings.Contains(src, c.old) {
+				t.Fatalf("%q is not in the good workflow", c.old)
+			}
+			n := 1
+			if c.new == "\r\n" {
+				n = -1
+			}
+			src = strings.Replace(src, c.old, c.new, n)
+		}
+		got := strings.Join(linuxCheckProblems(src, "go", []string{"GOOS=windows go vet ./x"}), "; ")
+		if (c.want == "" && got != "") || !strings.Contains(got, c.want) {
+			t.Errorf("%q to %q: got %q, want %q", c.old, c.new, got, c.want)
+		}
+	}
+}

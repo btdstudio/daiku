@@ -10,8 +10,6 @@ import (
 	"github.com/btdstudio/daiku/apps/daiku-desktop/backend/internal/testws"
 )
 
-const okEnvelope = `{"schema":1,"data":{}}`
-
 func at(path string) *Sidecar { return &Sidecar{Path: path} }
 
 // message asserts an Internal envelope and returns its message.

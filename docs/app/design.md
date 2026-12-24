@@ -126,10 +126,11 @@ Ubuntu and Windows jobs if the merged pull request already passed them on the sa
   `check-no-probe.sh`.
 - **Go app:** `gofmt`; `go vet` and staticcheck for the `purego`, `purego,check` and
   `purego,measure` tags; tests for `purego` and `purego,measure`.
+- **vet and staticcheck for Windows:** the Windows files, checked on Ubuntu.
 - **Import rules:** `go test ./internal`, which includes the desktop's test in
   `internal/deps_test.go`. It checks the macOS and Windows configurations.
 
-A second job vets and builds the desktop on Windows. The macOS job builds the bundle,
+A second job only builds the desktop on Windows. The macOS job builds the bundle,
 runs `check-no-probe.sh` on the bundled binary and `purego-check.sh --launches 3`, then
 repeats the vet, staticcheck and test steps, because only macOS compiles the `_darwin.go`
 files. It runs on push to `main` and on `workflow_dispatch` only, because macOS runners queue; to
@@ -900,8 +901,8 @@ Designed from a spike, not yet run on a Windows host. The code compiles there
   refuse older ones with a clear error.
 - **A real Windows run comes first:** start, resize, redraw, and kill of the tree.
   Until then Windows is not claimed.
-- **Packaging** is deferred. Only macOS has a bundle script. CI vets and builds the
-  desktop on Windows.
+- **Packaging** is deferred. Only macOS has a bundle script. CI builds the
+  desktop on Windows, and vets and lints its Windows files on Ubuntu.
 
 ### Keys
 
