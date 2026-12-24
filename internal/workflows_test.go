@@ -332,7 +332,7 @@ var linuxChecks = map[string]struct {
 	job      string
 	commands []string
 }{
-	"ci.yml": {"go", []string{
+	"ci.yml": {"lint", []string{
 		"GOOS=windows go vet $GO_PKGS",
 		"GOOS=windows go vet -tags panictest ./apps/daiku-tui/...",
 		"go tool staticcheck -matrix $GO_PKGS <<<'windows: GOOS=windows'",

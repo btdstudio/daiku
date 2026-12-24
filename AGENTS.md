@@ -356,13 +356,13 @@ Changes to `scripts/already-tested.py`, which decides whether `ci.yml` and `app.
 their test jobs on a push to `main`, also run
 `python3 scripts/tests/already-tested-test.py`.
 
-CI's `go` job (`ci.yml`) runs these checks for pull requests and pushes to `main` (see
-below for when it is skipped): all of them on Linux, and all but the lint and the import
-rules on Windows. Its separate `macos` job runs on push to `main` and on
-`workflow_dispatch` only, not on pull requests: macOS runners share a small pool and
-queue for minutes. The `macos` job runs `go test` for every package,
-the `internal/watch` race test, the fixture cases and the pty harness. The import rules run
-on Linux only. Dispatch a branch to get the `macos` job on a pull request
+CI (`ci.yml`) runs these checks for pull requests and pushes to `main` (see below for when
+it skips them). Its `lint` job runs `gofmt`, `go vet` and staticcheck on Linux. Its `go`
+job runs the rest on Linux and Windows. Its separate `macos` job runs on push to `main`
+and on `workflow_dispatch` only, not on pull requests: macOS runners share a small pool
+and queue for minutes. The `macos` job runs `go test` for every package, the
+`internal/watch` race test, the fixture cases and the pty harness. The import rules run on
+Linux only. Dispatch a branch to get the `macos` job on a pull request
 (`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is checked from
 then on; there's no list to add it to.
 
@@ -381,7 +381,7 @@ then on; there's no list to add it to.
 - Windows is split into two jobs: `tui` (`apps/daiku-tui`) and `core` (the rest, with the
   fixture checks). `tui` runs its tests with `-count=1`, because caching the `ui` result
   is slow on Windows.
-- `gofmt`, `go vet` and staticcheck run on Linux only, which also checks the Windows files.
+- The `lint` job also checks the Windows files. No Windows job lints.
   `internal/workflows_test.go` checks that.
 - `-race` runs on Linux, except for `apps/daiku-tui/internal/shown`, and on macOS for
   `internal/watch` only. If `shown` starts a goroutine, add it back.
@@ -390,7 +390,7 @@ then on; there's no list to add it to.
   Linux skips it.
 - When only `apps/daiku-desktop`, `docs/app` or `CHANGELOG.md` change, a push to `main`
   doesn't start `ci.yml`. A pull request does, but skips its test jobs.
-- On a push to `main`, `ci.yml` and `app.yml` skip their Linux and Windows test jobs if the
+- On a push to `main`, `ci.yml` and `app.yml` skip their Linux and Windows jobs if the
   merged pull request's own run already passed them on the same files. The log of their
   `changes` job says what it decided and why (`scripts/already-tested.py`).
   - They run when in doubt, and when the push changes `go.mod`, `go.sum` or

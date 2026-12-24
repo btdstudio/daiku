@@ -5,7 +5,7 @@ name: CI
 # starts blocks the merge. There the changes job skips the tests for those same paths,
 # and CI result is the required check. app.yml covers the desktop, including its import
 # rule and the Windows compile.
-# On a push to main the changes job skips the Linux and Windows tests if the merged pull
+# On a push to main the changes job skips the Linux and Windows jobs if the merged pull
 # request already passed them on the same files. Dispatch main to run them anyway.
 # Pull requests run on Ubuntu and Windows only; macOS runs on pushes to main and when
 # this workflow is dispatched on a branch, because macOS runners share a small pool
@@ -97,20 +97,65 @@ jobs:
           PUSHED: ${{ github.sha }}
         run: python3 scripts/already-tested.py ci.yml "$BEFORE" "$PUSHED" >> "$GITHUB_OUTPUT"
 
-  # Lints and tests the Go packages, then checks the Go daiku against every case
-  # with the Go fixtures runner. On Linux, npm ci puts node_modules (which holds a Go
-  # package) in place, so vet and staticcheck prove GO_PKGS stays off it. The rule
-  # doesn't depend on the OS, so one OS is enough. Windows is the slowest, so two jobs
-  # share it: tui has apps/daiku-tui, core has the rest and the fixture checks.
-  # The import rules (internal/deps_test.go) run on Linux only, for every system. Their
-  # tests skip themselves on Windows and macOS in CI. Lint runs on Linux only too, and
-  # there also with GOOS=windows for the Windows files.
+  # Lints the Go packages on Linux, for Linux and for Windows. A job of its own, so it
+  # doesn't lengthen the tests. npm ci puts node_modules (which holds a Go package) in
+  # place, so vet and staticcheck prove GO_PKGS stays off it.
+  lint:
+    name: lint
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    env:
+      GO_PKGS: ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # go.mod is in the cache key to give this job a cache of its own. With the key of the
+      # test jobs, the first to finish would save its cache for both, without the other's
+      # builds.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/daiku-desktop/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/daiku-desktop/package-lock.json
+      - name: npm ci
+        working-directory: apps/daiku-desktop
+        run: npm ci
+      - name: gofmt
+        run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal)"
+      - name: go vet
+        run: go vet $GO_PKGS
+      - name: staticcheck
+        run: go tool staticcheck $GO_PKGS
+      - name: vet and staticcheck with the panictest tag
+        run: |
+          go vet -tags panictest ./apps/daiku-tui/...
+          go tool staticcheck -tags panictest ./apps/daiku-tui/...
+      # `GOOS=windows go tool staticcheck` fails: it builds the tool for Windows too.
+      # -matrix sets GOOS for the check only.
+      - name: vet and staticcheck for Windows
+        run: |
+          GOOS=windows go vet $GO_PKGS
+          GOOS=windows go vet -tags panictest ./apps/daiku-tui/...
+          go tool staticcheck -matrix $GO_PKGS <<<'windows: GOOS=windows'
+          go tool staticcheck -matrix ./apps/daiku-tui/... <<<'windows: GOOS=windows -tags=panictest'
+
+  # Tests the Go packages, then checks the Go daiku against every case with the Go
+  # fixtures runner. Windows is the slowest, so two jobs share it: tui has
+  # apps/daiku-tui, core has the rest and the fixture checks. The import rules
+  # (internal/deps_test.go) run on Linux only, for every system: their tests skip
+  # themselves on Windows and macOS in CI.
   # macOS is not in this matrix on pull requests: see the macos job below.
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     needs: changes
     # Only a clear false skips this. !cancelled() lets it run when changes is skipped or
-    # fails.
+    # fails. The same goes for the lint job.
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -139,19 +184,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: runner.os == 'Linux'
-        with:
-          node-version-file: apps/daiku-desktop/.nvmrc
-          cache: npm
-          cache-dependency-path: apps/daiku-desktop/package-lock.json
-      - name: npm ci
-        if: runner.os == 'Linux'
-        working-directory: apps/daiku-desktop
-        run: npm ci
-      - name: gofmt
-        if: runner.os == 'Linux'
-        run: test -z "$(gofmt -l apps/daiku apps/daiku-fixtures apps/daiku-tui internal)"
       # The choice of which starved macOS jobs to rerun.
       - name: test the macOS rerun decision
         if: runner.os == 'Linux'
@@ -159,26 +191,6 @@ jobs:
       - name: test the already tested decision
         if: runner.os == 'Linux'
         run: python3 scripts/tests/already-tested-test.py
-      - name: go vet
-        if: runner.os == 'Linux'
-        run: go vet $GO_PKGS
-      - name: staticcheck
-        if: runner.os == 'Linux'
-        run: go tool staticcheck $GO_PKGS
-      - name: vet and staticcheck with the panictest tag
-        if: runner.os == 'Linux'
-        run: |
-          go vet -tags panictest ./apps/daiku-tui/...
-          go tool staticcheck -tags panictest ./apps/daiku-tui/...
-      # `GOOS=windows go tool staticcheck` fails: it builds the tool for Windows too.
-      # -matrix sets GOOS for the check only.
-      - name: vet and staticcheck for Windows
-        if: runner.os == 'Linux'
-        run: |
-          GOOS=windows go vet $GO_PKGS
-          GOOS=windows go vet -tags panictest ./apps/daiku-tui/...
-          go tool staticcheck -matrix $GO_PKGS <<<'windows: GOOS=windows'
-          go tool staticcheck -matrix ./apps/daiku-tui/... <<<'windows: GOOS=windows -tags=panictest'
       # Linux runs the race detector, except on internal/shown: it starts no goroutines,
       # and -race makes it over 10 times slower. macOS runs it on internal/watch only,
       # for the macOS file watcher. The ui tests' time limits apply only without -race, so
@@ -261,8 +273,8 @@ jobs:
 
   # macOS goes here, not in the PR matrix: its runner pool is small and a PR job can
   # wait minutes for one. This job runs on push to main and on workflow_dispatch, so a
-  # macOS-only regression still shows up on main. vet and staticcheck run on Ubuntu
-  # only, for Linux and Windows: no package here has macOS-only files.
+  # macOS-only regression still shows up on main. The lint job covers Linux and Windows
+  # only: no package here has macOS-only files.
   macos:
     name: go (macos-latest)
     if: github.event_name != 'pull_request'
@@ -285,7 +297,7 @@ jobs:
   result:
     name: CI result
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, go, macos]
+    needs: [changes, lint, go, macos]
     runs-on: ubuntu-latest
     steps:
       - name: every job passed, or had nothing to do
