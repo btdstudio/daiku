@@ -1,5 +1,9 @@
 name: App
 
+# A push to main starts this workflow only for the paths below. A pull request always
+# does, because a required check that never starts blocks the merge. There the changes
+# job skips the other jobs unless those same paths change, and App result is the
+# required check.
 # Pull requests run the page, script and Go checks on Ubuntu and the compile on
 # Windows. The bundle, the launch checks and the macOS-only Go files need macOS; to
 # avoid the macOS runner queue they run on push to main and when this workflow is
@@ -7,16 +11,6 @@ name: App
 #   gh workflow run App --ref <branch>
 on:
   pull_request:
-    paths:
-      - "apps/daiku-desktop/**"
-      - "apps/daiku/**"
-      - "internal/**"
-      - "go.mod"
-      - "go.sum"
-      - "docs/json-schema/**"
-      - "scripts/bundle-macos.sh"
-      - "scripts/check-macos.sh"
-      - ".github/workflows/app.yml"
   push:
     branches: [main]
     paths:
@@ -41,8 +35,47 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decides whether a pull request needs the other jobs. Keep its paths the same as
+  # push's paths above; internal/workflows_test.go checks it.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # The checkout is the pull request merged into its base, so HEAD^1 is the base and
+      # the diff is what the pull request changes. Depth 2 fetches HEAD^1.
+      # git diff --quiet exits 0 for no change and 1 for a change. Any other code is an
+      # error and fails the job, so it never reads as nothing to run.
+      - id: diff
+        run: |
+          code=0
+          git diff --quiet HEAD^1 HEAD -- \
+            ':(glob)apps/daiku-desktop/**' \
+            ':(glob)apps/daiku/**' \
+            ':(glob)internal/**' \
+            ':(glob)go.mod' \
+            ':(glob)go.sum' \
+            ':(glob)docs/json-schema/**' \
+            ':(glob)scripts/bundle-macos.sh' \
+            ':(glob)scripts/check-macos.sh' \
+            ':(glob).github/workflows/app.yml' || code=$?
+          case $code in
+            0) echo "run=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "run=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+
   app:
     name: app (ubuntu-latest)
+    needs: changes
+    # On a push or a manual run changes is skipped, and !cancelled() lets this run. The
+    # same goes for the Windows job.
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,7 +121,7 @@ jobs:
           done
           go test -tags purego $pkgs
           go test -tags purego,measure $pkgs
-      # ci.yml doesn't run when only the desktop changes, so the import rule runs here.
+      # ci.yml skips its tests when only the desktop changes, so the import rule runs here.
       - name: Desktop import rule
         run: go test -run '^TestDesktopImportsStayInsideTheAllowlist$' ./internal
 
@@ -96,6 +129,8 @@ jobs:
   # go:embed needs a dist/ with a file, so a stub stands in for the built page.
   windows:
     name: app compiles (windows-latest)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.run == 'true') }}
     runs-on: windows-latest
     env:
       CGO_ENABLED: "0"
@@ -146,3 +181,25 @@ jobs:
       # Ubuntu skips the *_darwin.go files and their tests.
       - name: Go checks
         run: scripts/check-macos.sh desktop
+
+  # The required check. A new job goes in its needs. Renaming it needs the main ruleset
+  # changed too. A skipped job counts as passed, so always() makes this one run after a
+  # failure or a cancel. Pull requests only: on a push, its failure for a starved macOS
+  # job would make rerun-macos.yml rerun one starved job per attempt.
+  result:
+    name: App result
+    if: always() && github.event_name == 'pull_request'
+    needs: [changes, app, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: every job passed, or had nothing to do
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq 'map_values(.result)' <<<"$NEEDS"
+          jq -e '
+            .changes.result == "success" and
+            all(.[]; .result == "success" or .result == "skipped") and
+            if .changes.outputs.run == "true"
+            then all(del(.changes, .macos)[]; .result == "success")
+            else .changes.outputs.run == "false" end' <<<"$NEEDS"
