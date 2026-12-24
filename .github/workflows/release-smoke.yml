@@ -66,12 +66,12 @@ jobs:
             exit 1
           fi
           echo "Checking release $TAG for ${{ matrix.target }}"
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           # The job runs the downloaded binary, so nothing here should leave a credential
           # on disk for it to find.
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
       - name: Download the archive and its checksums
