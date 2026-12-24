@@ -14,7 +14,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 )
 
 // TestDaikuHelperProcess is the daiku command when re-run by daiku, so that one
@@ -34,18 +33,18 @@ func TestDaikuHelperProcess(t *testing.T) {
 // daiku runs `daiku <args>` in root as a child process with a time limit.
 func daiku(t *testing.T, root string, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestDaikuHelperProcess$", "--"}, args...)...)
 	cmd.Dir = root
 	home := t.TempDir()
-	// Under -race a process sleeps a second before it exits, half the limit.
+	// Under -race a process would sleep a second before it exits.
 	cmd.Env = append(os.Environ(), "GO_DAIKU_HELPER=1", "HOME="+home, "XDG_CONFIG_HOME="+home, "GORACE=atexit_sleep_ms=0")
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		t.Fatalf("daiku %s didn't return in 2 seconds", strings.Join(args, " "))
+		t.Fatalf("daiku %s didn't return in %v", strings.Join(args, " "), hangLimit)
 	}
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {

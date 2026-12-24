@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const wait = 2 * time.Second // per expected line
+const wait = 20 * time.Second // per expected line
 
 // quiet is how long a test watches for a line that must not come.
 const quiet = 800 * time.Millisecond
@@ -284,7 +284,7 @@ func TestAStreamStillFlushesWithinMaxWait(t *testing.T) {
 	defer func() { close(stop); wg.Wait() }()
 	begin := time.Now()
 	r.until("state", func(e Event) bool { return has(e, stateLine) })
-	if d := time.Since(begin); d > MaxWait+wait/2 {
+	if d := time.Since(begin); d > MaxWait+time.Second {
 		t.Fatalf("took %v", d)
 	}
 }

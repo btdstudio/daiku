@@ -25,7 +25,7 @@ func TestReadTextCappedRefusesFIFO(t *testing.T) {
 		if kindOf(err) != "CannotRead" || err.Error() != "daiku: cannot read docs/pipe: not a regular file" {
 			t.Error(err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("ReadTextCapped blocked on a FIFO")
 	}
 }

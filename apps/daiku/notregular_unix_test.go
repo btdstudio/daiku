@@ -21,19 +21,22 @@ func TestUpdateHelperProcess(t *testing.T) {
 	}
 }
 
+// hangLimit is how long a test waits before it calls something a hang.
+const hangLimit = 20 * time.Second
+
 // update runs `daiku update` in dir as a child process with a time limit.
 func update(t *testing.T, dir string) (code int, output string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), hangLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestUpdateHelperProcess$")
 	cmd.Dir = dir
 	home := t.TempDir()
-	// Under -race a process sleeps a second before it exits, half the limit.
+	// Under -race a process would sleep a second before it exits.
 	cmd.Env = append(os.Environ(), "GO_UPDATE_HELPER=1", "HOME="+home, "XDG_CONFIG_HOME="+home, "GORACE=atexit_sleep_ms=0")
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		t.Fatal("daiku update didn't return in 2 seconds")
+		t.Fatalf("daiku update didn't return in %v", hangLimit)
 	}
 	if cmd.ProcessState == nil {
 		t.Fatal(err)

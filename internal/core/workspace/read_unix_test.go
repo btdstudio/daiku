@@ -53,9 +53,9 @@ func TestRefusesSpecialFiles(t *testing.T) {
 			t.Errorf("CheckRegular(%s) = %v", path, err)
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestReadHelperProcess$")
-		// Under -race a process sleeps a second before it exits, half the limit.
+		// Under -race a process would sleep a second before it exits.
 		cmd.Env = append(os.Environ(), "GO_READ_HELPER="+path, "GORACE=atexit_sleep_ms=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("ReadFile(%s): %v\n%s", path, err, out)

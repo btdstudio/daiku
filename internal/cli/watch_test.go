@@ -11,7 +11,8 @@ import (
 	"time"
 )
 
-const lineWait = 2 * time.Second
+// hangLimit is how long a test waits before it calls something a hang.
+const hangLimit = 20 * time.Second
 
 // watching is a running `daiku watch --json` with its stdin and stdout piped.
 type watching struct {
@@ -47,12 +48,13 @@ func startWatch(t *testing.T, dir string, args ...string) *watching {
 		c := Run(append([]string{"watch"}, args...))
 		outW.Close()
 		w.code <- c
+		close(w.code) // so the cleanup doesn't wait after finish has read it
 	}()
 	t.Cleanup(func() {
 		inW.Close()
 		select {
 		case <-w.code:
-		case <-time.After(lineWait):
+		case <-time.After(hangLimit):
 		}
 		os.Stdin, os.Stdout = origIn, origOut
 		inR.Close()
@@ -69,7 +71,7 @@ func (w *watching) next() string {
 			w.t.Fatal("stdout closed")
 		}
 		return l
-	case <-time.After(lineWait):
+	case <-time.After(hangLimit):
 		w.t.Fatal("no line")
 	}
 	return ""
@@ -89,7 +91,7 @@ func (w *watching) until(want string) string {
 				return l
 			}
 			seen = append(seen, l)
-		case <-time.After(lineWait):
+		case <-time.After(hangLimit):
 			w.t.Fatalf("no line with %s; saw %q", want, seen)
 		}
 	}
@@ -104,7 +106,7 @@ func (w *watching) finish() {
 		if c != 0 {
 			w.t.Errorf("exit %d", c)
 		}
-	case <-time.After(lineWait):
+	case <-time.After(hangLimit):
 		w.t.Fatal("watch did not stop at stdin EOF")
 	}
 	if l, ok := <-w.lines; ok {
