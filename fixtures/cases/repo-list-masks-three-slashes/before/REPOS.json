@@ -1,0 +1,16 @@
+{
+  "repos": {
+    "path": {
+      "remote": "file:///srv/u@b/x.git",
+      "defaultBranch": "main"
+    },
+    "quoted": {
+      "remote": "'https:///tok@host.invalid/x.git'",
+      "defaultBranch": "main"
+    },
+    "token": {
+      "remote": "https:///tok@host.invalid/x.git",
+      "defaultBranch": "main"
+    }
+  }
+}

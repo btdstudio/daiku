@@ -1,0 +1,11 @@
+args = ["repo", "list"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+digit  s3://git@host.invalid/x.git  main  (no local path)
+dot  a.b://git@host.invalid/x.git  main  (no local path)
+hyphen  a-b://git@host.invalid/x.git  main  (no local path)
+plus  x+y://git@host.invalid/x.git  main  (no local path)
+'''

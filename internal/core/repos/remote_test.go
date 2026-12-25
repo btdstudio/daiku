@@ -23,6 +23,12 @@ func TestRedactRemote(t *testing.T) {
 		{"https://a@b:c@host/x", "https://***@host/x"},
 		{"ssh://git@github.com/org/api.git", "ssh://git@github.com/org/api.git"},
 		{"ssh://u:p@host/x", "ssh://***@host/x"},
+		{"git+https://tok@host/x", "git+https://***@host/x"},
+		{"https:///tok@host/x", "https:///***@host/x"},
+		{"'https:///tok@host/x'", "'https:///***@host/x'"},
+		{"https :///tok@host/x", "https :///***@host/x"},
+		{"https:///host/a@b", "https:///host/a@b"},
+		{"file:///srv/u@b/x", "file:///srv/u@b/x"},
 		{"git://u:p@host/x", "git://***@host/x"},
 		{"git@github.com:org/api.git", "git@github.com:org/api.git"},
 		{"https://github.com/org/api.git", "https://github.com/org/api.git"},
@@ -68,7 +74,7 @@ func TestCheckRemoteClasses(t *testing.T) {
 		"https://u!$&'()*+,;=@h/x": true, "https://u/x@h/y": false, "HTTPS://U:P@H/x": true, "HtTp://u@h/x": true,
 		"git://u@h/x": false, "file://u@h/x": false, "https://u@[::1]/x": true, "https://u@[::1]:80/x": true,
 		"https://u@h:80/x": true, "https://u@h:/x": true, "https://u@h<x/x": true, "https://u@/x": true,
-		"https://u@ü/x": true, "https:u@h/x": false, "https:/u@h/x": false, "https:///u@h/x": false,
+		"https://u@ü/x": true, "https:u@h/x": false, "https:/u@h/x": false, "https:///u@h/x": true,
 		"//u:p@h/x": false, "git@github.com:org/x.git": false, "u:p@h:o/r": false, "/local/x": false,
 		"x.git": false, "https://h/x?u@h": false, "https://u@h?x": true, "https://u@h#x": true,
 		"https://u@h/x ": true, "": true, "-x": true, "--upload-pack=x": true, "ext::sh -c x": true, "fd::3": true,
@@ -88,12 +94,22 @@ func TestCheckRemoteCredentialForms(t *testing.T) {
 		" https://u@h/x", "https://u@h/x\n",
 		"https://tok@h b/x", "HTTPS://tok@h b/x", "https://@h b/x", "https://u:p@h b/x", "https://h?u@h/x",
 		"https://tok@h\x01/x", "\thttps://tok@h/x",
+		"git+https://tok@h/x", "GIT+HTTP://tok@h/x",
+		"https:///tok@h/x", "HTTP:////u:p@h/x", "'https:///tok@h/x'",
+		// A scheme that can't be read: a password, http(s), or no scheme at all.
+		"1ssh://u:p@h/x", "a_b://u:p@h/x", "'ssh://u:p@h/x'",
+		"'https://tok@h/x'", "<https://tok@h/x>", "'HTTP://tok@h/x'",
+		"://tok@h/x", "://git@h/x", "'://git@h/x'",
+		"https ://tok@h/x", "ssh ://u:p@h/x", " ://tok@h/x",
 	} {
 		if err := checkRemote("daiku", remote); err == nil || err.Error() != credsMsg {
 			t.Errorf("checkRemote(%q) = %v", remote, err)
 		}
 	}
-	for _, ok := range []string{"https://h%41/x", "https://h b/x", "https://h/x?u@h", "https:///u@h/x", "ssh://git@h/x", "git://u@h/x", "git@github.com:org/x.git"} {
+	for _, ok := range []string{"https://h%41/x", "https://h b/x", "https://h/x?u@h", "ssh://git@h/x", "git://u@h/x", "git@github.com:org/x.git",
+		"'ssh://git@h/x'", "a_b://git@h/x", "1ssh://git@h/x", "https://proxy/https://tok@h/x", "'https://h/x'", "://h/x", "1ssh://h/a:b@c", "ssh ://git@h/x",
+		"https:///h/x", "https:///h/a@b", "file:///srv/u@h/x", "'file:///a:b@c/x'",
+	} {
 		if err := checkRemote("daiku", ok); err != nil {
 			t.Errorf("checkRemote(%q) = %v", ok, err)
 		}

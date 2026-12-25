@@ -1,0 +1,6 @@
+args = ["repo", "add", "x", "s3://u:s3cret@host.invalid/x.git"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku: remote has credentials in it, and REPOS.json is committed; remove them\n"
