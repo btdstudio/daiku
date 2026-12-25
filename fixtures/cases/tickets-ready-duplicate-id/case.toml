@@ -1,0 +1,6 @@
+args = ["tickets", "ready", "S-0002", "--force"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stdout = "✗ S-0002: more than one ticket has this id\n"

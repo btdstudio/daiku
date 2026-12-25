@@ -1,0 +1,6 @@
+args = ["tickets", "mark-published", "S-0002", "--external", "github=org/api#99", "--force"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stderr = "daiku: more than one ticket has id S-0002\n"

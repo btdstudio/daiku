@@ -1,0 +1,6 @@
+args = ["tickets", "new", "task", "Sign out"]
+workspace = "plan-spec-ready"
+
+[expect]
+exit = 1
+stderr = "daiku: a task needs --repo <name>\n"

@@ -1,0 +1,7 @@
+args = ["pr", "--template"]
+workspace = "build-implement"
+git = true
+
+[expect]
+exit = 1
+stderr = "daiku: cannot read build/05_ship/templates/pull-request.md: not valid UTF-8\n"
