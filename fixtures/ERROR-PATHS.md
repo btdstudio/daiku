@@ -596,7 +596,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: --clone's one workspace write is .daiku/paths.json, the writer covered by repo-path-through-symlink |
 | corrupt | `repo-doctor-clone-invalid-repo-name`, `repo-doctor-corrupt-repos` |
-| other | `repo-doctor-clone`, `repo-doctor-clone-no-into`, `repo-doctor-clone-https-token`, `repo-doctor-clone-masked-refusals`, `repo-doctor-clone-nothing-missing`, `repo-doctor-clone-quoted-url-token`, `repo-doctor-clone-ssh-password`, `repo-doctor-clone-unparsed-http`, `repo-doctor-empty`, `repo-doctor-help-flag`, `repo-doctor-mismatch-credentials`, `repo-doctor-no-origin`, `repo-doctor-skips-archived` |
+| other | `repo-doctor-clone`, `repo-doctor-clone-existing-folder`, `repo-doctor-clone-fails`, `repo-doctor-clone-no-git`, `repo-doctor-clone-no-into`, `repo-doctor-clone-https-token`, `repo-doctor-clone-masked-refusals`, `repo-doctor-clone-nothing-missing`, `repo-doctor-clone-quoted-url-token`, `repo-doctor-clone-ssh-password`, `repo-doctor-clone-unparsed-http`, `repo-doctor-empty`, `repo-doctor-help-flag`, `repo-doctor-mismatch-credentials`, `repo-doctor-no-origin`, `repo-doctor-skips-archived` |
 
 ## daiku repo archive
 
@@ -640,7 +640,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: daiku writes nothing; git does the commit |
 | corrupt | `commit-corrupt-state` |
-| other | `commit-help-flag`, `commit-nothing-staged`, `commit-staged`, `commit-staged-two-paragraphs` |
+| other | `commit-git-fails`, `commit-help-flag`, `commit-nothing-staged`, `commit-staged`, `commit-staged-two-paragraphs` |
 
 ## daiku pr
 

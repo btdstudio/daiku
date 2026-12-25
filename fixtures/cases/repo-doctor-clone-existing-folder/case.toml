@@ -1,0 +1,7 @@
+args = ["repo", "doctor", "--clone", "--into", "clones"]
+workspace = "init"
+
+[expect]
+exit = 1
+stdout = "✗ a: no local path\n"
+stderr = "daiku: {ROOT}/clones/a already exists\n"

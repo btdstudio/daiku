@@ -1,0 +1,14 @@
+args = ["repo", "doctor", "--clone", "--into", "{HOME}/clones"]
+workspace = "init"
+git = true
+
+[expect]
+exit = 1
+stdout = '''
+cloned self to {HOME}/clones/self
+✗ a: no local path
+'''
+stderr = "daiku: cloning a: exit status 128: fatal: repository '{ROOT}/missing' does not exist\n"
+changes = [
+  "+ f .daiku/paths.json",
+]
