@@ -563,7 +563,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | `repo-add-through-symlink` |
 | corrupt | `repo-add-corrupt-repos` |
-| other | `repo-add`, `repo-add-control-char`, `repo-add-control-char-credentials`, `repo-add-dash-credentials`, `repo-add-dash-remote`, `repo-add-existing-name`, `repo-add-help-flag`, `repo-add-home-path`, `repo-add-https-token`, `repo-add-invalid-name`, `repo-add-leading-space-token`, `repo-add-newline-remote`, `repo-add-path-branch`, `repo-add-query-userinfo`, `repo-add-relative-path`, `repo-add-remote-credentials`, `repo-add-remote-helper`, `repo-add-reserved-name`, `repo-add-ssh-password`, `repo-add-ssh-user-only`, `repo-add-trailing-dot` |
+| other | `repo-add`, `repo-add-bracketed-url-token`, `repo-add-control-char`, `repo-add-control-char-credentials`, `repo-add-dash-credentials`, `repo-add-dash-remote`, `repo-add-existing-name`, `repo-add-git-https-token`, `repo-add-help-flag`, `repo-add-home-path`, `repo-add-https-token`, `repo-add-invalid-name`, `repo-add-invalid-scheme-password`, `repo-add-leading-space-token`, `repo-add-newline-remote`, `repo-add-no-scheme-token`, `repo-add-path-branch`, `repo-add-query-userinfo`, `repo-add-quoted-url-token`, `repo-add-relative-path`, `repo-add-remote-credentials`, `repo-add-remote-helper`, `repo-add-reserved-name`, `repo-add-scheme-digit-password`, `repo-add-ssh-password`, `repo-add-ssh-user-only`, `repo-add-three-slashes-token`, `repo-add-trailing-dot` |
 
 ## daiku repo list
 
@@ -574,7 +574,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `repo-list-corrupt-paths`, `repo-list-corrupt-repos`, `repo-list-invalid-repo-name`, `repo-list-reserved-repo-name` |
-| other | `repo-list`, `repo-list-archived`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-masks-unparsed-http`, `repo-list-no-path` |
+| other | `repo-list`, `repo-list-archived`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-keeps-ssh-style-user`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-masks-three-slashes`, `repo-list-masks-unparsed-http`, `repo-list-no-path` |
 
 ## daiku repo path
 
@@ -596,7 +596,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: --clone's one workspace write is .daiku/paths.json, the writer covered by repo-path-through-symlink |
 | corrupt | `repo-doctor-clone-invalid-repo-name`, `repo-doctor-corrupt-repos` |
-| other | `repo-doctor-clone`, `repo-doctor-clone-no-into`, `repo-doctor-clone-https-token`, `repo-doctor-clone-masked-refusals`, `repo-doctor-clone-nothing-missing`, `repo-doctor-clone-ssh-password`, `repo-doctor-clone-unparsed-http`, `repo-doctor-empty`, `repo-doctor-help-flag`, `repo-doctor-mismatch-credentials`, `repo-doctor-no-origin`, `repo-doctor-skips-archived` |
+| other | `repo-doctor-clone`, `repo-doctor-clone-no-into`, `repo-doctor-clone-https-token`, `repo-doctor-clone-masked-refusals`, `repo-doctor-clone-nothing-missing`, `repo-doctor-clone-quoted-url-token`, `repo-doctor-clone-ssh-password`, `repo-doctor-clone-unparsed-http`, `repo-doctor-empty`, `repo-doctor-help-flag`, `repo-doctor-mismatch-credentials`, `repo-doctor-no-origin`, `repo-doctor-skips-archived` |
 
 ## daiku repo archive
 

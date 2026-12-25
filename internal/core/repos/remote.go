@@ -13,8 +13,9 @@ var helperRe = regexp.MustCompile(`^[A-Za-z0-9+.-]+::`)
 // checkRemote refuses remotes that shouldn't be committed or handed to git. The
 // registry comes from a shared repo, so a remote can reach `git clone` on another
 // person's machine. Rules run in order: empty, a leading '-', a remote helper,
-// credentials, then control bytes last so a readable http(s) userinfo still gets
-// the credentials message. Errors never show a credential.
+// credentials, control bytes (so a readable http(s) userinfo still gets the
+// credentials message), then credentials behind a scheme that can't be read.
+// Errors never show a credential.
 func checkRemote(tool, remote string) error {
 	switch {
 	case remote == "":
@@ -24,21 +25,56 @@ func checkRemote(tool, remote string) error {
 	case helperRe.MatchString(remote):
 		return errs.New("RemoteHelper", fmt.Sprintf("%s: remote helpers aren't allowed: %q", tool, maskUserinfo(remote)))
 	}
+	creds := errs.New("RemoteCredentials", fmt.Sprintf("%s: remote has credentials in it, and REPOS.json is committed; remove them", tool))
 	// The same predicate RedactRemote masks by, from the raw scan, so it holds
 	// when no URL parser would accept the remote.
 	if u, ok := splitUserinfo(remote); ok && (isHTTP(u.scheme) || strings.Contains(u.userinfo, ":")) {
-		return errs.New("RemoteCredentials", fmt.Sprintf("%s: remote has credentials in it, and REPOS.json is committed; remove them", tool))
+		return creds
 	}
 	for i := 0; i < len(remote); i++ {
 		if b := remote[i]; b < 0x20 || b == 0x7f {
 			return errs.New("InvalidRemote", fmt.Sprintf("%s: invalid remote %q", tool, maskUserinfo(remote)))
 		}
 	}
+	if hiddenCredentials(remote) {
+		return creds
+	}
 	return nil
 }
 
+// hiddenCredentials finds credentials behind a scheme splitUserinfo can't read,
+// such as a URL still in its quotes or in <>. With no scheme at all, a user name
+// can't be told from a token, so any userinfo counts.
+func hiddenCredentials(remote string) bool {
+	scheme, rest, ok := strings.Cut(remote, "://")
+	// Only leading space is trimmed here, as splitUserinfo does.
+	if !ok || validScheme(strings.TrimLeftFunc(scheme, unicode.IsSpace)) {
+		return false
+	}
+	scheme = strings.TrimSpace(scheme)
+	authority, _, _ := strings.Cut(rest[extraSlashes(scheme, rest):], "/")
+	at := strings.LastIndexByte(authority, '@')
+	if at < 0 {
+		return false
+	}
+	noScheme := scheme == "" || !validScheme("a"+scheme[len(scheme)-1:])
+	return noScheme || isHTTP(scheme) || strings.Contains(authority[:at], ":")
+}
+
+// isHTTP reports whether scheme ends in http or https, so git+https counts too.
 func isHTTP(scheme string) bool {
-	return strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https")
+	s := strings.ToLower(scheme)
+	return strings.HasSuffix(s, "http") || strings.HasSuffix(s, "https")
+}
+
+// extraSlashes counts the slashes to skip before an http(s) authority: git takes
+// https:///user@host too, so they can't hide the '@'. Other schemes have none,
+// because file:///srv/a@b is a path.
+func extraSlashes(scheme, rest string) int {
+	if !isHTTP(strings.TrimSpace(scheme)) {
+		return 0
+	}
+	return len(rest) - len(strings.TrimLeft(rest, "/"))
 }
 
 // maskUserinfo replaces the userinfo of every "://" authority with "***",
@@ -54,8 +90,10 @@ func maskUserinfo(remote string) string {
 		if i < 0 {
 			break
 		}
-		out.WriteString(rest[:i+3])
-		tail := rest[i+3:]
+		start := i + 3
+		start += extraSlashes(rest[:i], rest[start:])
+		out.WriteString(rest[:start])
+		tail := rest[start:]
 		end := strings.IndexByte(tail, '/')
 		if end < 0 {
 			end = len(tail)
@@ -74,10 +112,11 @@ func maskUserinfo(remote string) string {
 }
 
 // RedactRemote is remote for display: a scheme:// URL's userinfo becomes "***"
-// when the scheme is http(s), or when the userinfo holds a password. Everything
-// else, including scp-style remotes, comes back as it was. A raw scan, not a URL
-// parser, which gives up on exactly the inputs that must still be masked. When
-// the scheme can't be read, maskUserinfo masks any userinfo after a "://".
+// when the scheme ends in http or https, or when the userinfo holds a password.
+// Everything else, including scp-style remotes, comes back as it was. A raw scan,
+// not a URL parser, which gives up on exactly the inputs that must still be
+// masked. When the scheme can't be read, maskUserinfo masks any userinfo after a
+// "://".
 func RedactRemote(remote string) string {
 	u, ok := splitUserinfo(remote)
 	if !ok {
@@ -86,7 +125,7 @@ func RedactRemote(remote string) string {
 	if !isHTTP(u.scheme) && !strings.Contains(u.userinfo, ":") {
 		return remote
 	}
-	return u.lead + u.scheme + "://***" + u.rest
+	return u.lead + u.scheme + "://" + u.slashes + "***" + u.rest
 }
 
 // userinfo is the pieces of a scheme://userinfo@host remote, as splitUserinfo
@@ -94,6 +133,7 @@ func RedactRemote(remote string) string {
 type userinfo struct {
 	lead     string // leading whitespace, kept as it was
 	scheme   string
+	slashes  string // extra ones after the "://" of an http(s) remote
 	userinfo string // everything before the authority's last '@'
 	rest     string // the rest of the remote, starting at that '@'
 }
@@ -114,6 +154,8 @@ func splitUserinfo(remote string) (userinfo, bool) {
 		return userinfo{}, false
 	}
 	after := body[sep+3:]
+	slashes := after[:extraSlashes(scheme, after)]
+	after = after[len(slashes):]
 	end := strings.IndexByte(after, '/')
 	if end < 0 {
 		end = len(after)
@@ -123,7 +165,7 @@ func splitUserinfo(remote string) (userinfo, bool) {
 	if at < 0 {
 		return userinfo{}, false
 	}
-	return userinfo{lead, scheme, authority[:at], after[at:]}, true
+	return userinfo{lead, scheme, slashes, authority[:at], after[at:]}, true
 }
 
 func validScheme(s string) bool {

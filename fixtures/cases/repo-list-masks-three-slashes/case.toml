@@ -1,0 +1,10 @@
+args = ["repo", "list"]
+workspace = "init"
+
+[expect]
+exit = 0
+stdout = '''
+path  file:///srv/u@b/x.git  main  (no local path)
+quoted  'https:///***@host.invalid/x.git'  main  (no local path)
+token  https:///***@host.invalid/x.git  main  (no local path)
+'''
