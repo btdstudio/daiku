@@ -121,9 +121,8 @@ func TestEscapedStructure(t *testing.T) {
 }
 
 func TestEscapedKeyCollision(t *testing.T) {
-	// Both keys show as \x1b; the later raw key (\x7f) wins.
 	g := Escaped(map[string]string{"\x1b": "first", "\x7f": "second"}).(map[string]string)
-	if len(g) != 2 && len(g) != 1 {
+	if len(g) != 2 {
 		t.Fatal(g)
 	}
 	g = Escaped(map[string]string{"a\x1b": "one", "a\\x1b": "two"}).(map[string]string)

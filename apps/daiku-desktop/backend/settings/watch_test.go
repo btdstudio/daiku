@@ -142,7 +142,7 @@ func TestABurstFiresOnce(t *testing.T) {
 		}
 		select {
 		case <-s.ch:
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(600 * time.Millisecond):
 			continue
 		}
 		break

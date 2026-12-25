@@ -155,13 +155,13 @@ func TestUpdateAddsReferencesWithoutTouchingUserFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := map[string]string{
-		"00_intake/1.md":                "an intake",
-		"specs/1-x/functional-spec.md":  "a spec",
-		"01_research/1-x/notes.md":      "research",
-		"02_explore/1-x/findings.md":    "findings",
-		"04_architecture/adr/0001-x.md": "an adr",
-		"specs/1-x/tickets/S-0001.md":   "a ticket",
-		"specs/1-x/README.md":           "an overview",
+		"plan/00_intake/1.md":                "an intake",
+		"plan/specs/1-x/functional-spec.md":  "a spec",
+		"plan/01_research/1-x/notes.md":      "research",
+		"plan/02_explore/1-x/findings.md":    "findings",
+		"plan/04_architecture/adr/0001-x.md": "an adr",
+		"plan/specs/1-x/tickets/S-0001.md":   "a ticket",
+		"plan/specs/1-x/README.md":           "an overview",
 	}
 	for rel, content := range user {
 		p := filepath.Join(dir, filepath.FromSlash(rel))
@@ -206,11 +206,11 @@ func TestUpdateAddsIdeasWithoutTouchingUserFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := map[string]string{
-		"00_intake/1.md":                "an intake",
-		"specs/1-x/functional-spec.md":  "a spec",
-		"references/index.md":           "my index",
-		"references/notes.md":           "a note",
-		"04_architecture/adr/0001-x.md": "an adr",
+		"plan/00_intake/1.md":                "an intake",
+		"plan/specs/1-x/functional-spec.md":  "a spec",
+		"references/index.md":                "my index",
+		"references/notes.md":                "a note",
+		"plan/04_architecture/adr/0001-x.md": "an adr",
 	}
 	for rel, content := range user {
 		p := filepath.Join(dir, filepath.FromSlash(rel))
