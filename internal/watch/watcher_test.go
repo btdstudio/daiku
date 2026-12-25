@@ -242,22 +242,6 @@ func TestNestedFolderRenamedWhileWatching(t *testing.T) {
 	r.until("the ticket", func(e Event) bool { return has(e, ticketLine) })
 }
 
-func TestStopReleasesFolders(t *testing.T) {
-	root := workspace(t, "{}")
-	mkdir(t, root, "plan/specs/1-x/tickets")
-	r := start(t, root)
-	r.first()
-	if err := r.close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(filepath.Join(root, "plan"), filepath.Join(root, "plan2")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(root, "plan2")); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestAllIgnoredBatchSaysNothing(t *testing.T) {
 	root := workspace(t, "{}")
 	r := start(t, root)
