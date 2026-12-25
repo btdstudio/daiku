@@ -86,13 +86,25 @@ func agePlan(t *testing.T, root string) {
 	})
 }
 
+// inColumn reports whether the Build tab's list and board both draw N-0001
+// under g. It reads what the tab draws, not the view a reload brought.
 func inColumn(m *Model, g group) bool {
-	for _, r := range columnRows(m.view.Build.Columns, g) {
-		if key(r.Ticket) == draftPath {
-			return true
+	ts := m.tabs[tabBuild]
+	inList, under := false, false
+	for _, l := range ts.rows.lines {
+		if l.kind == kindHeader {
+			under = strings.Contains(text(l.head, 80), text(groupLabel(g), 80)+" (")
+		} else if under && l.key == draftPath {
+			inList = true
 		}
 	}
-	return false
+	inBoard := false
+	for _, c := range ts.brd.cols {
+		for _, card := range c.cards {
+			inBoard = inBoard || c.name == g && card.key == draftPath
+		}
+	}
+	return inList && inBoard
 }
 
 func TestReloadMovesTicketAndKeepsSelection(t *testing.T) { // AC1
@@ -129,8 +141,17 @@ func TestReloadOnPlanTab(t *testing.T) { // AC9
 	planSel := m.tabs[tabPlan].sel
 	makeReady(t, root)
 	agePlan(t, root)
+	editState(t, root, func(ch map[string]map[string]any) {
+		ch["2-payments"]["gates"].(map[string]any)["intake"] = "draft"
+	})
+	if row := rowOf(t, plain(m), "2-payments"); !strings.Contains(row, "await-approval") {
+		t.Fatalf("fixture: %q", row)
+	}
 	_, c := m.Update(watchBatch{})
 	run(m, c)
+	if row := rowOf(t, plain(m), "2-payments"); !strings.Contains(row, "draft") {
+		t.Errorf("the Plan list still shows the old gate: %q", row)
+	}
 	if m.tab != tabPlan || m.tabs[tabPlan].sel != planSel {
 		t.Error("the Plan tab or its selection changed")
 	}
@@ -385,10 +406,10 @@ func TestReloadKeepsHelpAndDetail(t *testing.T) { // AC21
 	if len(m.stack) == 0 {
 		t.Fatal("no level opened")
 	}
-	top := m.top()
+	before := plain(m)
 	_, c = m.Update(watchBatch{})
 	run(m, c)
-	if len(m.stack) != 1 || m.top() != top {
+	if len(m.stack) != 1 || plain(m) != before {
 		t.Error("a reload changed the open level")
 	}
 }
