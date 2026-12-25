@@ -57,7 +57,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `status-corrupt-state` |
-| other | `status-build-archived-repo`, `status-build-change`, `status-dotdot-name`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-nested-name`, `status-path-newline`, `status-plan-argument`, `status-plan-change`, `status-repo-explore-skipped`, `status-unknown-plan` |
+| other | `status-build-archived-repo`, `status-build-change`, `status-dotdot-name`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-nested-name`, `status-path-newline`, `status-plan-argument`, `status-plan-build-complete-not-shipped`, `status-plan-change`, `status-plan-shipped-build`, `status-repo-explore-skipped`, `status-unknown-plan` |
 
 ## daiku artifacts
 
@@ -261,12 +261,12 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `tickets-new-depends-missing-value`, `tickets-new-flag-missing-value`, `tickets-new-json-flag`, `tickets-new-inbox-missing-repo`, `tickets-new-missing-title`, `tickets-new-repo-missing-value`, `tickets-new-requirements-missing-value`, `tickets-new-task-missing-repo`, `tickets-new-unknown-flag`, `tickets-new-unknown-type`, `tickets-new-unquoted-title` |
+| args | `tickets-new-depends-missing-value`, `tickets-new-flag-missing-value`, `tickets-new-json-flag`, `tickets-new-inbox-missing-repo`, `tickets-new-missing-title`, `tickets-new-repo-missing-value`, `tickets-new-requirements-missing-value`, `tickets-new-task-missing-repo`, `tickets-new-two-repos-no-repo`, `tickets-new-unknown-flag`, `tickets-new-unknown-type`, `tickets-new-unquoted-title` |
 | context | `tickets-new-no-change-needs-repo`, `tickets-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `tickets-new-through-symlink` |
 | corrupt | `tickets-new-corrupt-state`, `tickets-new-unreadable-ticket` |
-| other | `tickets-new-epic`, `tickets-new-feature-parent`, `tickets-new-help-flag`, `tickets-new-in-build-goes-to-inbox`, `tickets-new-inbox`, `tickets-new-inbox-not-task`, `tickets-new-story-full`, `tickets-new-task`, `tickets-new-unknown-repo`, `tickets-new-unknown-requirement` |
+| other | `tickets-new-epic`, `tickets-new-feature-parent`, `tickets-new-help-flag`, `tickets-new-in-build-goes-to-inbox`, `tickets-new-inbox`, `tickets-new-inbox-not-task`, `tickets-new-only-repo`, `tickets-new-story-full`, `tickets-new-task`, `tickets-new-unknown-repo`, `tickets-new-unknown-requirement` |
 
 ## daiku tickets pull
 
@@ -331,7 +331,7 @@ The classes:
 | context | `tickets-ready-in-build`, `tickets-ready-outside-workspace` |
 | order | `tickets-ready-already-ready`, `tickets-ready-before-breakdown`, `tickets-ready-before-breakdown-forced` |
 | unsafe | `tickets-ready-through-symlink` |
-| corrupt | `tickets-ready-corrupt-front-matter`, `tickets-ready-corrupt-state` |
+| corrupt | `tickets-ready-corrupt-front-matter`, `tickets-ready-corrupt-state`, `tickets-ready-duplicate-id` |
 | other | `tickets-ready-all`, `tickets-ready-help-flag`, `tickets-ready-html-title`, `tickets-ready-keeps-control-chars`, `tickets-ready-one`, `tickets-ready-placeholder`, `tickets-ready-unknown` |
 
 ## daiku tickets mark-published
@@ -342,7 +342,7 @@ The classes:
 | context | `tickets-mark-published-outside-workspace` |
 | order | `tickets-mark-published-before-publish`, `tickets-mark-published-draft`, `tickets-mark-published-draft-forced`, `tickets-mark-published-parent-unpublished` |
 | unsafe | `tickets-mark-published-through-symlink` |
-| corrupt | `tickets-mark-published-corrupt-front-matter`, `tickets-mark-published-corrupt-state`, `tickets-mark-published-non-utf8`, `tickets-mark-published-non-utf8-comment` |
+| corrupt | `tickets-mark-published-corrupt-front-matter`, `tickets-mark-published-corrupt-state`, `tickets-mark-published-duplicate-id`, `tickets-mark-published-non-utf8`, `tickets-mark-published-non-utf8-comment` |
 | other | `tickets-mark-published`, `tickets-mark-published-again`, `tickets-mark-published-help-flag`, `tickets-mark-published-html-same-id`, `tickets-mark-published-unknown` |
 
 ## daiku tickets unfreeze
@@ -353,7 +353,7 @@ The classes:
 | context | `tickets-unfreeze-outside-workspace` |
 | order | `tickets-unfreeze-not-frozen` |
 | unsafe | `tickets-unfreeze-through-symlink` |
-| corrupt | `tickets-unfreeze-corrupt-front-matter`, `tickets-unfreeze-non-utf8` |
+| corrupt | `tickets-unfreeze-corrupt-front-matter`, `tickets-unfreeze-duplicate-id`, `tickets-unfreeze-non-utf8` |
 | other | `tickets-unfreeze`, `tickets-unfreeze-help-flag`, `tickets-unfreeze-unknown` |
 
 ## daiku overview
@@ -519,7 +519,7 @@ The classes:
 | order | `estimate-export-given-edited`, `estimate-export-no-range`, `estimate-export-stale-block` |
 | unsafe | `estimate-export-through-symlink` |
 | corrupt | `estimate-export-corrupt-record`, `estimate-export-damaged-markers` |
-| other | `estimate-export-control-chars`, `estimate-export-git`, `estimate-export-given`, `estimate-export-help-flag`, `estimate-export-out-vcs-none`, `estimate-export-page-edited`, `estimate-export-planned`, `estimate-export-refused` |
+| other | `estimate-export-at-word-limit`, `estimate-export-control-chars`, `estimate-export-git`, `estimate-export-given`, `estimate-export-help-flag`, `estimate-export-out-vcs-none`, `estimate-export-page-edited`, `estimate-export-planned`, `estimate-export-refused` |
 
 ## daiku estimate compare
 
@@ -650,7 +650,7 @@ The classes:
 | context | `pr-no-active-build`, `pr-not-a-checkout`, `pr-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: daiku writes nothing; gh opens the pull request |
-| corrupt | `pr-corrupt-state` |
+| corrupt | `pr-corrupt-state`, `pr-template-non-utf8` |
 | other | `pr-body-file-gh-missing`, `pr-body-file-missing`, `pr-gh-missing`, `pr-help-flag`, `pr-template`, `pr-template-repo`, `pr-template-repo-precedence`, `pr-template-repo-too-large`, `pr-title-gh-missing` |
 
 ## daiku check

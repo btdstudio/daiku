@@ -1,0 +1,9 @@
+args = ["status", "1-auth-flow"]
+workspace = "build-ship"
+
+[expect]
+exit = 0
+stdout = '''
+1-auth-flow  publish complete
+  S-0002  api  implement complete
+'''

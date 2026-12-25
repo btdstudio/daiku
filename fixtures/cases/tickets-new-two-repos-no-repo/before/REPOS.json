@@ -1,0 +1,1 @@
+{"repos": {"api": {"remote": "https://github.com/org/api", "defaultBranch": "main"}, "web": {"remote": "https://github.com/org/web", "defaultBranch": "main"}}}
