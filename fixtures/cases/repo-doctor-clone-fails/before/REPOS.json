@@ -1,7 +1,7 @@
 {
   "repos": {
     "a": {
-      "remote": "{ROOT}/missing",
+      "remote": "./missing",
       "defaultBranch": "main"
     },
     "self": {
