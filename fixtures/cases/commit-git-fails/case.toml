@@ -1,0 +1,10 @@
+args = ["commit", "-q", "-m", ""]
+workspace = "build-implement"
+git = true
+
+[expect]
+exit = 1
+stderr = '''
+Aborting commit due to empty commit message.
+exit status 1
+'''

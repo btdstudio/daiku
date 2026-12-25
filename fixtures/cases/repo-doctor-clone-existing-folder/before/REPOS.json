@@ -1,0 +1,8 @@
+{
+  "repos": {
+    "a": {
+      "remote": "{ROOT}",
+      "defaultBranch": "main"
+    }
+  }
+}

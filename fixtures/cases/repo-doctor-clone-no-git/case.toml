@@ -1,0 +1,10 @@
+args = ["repo", "doctor", "--clone", "--into", "{HOME}/clones"]
+workspace = "init"
+# No git on PATH. tools works on Unix only, so Windows skips this.
+tools = []
+skip_on = ["windows"]
+
+[expect]
+exit = 1
+stdout = "✗ a: no local path\n"
+stderr = "daiku: cloning a: exec: \"git\": executable file not found in $PATH\n"

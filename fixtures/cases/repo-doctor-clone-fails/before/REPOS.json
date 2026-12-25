@@ -1,0 +1,12 @@
+{
+  "repos": {
+    "a": {
+      "remote": "{ROOT}/missing",
+      "defaultBranch": "main"
+    },
+    "self": {
+      "remote": "{ROOT}",
+      "defaultBranch": "main"
+    }
+  }
+}

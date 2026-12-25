@@ -159,28 +159,6 @@ func TestDoctorCloneFetchesMissingRepos(t *testing.T) {
 	}
 }
 
-// A refused clone must not leave doctor believing the repo has a path.
-func TestFailedCloneRecordsNoPath(t *testing.T) {
-	root := t.TempDir()
-	origin := remoteRepo(t)
-	into := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(into, "x"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	git(t, filepath.Join(into, "x"), "clone", "-q", origin, ".")
-	if code, _, _ := run(t, root, "add", "x", origin); code != 0 {
-		t.Fatal("add failed")
-	}
-	code, out, errOut := run(t, root, "doctor", "--clone", "--into", into)
-	if code != 1 || !strings.Contains(errOut, "already exists") || !strings.Contains(out, "x: no local path") {
-		t.Fatalf("code = %d, out = %q, err = %q", code, out, errOut)
-	}
-	r, _ := repos.Load(root, "daiku")
-	if _, ok := r.Paths["x"]; ok {
-		t.Fatalf("paths = %+v", r.Paths)
-	}
-}
-
 func TestEnvFlagsForNoRepos(t *testing.T) {
 	if f, err := views.EnvFlagsFor(t.TempDir(), Env, nil); err != nil || f.Flags != "" {
 		t.Fatalf("flags = %q, err = %v", f.Flags, err)
