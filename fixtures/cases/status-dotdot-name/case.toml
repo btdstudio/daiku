@@ -1,0 +1,6 @@
+args = ["status", ".."]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stderr = "daiku: .. isn't a plan change in this workspace\n"

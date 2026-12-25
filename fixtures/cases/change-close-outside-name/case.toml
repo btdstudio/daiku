@@ -1,0 +1,6 @@
+args = ["change", "close", "../../..", "--reason", "r"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stderr = "daiku: unknown change \"../../..\"\n"

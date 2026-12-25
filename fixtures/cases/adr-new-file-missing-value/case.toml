@@ -1,0 +1,6 @@
+args = ["adr", "new", "--title", "x", "--file"]
+workspace = "plan-intake-draft"
+
+[expect]
+exit = 1
+stderr = "daiku adr new: unknown flag \"--file\", or it needs a value (see daiku adr new --help)\n"
