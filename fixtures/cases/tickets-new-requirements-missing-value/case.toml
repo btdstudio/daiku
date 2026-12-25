@@ -1,0 +1,6 @@
+args = ["tickets", "new", "task", "Sign out", "--requirements"]
+workspace = "plan-spec-ready"
+
+[expect]
+exit = 1
+stderr = "daiku tickets new: unknown flag \"--requirements\"\n"

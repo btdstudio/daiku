@@ -57,7 +57,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `status-corrupt-state` |
-| other | `status-build-archived-repo`, `status-build-change`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-path-newline`, `status-plan-argument`, `status-plan-change`, `status-repo-explore-skipped`, `status-unknown-plan` |
+| other | `status-build-archived-repo`, `status-build-change`, `status-dotdot-name`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-nested-name`, `status-path-newline`, `status-plan-argument`, `status-plan-change`, `status-repo-explore-skipped`, `status-unknown-plan` |
 
 ## daiku artifacts
 
@@ -140,7 +140,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `source-new-extra-argument`, `source-new-flag-missing-value`, `source-new-missing-title`, `source-new-unknown-flag` |
+| args | `source-new-extra-argument`, `source-new-flag-missing-value`, `source-new-missing-title`, `source-new-repo-missing-value`, `source-new-rev-missing-value`, `source-new-unknown-flag` |
 | context | `source-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `source-new-dir-outside-workspace`, `source-new-through-symlink` |
@@ -173,7 +173,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `adr-new-extra-argument`, `adr-new-missing-title`, `adr-new-unknown-flag` |
+| args | `adr-new-consequences-missing-value`, `adr-new-context-missing-value`, `adr-new-deciders-missing-value`, `adr-new-decision-missing-value`, `adr-new-extra-argument`, `adr-new-file-missing-value`, `adr-new-missing-title`, `adr-new-unknown-flag` |
 | context | `adr-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `adr-new-dir-absolute`, `adr-new-dir-outside-workspace`, `adr-new-through-symlink` |
@@ -233,7 +233,7 @@ The classes:
 | order | `change-close-already-closed` |
 | unsafe | `change-close-through-symlink` |
 | corrupt | `change-close-corrupt-state` |
-| other | `change-close`, `change-close-build`, `change-close-build-archived-repo`, `change-close-git`, `change-close-help-flag`, `change-close-reason-multiline`, `change-close-unknown` |
+| other | `change-close`, `change-close-build`, `change-close-build-archived-repo`, `change-close-git`, `change-close-help-flag`, `change-close-outside-name`, `change-close-reason-multiline`, `change-close-unknown` |
 
 ## daiku gate
 
@@ -261,7 +261,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `tickets-new-flag-missing-value`, `tickets-new-json-flag`, `tickets-new-inbox-missing-repo`, `tickets-new-missing-title`, `tickets-new-task-missing-repo`, `tickets-new-unknown-flag`, `tickets-new-unknown-type`, `tickets-new-unquoted-title` |
+| args | `tickets-new-depends-missing-value`, `tickets-new-flag-missing-value`, `tickets-new-json-flag`, `tickets-new-inbox-missing-repo`, `tickets-new-missing-title`, `tickets-new-repo-missing-value`, `tickets-new-requirements-missing-value`, `tickets-new-task-missing-repo`, `tickets-new-unknown-flag`, `tickets-new-unknown-type`, `tickets-new-unquoted-title` |
 | context | `tickets-new-no-change-needs-repo`, `tickets-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `tickets-new-through-symlink` |
@@ -349,7 +349,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `tickets-unfreeze-blank-reason`, `tickets-unfreeze-missing-reason` |
+| args | `tickets-unfreeze-blank-reason`, `tickets-unfreeze-missing-reason`, `tickets-unfreeze-no-id`, `tickets-unfreeze-two-ids` |
 | context | `tickets-unfreeze-outside-workspace` |
 | order | `tickets-unfreeze-not-frozen` |
 | unsafe | `tickets-unfreeze-through-symlink` |
@@ -558,7 +558,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `repo-add-json-flag`, `repo-add-missing-remote`, `repo-add-unknown-flag` |
+| args | `repo-add-branch-missing-value`, `repo-add-json-flag`, `repo-add-missing-remote`, `repo-add-path-missing-value`, `repo-add-unknown-flag` |
 | context | `repo-add-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `repo-add-through-symlink` |

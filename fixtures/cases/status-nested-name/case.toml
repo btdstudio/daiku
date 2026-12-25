@@ -1,0 +1,6 @@
+args = ["status", "1-auth-flow/tickets"]
+workspace = "plan-published"
+
+[expect]
+exit = 1
+stderr = "daiku: 1-auth-flow/tickets isn't a plan change in this workspace\n"

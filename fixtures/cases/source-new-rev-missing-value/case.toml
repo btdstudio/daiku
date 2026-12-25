@@ -1,0 +1,6 @@
+args = ["source", "new", "--title", "x", "--rev"]
+workspace = "plan-intake-draft"
+
+[expect]
+exit = 1
+stderr = "daiku source new: unknown flag \"--rev\", or it needs a value (see daiku source new --help)\n"
