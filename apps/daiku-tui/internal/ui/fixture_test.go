@@ -17,8 +17,8 @@ import (
 // The helpers here copy a stored fixture workspace the way apps/daiku-fixtures
 // does. That code is in an internal package the TUI can't import, so it is
 // repeated: realName (apps/daiku-fixtures/internal/fixtures/stored.go:22) and
-// Expand (run.go:144-151) with copyTree (run.go:349). TestFixtureCopyMatchesRunner
-// builds a workspace with the runner so the two can't drift.
+// Expand (run.go:144-151) with copyTree (run.go:349).
+// TestFixtureCopyExpandsAndRenames checks the copy.
 
 const storedSuffix = ".fixture"
 
@@ -126,9 +126,9 @@ func goRun(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// TestFixtureCopyMatchesRunner builds next-mixed with daiku-fixtures, in a
-// temp copy of the fixtures, and compares it with the stored tree.
-func TestFixtureCopyMatchesRunner(t *testing.T) {
+// TestStoredTreeMatchesRunner checks that the stored next-mixed tree is what
+// the runner builds, using daiku-fixtures in a temp copy of the fixtures.
+func TestStoredTreeMatchesRunner(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds two binaries")
 	}

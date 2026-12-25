@@ -139,6 +139,6 @@ func TestMarkdownHeadingFlood(t *testing.T) {
 		t.Errorf("took %v", d)
 	}
 	if got[0] != noteSlow {
-		t.Logf("first line %q (render finished in time?)", got[0])
+		t.Errorf("first line %q, want the slow note", got[0])
 	}
 }

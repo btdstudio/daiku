@@ -62,7 +62,7 @@ func TestPlanSkippedDiffersFromApproved(t *testing.T) {
 	}
 }
 
-func TestPlanEveryGateStatusDistinct(t *testing.T) {
+func TestPlanEveryGateStatus(t *testing.T) {
 	gates := []string{"draft", "in-progress", "await-approval", "approved", "complete", "skipped", "not started"}
 	var v viewrules.View
 	for i, g := range gates {
@@ -71,17 +71,16 @@ func TestPlanEveryGateStatusDistinct(t *testing.T) {
 	m := synthetic(v, 120, 40)
 	press(m, "tab")
 	f := plain(m)
-	seen := map[string]string{}
+	// draft and in-progress share a glyph, and so do approved and complete.
+	want := []string{"◐", "◐", "○", "●", "●", "⊘", "◌"}
 	for i, g := range gates {
 		row := rowOf(t, f, string(rune('a'+i))+"-plan")
 		if !strings.Contains(row, g) {
 			t.Errorf("%s: word missing: %q", g, row)
 		}
-		id := glyph(row) + " " + g
-		if prev, ok := seen[id]; ok {
-			t.Errorf("%s and %s look the same: %q", prev, g, id)
+		if got := glyph(row); got != want[i] {
+			t.Errorf("%s: glyph %q, want %q", g, got, want[i])
 		}
-		seen[id] = g
 	}
 }
 
