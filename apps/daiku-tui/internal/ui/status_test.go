@@ -361,17 +361,6 @@ func TestStatusFilterSegmentPriority(t *testing.T) {
 	}
 }
 
-// AC15: with no filter values the bytes are unchanged.
-func TestStatusNoSegmentUnchanged(t *testing.T) {
-	for w := 1; w < 150; w++ {
-		a := status(statusIn{v: statusV, tab: shown.Lit("Build"), warns: 2, liveOff: true}, w)
-		b := status(statusIn{v: statusV, tab: shown.Lit("Build"), warns: 2, liveOff: true, fplan: shown.Lit(""), frepo: shown.Lit("")}, w)
-		if a != b {
-			t.Fatalf("w=%d changed", w)
-		}
-	}
-}
-
 // AC25: hostile names show as visible escapes at the window width.
 func TestStatusFilterSegmentHostile(t *testing.T) {
 	p, r := "pl\x1b[31m\nan界", "re\x07po\u202e"

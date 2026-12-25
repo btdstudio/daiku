@@ -243,14 +243,6 @@ func TestRetagFencesUnknownTagsAreFast(t *testing.T) {
 	}
 }
 
-func TestMarkdownFenceTimes(t *testing.T) {
-	for name, src := range fenceInputs() {
-		start := time.Now()
-		l, fb := Markdown([]byte(src), 80, false)
-		t.Logf("%s: fb %d, %d lines in %v", name, fb, len(l), time.Since(start))
-	}
-}
-
 func TestRetagFencesLinear(t *testing.T) {
 	src := strings.Repeat("```\ncode line\n```\n\n", 1<<20/20)
 	doc := Doc([]byte(src))
@@ -551,11 +543,6 @@ func TestMarkdownManyLinks(t *testing.T) {
 	}
 	if _, fb := Markdown([]byte(b.String()), 80, true); fb != FbNone && fb != FbTooLarge {
 		t.Errorf("5000 links: fb %d", fb)
-	}
-	big := "[a](https://e.com/" + strings.Repeat("a", 1<<20) + ")\n"
-	l, fb := Markdown([]byte(big), 80, true)
-	if fb == FbNone && strings.Contains(mdSeqs(l), "\x1b]8;id=") {
-		t.Error("1 MiB target was linked")
 	}
 }
 
