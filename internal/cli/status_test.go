@@ -318,10 +318,10 @@ func TestStatusNamesEstimatesReadyToCompare(t *testing.T) {
 		t.Errorf("status = %q, want %q in it", ready, one)
 	}
 	without := strings.Replace(ready, one, "vcs:      none\n\n", 1)
-	if _, out, _ := run(t, root, "status", "--json"); strings.Contains(out, "compare") {
+	if _, out, _ := runBoth(t, root, "status", "--json"); strings.Contains(out, "compare") {
 		t.Errorf("status --json = %s", out)
 	}
-	if _, out, _ := run(t, root, "status", "3-customer-portal"); strings.Contains(out, "compare") {
+	if _, out, _ := runBoth(t, root, "status", "3-customer-portal"); strings.Contains(out, "compare") {
 		t.Errorf("status of a plan = %q", out)
 	}
 
