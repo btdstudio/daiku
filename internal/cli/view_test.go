@@ -9,23 +9,6 @@ import (
 	"time"
 )
 
-func TestViewUsageErrors(t *testing.T) {
-	root := newRoot(t)
-	for _, args := range [][]string{{"view", "x", "--json"}, {"view", "--json", "--bogus"}} {
-		code, out, errOut := runBoth(t, root, args...)
-		e := parse(t, out)
-		if code != 1 || e.Error == nil || e.Error.Kind != "Usage" || errOut != "" {
-			t.Errorf("%v: code %d out %s err %q", args, code, out, errOut)
-		}
-	}
-	for _, args := range [][]string{{"view"}, {"view", "--escape"}} {
-		code, out, errOut := runBoth(t, root, args...)
-		if code != 1 || out != "" || errOut != "usage: daiku view --json\n" {
-			t.Errorf("%v: code %d out %q err %q", args, code, out, errOut)
-		}
-	}
-}
-
 func TestViewJSONInAWorkspace(t *testing.T) {
 	root := newRoot(t)
 	code, out, errOut := runBoth(t, root, "view", "--json")

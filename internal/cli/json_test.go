@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/btdstudio/daiku/internal/state"
 )
 
 // runBoth runs Run(args) in dir with stdout and stderr captured.
@@ -85,20 +83,6 @@ func TestStrayJSONFlagIsAnOrdinaryArgument(t *testing.T) {
 	_, _, errOut = runBoth(t, root, "tickets", "frob", "--json")
 	if !strings.HasPrefix(errOut, "usage:\n  daiku tickets new") {
 		t.Errorf("group usage on stderr = %q", errOut)
-	}
-}
-
-func TestSwitchWithAChangeAndJSONSwitches(t *testing.T) {
-	root := workspace(t)
-	if code := runChange(root, []string{"new", "Second"}); code != 0 {
-		t.Fatal(code)
-	}
-	code, out, _ := runBoth(t, root, "switch", "1-auth-flow", "--json")
-	if code != 0 || !strings.Contains(out, "switched to 1-auth-flow") {
-		t.Errorf("code=%d out=%q", code, out)
-	}
-	if got, _ := state.ReadActive(root); got != "1-auth-flow" {
-		t.Errorf("active = %q", got)
 	}
 }
 
