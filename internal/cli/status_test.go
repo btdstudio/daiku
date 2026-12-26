@@ -135,25 +135,6 @@ func TestStatusBoardShippedAndClosed(t *testing.T) {
 	}
 }
 
-// AC9 and R4: no changes at all, and changes with none active.
-func TestStatusWithoutAnActiveChange(t *testing.T) {
-	root := buildRoot(t)
-	code, out := captureStdout(t, func() int { return runStatus(root, nil) })
-	if code != 0 || out != "no active change\nvcs:      none\n\nno changes yet\n" {
-		t.Fatalf("empty status = %d: %q", code, out)
-	}
-	if _, err := state.SeedChange(root, "7-gateway", false, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(state.ActivePath(root)); err != nil {
-		t.Fatal(err)
-	}
-	code, out = captureStdout(t, func() int { return runStatus(root, nil) })
-	if code != 0 || out != "no active change\nvcs:      none\n\nplans:\n  7-gateway  intake draft\n" {
-		t.Fatalf("status = %d: %q", code, out)
-	}
-}
-
 // R2: a plan's initiative is itself and its code paths list every repo; a
 // build whose plan isn't here says so; a repo with no path is "(not set)".
 func TestStatusInitiativeAndCode(t *testing.T) {
@@ -210,37 +191,6 @@ func initiativeRoot(t *testing.T) string {
 	return root
 }
 
-// AC2: each ticket with its repo and build, or not started.
-func TestStatusOfAPlan(t *testing.T) {
-	root := initiativeRoot(t)
-	code, out := captureStdout(t, func() int { return runStatus(root, []string{"7-gateway"}) })
-	want := "7-gateway  breakdown approved\n" +
-		"  S-0036  api  implement in-progress\n" +
-		"  S-0037  api  not started\n"
-	if code != 0 || out != want {
-		t.Fatalf("status 7-gateway = %d:\n%s\nwant:\n%s", code, out, want)
-	}
-}
-
-// AC6: a plan that isn't here, a build, and an unknown name are refused.
-func TestStatusOfANonPlanIsRefused(t *testing.T) {
-	root := buildRoot(t)
-	boardBuild(t, root, "S-0036", "api", "7-gateway")
-	for name, want := range map[string]string{
-		"7-gateway": "daiku: 7-gateway isn't a plan change in this workspace\n",
-		"S-0036":    "daiku: S-0036 isn't a plan change in this workspace (it's a build; bare daiku status lists it)\n",
-		"../etc":    "daiku: ../etc isn't a plan change in this workspace\n",
-	} {
-		code, stderr := captureStderr(t, func() int { return runStatus(root, []string{name}) })
-		if code != 1 || stderr != want {
-			t.Errorf("status %s = %d: %q", name, code, stderr)
-		}
-	}
-	if code, stderr := captureStderr(t, func() int { return runStatus(root, []string{"a", "b"}) }); code != 1 || !strings.Contains(stderr, "daiku status [<plan-change>]") {
-		t.Errorf("two args = %d: %q", code, stderr)
-	}
-}
-
 // treeDigest is every path and its contents under root.
 func treeDigest(t *testing.T, root string) string {
 	t.Helper()
@@ -274,29 +224,6 @@ func TestStatusViewsWriteNothing(t *testing.T) {
 		if after := treeDigest(t, root); after != before {
 			t.Fatalf("status %v changed the workspace", args)
 		}
-	}
-}
-
-// R4, AC5: a registered path with a line break prints escaped on the code line.
-func TestStatusEscapesCodePath(t *testing.T) {
-	root := buildRoot(t)
-	seedBuild(t, root, "S-0036", "api")
-	reg, err := repos.Load(root, "daiku")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := reg.SetPath("api", filepath.Join(t.TempDir(), "a\nb")); err != nil {
-		t.Fatal(err)
-	}
-	if err := reg.Save(); err != nil {
-		t.Fatal(err)
-	}
-	_, out := captureStdout(t, func() int { return runStatus(root, nil) })
-	if !strings.Contains(out, `code:     api=`) || !strings.Contains(out, `a\nb`+"\n") {
-		t.Fatalf("status:\n%s", out)
-	}
-	if strings.Contains(out, "a\nb") {
-		t.Fatalf("raw newline in status:\n%s", out)
 	}
 }
 

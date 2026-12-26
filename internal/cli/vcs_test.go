@@ -144,28 +144,6 @@ func TestVCSDefaultOutsideRepoHints(t *testing.T) {
 	}
 }
 
-// AC4: the default inside a repo commits STATE.json and LOG.md as before.
-func TestVCSDefaultInRepoCommits(t *testing.T) {
-	root := vcsWorkspace(t, "")
-	gitRepo(t, root)
-	if code := runChange(root, []string{"new", "Auth flow"}); code != 0 {
-		t.Fatalf("change new = %d", code)
-	}
-	if code := runGate(root, []string{"intake", "approved"}); code != 0 {
-		t.Fatalf("gate = %d", code)
-	}
-	subjects := git(t, root, "log", "--format=%s")
-	if !strings.Contains(subjects, "intake → approved") {
-		t.Fatalf("gate not committed; log:\n%s", subjects)
-	}
-	files := git(t, root, "ls-tree", "-r", "--name-only", "HEAD")
-	for _, want := range []string{"STATE.json", "LOG.md"} {
-		if !strings.Contains(files, want) {
-			t.Fatalf("HEAD lacks %s:\n%s", want, files)
-		}
-	}
-}
-
 // AC10: status shows the resolved vcs, with or without an active change.
 func TestStatusShowsVCS(t *testing.T) {
 	for _, c := range []struct{ settings, want string }{

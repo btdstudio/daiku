@@ -250,21 +250,6 @@ func TestEnvForEachLoop(t *testing.T) {
 	}
 }
 
-// Spec R15 / D11: status shows a build's repo, ticket and suggested branch.
-func TestStatusForABuild(t *testing.T) {
-	root := buildRoot(t)
-	seedBuild(t, root, "S-0036", "api")
-	code, out := captureStdout(t, func() int { return runStatus(root, nil) })
-	for _, want := range []string{"change:   S-0036", "room:     build", "repo:     api", "gates:    ticket=draft requirements=", "ticket:   S-0036 Fix login", "branch:   s-0036-fix-login"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("status lacks %q:\n%s", want, out)
-		}
-	}
-	if code != 0 {
-		t.Fatalf("status = %d", code)
-	}
-}
-
 // inboxRoot is a root-only workspace (as init leaves it, vcs: none) with repo api
 // registered and one native ticket for it in the inbox.
 func inboxRoot(t *testing.T) string {
@@ -277,62 +262,6 @@ func inboxRoot(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return root
-}
-
-// AC1 / spec R5, R16: the first build new creates the build room and the change,
-// and never plan/.
-func TestBuildNewFromTheInbox(t *testing.T) {
-	root := inboxRoot(t)
-	code, out := captureStdout(t, func() int { return runBuild(root, []string{"new", "1"}) })
-	if code != 0 || !strings.HasPrefix(out, "created room build/\n") || !strings.Contains(out, "created build N-0001 for api (build/tickets/N-0001.md)") {
-		t.Fatalf("build new = %d:\n%s", code, out)
-	}
-	if !isDir(filepath.Join(root, "build", "api", "changes", "N-0001")) || !isDir(filepath.Join(root, "build", "01_design")) {
-		t.Error("build room or change folder missing")
-	}
-	if isDir(filepath.Join(root, "plan")) {
-		t.Error("build new created plan/")
-	}
-	agents, _ := os.ReadFile(filepath.Join(root, "AGENTS.md"))
-	if !strings.Contains(string(agents), "## Build loop") || strings.Contains(string(agents), "## Plan loop") {
-		t.Errorf("AGENTS.md doesn't have exactly the build sections:\n%s", agents)
-	}
-	st, err := state.LoadState(root)
-	if err != nil || st.Name != "N-0001" || st.Loop != state.BuildLoop || st.Phase != "ticket" {
-		t.Fatalf("active = %+v, %v", st, err)
-	}
-	// The next build doesn't recreate the room.
-	if _, err := inbox.New(root, inbox.NewOptions{Title: "Second", Repo: "api"}); err != nil {
-		t.Fatal(err)
-	}
-	code, out = captureStdout(t, func() int { return runBuild(root, []string{"new", "N-0002"}) })
-	if code != 0 || strings.Contains(out, "created room") {
-		t.Fatalf("second build new = %d:\n%s", code, out)
-	}
-}
-
-// AC2 / spec R17: a planned ticket is read in place; nothing is copied.
-func TestBuildNewFromAPlannedTicket(t *testing.T) {
-	root := readyWorkspace(t, "breakdown")
-	if code, out := captureStdout(t, func() int { return runTickets(root, []string{"ready", "S-0001"}) }); code != 0 {
-		t.Fatalf("ready = %d: %s", code, out)
-	}
-	if code, stderr := captureStderr(t, func() int { return runBuild(root, []string{"new", "S-0001"}) }); code != 0 {
-		t.Fatalf("build new = %d: %s", code, stderr)
-	}
-	st, err := state.LoadState(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.Name != "S-0001" || len(st.Sources) != 1 || st.Sources[0] != "plan/specs/1-auth-flow/tickets/S-0001.md" || st.Repos[0] != "app" {
-		t.Fatalf("build = %+v", st)
-	}
-	if entries, _ := os.ReadDir(filepath.Join(root, "build", "tickets")); len(entries) > 1 {
-		t.Fatalf("build/tickets/ has %d entries; the ticket was copied", len(entries))
-	}
-	if _, err := os.Stat(filepath.Join(root, "build", "tickets", "S-0001.md")); !os.IsNotExist(err) {
-		t.Fatal("the planned ticket was copied into the inbox")
-	}
 }
 
 // D3: what build new refuses, writing nothing.

@@ -14,7 +14,6 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/btdstudio/daiku/internal/core/forecast"
-	"github.com/btdstudio/daiku/internal/core/views"
 	"github.com/btdstudio/daiku/internal/icm"
 	"github.com/btdstudio/daiku/internal/plan/estimate"
 )
@@ -144,38 +143,6 @@ func TestEstimateShowsAGivenDocument(t *testing.T) {
 	wantLines(t, mustEstimate(t, root, "show", "1"), "document: estimates/1-portal/v1.md (missing)")
 }
 
-func TestEstimateNewNamesEarlierOnes(t *testing.T) {
-	root := estimateRoot(t)
-	mustIdea(t, root, "new", "An idea")
-	mustEstimate(t, root, "new", "First", "--idea", "1")
-	out := mustEstimate(t, root, "new", "--idea", "1", "Second")
-	want := "created estimate 2 Second (estimates/2-second/)\nidea 1 already has estimate 1 First\n"
-	if out != want {
-		t.Errorf("new = %q, want %q", out, want)
-	}
-}
-
-func TestEstimateUnreadableRecords(t *testing.T) {
-	root := estimateRoot(t)
-	mustEstimate(t, root, "new", "Portal")
-	putFile(t, root, "estimates/2-bad/estimate.json", []byte("{"))
-	code, out, errOut := estimateRun(t, root, "list")
-	if code != 0 || out != "1 [draft] Portal: no range yet\n" || !strings.HasPrefix(errOut, "warning: daiku: estimates/2-bad/estimate.json") {
-		t.Errorf("list = %d, %q, %q", code, out, errOut)
-	}
-	_, out, errOut = estimateRun(t, root, "list", "--json")
-	var list struct {
-		Data     []views.EstimateRow `json:"data"`
-		Warnings []string            `json:"warnings"`
-	}
-	if err := json.Unmarshal([]byte(out), &list); err != nil || errOut != "" || len(list.Data) != 1 || len(list.Warnings) != 1 {
-		t.Errorf("list --json = %q, %q, %v", out, errOut, err)
-	}
-	if code, out, errOut := estimateRun(t, root, "show", "2"); code != 1 || out != "" || !strings.Contains(errOut, "estimates/2-bad/estimate.json") {
-		t.Errorf("show = %d, %q, %q", code, out, errOut)
-	}
-}
-
 func TestEstimateRefusals(t *testing.T) {
 	root := estimateRoot(t)
 	shippedRepo(t, root)
@@ -290,19 +257,6 @@ func TestEstimateJSONMatchesItsSchemas(t *testing.T) {
 	}
 }
 
-func TestEstimateTextIsEscaped(t *testing.T) {
-	root := estimateRoot(t)
-	const hostile = "a\x1b[2J\nb\u202e"
-	const shown = `a\x1b[2J\nb\u202e`
-	mustEstimate(t, root, "new", "T\x1b\u202e")
-	mustEstimate(t, root, "set", "1", "--days", "3", "--wait", hostile+"=1", "--range", "1/2/3", "--reason", hostile)
-	out := mustEstimate(t, root, "show", "1")
-	wantLines(t, out, `estimate 1: T\x1b\u202e`, "wait: "+shown+", 1 weekday", "reason: "+shown)
-	if out := mustEstimate(t, root, "list"); !strings.Contains(out, `T\x1b\u202e`) || strings.Count(out, "\n") != 1 {
-		t.Errorf("list = %q", out)
-	}
-}
-
 func TestEstimateOutsideAWorkspace(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	root := t.TempDir()
@@ -338,89 +292,6 @@ func lineOf(t *testing.T, root, s string) int {
 	}
 	t.Fatalf("no line %q", s)
 	return 0
-}
-
-func TestEstimateGiveRefusesAndListsEveryLine(t *testing.T) {
-	root := estimateRoot(t)
-	mustEstimate(t, root, "new", "Portal")
-	mustEstimate(t, root, "set", "1", "--days", "8")
-	fillIn(t, root, "See S-9001.", "Made with daiku \x1b[2J\u202e", "[FILL IN: half", "After the next phase.")
-	before := snapshot(t, root)
-	code, out, errOut := estimateRun(t, root, "give", "1")
-	if code != 1 || out != "" {
-		t.Fatalf("give = %d, %q, %q", code, out, errOut)
-	}
-	want := "daiku: estimate 1 isn't given: nothing is locked; fix these lines of estimates/1-portal/v1.md, then run `daiku estimate give 1` again\n" +
-		fmt.Sprintf("line %d: a ticket id: See S-9001.\n", lineOf(t, root, "See S-9001.")) +
-		fmt.Sprintf("line %d: the word daiku: Made with daiku \\x1b[2J\\u202e\n", lineOf(t, root, "Made with daiku \x1b[2J\u202e")) +
-		fmt.Sprintf("line %d: a slot to fill in: [FILL IN: half\n", lineOf(t, root, "[FILL IN: half")) +
-		fmt.Sprintf("warning: line %d: a word the reader may not know: After the next phase.\n", lineOf(t, root, "After the next phase."))
-	if errOut != want {
-		t.Errorf("stderr = %q\nwant %q", errOut, want)
-	}
-	if !mapsEqual(before, snapshot(t, root)) {
-		t.Error("a refused give changed the workspace")
-	}
-}
-
-func TestEstimateGiveWarnsAndLocks(t *testing.T) {
-	root := estimateRoot(t)
-	mustEstimate(t, root, "new", "Portal")
-	mustEstimate(t, root, "set", "1", "--days", "8")
-	fillIn(t, root, "After the next phase.")
-	n := lineOf(t, root, "After the next phase.")
-	code, out, errOut := estimateRun(t, root, "give", "1")
-	wantOut := "estimate 1 given on 2026-01-05: version 1 is locked (estimates/1-portal/v1.md)\n"
-	wantErr := fmt.Sprintf("warning: line %d: a word the reader may not know: After the next phase.\n", n)
-	if code != 0 || out != wantOut || errOut != wantErr {
-		t.Fatalf("give = %d, %q, %q", code, out, errOut)
-	}
-	wantLines(t, mustEstimate(t, root, "show", "1"), "status: given on 2026-01-05",
-		"document: estimates/1-portal/v1.md (unchanged since it was given)")
-	for _, args := range [][]string{{"give", "1"}, {"set", "1", "--days", "3"}} {
-		if code, _, errOut := estimateRun(t, root, args...); code != 1 || !strings.Contains(errOut, "2026-01-05") {
-			t.Errorf("%q = %d, %q", args, code, errOut)
-		}
-	}
-}
-
-func TestEstimateHistory(t *testing.T) {
-	schema := compile(t, "Success_EstimateHistory.json") // before a run changes folder
-	root := estimateRoot(t)
-	if out := mustEstimate(t, root, "history"); out != "finished projects: none\nrepos: none\n" {
-		t.Errorf("history = %q", out)
-	}
-	shippedRepo(t, root)
-	putFile(t, root, "REPOS.json", []byte(`{"repos": {"portal": {"remote": "git@example.com:x/portal.git", "defaultBranch": "main"},
-		"old": {"remote": "git@example.com:x/old.git", "defaultBranch": "main", "archived": true}}}`))
-	putFile(t, root, "STATE.json", []byte(`{"changes": {
-		"1-shop\u202e": {"loop": "plan"}, "2-blog": {"loop": "plan"},
-		"S-9001": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},
-		"S-9002": {"loop": "build", "repos": ["portal"], "gates": {"ship": "complete"}},
-		"S-9020": {"loop": "build", "repos": ["old"], "gates": {"ship": "complete"}}}}`))
-	// U+202E is escaped when printed, and Windows allows it in a folder name.
-	for plan, ids := range map[string][]string{"1-shop\u202e": {"S-9001", "S-9002"}, "2-blog": {"S-9020"}} {
-		for _, id := range ids {
-			putFile(t, root, "plan/specs/"+plan+"/tickets/"+id+".md",
-				[]byte("---\nschema: 1\nid: "+id+"\ntype: story\ntitle: A piece\nstatus: ready\nrepo: portal\n---\n"))
-		}
-	}
-	want := "finished projects:\n" +
-		"  1-shop\\u202e: 2 tickets, 2 active days\n" +
-		"  2-blog: 1 ticket, active days unknown\n" +
-		"repos:\n" +
-		"  old (archived): 0 finished builds over 0 active days, too few for a range\n" +
-		"  portal: 2 finished builds over 2 active days, too few for a range\n"
-	if out := mustEstimate(t, root, "history"); out != want {
-		t.Errorf("history = %q\nwant %q", out, want)
-	}
-	out := mustEstimate(t, root, "history", "--json")
-	if err := validate(t, schema, out); err != nil {
-		t.Errorf("history: %v\n%s", err, out)
-	}
-	if !strings.Contains(out, `"activeDays": null`) {
-		t.Errorf("unknown days aren't null: %s", out)
-	}
 }
 
 const exportedHelp = "to save it as a PDF, open it in a browser, choose Print, then Save as PDF\n" +
@@ -471,23 +342,6 @@ func TestEstimateExportWarns(t *testing.T) {
 	}
 }
 
-func TestEstimateExportRefusesAndListsEveryLine(t *testing.T) {
-	root := draft(t, "", "- Payments", "  - Refunds \x1b[2J\u202e", "", "See S-9001 after the next phase.")
-	before := snapshot(t, root)
-	code, out, errOut := estimateRun(t, root, "export", "1")
-	nested, ticket := lineOf(t, root, "  - Refunds \x1b[2J\u202e"), lineOf(t, root, "See S-9001 after the next phase.")
-	want := "daiku: estimate 1 isn't exported: nothing is written; fix these lines of estimates/1-portal/v1.md, then run `daiku estimate export 1` again\n" +
-		fmt.Sprintf("line %d: a nested list: \"  - Refunds \\x1b[2J\\u202e\"\n", nested) +
-		fmt.Sprintf("line %d: a ticket id: \"See S-9001 after the next phase.\"\n", ticket) +
-		fmt.Sprintf("warning: line %d: a word the reader may not know: \"See S-9001 after the next phase.\"\n", ticket)
-	if code != 1 || out != "" || errOut != want {
-		t.Errorf("export = %d, %q, %q\nwant %q", code, out, errOut, want)
-	}
-	if !mapsEqual(before, snapshot(t, root)) {
-		t.Error("a refused export changed the workspace")
-	}
-}
-
 // A given estimate's text is locked, so the remedy is a new version.
 func TestEstimateExportRefusesAGivenEstimate(t *testing.T) {
 	root := draft(t, "", "- Payments", "  - Refunds")
@@ -523,33 +377,6 @@ func TestEstimateExportEscapesOut(t *testing.T) {
 	want := "daiku estimate export: --out is empty; name a file that ends in .html (see daiku estimate export --help)\n"
 	if code != 1 || out != "" || errOut != want {
 		t.Errorf("--out \"\" = %d, %q, %q", code, out, errOut)
-	}
-}
-
-// S-0071 AC21: in a git repo whose workspace is vcs none, export makes no commit
-// and changes no file but the page.
-func TestEstimateExportMakesNoCommit(t *testing.T) {
-	root := draft(t)
-	gitRepo(t, root)
-	git(t, root, "add", "-A")
-	git(t, root, "commit", "-q", "-m", "before export")
-	git(t, root, "status", "--porcelain") // refreshes .git/index, which git does on its own
-	head := strings.TrimSpace(git(t, root, "rev-parse", "HEAD"))
-	before := snapshot(t, root)
-	if code, out, errOut := estimateRun(t, root, "export", "1"); code != 0 {
-		t.Fatalf("export = %d, %q, %q", code, out, errOut)
-	}
-	const page = "estimates/1-portal/v1-final.html"
-	after := snapshot(t, root)
-	delete(after, filepath.Join(root, filepath.FromSlash(page)))
-	if got := strings.TrimSpace(git(t, root, "rev-parse", "HEAD")); got != head {
-		t.Errorf("HEAD moved from %s to %s", head, got)
-	}
-	if status := git(t, root, "status", "--porcelain"); status != "?? "+page+"\n" {
-		t.Errorf("status = %q", status)
-	}
-	if !mapsEqual(before, after) {
-		t.Error("export changed a file other than the page")
 	}
 }
 

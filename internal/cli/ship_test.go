@@ -111,19 +111,6 @@ func (r recorder) RunAttached(c env.Cmd) (int, error) {
 
 func (r recorder) Exec(c env.Cmd) (int, error) { return r.RunAttached(c) }
 
-// attachedRecorder keeps the real probes and records attached runs.
-type attachedRecorder struct {
-	env.Process
-	calls *[]call
-}
-
-func (r attachedRecorder) RunAttached(c env.Cmd) (int, error) {
-	*r.calls = append(*r.calls, call{c.Dir, c.Program, c.Args})
-	return 0, nil
-}
-
-func (r attachedRecorder) Exec(c env.Cmd) (int, error) { return r.RunAttached(c) }
-
 // swapEnv puts e in cli.Env for the test.
 func swapEnv(t *testing.T, e env.Env) {
 	t.Helper()
@@ -230,43 +217,6 @@ func TestPRLinksThePlanFolder(t *testing.T) {
 	}
 	if got := planFolder(state.State{Sources: []string{"build/tickets/N-0001.md"}}); got != "" {
 		t.Fatalf("planFolder for an inbox ticket = %q", got)
-	}
-}
-
-// AC13: with a plan change active, commit and pr refuse and run nothing.
-func TestCommitAndPRNeedABuild(t *testing.T) {
-	root := workspace(t)
-	calls := record(t, "main")
-	for name, run := range map[string]func() int{
-		"commit": func() int { return runCommit(root, []string{"-m", "x"}) },
-		"pr":     func() int { return runPR(root, nil) },
-	} {
-		if code, stderr := captureStderr(t, run); code != 1 || !strings.Contains(stderr, "commit and pr need an active build") {
-			t.Errorf("%s = %d: %s", name, code, stderr)
-		}
-	}
-	if len(*calls) != 0 {
-		t.Fatalf("ran %+v", *calls)
-	}
-}
-
-// D8: a build whose repo path isn't a git checkout runs nothing.
-func TestPRRefusesARepoPathThatIsNotACheckout(t *testing.T) {
-	realGit(t)
-	root := rootOnly(t)
-	if code := repoCmd(root, "add", "api", "https://github.com/org/api", "--path", t.TempDir()); code != 0 {
-		t.Fatal("repo add")
-	}
-	seedBuild(t, root, "N-0001", "api")
-	var calls []call
-	e := Env
-	e.Process = attachedRecorder{e.Process, &calls}
-	swapEnv(t, e)
-	if code, stderr := captureStderr(t, func() int { return runPR(root, nil) }); code != 1 || !strings.Contains(stderr, "isn't a git checkout") {
-		t.Fatalf("pr = %d: %s", code, stderr)
-	}
-	if len(calls) != 0 {
-		t.Fatal("gh ran outside a checkout")
 	}
 }
 

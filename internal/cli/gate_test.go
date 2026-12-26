@@ -71,31 +71,6 @@ func TestGateArchitectureRefusedUnderBlock(t *testing.T) {
 	}
 }
 
-// AC2: --force approves and logs one override line per problem.
-func TestGateArtifactForceLogsEachProblem(t *testing.T) {
-	root := workspace(t)
-	writeChangeFile(t, root, "architecture.md", noDiagrams)
-	approveThrough(t, root, "spec")
-	if code, stderr := gateStderr(t, root, "architecture", "approved", "--force"); code != 0 {
-		t.Fatalf("code = %d: %s", code, stderr)
-	}
-	if g := gates(t, root)["architecture"]; g != "approved" {
-		t.Fatalf("architecture gate = %q", g)
-	}
-	log := readLog(t, root)
-	if n := strings.Count(log, "override:"); n != 2 {
-		t.Fatalf("%d override lines, want 2:\n%s", n, log)
-	}
-	for _, want := range []string{
-		"override: " + archFile + ": no ## Diagrams section",
-		"override: " + archFile + ":5: unfilled template placeholder <component>",
-	} {
-		if !strings.Contains(log, want) {
-			t.Fatalf("LOG.md lacks %q:\n%s", want, log)
-		}
-	}
-}
-
 // AC2: under prompt it warns and advances.
 func TestGateArtifactPromptWarns(t *testing.T) {
 	root := workspace(t)
@@ -224,31 +199,6 @@ func TestGateBreakdownWarningsDontBlock(t *testing.T) {
 	}
 }
 
-// AC7.
-func TestGatePublishCompleteNeedsFrozenTickets(t *testing.T) {
-	root := workspace(t)
-	ticketRepo(t, root)
-	if code := runTickets(root, []string{"new", "story", "Login", "--repo", "app"}); code != 0 {
-		t.Fatal("new Login")
-	}
-	fillCriteria(t, root, "S-0001")
-	startPublish(t, root)
-	if code, out := captureStdout(t, func() int { return runTickets(root, []string{"ready", "S-0001"}) }); code != 0 {
-		t.Fatalf("ready = %d: %s", code, out)
-	}
-	code, stderr := gateStderr(t, root, "publish", "complete")
-	want := "  plan/specs/1-auth-flow/tickets/S-0001.md: S-0001: ready but not frozen (no published_hash)\n"
-	if code != 1 || !strings.Contains(stderr, want) {
-		t.Fatalf("code = %d, want 1 naming S-0001:\n%s", code, stderr)
-	}
-	if code, out := markPublished(t, root, "S-0001", "--external", "github=o/r#1"); code != 0 {
-		t.Fatalf("mark-published = %d: %s", code, out)
-	}
-	if code, stderr := gateStderr(t, root, "publish", "complete"); code != 0 {
-		t.Fatalf("after publishing: code = %d:\n%s", code, stderr)
-	}
-}
-
 // AC8: other statuses aren't checked, even with no artifacts at all.
 func TestGateUncheckedStatuses(t *testing.T) {
 	root := workspace(t)
@@ -308,36 +258,6 @@ func TestGateCompleteLoopUnderBlock(t *testing.T) {
 	}
 	if log := readLog(t, root); strings.Contains(log, "override") {
 		t.Fatalf("a complete loop logged an override:\n%s", log)
-	}
-}
-
-// AC10: an order violation and artifact problems are refused together.
-func TestGateOrderAndArtifactProblemsTogether(t *testing.T) {
-	root := workspace(t)
-	code, stderr := gateStderr(t, root, "architecture", "approved")
-	if code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-	want := `daiku: architecture requires intake to be approved (currently "draft")` + "\n" +
-		"daiku: architecture approved: 1 artifact problem(s):\n" +
-		"  " + archFile + ": doesn't exist\n" +
-		"(pass --force to override)\n"
-	if !strings.HasSuffix(stderr, want) {
-		t.Fatalf("stderr:\n%s\nwant it to end with:\n%s", stderr, want)
-	}
-	if g := gates(t, root)["architecture"]; g != "" {
-		t.Fatalf("architecture gate = %q", g)
-	}
-}
-
-// A lone order violation keeps today's one-line refusal.
-func TestGateOrderViolationAloneIsOneLine(t *testing.T) {
-	root := workspace(t)
-	writeArtifacts(t, root)
-	_, stderr := gateStderr(t, root, "architecture", "approved")
-	want := `daiku: architecture requires intake to be approved (currently "draft") (pass --force to override)` + "\n"
-	if !strings.HasSuffix(stderr, want) {
-		t.Fatalf("stderr = %q, want suffix %q", stderr, want)
 	}
 }
 

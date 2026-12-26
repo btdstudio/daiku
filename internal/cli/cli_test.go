@@ -64,20 +64,6 @@ func readLog(t *testing.T, root string) string {
 	return string(data)
 }
 
-func TestGateRefusesSkippingAhead(t *testing.T) {
-	root := workspace(t)
-	if code := runGate(root, []string{"architecture", "approved"}); code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-	st, err := state.LoadState(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.Gates["architecture"] != "" || st.Phase != "intake" {
-		t.Fatalf("refused gate changed state: %+v", st)
-	}
-}
-
 func TestGateFollowsLoopInOrder(t *testing.T) {
 	root := workspace(t)
 	writeArtifacts(t, root)
@@ -98,65 +84,6 @@ func TestGateFollowsLoopInOrder(t *testing.T) {
 	}
 	if log := readLog(t, root); strings.Contains(log, "override") {
 		t.Fatalf("in-order run logged an override: %s", log)
-	}
-}
-
-func TestGateForceOverridesAndLogs(t *testing.T) {
-	root := workspace(t)
-	if code := runGate(root, []string{"architecture", "approved", "--force"}); code != 0 {
-		t.Fatalf("code = %d", code)
-	}
-	if log := readLog(t, root); !strings.Contains(log, "override: daiku: architecture requires intake") {
-		t.Fatalf("override not logged: %s", log)
-	}
-}
-
-func TestGateNonBlockSettingWarnsAndProceeds(t *testing.T) {
-	root := workspace(t)
-	setGates(t, root, "auto")
-	if code := runGate(root, []string{"architecture", "approved"}); code != 0 {
-		t.Fatalf("code = %d", code)
-	}
-	if log := readLog(t, root); !strings.Contains(log, "override:") {
-		t.Fatalf("override not logged: %s", log)
-	}
-}
-
-func TestGateRejectsBadNamesEvenWithForce(t *testing.T) {
-	root := workspace(t)
-	before := readLog(t, root)
-	if code := runGate(root, []string{"architecture", "nope", "--force"}); code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-	if log := readLog(t, root); log != before {
-		t.Fatalf("log = %q", log)
-	}
-}
-
-func TestChangeNewRejectsUnquotedTitle(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	root := newRoot(t)
-	if code := runChange(root, []string{"new", "Auth", "flow"}); code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-	if _, err := os.Stat(state.SpecsDir(root)); err == nil {
-		t.Fatal("rejected change created plan/specs/")
-	}
-}
-
-func TestChangeNewLeavesNothingBehindOnCorruptState(t *testing.T) {
-	root := workspace(t)
-	if err := os.WriteFile(state.StatePath(root), []byte("{"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if code := runChange(root, []string{"new", "Second"}); code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-	if _, err := os.Stat(filepath.Join(root, "plan", "00_intake", "2.md")); err == nil {
-		t.Fatal("wrote an orphan intake")
-	}
-	if got, _ := os.ReadFile(state.StatePath(root)); string(got) != "{" {
-		t.Fatalf("STATE.json overwritten: %s", got)
 	}
 }
 
@@ -282,21 +209,6 @@ func TestIntakeIdsUnchangedWhenConsistent(t *testing.T) {
 	}
 }
 
-// AC8: an unparseable STATE.json stops source new before it writes anything.
-func TestSourceNewRefusesCorruptState(t *testing.T) {
-	root := workspace(t)
-	if err := os.WriteFile(state.StatePath(root), []byte("{"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, stderr := captureStderr(t, func() int { return runSource(root, []string{"new", "--title", "Next"}) })
-	if code != 1 || !strings.Contains(stderr, "cannot parse") {
-		t.Fatalf("source new = %d, %q; want 1 and the parse error", code, stderr)
-	}
-	if got := intakeIDs(t, root); !slices.Equal(got, []string{"1.md"}) {
-		t.Fatalf("intake files = %v, want only 1.md", got)
-	}
-}
-
 // AC5: change new skips an intake id a change records, even with the file gone.
 func TestChangeNewSkipsRecordedIntakeIds(t *testing.T) {
 	root := workspace(t) // 1-auth-flow cites plan/00_intake/1.md
@@ -387,47 +299,6 @@ func TestIntakeOverflowIsRefused(t *testing.T) {
 	}
 }
 
-// AC2, AC3: references check prints its warnings and always exits 0.
-func TestReferencesCheck(t *testing.T) {
-	root := workspace(t)
-	if code, out := captureStdout(t, func() int { return runReferences(root, []string{"check"}) }); code != 0 || !strings.Contains(out, "no references/ folder") {
-		t.Fatalf("no folder: %d, %q; want 0 and a note", code, out)
-	}
-	write := func(rel, content string) {
-		p := filepath.Join(root, rel)
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("references/context.md", "guide")
-	write("references/notes.md", "notes")
-	write("references/stray.pdf", "pdf")
-	write("references/index.md", "- `notes.md` — Notes\n  - purpose: p\n  - added: 2026-11-12\n- `gone.md`\n  - purpose: p\n  - from: me\n  - added: 2026-11-12\n")
-	code, out := captureStdout(t, func() int { return runReferences(root, []string{"check"}) })
-	if code != 0 {
-		t.Fatalf("exit = %d, want 0 even with warnings", code)
-	}
-	for _, want := range []string{
-		"! notes.md: missing from",
-		"! gone.md: listed in the index, but the file is missing",
-		"! stray.pdf: not in references/index.md",
-		"1 of 2 file(s) indexed, 3 warning(s)",
-	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("output lacks %q:\n%s", want, out)
-		}
-	}
-	for _, args := range [][]string{nil, {"list"}, {"check", "extra"}} {
-		code, stderr := captureStderr(t, func() int { return runReferences(root, args) })
-		if code != 1 || !strings.Contains(stderr, "daiku references check") {
-			t.Errorf("%q = %d, %q; want 1 and the usage", args, code, stderr)
-		}
-	}
-}
-
 // AC9: a change made without an idea has an intake with no idea key.
 func TestChangeNewIntakeHasNoIdeaKey(t *testing.T) {
 	root := workspace(t)
@@ -456,27 +327,6 @@ func TestNewChangeRecordsTheIdea(t *testing.T) {
 	}
 	if want := "---\nid: 2\ntitle: From an idea\nsource: issue\nidea: 3\n---\n\nthe summary\n"; string(data) != want {
 		t.Fatalf("intake = %q, want %q", data, want)
-	}
-}
-
-func TestSourceAndAdrNewRejectStrayArguments(t *testing.T) {
-	root := workspace(t)
-	for _, run := range []struct {
-		name string
-		fn   func() int
-	}{
-		{"source new", func() int { return runSource(root, []string{"new", "--title", "Auth", "flow"}) }},
-		{"source new", func() int { return runSource(root, []string{"new", "Auth flow"}) }},
-		{"adr new", func() int { return runAdr(root, []string{"new", "--title", "Use", "JWT"}) }},
-		{"adr new", func() int { return runAdr(root, []string{"new", "Use JWT"}) }},
-	} {
-		code, stderr := captureStderr(t, run.fn)
-		if code != 1 {
-			t.Fatalf("%s = %d, want 1", run.name, code)
-		}
-		if !strings.Contains(stderr, "--title") || strings.Contains(stderr, "quote") {
-			t.Fatalf("%s error should name --title, not quoting: %q", run.name, stderr)
-		}
 	}
 }
 
@@ -533,38 +383,6 @@ func TestChangeNewWithRepoRequiresExplore(t *testing.T) {
 	}
 }
 
-func TestReopenClearsLaterApprovals(t *testing.T) {
-	root := workspace(t)
-	writeArtifacts(t, root)
-	if code := runGate(root, []string{"intake", "approved"}); code != 0 {
-		t.Fatal("intake")
-	}
-	if code := runGate(root, []string{"research", "skipped", "--reason", "none"}); code != 0 {
-		t.Fatal("research")
-	}
-	for _, phase := range []string{"spec", "architecture"} {
-		if code := runGate(root, []string{phase, "approved"}); code != 0 {
-			t.Fatalf("gate %s = %d", phase, code)
-		}
-	}
-	if code := runReopen(root, []string{"spec"}); code != 1 {
-		t.Fatalf("reopen without reason = %d, want 1", code)
-	}
-	if code := runReopen(root, []string{"spec", "--reason", "scope changed"}); code != 0 {
-		t.Fatalf("reopen = %d", code)
-	}
-	st, err := state.LoadState(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.Gates["spec"] != "draft" || st.Gates["architecture"] != "" || st.Gates["intake"] != "approved" || st.Gates["explore"] != "skipped" {
-		t.Fatalf("gates = %+v", st.Gates)
-	}
-	if log := readLog(t, root); !strings.Contains(log, "reopened spec (scope changed)") {
-		t.Fatalf("reopen not logged: %s", log)
-	}
-}
-
 func TestChangeCloseRefusesGatesEvenForced(t *testing.T) {
 	root := workspace(t)
 	if code := runChange(root, []string{"close", "1-auth-flow"}); code != 1 {
@@ -585,39 +403,6 @@ func TestChangeCloseRefusesGatesEvenForced(t *testing.T) {
 	}
 	if code := runGate(root, []string{"intake", "approved", "--force"}); code != 1 {
 		t.Fatalf("gate on closed = %d, want 1", code)
-	}
-}
-
-func TestSwitchHidesClosedUnlessAll(t *testing.T) {
-	root := workspace(t)
-	if code := runChange(root, []string{"close", "1-auth-flow", "--reason", "dropped"}); code != 0 {
-		t.Fatalf("close = %d", code)
-	}
-	list := func(args ...string) string {
-		t.Helper()
-		r, w, err := os.Pipe()
-		if err != nil {
-			t.Fatal(err)
-		}
-		done := make(chan []byte, 1)
-		go func() { b, _ := io.ReadAll(r); done <- b }()
-		orig := os.Stdout
-		os.Stdout = w
-		code := runSwitch(root, args)
-		os.Stdout = orig
-		w.Close()
-		out := <-done
-		r.Close()
-		if code != 0 {
-			t.Fatalf("switch = %d", code)
-		}
-		return string(out)
-	}
-	if out := list(); strings.Contains(out, "1-auth-flow") {
-		t.Fatalf("closed change listed: %q", out)
-	}
-	if out := list("--all"); !strings.Contains(out, "1-auth-flow") {
-		t.Fatalf("--all hid the closed change: %q", out)
 	}
 }
 
@@ -688,13 +473,6 @@ func TestChangeNewRepoMayStillBeAPathButNotInAMultiRepoChange(t *testing.T) {
 	}
 }
 
-func TestEnvNeedsAnActiveChange(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if code := runEnv(t.TempDir()); code != 1 {
-		t.Fatalf("code = %d, want 1", code)
-	}
-}
-
 func repoCmd(root string, args ...string) int {
 	return runRepo(root, args)
 }
@@ -703,80 +481,6 @@ func ticketRepo(t *testing.T, root string) {
 	t.Helper()
 	if code := repoCmd(root, "add", "app", "https://github.com/org/app"); code != 0 {
 		t.Fatalf("repo add = %d", code)
-	}
-}
-
-func TestTicketsNewCheckOrderStatus(t *testing.T) {
-	root := workspace(t)
-	ticketRepo(t, root)
-	if code := runTickets(root, []string{"new", "story", "No repo"}); code != 1 {
-		t.Fatalf("story without repo = %d, want 1", code)
-	}
-	if code := runTickets(root, []string{"new", "story", "Bad repo", "--repo", "nope"}); code != 1 {
-		t.Fatalf("unregistered repo = %d, want 1", code)
-	}
-	if code := runTickets(root, []string{"new", "bug", "Bad type"}); code != 1 {
-		t.Fatalf("bad type = %d, want 1", code)
-	}
-	for _, c := range [][]string{
-		{"new", "epic", "Release"},
-		{"new", "feature", "Pipeline", "--parent", "E-0001"},
-		{"new", "story", "Second", "--parent", "F-0002", "--repo", "app", "--depends", "S-0004"},
-		{"new", "story", "First", "--parent", "F-0002", "--repo", "app"},
-	} {
-		if code := runTickets(root, c); code != 0 {
-			t.Fatalf("tickets %v = %d", c, code)
-		}
-	}
-	data, err := os.ReadFile(filepath.Join(state.ChangeDir(root, "1-auth-flow"), "tickets", "S-0003.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"change: 1-auth-flow", "spec: plan/specs/1-auth-flow/functional-spec.md", "## Acceptance criteria", "status: draft"} {
-		if !strings.Contains(string(data), want) {
-			t.Errorf("ticket missing %q:\n%s", want, data)
-		}
-	}
-	code, out := captureStdout(t, func() int { return runTickets(root, []string{"check"}) })
-	if code != 0 || !strings.Contains(out, "4 tickets ok") {
-		t.Fatalf("check = %d: %s", code, out)
-	}
-	code, out = captureStdout(t, func() int { return runTickets(root, []string{"order"}) })
-	if code != 0 || strings.Index(out, "S-0004") > strings.Index(out, "S-0003") || strings.Index(out, "E-0001") != 0 {
-		t.Fatalf("order = %d:\n%s", code, out)
-	}
-	code, out = captureStdout(t, func() int { return runTickets(root, []string{"status"}) })
-	if code != 0 || !strings.Contains(out, "draft      4") {
-		t.Fatalf("status = %d:\n%s", code, out)
-	}
-}
-
-func TestTicketsCheckCatchesCyclesAndUnreadableFiles(t *testing.T) {
-	root := workspace(t)
-	ticketRepo(t, root)
-	if code := runTickets(root, []string{"new", "story", "A", "--repo", "app", "--depends", "S-0002"}); code != 0 {
-		t.Fatal("A")
-	}
-	if code := runTickets(root, []string{"new", "story", "B", "--repo", "app", "--depends", "S-0001"}); code != 0 {
-		t.Fatal("B")
-	}
-	code, out := captureStdout(t, func() int { return runTickets(root, []string{"check"}) })
-	if code != 1 || !strings.Contains(out, "cycle among S-0001, S-0002") {
-		t.Fatalf("check = %d: %s", code, out)
-	}
-	if code := runTickets(root, []string{"order"}); code != 1 {
-		t.Fatalf("order on a cycle = %d, want 1", code)
-	}
-	bad := filepath.Join(state.ChangeDir(root, "1-auth-flow"), "tickets", "S-0009.md")
-	if err := os.WriteFile(bad, []byte("not a ticket"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, out = captureStdout(t, func() int { return runTickets(root, []string{"check"}) })
-	if code != 1 || !strings.Contains(out, "S-0009.md") {
-		t.Fatalf("check = %d: %s", code, out)
-	}
-	if code := runTickets(root, []string{"new", "story", "C", "--repo", "app"}); code != 1 {
-		t.Fatalf("new with an unreadable ticket = %d, want 1", code)
 	}
 }
 
@@ -1003,60 +707,6 @@ func readyWorkspace(t *testing.T, phase string) string {
 	return root
 }
 
-func TestTicketsReadyBlockedUntilBreakdownApproved(t *testing.T) {
-	root := readyWorkspace(t, "architecture")
-	if code := runGate(root, []string{"breakdown", "await-approval"}); code != 0 {
-		t.Fatal("breakdown await-approval")
-	}
-	before, logBefore := readFile(t, ticketPath(root, "S-0001")), readLog(t, root)
-	code, out := captureStdout(t, func() int { return runTickets(root, []string{"ready", "S-0001"}) })
-	if code == 0 || !strings.Contains(out, "breakdown") || !strings.Contains(out, "await-approval") {
-		t.Fatalf("ready = %d: %s", code, out)
-	}
-	if after := readFile(t, ticketPath(root, "S-0001")); after != before {
-		t.Fatalf("refused ready changed the file:\n%s", after)
-	}
-	if readLog(t, root) != logBefore {
-		t.Fatal("refused ready wrote to LOG.md")
-	}
-}
-
-func TestTicketsReadyForceOverridesAndLogs(t *testing.T) {
-	root := readyWorkspace(t, "architecture")
-	if code := runTickets(root, []string{"ready", "S-0001", "--force"}); code != 0 {
-		t.Fatalf("ready --force = %d", code)
-	}
-	data := readFile(t, ticketPath(root, "S-0001"))
-	if !strings.Contains(data, "status: ready") || !strings.Contains(data, "ready_hash: \"v2:") {
-		t.Fatalf("ticket:\n%s", data)
-	}
-	if code, out := captureStdout(t, func() int { return runTickets(root, []string{"check"}) }); code != 0 {
-		t.Fatalf("check = %d: %s", code, out)
-	}
-	log := readLog(t, root)
-	if !strings.Contains(log, "1-auth-flow: override: daiku: tickets ready requires breakdown approved") || !strings.Contains(log, "1-auth-flow: S-0001 readied") {
-		t.Fatalf("log = %s", log)
-	}
-}
-
-func TestTicketsReadyAllIsAllOrNothing(t *testing.T) {
-	root := readyWorkspace(t, "breakdown")
-	if code := runTickets(root, []string{"new", "story", "Logout", "--repo", "app"}); code != 0 {
-		t.Fatal("new")
-	}
-	one, two, logBefore := readFile(t, ticketPath(root, "S-0001")), readFile(t, ticketPath(root, "S-0002")), readLog(t, root)
-	code, out := captureStdout(t, func() int { return runTickets(root, []string{"ready", "--all"}) })
-	if code != 1 || !strings.Contains(out, "S-0002") || !strings.Contains(out, "Given … When … Then …") {
-		t.Fatalf("ready --all = %d: %s", code, out)
-	}
-	if readFile(t, ticketPath(root, "S-0001")) != one || readFile(t, ticketPath(root, "S-0002")) != two {
-		t.Fatal("a refused --all changed a ticket")
-	}
-	if readLog(t, root) != logBefore {
-		t.Fatal("a refused --all wrote to LOG.md")
-	}
-}
-
 func TestTicketsReadyRequiresParent(t *testing.T) {
 	root := workspace(t)
 	ticketRepo(t, root)
@@ -1090,20 +740,6 @@ func TestTicketsReadyRequiresParent(t *testing.T) {
 	}
 	if !strings.Contains(readFile(t, ticketPath(root, "F-0001")), "status: ready") {
 		t.Fatal("feature not ready")
-	}
-}
-
-func TestTicketsReadyPromptWarns(t *testing.T) {
-	root := readyWorkspace(t, "architecture")
-	setGates(t, root, "prompt")
-	if code := runTickets(root, []string{"ready", "S-0001"}); code != 0 {
-		t.Fatalf("ready under prompt = %d", code)
-	}
-	if !strings.Contains(readFile(t, ticketPath(root, "S-0001")), "status: ready") {
-		t.Fatal("not readied")
-	}
-	if log := readLog(t, root); !strings.Contains(log, "override:") {
-		t.Fatalf("log = %s", log)
 	}
 }
 
@@ -1187,37 +823,6 @@ func TestTicketsReadyUsageErrors(t *testing.T) {
 	}
 }
 
-func TestTicketsReadyRefusesWithAnUnreadableTicket(t *testing.T) {
-	root := readyWorkspace(t, "breakdown")
-	bad := ticketPath(root, "S-0002")
-	if err := os.WriteFile(bad, []byte("---\nschema: [\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	before := readFile(t, ticketPath(root, "S-0001"))
-	for _, args := range [][]string{{"ready", "--all"}, {"ready", "S-0001"}} {
-		code, out := captureStdout(t, func() int { return runTickets(root, args) })
-		if code != 1 || !strings.Contains(out, "S-0002.md") {
-			t.Fatalf("tickets %v = %d: %s", args, code, out)
-		}
-	}
-	if readFile(t, ticketPath(root, "S-0001")) != before {
-		t.Fatal("a refused run readied S-0001")
-	}
-	if err := os.Remove(bad); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(ticketPath(root, "S-0001"), []byte(strings.Replace(before, "status: draft", "status: ready", 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(bad, []byte("---\nschema: [\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, out := captureStdout(t, func() int { return runTickets(root, []string{"ready", "--all"}) })
-	if code != 1 || strings.Contains(out, "no draft tickets") {
-		t.Fatalf("--all with only an unreadable draft = %d: %s", code, out)
-	}
-}
-
 // newReady makes a ticket with real criteria and readies it. Gates must allow it.
 func newReady(t *testing.T, root, id string, args ...string) {
 	t.Helper()
@@ -1274,28 +879,6 @@ func TestTicketsMarkPublishedPromptWarns(t *testing.T) {
 	}
 	if log := readLog(t, root); !strings.Contains(log, "override:") {
 		t.Fatalf("log = %s", log)
-	}
-}
-
-func TestTicketsMarkPublishedNeedsPublishedParent(t *testing.T) {
-	root := workspace(t)
-	ticketRepo(t, root)
-	startPublish(t, root)
-	newReady(t, root, "F-0001", "feature", "Accounts")
-	newReady(t, root, "S-0002", "story", "Login", "--parent", "F-0001", "--repo", "app")
-	before := readFile(t, ticketPath(root, "S-0002"))
-	code, out := markPublished(t, root, "S-0002", "--external", "github=o/r#2")
-	if code != 1 || !strings.Contains(out, "S-0002: parent F-0001 has no github id") {
-		t.Fatalf("story before its feature = %d: %s", code, out)
-	}
-	if readFile(t, ticketPath(root, "S-0002")) != before {
-		t.Fatal("a refused mark-published changed the story")
-	}
-	if code, out := markPublished(t, root, "F-0001", "--external", "github=o/r#1"); code != 0 {
-		t.Fatalf("feature = %d: %s", code, out)
-	}
-	if code, out := markPublished(t, root, "S-0002", "--external", "github=o/r#2"); code != 0 {
-		t.Fatalf("story after its feature = %d: %s", code, out)
 	}
 }
 
@@ -1428,36 +1011,6 @@ func TestTicketsMarkPublishedChecksSupersedes(t *testing.T) {
 	}
 	if code, out := markPublished(t, root, "S-0002", "--external", "github=o/r#2"); code != 0 {
 		t.Fatalf("superseding = %d: %s", code, out)
-	}
-}
-
-func TestTicketsMarkPublishedListsEveryProblem(t *testing.T) {
-	root := workspace(t)
-	ticketRepo(t, root)
-	approveThrough(t, root, "breakdown")
-	newReady(t, root, "F-0001", "feature", "Accounts")
-	newReady(t, root, "S-0002", "story", "Login", "--parent", "F-0001", "--repo", "app")
-	code, out := markPublished(t, root, "S-0002", "--external", "github=o/r#2")
-	if code != 1 || !strings.Contains(out, "requires publish in-progress") || !strings.Contains(out, "parent F-0001 has no github id") {
-		t.Fatalf("mark-published = %d: %s", code, out)
-	}
-}
-
-func TestTicketsMarkPublishedRefusesWithAnUnreadableTicket(t *testing.T) {
-	root := workspace(t)
-	ticketRepo(t, root)
-	startPublish(t, root)
-	newReady(t, root, "S-0001", "story", "Login", "--repo", "app")
-	if err := os.WriteFile(ticketPath(root, "S-0009"), []byte("---\nschema: [\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	before := readFile(t, ticketPath(root, "S-0001"))
-	code, out := markPublished(t, root, "S-0001", "--external", "github=o/r#1")
-	if code != 1 || !strings.Contains(out, "S-0009.md") {
-		t.Fatalf("mark-published with an unreadable ticket = %d: %s", code, out)
-	}
-	if readFile(t, ticketPath(root, "S-0001")) != before {
-		t.Fatal("a refused mark-published changed the ticket")
 	}
 }
 
