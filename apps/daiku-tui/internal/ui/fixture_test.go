@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -56,6 +57,42 @@ func copyTree(t *testing.T, src string) string {
 		s := strings.ReplaceAll(string(b), "{ROOT}", slash(root))
 		return []byte(strings.ReplaceAll(s, "{HOME}", slash(home)))
 	}
+	for _, e := range storedTree(t, src) {
+		dst := filepath.Join(root, e.rel)
+		var err error
+		if e.dir {
+			err = os.MkdirAll(dst, 0o755)
+		} else {
+			err = os.WriteFile(dst, expand(e.data), 0o644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
+}
+
+// storedEntry is one folder or file of a stored tree, under its real name.
+type storedEntry struct {
+	rel  string
+	dir  bool
+	data []byte // shared by every copy: never write to it
+}
+
+var (
+	storedMu    sync.Mutex
+	storedTrees = map[string][]storedEntry{}
+)
+
+// storedTree is the tree at src, parents first. It reads each tree once.
+func storedTree(t *testing.T, src string) []storedEntry {
+	t.Helper()
+	storedMu.Lock()
+	defer storedMu.Unlock()
+	if es, ok := storedTrees[src]; ok {
+		return es
+	}
+	var es []storedEntry
 	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -65,20 +102,18 @@ func copyTree(t *testing.T, src string) string {
 		for i, s := range parts {
 			parts[i] = realName(s)
 		}
-		dst := filepath.Join(append([]string{root}, parts...)...)
-		if d.IsDir() {
-			return os.MkdirAll(dst, 0o755)
+		e := storedEntry{rel: filepath.Join(parts...), dir: d.IsDir()}
+		if !e.dir {
+			e.data, err = os.ReadFile(p)
 		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(dst, expand(data), 0o644)
+		es = append(es, e)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return root
+	storedTrees[src] = es
+	return es
 }
 
 // testEnv is a fixed clock and a Process that refuses.

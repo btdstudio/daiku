@@ -226,8 +226,8 @@ jobs:
       - name: go test
         if: runner.os != 'Linux' && matrix.part != 'tui'
         run: go test $GO_PKGS
-      # To cache a pass, go test checks again each repo file the tests opened. The ui tests
-      # open them over 60,000 times, which is slow on Windows. -count=1 turns caching off.
+      # To cache a pass, go test checks again each repo file the tests opened, which is slow
+      # on Windows. -count=1 turns caching off.
       # Keep this one command: on its own, the daiku-tui test ends so fast that go can't
       # delete its .exe yet, and fails.
       - name: go test (Windows, tui)
