@@ -412,46 +412,40 @@ func (m *Model) reading(tok int) *level {
 	return nil
 }
 
-func errNote(l *level, err error) {
-	l.kind, l.msg, l.errFirst = lvNote, shown.Doc([]byte(err.Error())), true
+// note makes l a note. isErr draws its first line as an error.
+func (l *level) note(msg shown.Text, isErr bool) {
+	l.kind, l.msg, l.errFirst = lvNote, msg, isErr
 }
 
-func (m *Model) fillStrip(r stripRead) {
-	l := m.reading(r.tok)
-	if l == nil {
-		m.refillStrip(r)
-		return
+// landed is the level that waits for the read with token tok, or nil when the
+// result is stale. again is true for a re-read of a shown level, which then has
+// no re-read pending.
+func (m *Model) landed(tok int) (l *level, again bool) {
+	if first := m.reading(tok); first != nil {
+		return first, false
 	}
-	if r.err != nil {
-		errNote(l, r.err)
-		return
-	}
-	// A note turned back into a strip keeps its place by path (AC10).
-	l.kind = lvStrip
-	l.strip = mergeRows(l.strip, stripLines(r.list, r.warns, l.ticket))
-	l.strip.reveal(m.detailH())
-}
-
-// rereadLevel is the level waiting for re-read token tok, anywhere in the stack.
-func (m *Model) rereadLevel(tok int) *level {
 	for i := range m.stack {
-		if m.stack[i].rtok == tok {
-			return &m.stack[i]
+		if old := &m.stack[i]; old.rtok == tok {
+			old.rtok = 0
+			return old, true
 		}
 	}
-	return nil
+	return nil, false
 }
 
-func (m *Model) refillStrip(r stripRead) {
-	l := m.rereadLevel(r.tok)
-	if l == nil || l.kind != lvStrip {
+// fillStrip applies a first read or a re-read of a strip. The rows keep their
+// selection and scroll by path, also when an error note turns back into a strip
+// (AC10).
+func (m *Model) fillStrip(r stripRead) {
+	l, _ := m.landed(r.tok)
+	if l == nil {
 		return
 	}
-	l.rtok = 0
 	if r.err != nil {
-		errNote(l, r.err)
+		l.note(shown.Doc([]byte(r.err.Error())), true)
 		return
 	}
+	l.kind = lvStrip
 	l.strip = mergeRows(l.strip, stripLines(r.list, r.warns, l.ticket))
 	l.strip.reveal(m.detailH())
 }
@@ -488,88 +482,53 @@ func (m *Model) rereadLevels(all bool) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+// fillFile applies a first read or a re-read of a file. A file already shown
+// keeps its offset, clamped. Markdown rendered at an old width is rendered
+// again, in the returned command.
 func (m *Model) fillFile(r fileRead) tea.Cmd {
-	l := m.reading(r.tok)
+	l, again := m.landed(r.tok)
 	if l == nil {
-		return m.refillFile(r)
-	}
-	gone := l.gone
-	l.gone = false
-	if r.err == nil {
-		l.link = r.link
-	}
-	switch {
-	case gone && errors.Is(r.err, fs.ErrNotExist):
-		l.kind, l.msg, l.errFirst, l.gone = lvNote, goneNote(l.path), false, true
-	case r.err != nil:
-		errNote(l, r.err)
-	case r.capped.TooLarge:
-		l.kind, l.msg = lvNote, noPreview(l.path, r.capped.Size, true)
-	case r.capped.NotText:
-		l.kind, l.msg = lvNote, noPreview(l.path, 0, false)
-	case r.json:
-		l.kind, l.text, l.fb = lvFile, r.text, r.fb
-		l.sum, l.hasSum = r.sum, true
-		l.rewrap(m.detailW(), m.fileH())
-	case r.md:
-		l.kind, l.md, l.raw = lvFile, true, r.capped.Text
-		l.sum, l.hasSum = r.sum, true
-		l.wrapped, l.wrapW = r.lines, r.w
-		l.clamp(m.fileH())
-		if r.w != m.detailW() {
-			return m.reRender(l)
-		}
-	default:
-		l.kind, l.text = lvFile, shown.Doc(r.capped.Text)
-		l.sum, l.hasSum = r.sum, true
-		l.rewrap(m.detailW(), m.fileH())
-	}
-	return nil
-}
-
-// refillFile applies a re-read of a shown file. The offset is kept and
-// clamped.
-func (m *Model) refillFile(r fileRead) tea.Cmd {
-	l := m.rereadLevel(r.tok)
-	if l == nil || l.kind != lvFile {
-		return nil
-	}
-	l.rtok = 0
-	if r.same {
-		l.force = false
 		return nil
 	}
 	l.force = false
+	if r.same {
+		return nil
+	}
+	wasShown := again || l.gone
+	l.gone, l.hasSum = false, false
 	if r.err == nil {
 		l.link = r.link
 	}
 	switch {
-	case errors.Is(r.err, fs.ErrNotExist):
-		l.kind, l.msg, l.errFirst, l.hasSum, l.gone = lvNote, goneNote(l.path), false, false, true
+	case wasShown && errors.Is(r.err, fs.ErrNotExist):
+		l.note(goneNote(l.path), false)
+		l.gone = true
+		return nil
 	case r.err != nil:
-		errNote(l, r.err)
-		l.hasSum = false
+		l.note(shown.Doc([]byte(r.err.Error())), true)
+		return nil
 	case r.capped.TooLarge:
-		l.kind, l.msg, l.hasSum = lvNote, noPreview(l.path, r.capped.Size, true), false
+		l.note(noPreview(l.path, r.capped.Size, true), false)
+		return nil
 	case r.capped.NotText:
-		l.kind, l.msg, l.hasSum = lvNote, noPreview(l.path, 0, false), false
-	case r.json:
-		l.text, l.fb, l.md = r.text, r.fb, false
-		l.sum, l.hasSum = r.sum, true
-		l.rewrap(m.detailW(), m.fileH())
+		l.note(noPreview(l.path, 0, false), false)
+		return nil
+	}
+	l.kind, l.md, l.sum, l.hasSum = lvFile, r.md, r.sum, true
+	switch {
 	case r.md:
-		l.md, l.raw = true, r.capped.Text
-		l.wrapped, l.wrapW = r.lines, r.w
-		l.sum, l.hasSum = r.sum, true
+		l.raw, l.wrapped, l.wrapW = r.capped.Text, r.lines, r.w
 		l.clamp(m.fileH())
 		if r.w != m.detailW() {
 			return m.reRender(l)
 		}
+		return nil
+	case r.json:
+		l.text, l.fb = r.text, r.fb
 	default:
-		l.text, l.fb, l.md = shown.Doc(r.capped.Text), shown.FbNone, false
-		l.sum, l.hasSum = r.sum, true
-		l.rewrap(m.detailW(), m.fileH())
+		l.text, l.fb = shown.Doc(r.capped.Text), shown.FbNone
 	}
+	l.rewrap(m.detailW(), m.fileH())
 	return nil
 }
 
