@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -96,31 +97,28 @@ func TestCardWithoutBuildOrDeps(t *testing.T) {
 }
 
 // TestBoardFramesFit covers AC17: every board frame of every fixture is
-// exactly w wide and h tall.
+// exactly w wide and h tall. Workspaces run in parallel. A walk ends once a
+// step leaves stateOf unchanged, since it would only draw that frame again.
 func TestBoardFramesFit(t *testing.T) {
 	for _, ws := range workspaceNames(t) {
-		root := copyFixture(t, ws)
-		for _, tab := range []tabID{tabBuild, tabPlan} {
-			for _, sz := range []size{{40, 20}, {41, 21}, {47, 25}, {60, 30}, {80, 24}, {100, 40}, {120, 40}, {130, 33}} {
-				m := open(t, root, sz.w, sz.h)
-				if tab == tabPlan {
-					press(m, "tab")
-				}
-				press(m, "v")
-				for i := 0; i < 8; i++ {
-					ls := strings.Split(plain(m), "\n")
-					if len(ls) != sz.h {
-						t.Fatalf("%s tab %d %dx%d: %d lines", ws, tab, sz.w, sz.h, len(ls))
+		t.Run(ws, func(t *testing.T) {
+			t.Parallel()
+			root := copyFixture(t, ws)
+			for _, tab := range []tabID{tabBuild, tabPlan} {
+				for _, sz := range []size{{40, 20}, {41, 21}, {47, 25}, {60, 30}, {80, 24}, {100, 40}, {120, 40}, {130, 33}} {
+					m := open(t, root, sz.w, sz.h)
+					if tab == tabPlan {
+						press(m, "tab")
 					}
-					for _, l := range ls {
-						if n := shown.Width(shown.Show(l)); n != sz.w {
-							t.Fatalf("%s tab %d %dx%d: line width %d: %q", ws, tab, sz.w, sz.h, n, l)
-						}
+					press(m, "v")
+					for i, last := 0, ""; i < 8 && stateOf(m) != last; i++ {
+						exactFrame(t, fmt.Sprintf("tab %d %dx%d step %d", tab, sz.w, sz.h, i), plain(m), sz.w, sz.h)
+						last = stateOf(m)
+						press(m, "l", "j")
 					}
-					press(m, "l", "j")
 				}
 			}
-		}
+		})
 	}
 }
 
