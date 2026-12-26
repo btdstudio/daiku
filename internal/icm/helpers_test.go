@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/btdstudio/daiku/internal/agents"
@@ -20,7 +21,8 @@ var roomPath = regexp.MustCompile(`^(0[0-6]_[a-z]+|specs)(/|$)`)
 
 // scaffoldFS finds a scaffold file by the path zumen's tests used: AGENTS.md is
 // the assembled file with the plan and estimates rooms, a plan room folder is in
-// the plan tree, and anything else is in the root tree.
+// the plan tree, a path under build/ is in the build tree, and anything else is in
+// the root tree. build/ is spelled out because both trees share stage names.
 func scaffoldText(t *testing.T, rel string) string {
 	t.Helper()
 	if rel == "AGENTS.md" {
@@ -33,6 +35,9 @@ func scaffoldText(t *testing.T, rel string) string {
 	fsys := scaffold.RootFS
 	if roomPath.MatchString(rel) {
 		fsys = scaffold.PlanFS
+	}
+	if rest, ok := strings.CutPrefix(rel, "build/"); ok {
+		fsys, rel = scaffold.BuildFS, rest
 	}
 	data, err := fs.ReadFile(fsys, rel)
 	if err != nil {
