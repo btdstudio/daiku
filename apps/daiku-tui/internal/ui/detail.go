@@ -35,8 +35,10 @@ const (
 
 // level is one layer of the detail stack.
 type level struct {
-	kind  levelKind
-	tok   int // the initial read and markdown re-render token
+	kind levelKind
+	// tok is the token of the first read, then of the newest markdown render or
+	// re-read with new content. A render with another token is stale.
+	tok   int
 	rtok  int // the re-read token of a shown level, 0 when none
 	title shown.Shown
 	link  shown.Target // the title's file link, set by a read; zero when none
@@ -496,6 +498,7 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 	}
 	wasShown := again || l.gone
 	l.gone, l.hasSum = false, false
+	l.tok = r.tok // a render that started before this read is stale
 	if r.err == nil {
 		l.link = r.link
 	}

@@ -204,6 +204,87 @@ func TestRemovedIsForgottenAfterAnError(t *testing.T) {
 	}
 }
 
+// resizedMD is an open markdown file, resized, and the render the resize
+// started, not yet delivered.
+func resizedMD(t *testing.T) (m *Model, root string, render []tea.Msg) {
+	t.Helper()
+	m, root = mdWorkspace(t)
+	writeFile(t, root, "docs/a.md", "# OLD\n\n"+strings.Repeat("word ", 60)+"\n\n"+items(60))
+	openFile(m, "docs/a.md")
+	_, c := m.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+	render = held(c)
+	if len(render) != 1 {
+		t.Fatalf("%d messages from the resize, want a render", len(render))
+	}
+	if _, ok := render[0].(mdRendered); !ok {
+		t.Fatalf("the resize gave %T, want a render", render[0])
+	}
+	return m, root, render
+}
+
+// AC4: a render that started before a re-read never replaces the newer text or
+// moves the scroll, after a plain or a full reload.
+func TestLateRenderKeepsNewText(t *testing.T) {
+	for name, all := range map[string]bool{"plain reload": false, "full reload": true} {
+		t.Run(name, func(t *testing.T) {
+			m, root, render := resizedMD(t)
+			// The offset is past the old text's end and within the new one's.
+			const off = 150
+			if n := len(m.top().wrapped); n >= off {
+				t.Fatalf("the old text has %d lines, want under %d", n, off)
+			}
+			writeFile(t, root, "docs/a.md", "# NEW\n\n"+items(200))
+			run(m, m.reload(all))
+			m.top().off = off
+			want := pane(m)
+			if got := shownText(m.top()); !strings.Contains(got, "NEW") {
+				t.Fatalf("the reload didn't show the new text: %.80q", got)
+			}
+			deliver(m, render)
+			if l := m.top(); l.off != off {
+				t.Errorf("the late render moved the offset to %d, want %d", l.off, off)
+			}
+			samePane(t, m, want, "after the late render")
+			batch(m)
+			samePane(t, m, want, "after one more reload")
+		})
+	}
+}
+
+// AC6, AC7: when the file hasn't changed, the resize's render still applies,
+// whether it lands before or after a re-read that finds the same bytes.
+func TestLateRenderAppliesToSameText(t *testing.T) {
+	for _, order := range []string{"no reload", "render first", "reload first"} {
+		t.Run(order, func(t *testing.T) {
+			m, _, render := resizedMD(t)
+			if m.top().wrapW == m.detailW() {
+				t.Fatal("already wrapped at the new width")
+			}
+			var read []tea.Msg
+			switch order {
+			case "no reload":
+				deliver(m, render)
+			case "render first":
+				read = held(m.reload(false))
+				deliver(m, render)
+				deliver(m, read)
+			case "reload first":
+				read = batch(m)
+				deliver(m, render)
+			}
+			if order != "no reload" && !skipped(read) {
+				t.Fatal("the reload didn't find the same bytes")
+			}
+			if l := m.top(); l.wrapW != m.detailW() {
+				t.Fatalf("wrapped at %d, want %d", l.wrapW, m.detailW())
+			}
+			fresh := open(t, m.root, 70, 30)
+			openFile(fresh, "docs/a.md")
+			samePane(t, m, pane(fresh), "unlike a fresh open")
+		})
+	}
+}
+
 // AC9: of two re-reads in flight, the older one changes nothing when it lands
 // last.
 func TestOlderRereadLandsLast(t *testing.T) {
