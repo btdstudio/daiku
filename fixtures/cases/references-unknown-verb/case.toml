@@ -1,0 +1,9 @@
+args = ["references", "list"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = '''
+usage:
+  daiku references check                   warn about unindexed files and bad index entries
+'''

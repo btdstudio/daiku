@@ -97,6 +97,7 @@ var noTwin = [][2]string{
 	{"json-view-plan-spec-ready", "gate-architecture-no-diagrams"},
 	{"json-view-outside-workspace", "view-no-json"},
 	{"json-view-usage", "view-no-json"},
+	{"json-view-unknown-flag", "view-no-json"},
 	{"json-view-next-mixed-aged", "next"},
 	{"json-view-plans-closed-inbox", "next"},
 	{"json-view-idea-unreadable", "idea-list"},

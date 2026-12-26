@@ -1,0 +1,12 @@
+args = ["build", "new", "N-0001"]
+workspace = "build-implement"
+
+[expect]
+exit = 0
+stdout = "created build N-0001 for api (build/tickets/N-0001.md)\n"
+changes = [
+  "~ f .daiku/active",
+  "~ f LOG.md",
+  "~ f STATE.json",
+  "+ d build/api/changes/N-0001",
+]

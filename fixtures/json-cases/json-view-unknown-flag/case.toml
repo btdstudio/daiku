@@ -1,0 +1,14 @@
+args = ["view", "--json", "--bogus"]
+workspace = "init"
+
+[expect]
+exit = 1
+stdout = '''
+{
+  "schema": 1,
+  "error": {
+    "kind": "Usage",
+    "message": "usage: daiku view --json"
+  }
+}
+'''

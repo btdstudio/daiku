@@ -1,0 +1,6 @@
+args = ["source", "new", "Auth flow"]
+workspace = "plan-intake-draft"
+
+[expect]
+exit = 1
+stderr = "daiku source new: unexpected argument \"Auth flow\" (use --title <t>; see daiku source new --help)\n"
