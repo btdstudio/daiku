@@ -370,7 +370,9 @@ func TestHostileBytes(t *testing.T) {
 // TestReadOnly presses every bound key, Enter included, runs every command
 // each press returns, and checks no file changed, by content and modification
 // time. It does so on every item kind: a ticket file, a build and a plan
-// strip, a file from a strip, an idea and an ADR (AC16, AC25). Watch batches, r and ticks run between the presses (AC17).
+// strip, a file from a strip, an idea and an ADR (AC16, AC25). Watch batches,
+// full batches (what r does) and ticks run between the presses, once in each
+// state the viewer reaches in a workspace (AC17).
 func TestReadOnly(t *testing.T) {
 	snap := func(root string) map[string]string {
 		out := map[string]string{}
@@ -392,8 +394,15 @@ func TestReadOnly(t *testing.T) {
 		_, c := m.Update(keyMsg(k))
 		drain(m, c)
 	}
-	// reloads delivers the live triggers: a batch, a full batch and a tick.
+	// reloads delivers the live triggers, a batch, a full batch and a tick, once
+	// in each state the viewer is in.
+	var seen map[string]bool
 	reloads := func(m *Model) {
+		s := stateOf(m)
+		if seen[s] {
+			return
+		}
+		seen[s] = true
 		for _, msg := range []tea.Msg{watchBatch{}, watchBatch{all: true}, reloadTick{}} {
 			_, c := m.Update(msg)
 			drain(m, c)
@@ -414,6 +423,7 @@ func TestReadOnly(t *testing.T) {
 	for _, ws := range []string{"next-mixed", "ideas", "adrs"} {
 		root := copyFixture(t, ws)
 		before := snap(root)
+		seen = map[string]bool{}
 		var f fakeHost
 		m := open(t, root, 120, 40).WithHost(f.host("", "", "", "linux"))
 		everyKey(m) // the original sweep, with no item opened
