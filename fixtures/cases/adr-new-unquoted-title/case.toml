@@ -1,0 +1,6 @@
+args = ["adr", "new", "Use JWT"]
+workspace = "init"
+
+[expect]
+exit = 1
+stderr = "daiku adr new: unexpected argument \"Use JWT\" (use --title <t>; see daiku adr new --help)\n"

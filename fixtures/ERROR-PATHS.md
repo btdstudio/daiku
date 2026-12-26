@@ -57,7 +57,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `status-corrupt-state` |
-| other | `status-build-archived-repo`, `status-build-change`, `status-dotdot-name`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-nested-name`, `status-path-newline`, `status-plan-argument`, `status-plan-build-complete-not-shipped`, `status-plan-change`, `status-plan-shipped-build`, `status-repo-explore-skipped`, `status-unknown-plan` |
+| other | `status-build-archived-repo`, `status-build-change`, `status-dotdot-name`, `status-estimate-ready`, `status-estimates-ready`, `status-git-workspace`, `status-help-flag`, `status-nested-name`, `status-path-newline`, `status-plan-argument`, `status-plan-build-complete-not-shipped`, `status-plan-change`, `status-plan-not-started`, `status-plan-shipped-build`, `status-repo-explore-skipped`, `status-unknown-plan` |
 
 ## daiku artifacts
 
@@ -140,7 +140,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `source-new-extra-argument`, `source-new-flag-missing-value`, `source-new-missing-title`, `source-new-repo-missing-value`, `source-new-rev-missing-value`, `source-new-unknown-flag` |
+| args | `source-new-extra-argument`, `source-new-flag-missing-value`, `source-new-missing-title`, `source-new-repo-missing-value`, `source-new-rev-missing-value`, `source-new-unknown-flag`, `source-new-unquoted-title` |
 | context | `source-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `source-new-dir-outside-workspace`, `source-new-through-symlink` |
@@ -173,7 +173,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `adr-new-consequences-missing-value`, `adr-new-context-missing-value`, `adr-new-deciders-missing-value`, `adr-new-decision-missing-value`, `adr-new-extra-argument`, `adr-new-file-missing-value`, `adr-new-missing-title`, `adr-new-unknown-flag` |
+| args | `adr-new-consequences-missing-value`, `adr-new-context-missing-value`, `adr-new-deciders-missing-value`, `adr-new-decision-missing-value`, `adr-new-extra-argument`, `adr-new-file-missing-value`, `adr-new-missing-title`, `adr-new-unknown-flag`, `adr-new-unquoted-title` |
 | context | `adr-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `adr-new-dir-absolute`, `adr-new-dir-outside-workspace`, `adr-new-through-symlink` |
@@ -211,7 +211,7 @@ The classes:
 | order | `build-new-blocked-ticket`, `build-new-closed-plan`, `build-new-closed-ticket`, `build-new-closed-ticket-gates-auto`, `build-new-draft-ticket`, `build-new-force-draft-ticket` |
 | unsafe | `build-new-through-symlink` |
 | corrupt | `build-new-corrupt-front-matter`, `build-new-corrupt-repos`, `build-new-corrupt-state`, `build-new-invalid-global` |
-| other | `build-new`, `build-new-again`, `build-new-epic`, `build-new-force`, `build-new-git`, `build-new-help-flag`, `build-new-inbox-ticket`, `build-new-pulled-ticket`, `build-new-ready-ticket`, `build-new-unknown-ticket` |
+| other | `build-new`, `build-new-again`, `build-new-epic`, `build-new-force`, `build-new-git`, `build-new-help-flag`, `build-new-inbox-ticket`, `build-new-pulled-ticket`, `build-new-ready-ticket`, `build-new-room-exists`, `build-new-unknown-ticket` |
 
 ## daiku change new
 
@@ -239,7 +239,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `gate-bad-status-for-phase`, `gate-cant-skip`, `gate-extra-argument`, `gate-missing-status`, `gate-reason-missing-value`, `gate-skip-needs-reason`, `gate-unknown-flag`, `gate-unknown-phase`, `gate-unknown-phase-forced`, `gate-unknown-status` |
+| args | `gate-bad-status-for-phase`, `gate-cant-skip`, `gate-extra-argument`, `gate-missing-status`, `gate-reason-missing-value`, `gate-skip-needs-reason`, `gate-unknown-flag`, `gate-unknown-phase`, `gate-unknown-phase-forced`, `gate-unknown-status`, `gate-unknown-status-forced` |
 | context | `gate-closed-change`, `gate-no-active-change`, `gate-outside-workspace` |
 | order | `gate-architecture-no-diagrams`, `gate-build-out-of-order`, `gate-build-repo-held`, `gate-build-repo-held-forced`, `gate-build-repo-held-prompt`, `gate-build-skip-out-of-order`, `gate-out-of-order-auto`, `gate-out-of-order-blocked`, `gate-out-of-order-forced`, `gate-out-of-order-global-overridden`, `gate-out-of-order-global-prompt`, `gate-out-of-order-prompt`, `gate-publish-complete-unpublished`, `gate-spec-artifact-forced`, `gate-spec-artifact-problems`, `gate-violations-listed-together` |
 | unsafe | `gate-log-through-symlink`, `gate-through-symlink` |
@@ -261,7 +261,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `tickets-new-depends-missing-value`, `tickets-new-flag-missing-value`, `tickets-new-json-flag`, `tickets-new-inbox-missing-repo`, `tickets-new-missing-title`, `tickets-new-repo-missing-value`, `tickets-new-requirements-missing-value`, `tickets-new-task-missing-repo`, `tickets-new-two-repos-no-repo`, `tickets-new-unknown-flag`, `tickets-new-unknown-type`, `tickets-new-unquoted-title` |
+| args | `tickets-new-depends-missing-value`, `tickets-new-flag-missing-value`, `tickets-new-json-flag`, `tickets-new-inbox-missing-repo`, `tickets-new-missing-title`, `tickets-new-repo-missing-value`, `tickets-new-requirements-missing-value`, `tickets-new-story-missing-repo`, `tickets-new-task-missing-repo`, `tickets-new-two-repos-no-repo`, `tickets-new-unknown-flag`, `tickets-new-unknown-type`, `tickets-new-unquoted-title` |
 | context | `tickets-new-no-change-needs-repo`, `tickets-new-outside-workspace` |
 | order | n/a: no phase order: works in any phase |
 | unsafe | `tickets-new-through-symlink` |
@@ -329,9 +329,9 @@ The classes:
 | --- | --- |
 | args | `tickets-ready-ids-and-all`, `tickets-ready-no-ids` |
 | context | `tickets-ready-in-build`, `tickets-ready-outside-workspace` |
-| order | `tickets-ready-already-ready`, `tickets-ready-before-breakdown`, `tickets-ready-before-breakdown-forced` |
+| order | `tickets-ready-already-ready`, `tickets-ready-before-breakdown`, `tickets-ready-before-breakdown-forced`, `tickets-ready-one-before-breakdown`, `tickets-ready-one-before-breakdown-forced`, `tickets-ready-one-before-breakdown-prompt` |
 | unsafe | `tickets-ready-through-symlink` |
-| corrupt | `tickets-ready-corrupt-front-matter`, `tickets-ready-corrupt-state`, `tickets-ready-duplicate-id` |
+| corrupt | `tickets-ready-corrupt-front-matter`, `tickets-ready-corrupt-state`, `tickets-ready-duplicate-id`, `tickets-ready-one-other-corrupt` |
 | other | `tickets-ready-all`, `tickets-ready-help-flag`, `tickets-ready-html-title`, `tickets-ready-keeps-control-chars`, `tickets-ready-one`, `tickets-ready-placeholder`, `tickets-ready-unknown` |
 
 ## daiku tickets mark-published
@@ -387,7 +387,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `idea-list-corrupt-summary` |
-| other | `idea-list`, `idea-list-control-chars`, `idea-list-empty`, `idea-list-help-flag`, `idea-list-non-ascii-digit-folder`, `idea-list-non-utf8` |
+| other | `idea-list`, `idea-list-control-chars`, `idea-list-empty`, `idea-list-help-flag`, `idea-list-non-ascii-digit-folder`, `idea-list-non-utf8`, `idea-list-promoted` |
 
 ## daiku idea show
 
@@ -574,7 +574,7 @@ The classes:
 | order | n/a: no phase order: works in any phase |
 | unsafe | n/a: writes nothing |
 | corrupt | `repo-list-corrupt-paths`, `repo-list-corrupt-repos`, `repo-list-invalid-repo-name`, `repo-list-reserved-repo-name` |
-| other | `repo-list`, `repo-list-archived`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-keeps-ssh-style-user`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-masks-three-slashes`, `repo-list-masks-unparsed-http`, `repo-list-no-path` |
+| other | `repo-list`, `repo-list-archived`, `repo-list-archived-no-reason`, `repo-list-control-chars`, `repo-list-empty`, `repo-list-help-flag`, `repo-list-keeps-ssh-style-user`, `repo-list-masks-credentials`, `repo-list-masks-prefixed`, `repo-list-masks-three-slashes`, `repo-list-masks-unparsed-http`, `repo-list-no-path` |
 
 ## daiku repo path
 
@@ -602,7 +602,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `repo-archive-missing-name` |
+| args | `repo-archive-extra-argument`, `repo-archive-missing-name`, `repo-archive-unknown-flag` |
 | context | `repo-archive-outside-workspace` |
 | order | `repo-archive-already` |
 | unsafe | `repo-archive-through-symlink` |
@@ -613,7 +613,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `repo-unarchive-missing-name` |
+| args | `repo-unarchive-extra-argument`, `repo-unarchive-missing-name`, `repo-unarchive-unknown-flag` |
 | context | `repo-unarchive-outside-workspace` |
 | order | `repo-unarchive-not-archived` |
 | unsafe | `repo-unarchive-through-symlink` |
@@ -745,7 +745,7 @@ The classes:
 
 | Class | Cases |
 | --- | --- |
-| args | `references-no-verb` |
+| args | `references-no-verb`, `references-unknown-verb` |
 | context | n/a: a command with verbs: the verbs' rows cover this class |
 | order | n/a: a command with verbs: the verbs' rows cover this class |
 | unsafe | n/a: a command with verbs: the verbs' rows cover this class |

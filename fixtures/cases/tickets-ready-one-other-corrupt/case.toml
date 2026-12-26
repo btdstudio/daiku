@@ -1,0 +1,6 @@
+args = ["tickets", "ready", "E-0001"]
+workspace = "plan-breakdown-approved"
+
+[expect]
+exit = 1
+stdout = "✗ plan/specs/1-auth-flow/tickets/S-0002.md: frontmatter: line 5: unterminated list\n"
