@@ -137,6 +137,22 @@ func TestScaffoldGuidanceText(t *testing.T) {
 		{"sync-examples/github.md", "needs no planning repo"},
 		{"03_spec/personas/analyst.md", "on one line"},
 		{"03_spec/templates/functional-spec.md", "all on one line"},
+		{"AGENTS.md", "A `deep` task runs in the session, except some build reviews"},
+		{"AGENTS.md", "A build's review goes to a new subagent if the session or its subagents wrote any of its design, tasks or code, or it can't tell"},
+		{"AGENTS.md", "The subagent must not have seen the conversation"},
+		{"AGENTS.md", "Run it on the `deep` model or, if that isn't mapped or can't be set, on the session's, and say so"},
+		{"AGENTS.md", "and where the diff is, not your view of the change"},
+		{"AGENTS.md", "It never hands the review on"},
+		{"AGENTS.md", "The session answers under each finding, and never removes or re-grades one"},
+		{"AGENTS.md", "it asks the person: a new session, or here, marked not independent"},
+		{"AGENTS.md", "This overrides `## Model routing`"},
+		{"AGENTS.md", "run `deep` tasks in the session, except some build reviews"},
+		{"build/04_refactoring/personas/reviewer.md", "Look for faults, not for confirmation"},
+		{"build/04_refactoring/personas/reviewer.md", "Check each finding against the code before you report it"},
+		{"build/04_refactoring/personas/reviewer.md", "No findings is a valid result"},
+		{"build/04_refactoring/personas/reviewer.md", "Run tests and trial breaks in a copy that includes its uncommitted changes"},
+		{"build/04_refactoring/personas/reviewer.md", "who reviewed (a subagent, a new session or the same session), on which model, and whether they wrote any of the design, tasks or code"},
+		{"build/04_refactoring/personas/reviewer.md", "A later review keeps the earlier findings and their answers"},
 		// The `daiku tickets new ...` usage line moved into daiku help (N-0027).
 	} {
 		data := scaffoldText(t, tc.file)

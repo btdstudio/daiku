@@ -66,10 +66,18 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
   approval, comes back to the session, which asks the human. A subagent never
   runs `daiku gate`, `daiku reopen`, `daiku switch`, `daiku change close`,
   `daiku commit` or `daiku pr`: it proposes, and the session runs them once the
-  human approves. A `deep` task runs in the session: if the session isn't on
-  the `deep` model, say so before starting. If a tier has no model mapped, or
-  the harness can't set a subagent's model, do the work in the session and say
-  so.
+  human approves. A `deep` task runs in the session, except some build
+  reviews: if the session isn't on the `deep` model, say so before starting. If a
+  tier has no model mapped, or the harness can't set a subagent's model, do the
+  work in the session and say so.
+- A build's review goes to a new subagent if the session or its subagents wrote
+  any of its design, tasks or code, or it can't tell. The subagent must not have
+  seen the conversation. Run it on the `deep` model or, if that isn't mapped or
+  can't be set, on the session's, and say so. Give it the row's persona, `Read` and
+  `Skip`, and where the diff is, not your view of the change. It never hands the
+  review on. The session answers under each finding, and never removes or re-grades
+  one. If it can't start a subagent, it asks the person: a new session, or here,
+  marked not independent. This overrides `## Model routing`.
 - Read only the files the routing names for your task; skip the rest. Any
   phase may also open a file listed in `references/index.md`: reference material such
   as notes, designs and exported chats. `references/context.md` has the index format.
@@ -93,9 +101,9 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
 Each routing row names a model tier. Map each tier to a model your harness
 offers; this section is yours, and `daiku update` keeps it. The workflow rules
 hand `fast` and `standard` tasks to a subagent on their tier's model, and run
-`deep` tasks in the session. So put the session on the `standard` model, and
-switch it to the `deep` one for `deep` tasks. Reading this file
-doesn't switch the current session's model.
+`deep` tasks in the session, except some build reviews. So put the session on the
+`standard` model, and switch it to the `deep` one for `deep` tasks. Reading this
+file doesn't switch the current session's model.
 
 | Tier | Use for | Model |
 |---|---|---|
