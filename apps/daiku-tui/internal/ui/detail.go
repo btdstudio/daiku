@@ -48,7 +48,7 @@ type level struct {
 	repo                 key // a root ticket file's repo, for s
 
 	force  bool     // a forced re-read is pending (r)
-	gone   bool     // the file was shown, then removed: a re-read keeps the note
+	seen   bool     // a re-read found it shown, no read error since: removed is "No longer exists"
 	sum    [32]byte // sha256 of the text shown, for a plain file
 	hasSum bool
 
@@ -499,15 +499,14 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 	if r.same {
 		return nil
 	}
-	wasShown := again || l.gone
-	l.gone, l.hasSum = false, false
+	l.seen, l.hasSum = l.seen || again, false
 	l.tok = r.tok // a render that started before this read is stale
 	switch {
-	case wasShown && errors.Is(r.err, fs.ErrNotExist):
+	case l.seen && errors.Is(r.err, fs.ErrNotExist):
 		l.note(goneNote(l.path), false)
-		l.gone = true
 		return nil
 	case r.err != nil:
+		l.seen = false
 		l.note(shown.Doc([]byte(r.err.Error())), true)
 		return nil
 	case r.capped.TooLarge:
