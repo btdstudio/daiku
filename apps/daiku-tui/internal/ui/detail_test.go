@@ -441,6 +441,17 @@ func TestNoPreview(t *testing.T) {
 	if got := noteText(m.top()); !strings.Contains(got, "1.0 MiB") {
 		t.Errorf("1 MiB + 1:\n%s", got)
 	}
+	// Neither was ever shown, so a removal is a read error, not "No longer exists".
+	abs := filepath.Join(root, filepath.FromSlash(draftFile))
+	for _, o := range []readResult{outLarge, outNotText} {
+		setFile(t, abs, o, "")
+		batch(m)
+		setFile(t, abs, outRemoved, "")
+		batch(m)
+		if l := m.top(); l.kind != lvNote || !l.errFirst {
+			t.Errorf("%s, then removed: want a read error, got kind %v, note %q", o, l.kind, noteText(l))
+		}
+	}
 }
 
 // AC7: every scroll key, on a long file and a short one.

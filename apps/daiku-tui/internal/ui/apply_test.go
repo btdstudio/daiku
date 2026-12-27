@@ -117,9 +117,9 @@ func TestReadOutcomePairs(t *testing.T) {
 	for _, f := range formats {
 		for _, from := range all {
 			for _, to := range all {
-				// Only a shown or removed file can say it was removed. After
-				// anything else a missing file is a plain read error.
-				if to == outRemoved && from != outFile && from != outRemoved {
+				// A read error forgets that the file was shown, so a missing
+				// file is then a plain read error.
+				if to == outRemoved && from == outError {
 					continue
 				}
 				t.Run(f.ext+"/"+string(from)+" to "+string(to), func(t *testing.T) {
@@ -132,6 +132,7 @@ func TestReadOutcomePairs(t *testing.T) {
 					m.top().off = 9
 					setFile(t, abs, from, f.body(55))
 					batch(m)
+					batch(m) // a second reload must not change what the level knows
 					setFile(t, abs, to, f.body(50))
 					batch(m)
 					if to == outRemoved {
@@ -187,20 +188,23 @@ func TestNoPreviewAfterErrorAndFile(t *testing.T) {
 	}
 }
 
-// Once a removed file has given a read error, the level forgets that it showed
-// the file: removing it again gives the error, not "No longer exists".
+// A read error makes the level forget that it showed the file, whether the file
+// was still shown or already removed: a removal after it gives the error, not
+// "No longer exists".
 func TestRemovedIsForgottenAfterAnError(t *testing.T) {
-	root := copyFixture(t, "next-mixed")
-	m := open(t, root, 100, 30)
-	writeFile(t, root, "docs/d.txt", "x\n")
-	abs := filepath.Join(root, "docs", "d.txt")
-	openFile(m, "docs/d.txt")
-	for _, o := range []readResult{outRemoved, outError, outRemoved} {
-		setFile(t, abs, o, "")
-		batch(m)
-	}
-	if l := m.top(); l.kind != lvNote || !l.errFirst {
-		t.Errorf("want a read error: kind %v, drawn as error %v, note %q", l.kind, l.errFirst, noteText(l))
+	for _, before := range [][]readResult{{outError}, {outRemoved, outError}} {
+		root := copyFixture(t, "next-mixed")
+		m := open(t, root, 100, 30)
+		writeFile(t, root, "docs/d.txt", "x\n")
+		abs := filepath.Join(root, "docs", "d.txt")
+		openFile(m, "docs/d.txt")
+		for _, o := range append(before, outRemoved) {
+			setFile(t, abs, o, "")
+			batch(m)
+		}
+		if l := m.top(); l.kind != lvNote || !l.errFirst {
+			t.Errorf("after %v: want a read error: kind %v, drawn as error %v, note %q", before, l.kind, l.errFirst, noteText(l))
+		}
 	}
 }
 
