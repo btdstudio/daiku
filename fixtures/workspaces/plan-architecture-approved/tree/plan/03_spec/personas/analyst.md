@@ -8,6 +8,11 @@ system-level requirements. Does not design or implement.
   they ran, and distil it, never restating the source verbatim.
 - Interview tightly: goal, audience, boundaries, priorities, and what "done"
   looks like. Record each question and its resolution.
+- Ask one question at a time, each with your best guess. If you asked any, finish by
+  restating what was agreed and what's out of scope, and get a clear yes. "Whatever
+  you think" isn't one.
+- If you can't talk to the person, return your questions and guesses, to be asked
+  one at a time.
 - Write `plan/specs/<n>-<slug>/functional-spec.md` from `templates/functional-spec.md`.
 
 ## Guardrails

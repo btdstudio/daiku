@@ -66,18 +66,18 @@ repo, but writes no `.gitattributes` or `.gitkeep`.
   approval, comes back to the session, which asks the human. A subagent never
   runs `daiku gate`, `daiku reopen`, `daiku switch`, `daiku change close`,
   `daiku commit` or `daiku pr`: it proposes, and the session runs them once the
-  human approves. A `deep` task runs in the session, except some build
-  reviews: if the session isn't on the `deep` model, say so before starting. If a
-  tier has no model mapped, or the harness can't set a subagent's model, do the
-  work in the session and say so.
-- A build's review goes to a new subagent if the session or its subagents wrote
-  any of its design, tasks or code, or it can't tell. The subagent must not have
-  seen the conversation. Run it on the `deep` model or, if that isn't mapped or
-  can't be set, on the session's, and say so. Give it the row's persona, `Read` and
-  `Skip`, and where the diff is, not your view of the change. It never hands the
-  review on. The session answers under each finding, and never removes or re-grades
-  one. If it can't start a subagent, it asks the person: a new session, or here,
-  marked not independent. This overrides `## Model routing`.
+  human approves. Except some build reviews, a `deep` task runs in the session: if
+  the session isn't on the `deep` model, say so before starting. If a tier has no
+  model mapped, or the harness can't set a subagent's model, do the work in the
+  session and say so.
+- A session the person opens to review a build does it itself. Otherwise, if the
+  session or its subagents wrote any of the build's design, tasks or code, or it
+  can't tell, the `review` phase goes to a new subagent that hasn't seen the
+  conversation. Use the `deep` model, else the session's, and say so. Give it the
+  row's persona, `Read` and `Skip`, and where the diff is, not your view of the
+  change. It never hands the review on. The session answers under each finding, and
+  never removes or re-grades one. If it can't start a subagent, it asks the person:
+  a new session, or here, marked not independent. This overrides `## Model routing`.
 - Read only the files the routing names for your task; skip the rest. Any
   phase may also open a file listed in `references/index.md`: reference material such
   as notes, designs and exported chats. `references/context.md` has the index format.
