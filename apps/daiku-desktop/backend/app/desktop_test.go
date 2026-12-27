@@ -422,6 +422,13 @@ func TestProbeWorkspaceAllowsAWorkspaceForReads(t *testing.T) {
 	if _, ok := decode(t, d.Status(ws.Root()))["data"].(map[string]any); !ok {
 		t.Fatal("read after probe")
 	}
+	// The page's state goes through the store and comes back.
+	state := viewstate.Default()
+	state.Open = []string{ws.Root()}
+	d.ViewStateSave(state)
+	if open := d.ViewStateLoad().State.Open; !slices.Equal(open, state.Open) {
+		t.Fatalf("saved %v, loaded %v", state.Open, open)
+	}
 	// A folder that isn't a workspace stays closed.
 	plain := t.TempDir()
 	ref, err = d.ProbeWorkspace(plain)
