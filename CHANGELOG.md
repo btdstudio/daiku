@@ -4,6 +4,27 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.18.1
+
+A security fix for the terminal viewer on Windows, and two smaller fixes. **If you use
+`daiku-tui` on Windows, update.** macOS and Linux don't have the security fault.
+
+### Terminal viewer
+
+- **On Windows, `e` could run a program from the workspace.** With no editor set, a file
+  that looked like a document but held a program was run, not opened. So opening
+  `notes.md` in a workspace from someone else could run their code. Versions 0.11.0 to
+  0.18.0 have this fault. The viewer no longer opens files through `cmd`.
+- **On Windows, `e` without an editor now opens only text files:** `.md`, `.markdown`,
+  `.txt`, `.json`, `.yaml`, `.yml` and `.toml`. **For any other type, set `EDITOR`.** An
+  editor still opens every file.
+- **On Windows, only those types get a clickable title.** Programs such as `.exe` and
+  `.bat` files had a link too.
+- **A title's link follows the execute bit** on macOS and Linux. A file that became
+  executable kept its link until you pressed `r`, reopened it or its text changed.
+- **A removed file says "No longer exists"** also when it had just become too large or
+  stopped being text. It showed a red error with the full path.
+
 ## 0.18.0
 
 Agents ask for better tests instead of more of them, and a build's review goes to a
