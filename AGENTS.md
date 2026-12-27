@@ -109,7 +109,8 @@ model) and `main`.
 - **Links (S-0056).** OSC 8 is the one non-SGR sequence the viewer writes, and only
   `internal/shown` writes it (`Linked`, and `filterSGR` rewriting Glamour's links). Links
   cover `https:` markdown links and the file path in a reading's title (`file://`, only for
-  a regular, non-executable file with no symlink in its path). `main` decides once
+  a regular, non-executable file with no symlink in its path, and on Windows only for the
+  text types the opener takes, `winTextExts`). `main` decides once
   (`linksOn`, `Host.Links`): on for `TERM_PROGRAM` `rex`, `ghostty`, `iTerm.app`, `WezTerm`
   or `vscode`, or `KITTY_WINDOW_ID` or `WT_SESSION` set; off under tmux or zellij.
   `DAIKU_TUI_LINKS=1` forces them on, `0` off; any other value counts as unset. Links off
