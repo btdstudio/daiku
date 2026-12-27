@@ -357,6 +357,8 @@ func (m *Model) readStrip(change key, tok int) tea.Cmd {
 func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 	root, p, md, js, w := m.root, string(fp), isMarkdown(fp), isJSON(fp), m.detailW()
 	links := m.host.Links
+	// On Windows only the types the opener takes get a link.
+	linked := links && (m.host.GOOS != "windows" || winTextExts[programExt(absPath(p))])
 	var old [32]byte
 	has := prev != nil
 	if has {
@@ -366,7 +368,7 @@ func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 		defer rethrow()
 		c, err := artifacts.ReadTextCapped(root, p, readCap)
 		r := fileRead{tok: tok, capped: c, err: err}
-		if links && err == nil {
+		if linked && err == nil {
 			r.link = fileLink(absPath(root), fp)
 		}
 		if err == nil && !c.TooLarge && !c.NotText {

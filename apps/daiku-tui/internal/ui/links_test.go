@@ -109,6 +109,30 @@ func TestTitleLinkBothSites(t *testing.T) {
 	if !strings.Contains(m.View().Content, want) {
 		t.Errorf("Reading line after a reload lost the link:\n%q", m.View().Content)
 	}
+
+	// On Windows only the types the opener takes get a link, also after a
+	// reload. The host is pretended, so this runs on every system.
+	for _, c := range []struct {
+		goos, rel string
+		linked    bool
+	}{
+		{"windows", "docs/a.md", true},
+		{"windows", "docs/a.TXT", true},
+		{"windows", "docs/a.bat", false},
+		{"linux", "docs/a.bat", true},
+	} {
+		m, root := linkModel(t, 100, 30)
+		m.host.GOOS = c.goos
+		openMD(t, m, root, draftFile, c.rel, "x\n")
+		want := titleSeq(filepath.Join(root, filepath.FromSlash(c.rel)))
+		if got := strings.Contains(m.View().Content, want); got != c.linked {
+			t.Errorf("%s %s: link %v", c.goos, c.rel, got)
+		}
+		run(m, m.rereadLevels(false))
+		if got := strings.Contains(m.View().Content, want); got != c.linked {
+			t.Errorf("%s %s after a reload: link %v", c.goos, c.rel, got)
+		}
+	}
 }
 
 // AC12: draw does not touch the file system, so a vanished file still draws.
