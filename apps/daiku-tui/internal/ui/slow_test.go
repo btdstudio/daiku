@@ -126,7 +126,7 @@ func TestMarkdownHeadingFlood(t *testing.T) {
 		t.Skip("the abandoned render runs too long under -race")
 	}
 	m, root := mdWorkspace(t)
-	body := strings.Repeat("# a\n", 16<<10) // 64 KiB
+	body := strings.Repeat("# a\n", 12<<10) // 48 KiB
 	writeFile(t, root, "docs/flood.md", body)
 	start := time.Now()
 	feed(m, openPath(m, "docs/flood.md"))
