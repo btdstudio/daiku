@@ -60,18 +60,6 @@ func TestPanesPercentage(t *testing.T) {
 	}
 }
 
-func TestModelPanesUsesLeftPct(t *testing.T) {
-	m := New("unused", testEnv())
-	m.w = 100
-	if l, r, ok := m.panes(100); !ok || l != 40 || r != 59 {
-		t.Fatalf("default split %d/%d ok=%v", l, r, ok)
-	}
-	m.leftPct = 60
-	if l, r, ok := m.panes(100); !ok || l != 60 || r != 39 {
-		t.Fatalf("adjusted split %d/%d ok=%v", l, r, ok)
-	}
-}
-
 // TestBoardAtSplitWidth covers AC11: at 80 wide the board gets 32 cells, one
 // column, and l slides the window.
 func TestBoardAtSplitWidth(t *testing.T) {

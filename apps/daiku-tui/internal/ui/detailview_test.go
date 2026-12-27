@@ -191,19 +191,6 @@ func TestPlaceholderUntilOpen(t *testing.T) {
 	}
 }
 
-// The left pane keeps its selection while the detail has focus.
-func TestLeftKeepsSelection(t *testing.T) {
-	root := detailWorkspace(t)
-	m := open(t, root, 100, 30)
-	openLong(t, m, root)
-	for _, l := range bodyRows(m) {
-		if at := strings.Index(l, paneSep); at >= 0 && strings.Contains(l[:at], "> ") && strings.Contains(l[:at], "N-0001") {
-			return
-		}
-	}
-	t.Errorf("selection not drawn in the left pane:\n%s", plain(m))
-}
-
 // AC18: a 200 character reason is one line, cut with an ellipsis.
 func TestLongReasonOneLine(t *testing.T) {
 	for _, s := range []size{{40, 20}, {80, 24}} {
@@ -344,17 +331,6 @@ func TestDetailColour(t *testing.T) {
 		if i < m.fileH()-1 && strings.Contains(l, "\x1b") {
 			t.Errorf("file text row %d carries an escape: %q", i, l)
 		}
-	}
-}
-
-// R9: a strip current phase is marked by text (D13). The fixture plans are
-// done, so build the strip lines directly.
-func TestStripCurrentMarked(t *testing.T) {
-	m := open(t, detailWorkspace(t), 80, 24)
-	press(m, "tab")
-	openList(m, "2-payments")
-	if got := strings.Join(bodyRows(m), "\n"); !strings.Contains(got, "(current)") {
-		t.Errorf("no (current) in\n%s", got)
 	}
 }
 

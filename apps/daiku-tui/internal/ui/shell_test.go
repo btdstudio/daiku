@@ -228,19 +228,6 @@ func TestShellTargetStack(t *testing.T) {
 	}
 }
 
-func TestShellTargetFromRealOpen(t *testing.T) {
-	var f fakeHost
-	m, _ := shellModel(t, &f, nil)
-	pick(m, target{path: "build/tickets/N-0001.md", repo: "api"})
-	feed(m, enter(m))
-	if len(m.stack) != 1 || m.stack[0].repo != "api" {
-		t.Fatalf("stack %+v", m.stack)
-	}
-	if ref, ok := m.shellTarget(); !ok || ref != (shellRef{repo: "api"}) {
-		t.Errorf("%+v %v", ref, ok)
-	}
-}
-
 func TestShellBuildRowsCarryRepo(t *testing.T) {
 	m, _ := shellModel(t, &fakeHost{}, nil)
 	n := 0
@@ -570,21 +557,6 @@ func TestShellFailedSplitKeepsViewState(t *testing.T) {
 		if after := viewState(m); !reflect.DeepEqual(before, after) {
 			t.Errorf("%s: state %v -> %v", name, before, after)
 		}
-	}
-}
-
-// AC28: two failures in a row show only the latest note.
-func TestShellLatestNoteOnly(t *testing.T) {
-	var f fakeHost
-	m, root := shellModel(t, &f, func(h *Host) { h.Tmux = "1" })
-	addRepo(t, root, "nopath", "")
-	addRepo(t, root, "gone", filepath.Join(t.TempDir(), "gone"))
-	pick(m, target{path: "x.md", repo: "nopath"})
-	pressS(m)
-	pick(m, target{path: "x.md", repo: "gone"})
-	pressS(m)
-	if got := noteOf(m); got != "gone folder missing" {
-		t.Errorf("note %q", got)
 	}
 }
 

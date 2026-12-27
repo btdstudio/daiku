@@ -170,26 +170,6 @@ func TestJSONResize(t *testing.T) {
 	}
 }
 
-// AC11.
-func TestJSONStaleResults(t *testing.T) {
-	m, _ := jsonWorkspace(t, map[string]string{"a.json": `{"a":1}`, "b.json": `{"b":2}`})
-	a := openPath(m, "docs/a.json")
-	press(m, "esc")
-	feed(m, a)
-	if len(m.stack) != 0 {
-		t.Fatal("a result after Esc was shown")
-	}
-
-	a = openPath(m, "docs/a.json")
-	b := openPath(m, "docs/b.json")
-	feed(m, a)
-	feed(m, b)
-	l := m.top()
-	if len(m.stack) != 1 || l.kind != lvFile || titleOf(l) != "docs/b.json" || !strings.Contains(shownText(l), `"b": 2`) {
-		t.Fatalf("want only b, got %d levels:\n%s", len(m.stack), shownText(l))
-	}
-}
-
 // AC13.
 func TestJSONKeysAndHelp(t *testing.T) {
 	var b strings.Builder

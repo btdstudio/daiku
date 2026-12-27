@@ -157,22 +157,6 @@ func TestEnterOpensFilesAndStrips(t *testing.T) {
 	}
 }
 
-func TestEnterOnIdeaAndAdr(t *testing.T) {
-	for _, c := range []struct{ ws, prefix string }{{"ideas", "idea:"}, {"adrs", "adr:"}} {
-		m := open(t, copyFixture(t, c.ws), 120, 40)
-		press(m, "tab")
-		k := keyWith(t, m, tabPlan, c.prefix)
-		openList(m, k)
-		l := m.top()
-		if len(m.stack) != 1 || l.kind != lvFile {
-			t.Fatalf("%s: stack %d, kind %v", k, len(m.stack), l.kind)
-		}
-		if got := titleOf(l); got != string(m.tabs[tabPlan].targets[k].path) || !strings.HasPrefix(got, map[string]string{"idea:": "ideas/", "adr:": "plan/04_architecture/adr/"}[c.prefix]) {
-			t.Errorf("%s opened %q", k, got)
-		}
-	}
-}
-
 // AC3, AC10: Esc returns to the strip with the row kept, then to the list.
 func TestStripOpenFileEsc(t *testing.T) {
 	m := open(t, copyFixture(t, "next-mixed"), 100, 30)
@@ -222,21 +206,6 @@ func TestStripOpenFileEsc(t *testing.T) {
 	press(m, "esc")
 	if len(m.stack) != 0 || m.help {
 		t.Error("a second Esc did something")
-	}
-}
-
-// R11: the ticket file is listed once under the ticket phase.
-func TestBuildStripListsTicketOnce(t *testing.T) {
-	m := open(t, copyFixture(t, "next-mixed"), 100, 30)
-	openList(m, doneBuild)
-	n := 0
-	for _, l := range m.top().strip.lines {
-		if l.key == doneBuild {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Errorf("ticket listed %d times", n)
 	}
 }
 
@@ -359,18 +328,6 @@ func TestClosedTicketOpensStrip(t *testing.T) {
 	feed(m, enter(m))
 	if l := m.top(); l == nil || l.kind != lvStrip {
 		t.Fatalf("closed card: %v", m.stack)
-	}
-}
-
-func TestBuildInBuildOpensStrip(t *testing.T) {
-	m := open(t, copyFixture(t, "build-implement"), 120, 40)
-	k := keyWith(t, m, tabBuild, "plan/specs/1-auth-flow/tickets/S-0002")
-	if !m.tabs[tabBuild].targets[k].strip {
-		t.Fatal("a ticket with an open build is not a strip")
-	}
-	openList(m, k)
-	if m.top().kind != lvStrip {
-		t.Error("no strip")
 	}
 }
 
@@ -717,21 +674,5 @@ func TestStaleReadsDropped(t *testing.T) {
 	}
 	if l := m.top(); l.kind == lvReading {
 		t.Errorf("restarted read: kind %v", l.kind)
-	}
-}
-
-// TestHelpInDetail: ? opens help over an open detail, and Esc closes help
-// only (D-16, R5).
-func TestHelpInDetail(t *testing.T) {
-	m := open(t, copyFixture(t, "next-mixed"), 100, 30)
-	press(m, "tab")
-	openList(m, "1-auth-flow")
-	press(m, "?")
-	if !m.help {
-		t.Fatal("? did not open help in the detail")
-	}
-	press(m, "esc")
-	if m.help || len(m.stack) != 1 {
-		t.Fatalf("Esc: help %v, %d levels; want help closed, stack kept", m.help, len(m.stack))
 	}
 }

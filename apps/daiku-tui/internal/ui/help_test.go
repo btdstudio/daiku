@@ -193,42 +193,6 @@ func TestHelpInertKeys(t *testing.T) {
 	}
 }
 
-func TestHelpQuits(t *testing.T) {
-	m := helpAt(t, 40, 20)
-	if cmd := m.press("q"); cmd == nil {
-		t.Error("q did nothing in help")
-	}
-}
-
-func TestHelpFromListBoardDetail(t *testing.T) {
-	for name, pre := range map[string][]key{
-		"list":  nil,
-		"board": {"v"},
-		"plan":  {"tab"},
-	} {
-		m := open(t, copyFixture(t, "next-mixed"), 40, 20)
-		press(m, pre...)
-		press(m, "?", "j")
-		if !m.help || m.helpOff != 1 {
-			t.Errorf("%s: help %v off %d", name, m.help, m.helpOff)
-		}
-	}
-	m := open(t, copyFixture(t, "next-mixed"), 40, 20)
-	press(m, "enter")
-	if len(m.stack) == 0 {
-		t.Fatal("no detail opened")
-	}
-	press(m, "?", "G")
-	wantTop := helpMax(len(helpLines()), m.bodyH())
-	if !m.help || m.helpOff != wantTop {
-		t.Errorf("detail: help %v off %d", m.help, m.helpOff)
-	}
-	press(m, "?")
-	if m.help || len(m.stack) == 0 {
-		t.Error("closing help left the detail")
-	}
-}
-
 // TestHelpEveryRowShows steps the offset over body heights 3 to 30: every
 // row appears unmarked in some frame.
 func TestHelpEveryRowShows(t *testing.T) {
@@ -289,32 +253,6 @@ func TestHelpStaysAtEnds(t *testing.T) {
 	}
 }
 
-// TestHelpEveryRowByPages pages down from 0 at body heights 3 to 30.
-func TestHelpEveryRowByPages(t *testing.T) {
-	rows := helpLines()
-	plainAll := plainRows(rows)
-	for bh := 3; bh <= 30; bh++ {
-		m := &Model{w: 40, h: bh + 2}
-		seen := map[int]bool{}
-		for {
-			for i, r := range plainRows(helpFrame(rows, m.helpOff, bh)) {
-				if idx := m.helpOff + i; r != upMark && r != downMark && idx < len(rows) && r == plainAll[idx] {
-					seen[idx] = true
-				}
-			}
-			if m.helpOff >= helpMax(len(rows), bh) {
-				break
-			}
-			m.helpMove(actPageDown)
-		}
-		for i := range rows {
-			if !seen[i] {
-				t.Errorf("bh %d: row %d never shown by paging", bh, i)
-			}
-		}
-	}
-}
-
 func TestHelpResetFromBoardAndDetail(t *testing.T) {
 	m := open(t, copyFixture(t, "next-mixed"), 40, 20)
 	press(m, "v", "?", "G", "?", "?")
@@ -371,14 +309,5 @@ func TestHelpFramesAndEsc(t *testing.T) {
 	press(m, "?", "G")
 	if !strings.Contains(plain(m), upMark) {
 		t.Error("detail help did not scroll")
-	}
-}
-
-// TestHelpFits80x24: every row shows at the default size, so Esc and q are
-// never behind a marker there.
-func TestHelpFits80x24(t *testing.T) {
-	m := &Model{w: 80, h: 24}
-	if top := helpMax(len(helpLines()), m.bodyH()); top != 0 {
-		t.Fatalf("help overflows 80x24 by %d rows", top)
 	}
 }

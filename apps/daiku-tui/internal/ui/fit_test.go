@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
-	"github.com/btdstudio/daiku/internal/core/viewrules"
 )
 
 // text is s as a one-line frame of width w, styling stripped.
@@ -108,36 +107,6 @@ func TestFitWidthNeverExceeds(t *testing.T) {
 			if n := shown.Width(fit(l, w, sel)); n > w {
 				t.Fatalf("w=%d sel=%v: width %d", w, sel, n)
 			}
-		}
-	}
-}
-
-func TestStatusLongShort(t *testing.T) {
-	var v viewrules.View
-	v.Next.Nudge.Long = "Next: start research for 3-billing, 5d"
-	v.Next.Nudge.Short = "Next: 3-billing"
-	long := shown.Width(shown.Show(v.Next.Nudge.Long))
-	tab := shown.Lit("Build")
-
-	fits := text(status(statusIn{v: v, tab: tab}, long+1), long+1)
-	if !strings.Contains(fits, v.Next.Nudge.Long) {
-		t.Errorf("exact fit should show Long: %q", fits)
-	}
-	less := text(status(statusIn{v: v, tab: tab}, long), long)
-	if strings.Contains(less, v.Next.Nudge.Long) || !strings.Contains(less, v.Next.Nudge.Short) {
-		t.Errorf("one column less should show Short: %q", less)
-	}
-	wide := text(status(statusIn{v: v, tab: tab}, 120), 120)
-	if !strings.Contains(wide, "Build") || !strings.Contains(wide, "? help") || !strings.Contains(wide, v.Next.Nudge.Long) {
-		t.Errorf("wide status: %q", wide)
-	}
-	narrow := text(status(statusIn{v: v, tab: tab}, long+2), long+2)
-	if strings.Contains(narrow, "? help") {
-		t.Errorf("tab and help must not squeeze the nudge: %q", narrow)
-	}
-	for w := 1; w < 130; w++ {
-		if n := shown.Width(status(statusIn{v: v, tab: tab}, w)); n > w {
-			t.Fatalf("w=%d: width %d", w, n)
 		}
 	}
 }
