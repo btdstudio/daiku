@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -60,5 +61,52 @@ func TestFileLinkHostileNamesUnix(t *testing.T) {
 	}
 	if !strings.Contains(raw, titleSeq(filepath.Join(root2, "docs", name))) && strings.Contains(raw, "\x1b]8;id=0;") {
 		t.Error("the title link is not the validated target")
+	}
+}
+
+// The title link follows the execute bit when a reload finds the same bytes,
+// and nothing else in the pane changes. It follows with new bytes too.
+func TestTitleLinkFollowsExecBit(t *testing.T) {
+	formats := []struct {
+		ext  string
+		body func(int) string
+	}{{"txt", lines}, {"json", jsonArray}, {"md", items}}
+	for _, f := range formats {
+		for _, links := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s links %v", f.ext, links), func(t *testing.T) {
+				m, root := linkModel(t, 100, 30)
+				m.host.Links = links
+				rel := "docs/x." + f.ext
+				abs := filepath.Join(root, filepath.FromSlash(rel))
+				writeFile(t, root, rel, f.body(60))
+				openFile(m, key(rel))
+				m.top().off = 9
+				linked := pane(m)
+				plain := strings.ReplaceAll(oscOpen.ReplaceAllString(linked, ""), oscClose, "")
+				if got := strings.Contains(linked, titleSeq(abs)); got != links {
+					t.Fatalf("first open: title link %v, want %v", got, links)
+				}
+				reload := func(when string, mode os.FileMode, same bool) {
+					t.Helper()
+					if err := os.Chmod(abs, mode); err != nil {
+						t.Fatal(err)
+					}
+					msgs := held(m.reload(false))
+					if got := skipped(msgs); got != same {
+						t.Fatalf("%s: skipped the same bytes: %v, want %v", when, got, same)
+					}
+					deliver(m, msgs)
+				}
+				reload("executable", 0o755, true)
+				samePane(t, m, plain, "executable")
+				reload("not executable", 0o644, true)
+				samePane(t, m, linked, "not executable")
+				writeFile(t, root, rel, f.body(59))
+				reload("new text, executable", 0o755, false)
+				if strings.Contains(pane(m), "\x1b]8;") {
+					t.Error("new text, executable: the title has a link")
+				}
+			})
+		}
 	}
 }

@@ -353,7 +353,7 @@ func (m *Model) readStrip(change key, tok int) tea.Cmd {
 }
 
 // readFile reads fp in a command. With prev set, bytes equal to it return
-// same before any JSON or markdown work (D9).
+// same, with the link, before any JSON or markdown work (D9).
 func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 	root, p, md, js, w := m.root, string(fp), isMarkdown(fp), isJSON(fp), m.detailW()
 	links := m.host.Links
@@ -366,18 +366,18 @@ func (m *Model) readFile(fp key, tok int, prev *[32]byte) tea.Cmd {
 		defer rethrow()
 		c, err := artifacts.ReadTextCapped(root, p, readCap)
 		r := fileRead{tok: tok, capped: c, err: err}
+		if links && err == nil {
+			r.link = fileLink(absPath(root), fp)
+		}
 		if err == nil && !c.TooLarge && !c.NotText {
 			r.sum = sha256.Sum256(c.Text)
 			if has && r.sum == old {
-				return fileRead{tok: tok, same: true}
+				return fileRead{tok: tok, same: true, link: r.link}
 			}
 		}
 		if md && err == nil && !c.TooLarge && !c.NotText {
 			r.md, r.w = true, w
 			r.lines, r.fb = renderMd(c.Text, w, links)
-		}
-		if links && err == nil {
-			r.link = fileLink(absPath(root), fp)
 		}
 		if js && err == nil && !c.TooLarge && !c.NotText {
 			r.json = true
@@ -493,15 +493,15 @@ func (m *Model) fillFile(r fileRead) tea.Cmd {
 		return nil
 	}
 	l.force = false
+	if r.err == nil {
+		l.link = r.link // the execute bit can change while the bytes don't
+	}
 	if r.same {
 		return nil
 	}
 	wasShown := again || l.gone
 	l.gone, l.hasSum = false, false
 	l.tok = r.tok // a render that started before this read is stale
-	if r.err == nil {
-		l.link = r.link
-	}
 	switch {
 	case wasShown && errors.Is(r.err, fs.ErrNotExist):
 		l.note(goneNote(l.path), false)
