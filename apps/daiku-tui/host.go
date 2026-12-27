@@ -18,8 +18,9 @@ var runTimeout = 5 * time.Second
 
 var errNoProgram = errors.New("no program to run")
 
-// systemHost is the real hand-off host: the environment, the OS name and three
-// ways to start a program. Only package main imports os/exec (D4).
+// systemHost is the real hand-off host: the environment, the OS name, three
+// ways to start a program and, on Windows, a way to open a file. Only package
+// main imports os/exec (D4).
 func systemHost() ui.Host {
 	return ui.Host{
 		Nvim:        os.Getenv("NVIM"),
@@ -40,6 +41,7 @@ func systemHost() ui.Host {
 		Run:        runArgv,
 		Start:      startArgv,
 		Foreground: foregroundArgv,
+		Open:       openHook,
 	}
 }
 
