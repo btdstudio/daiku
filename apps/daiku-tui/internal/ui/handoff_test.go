@@ -99,10 +99,14 @@ func TestOpenerArgv(t *testing.T) {
 
 func TestOpenerWindowsRefusals(t *testing.T) {
 	for _, c := range []string{"%", "^", "&", "|", "<", ">", ",", ";", "=", "\n", "\x1b", "\x7f"} {
-		got, why := openerArgv("windows", absPath(`C:\w\a`+c+`b`), false)
+		got, why := openerArgv("windows", absPath(`C:\w\a`+c+`b.md`), false)
 		if got != nil || why != refuseChars {
 			t.Errorf("%q: got %q %q", c, got, why)
 		}
+	}
+	// The type is checked first.
+	if got, why := openerArgv("windows", `C:\w\a&b.py`, false); got != nil || why != refuseType {
+		t.Errorf("refused type with &: got %q %q", got, why)
 	}
 	// Other systems pass the same names through as one element.
 	got, why := openerArgv("linux", "/w/a&b|c%d,e;f=g", false)
@@ -113,7 +117,7 @@ func TestOpenerWindowsRefusals(t *testing.T) {
 
 // AC23: no argv starts a shell, cmd included.
 func TestNoShell(t *testing.T) {
-	paths := []absPath{"/w/a b", `C:\w\a b`, "/w/'x'"}
+	paths := []absPath{"/w/a b.md", `C:\w\a b.md`, "/w/'x'.md"}
 	for _, goos := range []osName{"darwin", "linux", "freebsd", "openbsd", "netbsd", "windows"} {
 		for _, p := range paths {
 			argv, _ := openerArgv(goos, p, false)
@@ -808,13 +812,14 @@ func TestEClearsAfterEveryEnd(t *testing.T) {
 }
 
 func TestOpenerProgramRefusals(t *testing.T) { // D13
-	for _, n := range []string{`C:\w\README.BAT`, `C:\w\x.Lnk`, `C:\w\a.exe`, `C:\w\a.appref-ms`, "C:/w/b.ps1", `C:\w\a.js`, `C:\w\c.bat.`, `C:\w\d.cmd. .`} {
-		if got, why := openerArgv("windows", absPath(n), false); got != nil || why != refuseProgram {
+	// Windows takes only the listed types, read from the last element.
+	for _, n := range []string{`C:\w\a.md`, `C:\w\a.MARKDOWN`, `C:\w\a.Txt`, `C:\w\.json`, `C:\w\a.YAML`, `C:/w/a.yml`, `C:\w\a.toml. .`} {
+		if got, why := openerArgv("windows", absPath(n), false); got == nil || why != refuseNone {
 			t.Errorf("%s: got %q %q", n, got, why)
 		}
 	}
-	for _, n := range []string{`C:\w\a.md`, `C:\w.bat\a`, `C:\w\bat`, `C:\w\a.json`} {
-		if got, why := openerArgv("windows", absPath(n), false); got == nil || why != refuseNone {
+	for _, n := range []string{`C:\w\a.py`, `C:\w\a.png`, `C:\w\.gitignore`, `C:\w.md\a`, `C:\w\bat`, `C:\w\x.bat.`, `C:\w\README.BAT`, `C:\w\x.Lnk`, `C:\w\a.exe`} {
+		if got, why := openerArgv("windows", absPath(n), false); got != nil || why != refuseType {
 			t.Errorf("%s: got %q %q", n, got, why)
 		}
 	}
@@ -843,7 +848,7 @@ func TestOpenerProgramRefusals(t *testing.T) { // D13
 	writeFile(t, root, "docs/README.BAT", "x")
 	m.tabs[m.tab].targets[readyFile] = target{path: "docs/README.BAT"}
 	pressE(m)
-	if got := noteIs(m); got != "won't open a program; set $EDITOR" || len(f.opens) != 0 {
+	if got := noteIs(m); got != "won't open this file type; set $EDITOR" || len(f.opens) != 0 {
 		t.Errorf("note %q opens %v", got, f.opens)
 	}
 	f = &fakeHost{}

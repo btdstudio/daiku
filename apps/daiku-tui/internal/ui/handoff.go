@@ -35,15 +35,14 @@ const (
 	refuseChars   refusal = "path has characters cmd would read"
 	refuseUnknown refusal = "no opener for this system"
 	refuseProgram refusal = "program"
+	refuseType    refusal = "type"
 )
 
-// winProgramExts are the Windows extensions the shell runs rather than opens
-// (D13), lower case with the dot.
-var winProgramExts = map[fileExt]bool{
-	".exe": true, ".com": true, ".bat": true, ".cmd": true, ".ps1": true, ".psm1": true,
-	".vbs": true, ".vbe": true, ".js": true, ".jse": true, ".wsf": true, ".wsh": true,
-	".msi": true, ".msp": true, ".scr": true, ".lnk": true, ".url": true, ".pif": true,
-	".cpl": true, ".hta": true, ".reg": true, ".appref-ms": true,
+// winTextExts are the only file types the Windows opener takes, lower case with
+// the dot. A list of programs to refuse can't be complete.
+var winTextExts = map[fileExt]bool{
+	".md": true, ".markdown": true, ".txt": true, ".json": true,
+	".yaml": true, ".yml": true, ".toml": true,
 }
 
 // programExt is the lower-cased suffix from the last '.' of the last path element,
@@ -134,7 +133,7 @@ func words(v envValue) (Argv, bool) {
 }
 
 // openerArgv is the OS opener for abs (D7). It never runs a file (D13): macOS
-// opens as text, Windows refuses program extensions, Linux and BSD refuse
+// opens as text, Windows takes only winTextExts, Linux and BSD refuse
 // .desktop and (exe) files with an execute bit. On Windows the result is the
 // path alone, for Host.Open: no program is started and nothing parses it. There
 // it still refuses a path cmd would read as syntax.
@@ -149,8 +148,8 @@ func openerArgv(goos osName, abs absPath, exe bool) (Argv, refusal) {
 		}
 		return Argv{"xdg-open", p}, refuseNone
 	case "windows":
-		if winProgramExts[programExt(abs)] {
-			return nil, refuseProgram
+		if !winTextExts[programExt(abs)] {
+			return nil, refuseType
 		}
 		if hasControl(abs) || strings.ContainsAny(p, "%^&|<>,;=") {
 			return nil, refuseChars
@@ -202,6 +201,7 @@ const (
 	noteSymlink    = " goes through a symlink"
 	noteNotRegular = " is not a regular file"
 	noteProgram    = "won't open a program; set $EDITOR"
+	noteType       = "won't open this file type; set $EDITOR"
 )
 
 func noteJoin(parts ...shown.Shown) shown.Shown { return shown.Join(shown.Lit(""), parts...) }
@@ -395,6 +395,9 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		return nil
 	case refuseProgram:
 		m.note = shown.Lit(noteProgram)
+		return nil
+	case refuseType:
+		m.note = shown.Lit(noteType)
 		return nil
 	default:
 		m.note = shown.Lit(noteNoOpener)
