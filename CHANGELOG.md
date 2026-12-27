@@ -4,6 +4,53 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.18.0
+
+Agents ask for better tests instead of more of them, and a build's review goes to a
+reviewer that didn't write it. daiku also catches more passwords and tokens in repo
+addresses, and commits everything a command creates.
+
+**Run `daiku update` in each workspace** to get the new agent text. It skips personas you
+have edited.
+
+### Working with agents
+
+- **Independent reviews.** If the session wrote any of a build's design, tasks or code, a
+  new subagent that hasn't seen the conversation does the review. The session answers
+  each finding, but is told never to remove or re-grade one. If no subagent can start,
+  the agent asks you.
+- **Better tests, not more.** The coder changes or adds a test only where none covers the
+  change yet, and for a bug first sees a test fail. The tester breaks the code to see that
+  the tests it relies on can fail, and fixes or deletes one that can't.
+- **Stricter reviews.** The reviewer also looks for skipped tests, removed checks and
+  loosened limits.
+- **Clearer interviews.** The analyst and the idea facilitator ask one question at a time,
+  then restate what was agreed and wait for a clear yes.
+
+### Commands
+
+- **`daiku build new` refuses a ticket that shouldn't be built**: one that is closed,
+  waits on an unfinished ticket or belongs to a closed plan. `--force` builds it anyway
+  and logs the reason. **A script that builds such tickets now needs `--force`.**
+- **New rooms are committed with the change that creates them.** The first
+  `daiku change new` or `daiku build new` left the room's files, `AGENTS.md` and the
+  manifest uncommitted. If `AGENTS.md` already had your own uncommitted edits, it's left
+  out, with a warning.
+- **`daiku idea promote` commits the idea** together with its new change.
+- **Passwords and tokens in more kinds of repo address.** `daiku repo add` refuses them in
+  `git+https://` addresses, and in ones with extra slashes, quotes or no scheme.
+  `daiku repo list` printed some of these in full, and now masks them. **If it shows `***`
+  for a repo, that password or token may be committed in `REPOS.json`: replace it.**
+- **No more hanging on special files.** A pipe or a device in place of a workspace file
+  gives an error, where a command could wait for ever.
+
+### Terminal viewer
+
+- **The selected row stays on screen** after a zoom or a layout change.
+- **New text stays.** After a resize, a slow render could put a file's old text back over
+  its new text.
+- **A "No preview" note is no longer red** when it follows a read error.
+
 ## 0.17.0
 
 daiku estimates how long a project will take: a range, in a one-page document you can
