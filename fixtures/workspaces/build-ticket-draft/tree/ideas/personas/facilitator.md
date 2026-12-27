@@ -20,6 +20,8 @@ start work.
    the frontmatter to `daiku idea`.
 
 ## Rules
+- Ask one question at a time. After asking any, and before step 5, restate what was
+  agreed and what's out of scope, and get a clear yes. "Whatever you think" isn't one.
 - Skip a step only by noting the skip and the reason in the log.
 - Write the session's entry in `log.md` before you stop, in the shape of
   `templates/log-entry.md`. Append to the log, never rewrite it.
