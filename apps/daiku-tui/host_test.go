@@ -3,6 +3,7 @@ package main
 import (
 	tea "charm.land/bubbletea/v2"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,9 +11,19 @@ import (
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/ui"
 )
 
+// openTestExt is the made-up file type TestOpenFileNeverRunsAProgram registers
+// on Windows.
+const openTestExt = ".daikutuitest"
+
 // TestHostHelperProcess is the child the host tests start: HOST_HELPER picks
-// "exit3" or "sleep". It does nothing in a normal run.
+// "ok", "exit3", "sleep" or "opened". It does nothing in a normal run.
 func TestHostHelperProcess(t *testing.T) {
+	// A file of that type that holds this program was run: say so. This goes by
+	// the file's name, so it can't fall through to the other tests.
+	if exe, err := os.Executable(); err == nil && filepath.Ext(exe) == openTestExt {
+		_ = os.WriteFile(exe+".ran", nil, 0o600)
+		os.Exit(0)
+	}
 	switch os.Getenv("HOST_HELPER") {
 	case "exit3":
 		os.Exit(3)
@@ -20,6 +31,11 @@ func TestHostHelperProcess(t *testing.T) {
 		time.Sleep(3 * time.Second)
 		os.Exit(0)
 	case "ok":
+		os.Exit(0)
+	case "opened":
+		// The app registered for openTestExt: record the path it got.
+		p := os.Args[len(os.Args)-1]
+		_ = os.WriteFile(p+".opened", []byte(p), 0o600)
 		os.Exit(0)
 	}
 }

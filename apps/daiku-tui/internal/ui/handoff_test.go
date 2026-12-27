@@ -82,7 +82,7 @@ func TestOpenerArgv(t *testing.T) {
 		{"freebsd", "/w/x", Argv{"xdg-open", "/w/x"}},
 		{"openbsd", "/w/x", Argv{"xdg-open", "/w/x"}},
 		{"netbsd", "/w/x", Argv{"xdg-open", "/w/x"}},
-		{"windows", `C:\w\a b.md`, Argv{"cmd", "/c", "start", "", `C:\w\a b.md`}},
+		{"windows", `C:\w\a b.md`, Argv{`C:\w\a b.md`}},
 	}
 	for _, c := range cases {
 		got, why := openerArgv(c.goos, c.abs, false)
@@ -111,7 +111,7 @@ func TestOpenerWindowsRefusals(t *testing.T) {
 	}
 }
 
-// AC23: no argv starts a shell, and cmd appears only as cmd /c start "".
+// AC23: no argv starts a shell, cmd included.
 func TestNoShell(t *testing.T) {
 	paths := []absPath{"/w/a b", `C:\w\a b`, "/w/'x'"}
 	for _, goos := range []osName{"darwin", "linux", "freebsd", "openbsd", "netbsd", "windows"} {
@@ -121,12 +121,8 @@ func TestNoShell(t *testing.T) {
 				continue
 			}
 			switch argv[0] {
-			case "sh", "bash", "zsh":
+			case "sh", "bash", "zsh", "cmd":
 				t.Errorf("%s: shell %q", goos, argv)
-			case "cmd":
-				if !reflect.DeepEqual(argv[:4], Argv{"cmd", "/c", "start", ""}) || len(argv) != 5 || argv[4] != string(p) {
-					t.Errorf("%s: cmd argv %q", goos, argv)
-				}
 			}
 			if argv[len(argv)-1] != string(p) {
 				t.Errorf("%s: path not last element: %q", goos, argv)
@@ -243,9 +239,9 @@ func TestNvimHeadless(t *testing.T) {
 // fakeHost records the argv of each method and returns scripted errors. No
 // process starts.
 type fakeHost struct {
-	runs, starts, fgs       []Argv
-	fgDirs                  []Dir
-	runErr, startErr, fgErr error
+	runs, starts, fgs, opens         []Argv
+	fgDirs                           []Dir
+	runErr, startErr, fgErr, openErr error
 }
 
 func (f *fakeHost) host(nvim, visual, editor, goos string) Host {
@@ -253,6 +249,7 @@ func (f *fakeHost) host(nvim, visual, editor, goos string) Host {
 		Nvim: nvim, Visual: visual, Editor: editor, GOOS: goos,
 		Run:   func(a Argv) error { f.runs = append(f.runs, a); return f.runErr },
 		Start: func(a Argv) error { f.starts = append(f.starts, a); return f.startErr },
+		Open:  func(a Argv) error { f.opens = append(f.opens, a); return f.openErr },
 		Foreground: func(a Argv, d Dir, cb func(error) tea.Msg) tea.Cmd {
 			f.fgs = append(f.fgs, a)
 			f.fgDirs = append(f.fgDirs, d)
@@ -609,7 +606,7 @@ func TestEOpenerPerOS(t *testing.T) { // AC18, AC19
 	for goos, want := range map[string][]string{
 		"darwin":  {"open", "-t"},
 		"linux":   {"xdg-open"},
-		"windows": {"cmd", "/c", "start", ""},
+		"windows": {},
 	} {
 		f := &fakeHost{}
 		m, root := handModel(t, f, "", "", "", goos, readyFile)
@@ -618,10 +615,14 @@ func TestEOpenerPerOS(t *testing.T) { // AC18, AC19
 			t.Errorf("%s: a command came back (suspend or reload)", goos)
 		}
 		w := append(append(Argv{}, want...), abs(root, readyFile))
-		if len(f.starts) != 1 || !reflect.DeepEqual(f.starts[0], w) {
-			t.Errorf("%s: starts %v, want %v", goos, f.starts, w)
+		got, other := f.starts, f.opens
+		if goos == "windows" {
+			got, other = f.opens, f.starts
 		}
-		if len(f.fgs)+len(f.runs) != 0 {
+		if len(got) != 1 || !reflect.DeepEqual(got[0], w) {
+			t.Errorf("%s: opened %v, want %v", goos, got, w)
+		}
+		if len(f.fgs)+len(f.runs)+len(other) != 0 {
 			t.Errorf("%s: another method ran", goos)
 		}
 	}
@@ -636,13 +637,26 @@ func TestEOpenerPerOS(t *testing.T) { // AC18, AC19
 	if got := noteIs(m); got != "no opener for this system" {
 		t.Errorf("note %q", got)
 	}
+	// On Windows a failed open names the path, and a host with no Open says so.
+	f = &fakeHost{openErr: errors.New("no association")}
+	m, root := handModel(t, f, "", "", "", "windows", readyFile)
+	pressE(m)
+	want := text(noteJoin(shown.Lit("could not start "), shown.Show(abs(root, readyFile)), shown.Lit(": no association")), 1000)
+	if got := text(m.note, 1000); got != want || m.handing {
+		t.Errorf("failed open: note %q, want %q", got, want)
+	}
+	m.host.Open = nil
+	pressE(m)
+	if got := noteIs(m); got != "no way to open files here" || len(f.starts) != 0 {
+		t.Errorf("no Open: note %q starts %v", got, f.starts)
+	}
+	f = &fakeHost{}
 	m, _ = handModel(t, f, "", "", "", "windows", readyFile)
 	m.tabs[m.tab].targets[readyFile] = target{path: "docs/a%b.md"}
 	writeFile(t, m.root, "docs/a%b.md", "x")
-	n := len(f.starts)
 	pressE(m)
-	if len(f.starts) != n || !strings.Contains(noteIs(m), "characters") {
-		t.Errorf("windows refusal: starts %d note %q", len(f.starts), noteIs(m))
+	if len(f.opens) != 0 || !strings.Contains(noteIs(m), "characters") {
+		t.Errorf("windows refusal: opens %d note %q", len(f.opens), noteIs(m))
 	}
 }
 
@@ -829,8 +843,8 @@ func TestOpenerProgramRefusals(t *testing.T) { // D13
 	writeFile(t, root, "docs/README.BAT", "x")
 	m.tabs[m.tab].targets[readyFile] = target{path: "docs/README.BAT"}
 	pressE(m)
-	if got := noteIs(m); got != "won't open a program; set $EDITOR" || len(f.starts) != 0 {
-		t.Errorf("note %q starts %v", got, f.starts)
+	if got := noteIs(m); got != "won't open a program; set $EDITOR" || len(f.opens) != 0 {
+		t.Errorf("note %q opens %v", got, f.opens)
 	}
 	f = &fakeHost{}
 	m, root = handModel(t, f, "", "", "vi", "windows", readyFile)

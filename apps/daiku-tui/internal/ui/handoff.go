@@ -135,8 +135,9 @@ func words(v envValue) (Argv, bool) {
 
 // openerArgv is the OS opener for abs (D7). It never runs a file (D13): macOS
 // opens as text, Windows refuses program extensions, Linux and BSD refuse
-// .desktop and (exe) files with an execute bit. On Windows it also refuses a
-// path cmd would read as syntax; elsewhere a path is one argument and safe as is.
+// .desktop and (exe) files with an execute bit. On Windows the result is the
+// path alone, for Host.Open: no program is started and nothing parses it. There
+// it still refuses a path cmd would read as syntax.
 func openerArgv(goos osName, abs absPath, exe bool) (Argv, refusal) {
 	p := string(abs)
 	switch goos {
@@ -154,14 +155,15 @@ func openerArgv(goos osName, abs absPath, exe bool) (Argv, refusal) {
 		if hasControl(abs) || strings.ContainsAny(p, "%^&|<>,;=") {
 			return nil, refuseChars
 		}
-		return Argv{"cmd", "/c", "start", "", p}, refuseNone
+		return Argv{p}, refuseNone
 	}
 	return nil, refuseUnknown
 }
 
 // Host is how the hand-off reaches the outside: the environment values, the OS
-// name and three ways to start a program. main fills it; the zero Host can
-// open nothing and says so in a note. The ui package never imports os/exec.
+// name, three ways to start a program and one to open a file. main fills it; the
+// zero Host can open nothing and says so in a note. The ui package never imports
+// os/exec.
 type Host struct {
 	Nvim, Visual, Editor                string                                       // env values, "" when unset
 	Shell, Comspec                      string                                       // SHELL, COMSPEC
@@ -171,6 +173,7 @@ type Host struct {
 	Run                                 func(Argv) error                             // to completion
 	Start                               func(Argv) error                             // no wait
 	Foreground                          func(Argv, Dir, func(error) tea.Msg) tea.Cmd // suspend, run in Dir, resume
+	Open                                func(Argv) error                             // the path alone, set on Windows only
 }
 
 // WithHost sets the host and returns m.
@@ -397,14 +400,18 @@ func (m *Model) handoffChecked(r handoffChecked) tea.Cmd {
 		m.note = shown.Lit(noteNoOpener)
 		return nil
 	}
-	if h.Start == nil {
+	start := h.Start
+	if h.GOOS == "windows" {
+		start = h.Open
+	}
+	if start == nil {
 		m.note = shown.Lit(noteNoHost)
 		return nil
 	}
 	m.handing = true
 	return func() tea.Msg {
 		defer rethrow()
-		if err := h.Start(argv); err != nil {
+		if err := start(argv); err != nil {
 			return openerFailed{prog: argv[0], err: err}
 		}
 		return openerStarted{}
