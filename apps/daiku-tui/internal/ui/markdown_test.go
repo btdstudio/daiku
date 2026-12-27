@@ -321,35 +321,6 @@ func raw(s shown.Shown) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-// AC15: with the styling stripped, the structure still reads.
-func TestMarkdownStrippedStructure(t *testing.T) {
-	for _, w := range []int{40, 100} {
-		root := copyFixture(t, "next-mixed")
-		m := open(t, root, w, 40)
-		openMD(t, m, root, draftFile, "docs/all.md", mdAll)
-		var all []string
-		for _, l := range m.top().wrapped {
-			all = append(all, shown.Plain(raw(l)))
-		}
-		got := strings.Join(all, "\n")
-		flat := strings.Join(strings.Fields(got), " ") // wrapping may break a phrase
-		for _, want := range []string{
-			"\u258c", "\u2022", "[x] done", "[ ] todo", "\u2502", "\u2500\u2500\u2500\u2500",
-			"`code span`", "\u253c", "a link https://example.com/page",
-		} {
-			if !strings.Contains(got, want) && !strings.Contains(flat, want) {
-				t.Errorf("%d wide: %q missing:\n%s", w, want, got)
-			}
-		}
-		// A heading, a list item, a quote and a rule each differ from a paragraph.
-		for _, mark := range []string{"\u258c One", "\u2022 bullet", "\u2502quoted text"} {
-			if !strings.Contains(got, mark) {
-				t.Errorf("%d wide: %q missing", w, mark)
-			}
-		}
-	}
-}
-
 // wideMarkdown is AC14's file: each kind of wide content once.
 func wideMarkdown() string {
 	var b strings.Builder

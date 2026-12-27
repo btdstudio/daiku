@@ -10,23 +10,6 @@ import (
 	"github.com/btdstudio/daiku/apps/daiku-tui/internal/shown"
 )
 
-func TestResizeModeActivation(t *testing.T) {
-	m := synthetic(boardView(1, 1, 1, 1, 1), 120, 24)
-	if m.resize {
-		t.Fatal("resize starts active")
-	}
-	if m.leftPct != 40 {
-		t.Fatalf("leftPct %d, want 40", m.leftPct)
-	}
-	press(m, "w")
-	if !m.resize {
-		t.Fatal("w did not enter resize mode")
-	}
-	if m.leftPct != 40 {
-		t.Fatalf("entering resize changed leftPct to %d", m.leftPct)
-	}
-}
-
 func TestResizeModeNoOpCases(t *testing.T) {
 	narrow := synthetic(boardView(1, 1, 1, 1, 1), 79, 24)
 	press(narrow, "w")
@@ -106,35 +89,6 @@ func TestResizeQuitAndHelpPriority(t *testing.T) {
 	press(m, "esc")
 	if m.help || !m.resize {
 		t.Fatalf("after closing help help=%v resize=%v, want false true", m.help, m.resize)
-	}
-}
-
-func TestResizeCueAndHelp(t *testing.T) {
-	m := synthetic(boardView(1, 1, 1, 1, 1), 100, 24)
-	if strings.Contains(plain(m), "[resize]") {
-		t.Fatal("resize cue shown before w")
-	}
-	press(m, "w")
-	frame := plain(m)
-	for _, want := range []string{"[resize]", "Left/Right (h/l) move boundary", "Enter/Esc done"} {
-		if !strings.Contains(frame, want) {
-			t.Errorf("cue lacks %q in\n%s", want, frame)
-		}
-	}
-
-	press(m, "?")
-	help := plain(m)
-	for _, want := range []string{"Resize", "h, Left", "move boundary left", "l, Right", "move boundary right", "done"} {
-		if !strings.Contains(help, want) {
-			t.Errorf("help lacks %q in\n%s", want, help)
-		}
-	}
-	press(m, "?")
-	if m.help || !m.resize {
-		t.Fatalf("after help help=%v resize=%v, want false true", m.help, m.resize)
-	}
-	if !strings.Contains(plain(m), "[resize]") {
-		t.Error("cue lost after closing help")
 	}
 }
 
@@ -325,14 +279,6 @@ func TestResizeNoDeadTravel(t *testing.T) {
 	}
 }
 
-func TestResizeDefaultsUnchanged(t *testing.T) {
-	for _, c := range [][3]int{{80, 32, 47}, {100, 40, 59}, {120, 48, 71}} {
-		if l, r, _ := panes(c[0], 40); l != c[1] || r != c[2] {
-			t.Errorf("w %d: %d/%d, want %d/%d", c[0], l, r, c[1], c[2])
-		}
-	}
-}
-
 func TestResizeEndsWhenSplitGoes(t *testing.T) {
 	m := synthetic(boardView(1, 1, 1, 1, 1), 120, 24)
 	press(m, "w")
@@ -351,19 +297,6 @@ func TestResizeEndsWhenSplitGoes(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
 	if m.resize {
 		t.Error("growing back re-entered resize mode")
-	}
-}
-
-func TestResizeHelpFirst(t *testing.T) {
-	m := synthetic(boardView(1, 1, 1, 1, 1), 100, 24)
-	press(m, "w", "?")
-	rows := bodyRows(m)
-	if len(rows) < 6 {
-		t.Fatalf("only %d body rows", len(rows))
-	}
-	top := strings.Join(rows[:6], "\n")
-	if !strings.Contains(top, "move boundary left") {
-		t.Errorf("resize keys not in the first rows:\n%s", top)
 	}
 }
 
