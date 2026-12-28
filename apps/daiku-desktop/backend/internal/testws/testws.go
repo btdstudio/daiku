@@ -1,5 +1,6 @@
 // Package testws holds test helpers: the real daiku binary, throwaway
-// workspaces and shell stubs. Nothing here sets environment variables.
+// workspaces and shell stubs. Importing it also imports cleanenv, which hides the
+// developer's daiku and git settings.
 package testws
 
 import (
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	_ "github.com/btdstudio/daiku/internal/core/env/cleanenv"
 )
 
 var (

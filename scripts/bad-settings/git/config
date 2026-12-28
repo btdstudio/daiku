@@ -1,0 +1,6 @@
+# CI and check-macos.sh point go test here, so a test that commits fails. The fix is a
+# blank import of internal/core/env/cleanenv in its package.
+[commit]
+	gpgsign = true
+[gpg]
+	program = daiku-tests-no-signer

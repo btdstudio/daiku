@@ -105,6 +105,7 @@ var desktopModules = []string{
 // directly. Packages they reach through those are not checked again.
 var desktopInternal = []string{
 	"internal/watch", "internal/text", "internal/jsonout",
+	"internal/core/env/cleanenv", // for testws
 	"apps/daiku-desktop",
 }
 

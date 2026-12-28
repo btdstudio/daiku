@@ -46,9 +46,15 @@ trap 'exit 130' INT TERM
 # shellcheck source=scripts/step.sh
 . scripts/step.sh
 
+# Bad daiku and git settings, so a test that reads the developer's own fails. The fix is a
+# blank import of internal/core/env/cleanenv in its package.
+# -fullpath keeps go test from reusing a pass from a run without these settings.
+bad=$PWD/scripts/bad-settings
+gotest=(env "XDG_CONFIG_HOME=$bad" "GIT_CONFIG_GLOBAL=$bad/git/config" go test -fullpath)
+
 if [ "$core" -eq 1 ]; then
-  step "go test" go test ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
-  step "go test -race on the file watcher" go test -race ./internal/watch/...
+  step "go test" "${gotest[@]}" ./apps/daiku/... ./apps/daiku-fixtures/... ./apps/daiku-tui/... ./internal/...
+  step "go test -race on the file watcher" "${gotest[@]}" -race ./internal/watch/...
   # Not in a step, so that each of its lines shows as it comes.
   scripts/check-cli.sh cases tui || fail=1
 fi
@@ -66,9 +72,9 @@ if [ "$desktop" -eq 1 ]; then
     step "desktop vet ($tags)" go vet -tags "$tags" "${pkgs[@]}"
     step "desktop staticcheck ($tags)" go tool staticcheck -tags "$tags" "${pkgs[@]}"
   done
-  step "desktop go test (purego)" go test -tags purego "${pkgs[@]}"
+  step "desktop go test (purego)" "${gotest[@]}" -tags purego "${pkgs[@]}"
   # Only backend/app has files and tests for measure.
-  step "desktop go test (purego,measure)" go test -tags purego,measure ./apps/daiku-desktop/backend/app
+  step "desktop go test (purego,measure)" "${gotest[@]}" -tags purego,measure ./apps/daiku-desktop/backend/app
 fi
 
 exit "$fail"
