@@ -33,6 +33,8 @@ const wrap = (ui: React.ReactNode) => (
 const idsIn = (el: HTMLElement) =>
   within(el)
     .queryAllByRole("button")
+    // Not a list group's header.
+    .filter((b) => !b.hasAttribute("aria-expanded"))
     .map((b) => b.querySelector("span.font-mono")?.textContent);
 
 describe("view goldens", () => {
@@ -46,7 +48,11 @@ describe("view goldens", () => {
 
   it.each(NAMES)("%s: the list shows each listed row once, in order, in its group", async (name) => {
     const data = serve(name);
-    render(wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} />));
+    render(
+      wrap(
+        <BuildList root="/w" onFill={() => {}} onSelect={() => {}} collapsed={[]} onToggleGroup={() => {}} />,
+      ),
+    );
     await screen.findByRole("group", { name: "In build" });
     expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(
       data.build.listOrder.map((c) => COLUMN_LABEL[c]),

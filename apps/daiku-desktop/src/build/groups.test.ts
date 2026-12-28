@@ -1,33 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ticket } from "@/board/fixtures";
-import {
-  FOLD_AT,
-  filterTickets,
-  planOptions,
-  repoOptions,
-  visibleRows,
-} from "./groups";
-
-describe("visibleRows", () => {
-  const rows = Array.from({ length: 11 }, (_, i) => i);
-
-  it("shows FOLD_AT rows and a more row", () => {
-    expect(FOLD_AT).toBe(8);
-    const v = visibleRows(rows, false);
-    expect(v).toHaveLength(9);
-    expect(v[8]).toEqual({ kind: "more", count: 3 });
-  });
-
-  it("shows every row, and no more row, once expanded", () => {
-    const v = visibleRows(rows, true);
-    expect(v).toHaveLength(11);
-    expect(v.every((r) => r.kind === "row")).toBe(true);
-  });
-
-  it("shows exactly FOLD_AT rows with no more row", () => {
-    expect(visibleRows(rows.slice(0, 8), false)).toHaveLength(8);
-  });
-});
+import { filterTickets, planOptions, repoOptions } from "./groups";
 
 describe("filters", () => {
   const tickets = [

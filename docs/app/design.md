@@ -349,9 +349,14 @@ the upstream value, the new value and the ratio.
 
 The app keeps only view state, in `view-state.json` in the app config folder (the same
 folder as `settings.json`): the open workspaces (up to 32), up to 10 recent ones, the
-selected one, the tab, the focus, the narrow window's pane, the window size, and the
-panes' saved widths and collapsed flags (see Panes and folds). The app writes nothing
-under a workspace and never caches workspace data on disk.
+selected one, the tab, the focus, the narrow window's pane, the window size, the
+panes' saved widths and collapsed flags (see Panes and folds), and the collapsed list
+groups. The app writes nothing under a workspace and never caches workspace data on disk.
+
+- **Collapsed groups** are `collapsedGroups`, one list of names for both tabs and all
+  workspaces: `inBuild`, `ready`, `draft`, `done`, `Plans`, `Ideas` and `ADRs`. A value
+  that isn't a list of strings loads as empty and costs nothing else. Unknown names are
+  kept and match nothing. An older app ignores the field and drops it on its next save.
 
 - **Load** reads the file once and never writes. A file the app can't read or parse
   gives the defaults and is left as it is. A file the Tauri app saved still loads.
@@ -439,6 +444,8 @@ open) and the board takes the rest. The panes share the width and run full heigh
   beside the board. Its state is `panes.board`, apart from List's terminal, and starts
   collapsed. Below 1000px the board fills the window with no strip. Clicking a card
   returns to List with the item open in the viewer (the Viewer tab when narrow).
+- **Tab.** On macOS the app turns on Tab focus for buttons and links everywhere, which
+  WebKit leaves off, and Option+Tab then skips them.
 - **Window chrome.** The title bar is hidden, and the title bar and the app name are
   drag regions (`--wails-draggable`). The traffic lights sit at x 16, y 20, and the
   backend re-applies that inset on show, on resize and on leaving full screen.
@@ -458,14 +465,20 @@ drawn with its group's status colour (see The look, ADR-0014).
 | Draft | dashed circle | muted |
 | Done | circle with a check | faint |
 
-A row starts with its group's mark, then shows the ticket's id, title, repo and
-badges, and in In build its build's phase and the repo lock if it holds it. Groups are
-sorted by id, except Done, which puts the newest build first. A group longer than eight
-rows folds to "N more". The next ticket carries a neutral "Next" badge, an outlined
-chip in secondary ink, beside its mark; the badge uses no status colour. The list
-leaves out Closed, which isn't work. Board focus opens the board, with all five
-columns of Board columns, each at least 200px wide, scrolling sideways when they
-don't fit. Tickets that couldn't be read are listed above both.
+A row starts with its group's mark, then shows the ticket's id, title, repo and badges,
+and in In build its build's phase and the repo lock if it holds it. Groups are sorted by
+id, except Done, which puts the newest build first. The next ticket carries a neutral
+"Next" badge, an outlined chip in secondary ink, beside its mark; the badge uses no
+status colour. The list leaves out Closed, which isn't work. Board focus opens the
+board, with all five columns of Board columns, each at least 200px wide, scrolling
+sideways when they don't fit. Tickets that couldn't be read are listed above both.
+
+A header opens and closes its group. A chevron points down when it's open and right when
+it's closed, and a closed group shows only its header. Every group starts open, and the
+choice is saved (see View state). A closed group stays closed when it gains an item, or
+holds the next or the open one. An open group longer than eight rows shows eight and "N
+more", which becomes "Show fewer". That isn't saved: the group folds again when the list
+closes, or when the tab or workspace changes.
 
 ### Plan
 
@@ -477,6 +490,8 @@ The list holds three groups, then a heading, in this order. Each has an icon.
 | Ideas | bulb | every idea, by id |
 | ADRs | scale | every ADR, newest first |
 | References | book | nothing yet: a heading marked "later" |
+
+The first three groups open, close and fold as on Build. References is only a heading.
 
 The viewer shows a phase strip over the selected plan's files. Each phase has the
 status mark and colour of its gate, with the gate's text beside it. A skipped phase is

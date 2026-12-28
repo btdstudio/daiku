@@ -1,6 +1,7 @@
 // Package viewstate keeps the desktop app's view-state.json: the open
-// workspaces, recents, selection, tab, focus, window size and pane sizes. The
-// file format is the one the Tauri app wrote with serde, so files it saved still load.
+// workspaces, recents, selection, tab, focus, window size, pane sizes and
+// collapsed groups. The file format is the one the Tauri app wrote with serde,
+// so files it saved still load.
 package viewstate
 
 import (
@@ -78,6 +79,8 @@ type ViewState struct {
 	Pane     Pane     `json:"pane"`
 	Window   *Size    `json:"window"`
 	Panes    Panes    `json:"panes"`
+	// CollapsedGroups names the list groups the person closed. The page reads the names.
+	CollapsedGroups []string `json:"collapsedGroups"`
 }
 
 // DefaultPanes is the state of a pane layout nobody has saved: board collapsed.
@@ -95,6 +98,8 @@ func Default() ViewState {
 		Focus:   FocusSplit,
 		Pane:    PaneViewer,
 		Panes:   DefaultPanes(),
+
+		CollapsedGroups: []string{},
 	}
 }
 
@@ -102,6 +107,7 @@ func Default() ViewState {
 func (v ViewState) clone() ViewState {
 	v.Open = append([]string{}, v.Open...)
 	v.Recents = append([]string{}, v.Recents...)
+	v.CollapsedGroups = append([]string{}, v.CollapsedGroups...)
 	if v.Selected != nil {
 		s := *v.Selected
 		v.Selected = &s
@@ -133,6 +139,9 @@ func (v ViewState) MarshalJSON() ([]byte, error) {
 	if v.Recents == nil {
 		v.Recents = []string{}
 	}
+	if v.CollapsedGroups == nil {
+		v.CollapsedGroups = []string{}
+	}
 	return encode(plain(v), "")
 }
 
@@ -153,8 +162,8 @@ func encode(v any, indent string) ([]byte, error) {
 
 // UnmarshalJSON decodes as the Tauri app did, so its files load. schema, open,
 // recents, selected and window are strict: a bad value fails the decode.
-// tab, focus, pane and panes are lenient: a bad value gives that field's
-// default. Absent fields take their defaults, and unknown keys are ignored.
+// tab, focus, pane, panes and collapsedGroups are lenient: a bad value gives
+// that field's default. Absent fields take their defaults, and unknown keys are ignored.
 func (v *ViewState) UnmarshalJSON(data []byte) error {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(data, &m); err != nil {
@@ -211,6 +220,11 @@ func (v *ViewState) UnmarshalJSON(data []byte) error {
 	}
 	if raw, ok := m["panes"]; ok {
 		out.Panes = decodePanes(raw)
+	}
+	if raw, ok := m["collapsedGroups"]; ok {
+		if names, err := strictStrings(raw); err == nil {
+			out.CollapsedGroups = names
+		}
 	}
 	*v = out
 	return nil

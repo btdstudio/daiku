@@ -33,7 +33,14 @@ function show(onSelect = vi.fn(), root = "/w", nextPlan?: string) {
   const client = makeQueryClient();
   const ui = (r: string) => (
     <QueryClientProvider client={client}>
-      <PlanList root={r} onFill={() => {}} onSelect={onSelect} nextPlan={nextPlan} />
+      <PlanList
+        root={r}
+        onFill={() => {}}
+        onSelect={onSelect}
+        nextPlan={nextPlan}
+        collapsed={[]}
+        onToggleGroup={() => {}}
+      />
     </QueryClientProvider>
   );
   const view = render(ui(root));
@@ -41,6 +48,11 @@ function show(onSelect = vi.fn(), root = "/w", nextPlan?: string) {
 }
 
 const group = (name: string) => screen.getByRole("group", { name });
+/** A group's buttons below its header. */
+const rowsOf = (name: string) =>
+  within(group(name))
+    .getAllByRole("button")
+    .filter((b) => !b.hasAttribute("aria-expanded"));
 const st = (names: string[]): Change[] => names.map((n) => plan(n));
 
 describe("PlanList", () => {
@@ -57,13 +69,13 @@ describe("PlanList", () => {
       "ADRs",
     ]);
     // In the view's order: plans by name, ideas by id, ADRs newest first.
-    expect(within(group("Plans")).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(rowsOf("Plans").map((b) => b.textContent)).toEqual([
       "1-aintake · not started",
       "2-bintake · not started",
     ]);
     expect(within(group("Ideas")).getByText("Idea 1")).toBeTruthy();
     expect(
-      within(group("ADRs")).getAllByRole("button").map((b) => b.textContent?.slice(0, 4)),
+      rowsOf("ADRs").map((b) => b.textContent?.slice(0, 4)),
     ).toEqual(["0003", "0002", "0001"]);
     expect(screen.getByText("References · later")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "References" })).toBeNull();
@@ -78,7 +90,7 @@ describe("PlanList", () => {
     serve(st([]), many, []);
     const { rerootTo } = show();
     await screen.findByText("Idea 1");
-    expect(within(group("Ideas")).getAllByRole("button")).toHaveLength(9);
+    expect(rowsOf("Ideas")).toHaveLength(9);
     expect(screen.queryByText("Idea 9")).toBeNull();
     fireEvent.click(screen.getByText("3 more"));
     expect(screen.getByText("Idea 11")).toBeTruthy();
@@ -186,7 +198,7 @@ describe("PlanList status colours", () => {
     serve(plans, [], []);
     show();
     await screen.findByText("1-p");
-    const rows = within(group("Plans")).getAllByRole("button");
+    const rows = rowsOf("Plans");
     expect(rows).toHaveLength(GATES.length);
     GATES.forEach(([g, cls], i) => {
       const svg = rows[i].querySelector("svg");
@@ -211,7 +223,7 @@ describe("PlanList status colours", () => {
     const onFill = vi.fn();
     render(
       <QueryClientProvider client={makeQueryClient()}>
-        <PlanList root="/w" onFill={onFill} onSelect={vi.fn()} />
+        <PlanList root="/w" onFill={onFill} onSelect={vi.fn()} collapsed={[]} onToggleGroup={() => {}} />
       </QueryClientProvider>,
     );
     const b = screen.getByRole("button", { name: "Open board" });

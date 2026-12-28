@@ -162,9 +162,13 @@ describe("Build views, counts and an empty column (AC5, AC15)", () => {
       ok(makeView({ columns: { draft: [row(T.a, "draft"), row(T.c, "draft")] } })),
       ticketsOk([T.a]),
     );
-    const { unmount } = render(wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} />));
+    const { unmount } = render(
+      wrap(
+        <BuildList root="/w" onFill={() => {}} onSelect={() => {}} collapsed={[]} onToggleGroup={() => {}} />,
+      ),
+    );
     const head = await screen.findByRole("heading", { name: /Draft/ });
-    expect(head.textContent).toBe("Draft1");
+    expect(head.textContent).toBe("Draft 1");
     unmount();
     render(wrap(<BuildBoard root="/w" onSelect={() => {}} />));
     await screen.findByText("Title S-1");

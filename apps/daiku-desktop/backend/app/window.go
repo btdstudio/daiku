@@ -48,6 +48,8 @@ func WindowOptions(saved *viewstate.Size) application.WebviewWindowOptions {
 		Hidden:    true,
 		Mac: application.MacWindow{
 			TitleBar: application.MacTitleBarHidden,
+			// WebKit skips buttons on Tab unless this is on.
+			WebviewPreferences: application.MacWebviewPreferences{TabFocusesLinks: application.Enabled},
 		},
 	}
 }

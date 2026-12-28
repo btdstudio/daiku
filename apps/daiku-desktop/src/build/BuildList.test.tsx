@@ -20,17 +20,34 @@ const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warning
 
 function show(onSelect = vi.fn(), root = "/w", nextPath: string | null = null) {
   const client = makeQueryClient();
-  const ui = (r: string) => (
+  const ui = (r: string, collapsed: string[] = []) => (
     <QueryClientProvider client={client}>
-      <BuildList root={r} onFill={() => {}} onSelect={onSelect} nextPath={nextPath} />
+      <BuildList
+        root={r}
+        onFill={() => {}}
+        onSelect={onSelect}
+        nextPath={nextPath}
+        collapsed={collapsed}
+        onToggleGroup={() => {}}
+      />
     </QueryClientProvider>
   );
   const view = render(ui(root));
-  return { ...view, client, rerootTo: (r: string) => view.rerender(ui(r)) };
+  return {
+    ...view,
+    client,
+    rerootTo: (r: string) => view.rerender(ui(r)),
+    collapse: (...names: string[]) => view.rerender(ui(root, names)),
+  };
 }
 
 const S1 = ticket("S-1");
 const group = (name: string) => screen.getByRole("group", { name });
+/** A group's buttons below its header. */
+const rowsOf = (name: string) =>
+  within(group(name))
+    .getAllByRole("button")
+    .filter((b) => !b.hasAttribute("aria-expanded"));
 
 describe("BuildList", () => {
   beforeEach(() => vi.mocked(invoke).mockReset());
@@ -74,20 +91,55 @@ describe("BuildList", () => {
     expect(screen.queryByText("S-3")).toBeNull();
   });
 
-  it("folds a group at 8 rows, expands in place, and folds again on a new workspace", async () => {
+  it("folds a group at 8 rows and back, and folds again on a new workspace", async () => {
     const many = Array.from({ length: 11 }, (_, i) =>
       ticket(`S-${String(i + 1).padStart(2, "0")}`, { status: "draft" }),
     );
-    serve(ok(makeView({ columns: { draft: many.map((t) => row(t, "draft")) } })), tickets(many));
-    const { rerootTo } = show();
+    const drafts = (n: number) =>
+      serve(
+        ok(makeView({ columns: { draft: many.slice(0, n).map((t) => row(t, "draft")) } })),
+        tickets(many),
+      );
+    drafts(11);
+    const { client, rerootTo, collapse } = show();
     await screen.findByText("Title S-01");
-    expect(within(group("Draft")).getAllByRole("button")).toHaveLength(9);
+    expect(rowsOf("Draft")).toHaveLength(9);
     expect(screen.queryByText("Title S-09")).toBeNull();
-    fireEvent.click(screen.getByText("3 more"));
+
+    // One control both ways, so focus stays on it.
+    const fold = screen.getByRole("button", { name: "3 more" });
+    fold.focus();
+    fireEvent.click(fold);
     expect(screen.getByText("Title S-11")).toBeTruthy();
-    expect(screen.queryByText("3 more")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show fewer" })).toBe(fold);
+    expect(document.activeElement).toBe(fold);
+    fireEvent.click(fold);
+    expect(screen.queryByText("Title S-09")).toBeNull();
+    expect(screen.getByRole("button", { name: "3 more" })).toBe(fold);
+    expect(document.activeElement).toBe(fold);
+
+    // Collapsed, only the header shows, and the group stays expanded underneath.
+    fireEvent.click(fold);
+    collapse("draft");
+    expect(within(group("Draft")).getByRole("heading").querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-chevron-right",
+    );
+    expect(within(group("Draft")).getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByText("Title S-01")).toBeNull();
+    collapse();
+    expect(rowsOf("Draft")).toHaveLength(12);
+
+    // A second workspace, then back to the first, which is cached: folded both times.
     rerootTo("/other");
-    await waitFor(() => expect(screen.getByText("3 more")).toBeTruthy());
+    fireEvent.click(await screen.findByRole("button", { name: "3 more" }));
+    rerootTo("/w");
+    expect(screen.getByRole("button", { name: "3 more" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "3 more" }));
+    drafts(8);
+    await client.refetchQueries();
+    await waitFor(() => expect(screen.queryByText("Title S-09")).toBeNull());
+    expect(rowsOf("Draft")).toHaveLength(8);
   });
 
   it("shows the lock mark for the holder only, with its phase", async () => {
@@ -213,8 +265,11 @@ describe("BuildList", () => {
         const g = group(name);
         const head = within(g).getByRole("heading");
         expect(head.className).toContain(cls);
-        expect(head.querySelector("svg")?.getAttribute("class")).toContain(cls);
-        for (const row of within(g).getAllByRole("button")) {
+        // The chevron, then the status icon.
+        const [chevron, icon] = head.querySelectorAll("svg");
+        expect(chevron?.getAttribute("class")).toContain("lucide-chevron-down");
+        expect(icon?.getAttribute("class")).toContain(cls);
+        for (const row of within(g).queryAllByRole("button").filter((b) => !head.contains(b))) {
           expect(row.querySelector("svg")?.getAttribute("class")).toContain(cls);
         }
       }
@@ -229,7 +284,7 @@ describe("BuildList", () => {
       }
       expect(container.innerHTML).not.toContain("text-status-");
       expect(
-        kinds.map(([name]) => within(group(name)).getByRole("heading").textContent?.replace(/\d+$/, "")),
+        kinds.map(([name]) => within(group(name)).getByRole("heading").textContent?.replace(/ \d+$/, "")),
       ).toEqual(["In build", "Ready", "Draft", "Done"]);
     });
 
@@ -258,7 +313,14 @@ describe("BuildList", () => {
     const onFill = vi.fn();
     render(
       <QueryClientProvider client={makeQueryClient()}>
-        <BuildList root="/w" onFill={onFill} onSelect={vi.fn()} nextPath={null} />
+        <BuildList
+          root="/w"
+          onFill={onFill}
+          onSelect={vi.fn()}
+          nextPath={null}
+          collapsed={[]}
+          onToggleGroup={() => {}}
+        />
       </QueryClientProvider>,
     );
     const b = screen.getByRole("button", { name: "Open board" });

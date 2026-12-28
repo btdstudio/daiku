@@ -92,8 +92,10 @@ func TestRoundTripKeepsEverything(t *testing.T) {
 	v := Default()
 	v.Open, v.Recents, v.Selected = []string{a, b}, []string{b, a}, &b
 	v.Tab, v.Focus, v.Pane = TabPlan, FocusBoard, PaneList
+	v.CollapsedGroups = []string{"draft", "ADRs"}
 	store.Save(v)
 	want := store.Current()
+	equal(t, want.CollapsedGroups, v.CollapsedGroups)
 	equal(t, want.Window, &Size{Width: 1100, Height: 700})
 	equal(t, Load(cfg).Current(), want)
 	equal(t, names(t, cfg), []string{file})
@@ -124,7 +126,7 @@ func TestUnknownValuesCostOnlyTheirField(t *testing.T) {
 	a := workspace(t, ws, "a")
 	b, _ := json.Marshal(map[string]any{
 		"schema": 1, "open": []string{a}, "recents": []string{a}, "selected": a,
-		"tab": "plan", "focus": "sideways", "pane": 7,
+		"tab": "plan", "focus": "sideways", "pane": 7, "collapsedGroups": []any{"draft", 1},
 	})
 	writeFile(t, cfg, b)
 	got := Load(cfg).Current()
@@ -134,6 +136,7 @@ func TestUnknownValuesCostOnlyTheirField(t *testing.T) {
 	equal(t, got.Open, []string{a})
 	equal(t, got.Recents, []string{a})
 	equal(t, got.Selected, &a)
+	equal(t, got.CollapsedGroups, []string{})
 }
 
 func TestAFileWithoutTheTerminalValuesLoadsAsBefore(t *testing.T) {
@@ -356,14 +359,16 @@ func TestAFileTheTauriAppSavedLoads(t *testing.T) {
 			List:     WidthPane{Collapsed: true},
 			Board:    WidthPane{Width: ptr(700)},
 		},
+		CollapsedGroups: []string{},
 	})
-	// Go writes the same bytes, except 1100 for 1100.0.
+	// Go writes the same bytes, except 1100 for 1100.0 and the new last field.
 	store.Flush()
 	got, err := os.ReadFile(filepath.Join(cfg, file))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.NewReplacer("1100.0", "1100", "700.0", "700").Replace(fixture)
+	want := strings.NewReplacer("1100.0", "1100", "700.0", "700",
+		"\n  }\n}", "\n  },\n  \"collapsedGroups\": []\n}").Replace(fixture)
 	if string(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

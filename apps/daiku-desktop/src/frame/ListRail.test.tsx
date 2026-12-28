@@ -48,7 +48,7 @@ describe("ListRail Open board", () => {
         {list}
       </ListRail>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Show list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Expand list" }));
     expect(onExpand).toHaveBeenCalledTimes(1);
   });
 });

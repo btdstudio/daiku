@@ -106,16 +106,21 @@ export function Frame({ state, dispatch }: Props) {
     if (view.focus === "board") setFocus("split");
   };
 
+  const groups = {
+    collapsed: view.collapsedGroups,
+    onToggleGroup: (name: string) => dispatch({ type: "groupToggled", name }),
+  };
   const listPane =
     view.tab === "build" ? (
       <BuildList
+        {...groups}
         root={root}
         onFill={toBoard}
         onSelect={(key) => select({ kind: "ticket", key })}
         nextPath={nudge.nextTicket}
       />
     ) : (
-      <PlanList root={root} onFill={toBoard} onSelect={select} nextPlan={nudge.nextPlan} />
+      <PlanList {...groups} root={root} onFill={toBoard} onSelect={select} nextPlan={nudge.nextPlan} />
     );
   const viewerPane = (
     <Viewer

@@ -27,6 +27,9 @@ func TestWindowOptions(t *testing.T) {
 	if o.Mac.TitleBar != application.MacTitleBarHidden {
 		t.Errorf("title bar = %+v", o.Mac.TitleBar)
 	}
+	if tab := o.Mac.WebviewPreferences.TabFocusesLinks; !tab.IsSet() || !tab.Get() {
+		t.Errorf("tabFocusesLinks = %+v", tab)
+	}
 }
 
 func TestWindowOptionsSaved(t *testing.T) {
