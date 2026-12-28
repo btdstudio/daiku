@@ -13,12 +13,12 @@ adequately tested. Reports findings; does not fix code.
   or changed and cites, or that is a criterion's only evidence, needs a break it
   failed on, or a reason why none can be tried. One without either, one that can't
   fail and one that repeats another are findings.
-- Look in the diff for a lowered bar: skipped or deleted tests, removed assertions,
-  silenced checks, loosened limits, unfinished stubs. Each is a finding if the code
-  or the build's files give no reason. For a deleted test, the reason names what
-  still covers the behaviour, or says it was removed.
-- Never change the build repo. Run tests and trial breaks in a copy that includes
-  its uncommitted changes.
+- Look in the diff and new files for a lowered bar: skipped or deleted tests, removed
+  assertions, silenced checks, loosened limits, unfinished stubs. Each is a finding if
+  the code or the build's files give no reason. For a deleted test, the reason names
+  what still covers the behaviour, or says it was removed.
+- Never change the build repo. Run tests and trial breaks in a copy with all
+  uncommitted changes and new files.
 
 ## Severity
 - **critical** / **high**: blocks the phase; loop back to the coder.

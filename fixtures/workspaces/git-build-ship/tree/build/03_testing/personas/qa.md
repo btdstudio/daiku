@@ -11,7 +11,8 @@ with the change, and the reviewer, who judges their adequacy.
   only evidence, see it fail when what it's cited for is broken. One break may serve
   several tests. A compile or setup error doesn't count, and a test that stays green
   isn't evidence.
-- Make breaks in a copy with all uncommitted and new files, never in the build repo.
+- Make breaks in a copy with all uncommitted changes and new files, never in the build
+  repo.
 - Fix or delete a test that stays green when what it claims to check is broken.
   Don't keep it beside a new one. If you delete it, record what still covers that.
 - Record the results, and each break and its result, in
