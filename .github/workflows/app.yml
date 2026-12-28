@@ -26,6 +26,7 @@ on:
       - "scripts/bundle-macos.sh"
       - "scripts/check-macos.sh"
       - "scripts/step.sh"
+      - "scripts/bad-settings/**"
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
@@ -78,6 +79,7 @@ jobs:
             ':(glob)scripts/bundle-macos.sh' \
             ':(glob)scripts/check-macos.sh' \
             ':(glob)scripts/step.sh' \
+            ':(glob)scripts/bad-settings/**' \
             ':(glob).github/workflows/app.yml' || code=$?
           case $code in
             0) echo "run=false" >> "$GITHUB_OUTPUT" ;;
@@ -163,9 +165,12 @@ jobs:
             go vet -tags "$tags" $pkgs
             go tool staticcheck -tags "$tags" $pkgs
           done
-          go test -tags purego $pkgs
+          # Bad daiku and git settings, and -fullpath, as in ci.yml.
+          export XDG_CONFIG_HOME="$GITHUB_WORKSPACE/scripts/bad-settings"
+          export GIT_CONFIG_GLOBAL="$XDG_CONFIG_HOME/git/config"
+          go test -fullpath -tags purego $pkgs
           # Only backend/app has files and tests for measure.
-          go test -tags purego,measure ./apps/daiku-desktop/backend/app
+          go test -fullpath -tags purego,measure ./apps/daiku-desktop/backend/app
       # The desktop only has to compile on Windows, with no native code (S-0060), so
       # building it for Windows from here is enough. The page is built above.
       - name: build for Windows
@@ -186,6 +191,11 @@ jobs:
       # ci.yml skips its tests when only the desktop changes, so the import rules run here
       # too. All of ./internal: -run with a name that matches nothing passes.
       - name: Import rules
+        env:
+          XDG_CONFIG_HOME: ${{ github.workspace }}/scripts/bad-settings
+          GIT_CONFIG_GLOBAL: ${{ github.workspace }}/scripts/bad-settings/git/config
+          # -fullpath, set here because internal/workflows_test.go expects this run line.
+          GOFLAGS: -fullpath
         run: go test ./internal
 
   # Runs on push to main and on workflow_dispatch, not on pull requests: the macOS

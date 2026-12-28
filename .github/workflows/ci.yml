@@ -209,6 +209,11 @@ jobs:
       - name: test the already tested decision
         if: runner.os == 'Linux'
         run: python3 scripts/tests/already-tested-test.py
+      # Every go test step runs with bad daiku and git settings, so a test that reads the
+      # developer's own fails here. A new test package that does needs a blank import of
+      # internal/core/env/cleanenv.
+      # -fullpath keeps go test from reusing a pass from a run without these settings: it
+      # doesn't see what only git reads.
       # Linux runs the race detector, except on internal/shown: it starts no goroutines,
       # and -race makes it over 10 times slower. macOS runs it on internal/watch only,
       # for the macOS file watcher. The ui tests' time limits apply only without -race, so
@@ -216,23 +221,31 @@ jobs:
       - name: go test (Linux, with -race)
         if: runner.os == 'Linux'
         run: |
+          export XDG_CONFIG_HOME="$GITHUB_WORKSPACE/scripts/bad-settings"
+          export GIT_CONFIG_GLOBAL="$XDG_CONFIG_HOME/git/config"
           tui=github.com/btdstudio/daiku/apps/daiku-tui/internal
           shown=$tui/shown
           pkgs=$(go list $GO_PKGS)
           grep -qxF "$shown" <<<"$pkgs"
-          go test -race -skip '^TestBound' $(grep -vxF "$shown" <<<"$pkgs")
-          go test "$shown"
-          go test -run '^TestBound' "$tui/ui"
+          go test -fullpath -race -skip '^TestBound' $(grep -vxF "$shown" <<<"$pkgs")
+          go test -fullpath "$shown"
+          go test -fullpath -run '^TestBound' "$tui/ui"
       - name: go test
         if: runner.os != 'Linux' && matrix.part != 'tui'
-        run: go test $GO_PKGS
+        run: |
+          export XDG_CONFIG_HOME="$GITHUB_WORKSPACE/scripts/bad-settings"
+          export GIT_CONFIG_GLOBAL="$XDG_CONFIG_HOME/git/config"
+          go test -fullpath $GO_PKGS
       # To cache a pass, go test checks again each repo file the tests opened, which is slow
       # on Windows. -count=1 turns caching off.
-      # Keep this one command: on its own, the daiku-tui test ends so fast that go can't
+      # Keep this one go test: on its own, the daiku-tui test ends so fast that go can't
       # delete its .exe yet, and fails.
       - name: go test (Windows, tui)
         if: matrix.part == 'tui'
-        run: go test -count=1 $GO_PKGS
+        run: |
+          export XDG_CONFIG_HOME="$GITHUB_WORKSPACE/scripts/bad-settings"
+          export GIT_CONFIG_GLOBAL="$XDG_CONFIG_HOME/git/config"
+          go test -count=1 $GO_PKGS
       # Builds daiku and daiku-tui and checks them. scripts/check-macos.sh runs it too. It
       # keeps daiku-tui in a folder of its own: tui-not-found fails if it sits beside
       # daiku. The pty harness has no Windows form: goldens and unit tests cover it there.

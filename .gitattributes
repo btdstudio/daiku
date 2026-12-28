@@ -15,3 +15,5 @@ internal/**/testdata/** -text
 *.ps1 text eol=crlf
 # TUI goldens are compared byte for byte.
 apps/daiku-tui/**/testdata/golden/* -text
+# Bad settings for go test. Git would read a CR as part of an ignore pattern.
+scripts/bad-settings/** -text

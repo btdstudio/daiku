@@ -24,7 +24,7 @@ while read -r _ local_sha remote_ref remote_sha; do
   d=
   while IFS= read -r file; do
     case "$file" in
-      go.mod | go.sum | internal/* | scripts/check-macos.sh | scripts/step.sh) c=core d=desktop ;;
+      go.mod | go.sum | internal/* | scripts/check-macos.sh | scripts/step.sh | scripts/bad-settings/*) c=core d=desktop ;;
       apps/daiku-desktop/*.go) d=desktop ;;
       apps/daiku/* | apps/daiku-fixtures/* | apps/daiku-tui/* | fixtures/* | scripts/check-cli.sh | scripts/tui-pty-check.py) c=core ;;
     esac
