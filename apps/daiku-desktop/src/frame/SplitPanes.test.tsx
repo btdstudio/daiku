@@ -86,12 +86,12 @@ describe("SplitPanes", () => {
   it("a collapsed list is the strip, and its button restores it", () => {
     mount("wide", withPanes({ list: { width: 340, collapsed: true } }));
     expect(document.querySelector('[data-pane="list"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Show list" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand list" })).toBeTruthy();
   });
 
   it("folded ignores list.collapsed: still the Open list strip", () => {
     mount("folded", withPanes({ list: { width: 340, collapsed: true } }));
     expect(screen.getByRole("button", { name: "Open list" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show list" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand list" })).toBeNull();
   });
 });

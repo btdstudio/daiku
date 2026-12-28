@@ -30,6 +30,7 @@ function serve() {
     return ok({ tickets, unreadable: [] });
   });
 }
+const open = { collapsed: [], onToggleGroup: () => {} };
 const wrap = (ui: ReactNode) => (
   <QueryClientProvider client={makeQueryClient()}>{ui}</QueryClientProvider>
 );
@@ -49,12 +50,12 @@ describe("Next badge", () => {
 
   it("Build list: one row badged for nextPath, none without", async () => {
     const { container, rerender } = render(
-      wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} nextPath="plan/specs/4-plan/tickets/S-2.md" />),
+      wrap(<BuildList {...open} root="/w" onFill={() => {}} onSelect={() => {}} nextPath="plan/specs/4-plan/tickets/S-2.md" />),
     );
     await screen.findByText("S-2");
     expect(marked(container).length).toBe(1);
     expect(marked(container)[0].textContent).toContain("S-2");
-    rerender(wrap(<BuildList root="/w" onFill={() => {}} onSelect={() => {}} />));
+    rerender(wrap(<BuildList {...open} root="/w" onFill={() => {}} onSelect={() => {}} />));
     expect(marked(container).length).toBe(0);
     expect(stale(container).length).toBe(0);
   });
@@ -73,12 +74,12 @@ describe("Next badge", () => {
 
   it("Plan list: one row badged for nextPlan, none without", async () => {
     const { container, rerender } = render(
-      wrap(<PlanList root="/w" onFill={() => {}} onSelect={() => {}} nextPlan="2-b" />),
+      wrap(<PlanList {...open} root="/w" onFill={() => {}} onSelect={() => {}} nextPlan="2-b" />),
     );
     await screen.findByText("2-b");
     expect(marked(container).length).toBe(1);
     expect(marked(container)[0].textContent).toContain("2-b");
-    rerender(wrap(<PlanList root="/w" onFill={() => {}} onSelect={() => {}} />));
+    rerender(wrap(<PlanList {...open} root="/w" onFill={() => {}} onSelect={() => {}} />));
     expect(marked(container).length).toBe(0);
     expect(stale(container).length).toBe(0);
   });

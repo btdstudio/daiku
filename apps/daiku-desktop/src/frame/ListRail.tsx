@@ -69,7 +69,7 @@ export function ListRail({
     <div ref={root} className="relative flex h-full w-[52px] flex-col border-l border-line bg-surface-chrome">
       <button
         type="button"
-        aria-label={onExpand ? "Show list" : open ? "Close list" : "Open list"}
+        aria-label={onExpand ? "Expand list" : open ? "Close list" : "Open list"}
         aria-expanded={onExpand ? undefined : open}
         onClick={onExpand ?? (() => setOpen((o) => !o))}
         className="flex w-full flex-1 flex-col items-center gap-3 py-3 outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"

@@ -1,8 +1,5 @@
 import type { TicketView } from "@/generated/TicketView";
 
-/** Rows a list group shows before its "N more" row. */
-export const FOLD_AT = 8;
-
 /** A Build column, as `view` names them. */
 export type Column = "inBuild" | "ready" | "draft" | "done" | "closed";
 export type ListColumn = "inBuild" | "ready" | "draft" | "done";
@@ -14,18 +11,6 @@ export const COLUMN_LABEL: Record<Column, string> = {
   done: "Done",
   closed: "Closed",
 };
-
-export type Row<T> = { kind: "row"; item: T } | { kind: "more"; count: number };
-
-/** The first `FOLD_AT` rows and an "N more" row, or every row once expanded. */
-export function visibleRows<T>(rows: T[], expanded: boolean): Row<T>[] {
-  const shown = expanded ? rows : rows.slice(0, FOLD_AT);
-  const out: Row<T>[] = shown.map((item) => ({ kind: "row", item }));
-  if (!expanded && rows.length > FOLD_AT) {
-    out.push({ kind: "more", count: rows.length - FOLD_AT });
-  }
-  return out;
-}
 
 export const NO_REPO = "(no repo)";
 

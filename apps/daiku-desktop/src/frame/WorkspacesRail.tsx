@@ -44,11 +44,14 @@ export function WorkspacesRail({ open, selected, dispatch }: Props) {
               <span className="text-ink-faint">{w.shown}</span>
             </TooltipContent>
           </Tooltip>
+          {/* Faded, not `hidden`: with display none it vanishes as Tab moves to it, and
+              WebKit drops the focus. No pointer events until shown, so a click can't close
+              unseen. */}
           <button
             type="button"
             aria-label={`Close ${w.name}`}
             onClick={() => dispatch({ type: "closed", root: w.root })}
-            className="absolute -top-1 -right-1 hidden size-4 items-center justify-center rounded-full border border-line bg-surface-window text-ink-muted outline-none group-focus-within/chip:flex group-hover/chip:flex hover:text-ink"
+            className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full border border-line bg-surface-window text-ink-muted pointer-events-none opacity-0 outline-none group-focus-within/chip:pointer-events-auto group-focus-within/chip:opacity-100 group-hover/chip:pointer-events-auto group-hover/chip:opacity-100 hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-3" />
           </button>

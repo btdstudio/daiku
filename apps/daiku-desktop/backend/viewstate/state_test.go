@@ -168,6 +168,11 @@ func TestAbsentKeysTakeDefaults(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{}`), &v); err != nil || !reflect.DeepEqual(v, Default()) {
 		t.Fatalf("empty object: %+v, %v", v, err)
 	}
+	for _, bad := range []string{`"draft"`, `null`, `{}`, `[null]`, `["draft",1]`} {
+		if err := json.Unmarshal([]byte(`{"collapsedGroups":`+bad+`}`), &v); err != nil || !reflect.DeepEqual(v, Default()) {
+			t.Fatalf("collapsedGroups %s: %+v, %v", bad, v, err)
+		}
+	}
 }
 
 // Added: key order, nulls and [] match what serde wrote.
@@ -177,7 +182,7 @@ func TestMarshalKeepsRustOrderAndNulls(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"schema":1,"open":[],"recents":[],"selected":null,"tab":"build","focus":"split","pane":"viewer","window":null,` +
-		`"panes":{"terminal":{"width":null,"collapsed":false},"list":{"width":null,"collapsed":false},"viewer":{"collapsed":false},"board":{"width":null,"collapsed":false}}}`
+		`"panes":{"terminal":{"width":null,"collapsed":false},"list":{"width":null,"collapsed":false},"viewer":{"collapsed":false},"board":{"width":null,"collapsed":false}},"collapsedGroups":[]}`
 	if string(b) != want {
 		t.Fatalf("got  %s\nwant %s", b, want)
 	}

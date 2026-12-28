@@ -226,7 +226,7 @@ describe("SplitPanes wiring", () => {
 
   it("the list strip restores the list", () => {
     setup({ ...defaultPanes, list: { width: 300, collapsed: true } });
-    fireEvent.click(screen.getByRole("button", { name: "Show list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Expand list" }));
     const l = setLayout.mock.calls[0][0] as Record<string, number>;
     expect((l.list / 100) * W).toBeCloseTo(300, 5);
   });

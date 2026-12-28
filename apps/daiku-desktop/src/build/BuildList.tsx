@@ -1,10 +1,10 @@
 import { Kanban, Lock } from "lucide-react";
-import { useState } from "react";
 import { QueryFeedback } from "@/data/QueryFeedback";
+import { ListGroup } from "@/frame/ListGroup";
 import { PaneHeader } from "@/frame/PaneHeader";
 import { NextBadge, STATUS_INK, StatusIcon, kindOf } from "@/status/status";
 import { Badges } from "./Badges";
-import { COLUMN_LABEL, type ListColumn, visibleRows } from "./groups";
+import { COLUMN_LABEL } from "./groups";
 import { useBuildBoard } from "./useBuildBoard";
 
 interface Props {
@@ -14,19 +14,15 @@ interface Props {
   onSelect: (path: string) => void;
   /** The path of the ticket row to carry the Next badge (S-0023). */
   nextPath?: string | null;
+  /** The closed groups' names. */
+  collapsed: string[];
+  onToggleGroup: (name: string) => void;
 }
 
-/** The Build tab's list (design D7): four groups with status marks, folded at 8
- *  rows, from `useBuildBoard`. */
-export function BuildList({ root, onFill, onSelect, nextPath }: Props) {
+/** The Build tab's list (design D7): four groups with status marks, from
+ *  `useBuildBoard`. */
+export function BuildList({ root, onFill, onSelect, nextPath, collapsed, onToggleGroup }: Props) {
   const board = useBuildBoard(root);
-  // Expanded groups, local; a new workspace folds them again (reset during render).
-  const [expanded, setExpanded] = useState<{ root: string | null; groups: ListColumn[] }>({
-    root,
-    groups: [],
-  });
-  if (expanded.root !== root) setExpanded({ root, groups: [] });
-  const open = (c: ListColumn) => expanded.root === root && expanded.groups.includes(c);
 
   const empty = board.tickets.length === 0;
   return (
@@ -51,64 +47,47 @@ export function BuildList({ root, onFill, onSelect, nextPath }: Props) {
           <p className="p-4 text-list text-ink-faint">No tickets yet</p>
         )}
         {!empty &&
-          board.groups.map((g) => {
-            const rows = visibleRows(g.placed, open(g.column));
-            return (
-              <div key={g.column} role="group" aria-label={COLUMN_LABEL[g.column]}>
-                <h3
-                  className={`flex items-center gap-2 px-3 pb-1 pt-3 text-label font-medium uppercase tracking-[var(--tracking-label)] ${STATUS_INK[g.kind]}`}
-                >
-                  <StatusIcon kind={g.kind} icon={g.icon} />
-                  {COLUMN_LABEL[g.column]}
-                  <span className="font-mono text-ink-faint">{g.placed.length}</span>
-                </h3>
-                {rows.map((r) => {
-                  if (r.kind === "more") {
-                    return (
-                      <button
-                        key="more"
-                        type="button"
-                        onClick={() =>
-                          setExpanded({ root, groups: [...expanded.groups, g.column] })
-                        }
-                        className="w-full px-3 py-1 text-left text-list text-ink-faint outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {r.count} more
-                      </button>
-                    );
-                  }
-                  const { row, ticket: t } = r.item;
-                  const building = g.column === "inBuild" && row.phase !== undefined;
-                  return (
-                    <button
-                      key={t.path}
-                      type="button"
-                      onClick={() => onSelect(t.path)}
-                      className="flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex items-center gap-2 text-list text-ink">
-                        <StatusIcon kind={kindOf(row.kind)} icon={row.icon} />
-                        <span className="font-mono text-id text-ink-secondary">{t.id}</span>
-                        <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                        {row.ticket === nextPath && <NextBadge />}
-                      </span>
-                      <span className="flex flex-wrap items-center gap-2 text-label text-ink-faint">
-                        {t.repo !== "" && <span>{t.repo}</span>}
-                        <Badges ticket={t} />
-                        {building && <span>{row.phase}</span>}
-                        {building && row.holdsLock && (
-                          <span className="flex items-center gap-0.5" title="Holds the repo lock">
-                            <Lock className="size-3" aria-label="repo lock" />
-                            {row.buildRepo}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })}
+          board.groups.map((g) => (
+            <ListGroup
+              // The root folds the group again in another workspace.
+              key={`${root}:${g.column}`}
+              label={COLUMN_LABEL[g.column]}
+              icon={<StatusIcon kind={g.kind} icon={g.icon} />}
+              ink={STATUS_INK[g.kind]}
+              items={g.placed}
+              collapsed={collapsed.includes(g.column)}
+              onToggle={() => onToggleGroup(g.column)}
+              row={({ row, ticket: t }) => {
+                const building = g.column === "inBuild" && row.phase !== undefined;
+                return (
+                  <button
+                    key={t.path}
+                    type="button"
+                    onClick={() => onSelect(t.path)}
+                    className="flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="flex items-center gap-2 text-list text-ink">
+                      <StatusIcon kind={kindOf(row.kind)} icon={row.icon} />
+                      <span className="font-mono text-id text-ink-secondary">{t.id}</span>
+                      <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                      {row.ticket === nextPath && <NextBadge />}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-2 text-label text-ink-faint">
+                      {t.repo !== "" && <span>{t.repo}</span>}
+                      <Badges ticket={t} />
+                      {building && <span>{row.phase}</span>}
+                      {building && row.holdsLock && (
+                        <span className="flex items-center gap-0.5" title="Holds the repo lock">
+                          <Lock className="size-3" aria-label="repo lock" />
+                          {row.buildRepo}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              }}
+            />
+          ))}
       </div>
     </section>
   );

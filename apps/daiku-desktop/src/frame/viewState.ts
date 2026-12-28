@@ -26,6 +26,8 @@ export interface ViewState {
   pane: Pane;
   window: { width: number; height: number } | null;
   panes: Panes;
+  /** The list groups the person closed: Build's column keys and Plan's group names. */
+  collapsedGroups: string[];
 }
 
 /** A root and what is safe to show for it. Never show `root` itself (design D6). */
@@ -55,6 +57,7 @@ export type Action =
   | { type: "tab"; tab: Tab }
   | { type: "focus"; focus: Focus }
   | { type: "pane"; pane: Pane }
+  | { type: "groupToggled"; name: string }
   | { type: "paneWidth"; pane: "terminal" | "list" | "board"; width: number }
   | { type: "paneCollapsed"; pane: PaneId | "board"; collapsed: boolean };
 
@@ -68,6 +71,7 @@ export const defaultView: ViewState = {
   pane: "viewer",
   window: null,
   panes: defaultPanes,
+  collapsedGroups: [],
 };
 
 export const initialState: FrameState = {
@@ -135,6 +139,11 @@ export function reducer(s: FrameState, a: Action): FrameState {
     }
     case "pane":
       return changed(s, { ...s.view, pane: a.pane });
+    case "groupToggled": {
+      const cur = s.view.collapsedGroups;
+      const collapsedGroups = cur.includes(a.name) ? cur.filter((n) => n !== a.name) : [...cur, a.name];
+      return changed(s, { ...s.view, collapsedGroups });
+    }
     case "paneWidth": {
       const cur = s.view.panes[a.pane];
       if (cur.width === a.width) return s;

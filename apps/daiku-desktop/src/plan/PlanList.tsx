@@ -1,7 +1,7 @@
 import { BookOpen, Kanban, Lightbulb, List, Scale, type LucideIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { visibleRows } from "@/build/groups";
+import type { ReactNode } from "react";
 import { QueryFeedback } from "@/data/QueryFeedback";
+import { ListGroup } from "@/frame/ListGroup";
 import { PaneHeader } from "@/frame/PaneHeader";
 import { NextBadge, StatusIcon, kindOf } from "@/status/status";
 import type { Selected } from "@/viewer/selected";
@@ -13,6 +13,9 @@ interface Props {
   onSelect: (sel: Selected) => void;
   /** The plan's name to carry the Next badge (S-0023). */
   nextPlan?: string | null;
+  /** The closed groups' names. */
+  collapsed: string[];
+  onToggleGroup: (name: string) => void;
 }
 
 type GroupName = "Plans" | "Ideas" | "ADRs";
@@ -24,16 +27,9 @@ const headingClass =
   "flex items-center gap-2 px-3 pb-1 pt-3 text-label font-medium uppercase tracking-[var(--tracking-label)] text-ink-muted";
 
 /** The Plan tab's list (design D8): Plans, Ideas, ADRs and a References heading,
- *  each with its icon and count; the first three fold at 8 rows. */
-export function PlanList({ root, onFill, onSelect, nextPlan }: Props) {
+ *  each with its icon and count. */
+export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggleGroup }: Props) {
   const tab = usePlanTab(root);
-  // Expanded groups, local; a new workspace folds them again (reset during render).
-  const [expanded, setExpanded] = useState<{ root: string | null; groups: GroupName[] }>({
-    root,
-    groups: [],
-  });
-  if (expanded.root !== root) setExpanded({ root, groups: [] });
-  const isOpen = (g: GroupName) => expanded.root === root && expanded.groups.includes(g);
 
   function group<T>(
     name: GroupName,
@@ -42,32 +38,19 @@ export function PlanList({ root, onFill, onSelect, nextPlan }: Props) {
     key: (i: T) => string,
     row: (i: T) => ReactNode,
   ) {
-    const rows = visibleRows(items, isOpen(name));
     return (
-      <div key={name} role="group" aria-label={name}>
-        <h3 className={headingClass}>
-          <Icon className="size-3.5" />
-          {name}
-          <span className="font-mono text-ink-faint">{items.length}</span>
-        </h3>
-        {items.length === 0 && !tab.loading && (
-          <p className="px-3 py-1 text-list text-ink-faint">Nothing here yet</p>
-        )}
-        {rows.map((r) =>
-          r.kind === "more" ? (
-            <button
-              key="more"
-              type="button"
-              onClick={() => setExpanded({ root, groups: [...expanded.groups, name] })}
-              className="w-full px-3 py-1 text-left text-list text-ink-faint outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {r.count} more
-            </button>
-          ) : (
-            <div key={key(r.item)}>{row(r.item)}</div>
-          ),
-        )}
-      </div>
+      <ListGroup
+        // The root folds the group again in another workspace.
+        key={`${root}:${name}`}
+        label={name}
+        icon={<Icon className="size-3.5" />}
+        ink="text-ink-muted"
+        items={items}
+        row={(i) => <div key={key(i)}>{row(i)}</div>}
+        collapsed={collapsed.includes(name)}
+        onToggle={() => onToggleGroup(name)}
+        empty={!tab.loading && <p className="px-3 py-1 text-list text-ink-faint">Nothing here yet</p>}
+      />
     );
   }
 
