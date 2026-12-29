@@ -1,0 +1,46 @@
+name: macOS
+
+# The macOS checks. macOS runners share a small pool and can queue for an hour, so these
+# don't run for each merge. They run when a push to main changes CHANGELOG.md, which is
+# how a release starts, and by hand:
+#   gh workflow run macOS --ref <branch>
+# To run them on a Mac instead: scripts/check-macos.sh
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: go (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: scripts/check-macos.sh core
+
+  # Only macOS compiles the *_darwin.go files, so this repeats the desktop's Go checks.
+  app:
+    name: app bundle (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: apps/daiku-desktop/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/daiku-desktop/package-lock.json
+      - run: scripts/check-macos.sh bundle desktop

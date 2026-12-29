@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
-# The macOS checks. CI's macOS jobs and .githooks/pre-push both run this.
+# The macOS checks. macos.yml and .githooks/pre-push both run this.
 #
-#   scripts/check-macos.sh [core] [desktop]     # default: both
+#   scripts/check-macos.sh [core] [bundle] [desktop]     # default: all
 #
 # core:    go test, the file watcher with -race, then scripts/check-cli.sh (the fixture
 #          cases and the pty harness).
+# bundle:  builds daiku.app, checks it and launches the app. Needs Node, and a screen
+#          that is awake and unlocked.
 # desktop: vet, staticcheck and tests for the desktop's Go code.
 #
 # Prints one line per step, and a step's output only if it fails.
 set -uo pipefail
 
 core=0
+bundle=0
 desktop=0
-[ $# -eq 0 ] && core=1 && desktop=1
+[ $# -eq 0 ] && core=1 && bundle=1 && desktop=1
 for arg in "$@"; do
   case "$arg" in
     core) core=1 ;;
+    bundle) bundle=1 ;;
     desktop) desktop=1 ;;
-    *) echo "usage: check-macos.sh [core] [desktop]" >&2; exit 2 ;;
+    *) echo "usage: check-macos.sh [core] [bundle] [desktop]" >&2; exit 2 ;;
   esac
 done
 if [ "$(uname)" != Darwin ]; then
@@ -57,6 +61,16 @@ if [ "$core" -eq 1 ]; then
   step "go test -race on the file watcher" "${gotest[@]}" -race ./internal/watch/...
   # Not in a step, so that each of its lines shows as it comes.
   scripts/check-cli.sh cases tui || fail=1
+fi
+
+if [ "$bundle" -eq 1 ]; then
+  scripts=apps/daiku-desktop/scripts
+  bin=apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS
+  step "build daiku.app" scripts/bundle-macos.sh &&
+    step "daiku.app holds the app" test -x "$bin/daiku-desktop" &&
+    step "daiku.app holds the daiku command" test -x "$bin/daiku" &&
+    step "daiku.app has no measure code" "$scripts/check-no-probe.sh" "$bin/daiku-desktop"
+  step "launch the app" "$scripts/purego-check.sh" --launches 3
 fi
 
 if [ "$desktop" -eq 1 ]; then

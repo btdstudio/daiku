@@ -39,6 +39,7 @@ app="$root/apps/daiku-desktop"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 binary="$tmp/daiku-desktop"
+mkdir "$tmp/home"
 
 cd "$app" || exit 1
 [ -d node_modules ] || npm ci || exit 1
@@ -56,9 +57,10 @@ fi
 fail=0
 
 # run <mode> <cap seconds> <result prefix>: sets $line to the result line (or
-# empty) and returns the app's exit status.
+# empty) and returns the app's exit status. The app gets a HOME of its own, so it
+# doesn't touch the developer's saved view state.
 run() {
-  DAIKU_APP_CHECK=$1 perl -e "alarm $2; exec @ARGV" "$binary" >"$tmp/out" 2>"$tmp/err"
+  HOME=$tmp/home DAIKU_APP_CHECK=$1 perl -e "alarm $2; exec @ARGV" "$binary" >"$tmp/out" 2>"$tmp/err"
   local status=$?
   line=$(grep -m1 "^$3" "$tmp/out" || true)
   return "$status"

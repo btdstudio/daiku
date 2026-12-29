@@ -6,11 +6,8 @@ name: App
 # required check.
 # On a push to main the changes job skips the Ubuntu job if the merged pull request
 # already passed it on the same files. Dispatch main to run it anyway.
-# Pull requests run the page, script and Go checks on Ubuntu, which also builds for
-# Windows. The bundle, the launch checks and the macOS-only Go files need macOS; to
-# avoid the macOS runner queue they run on push to main and when this workflow is
-# dispatched on a branch:
-#   gh workflow run App --ref <branch>
+# It runs the page, script and Go checks on Ubuntu, and builds for Windows there. The
+# bundle, the launch checks and the macOS-only Go files are in macos.yml.
 on:
   pull_request:
   push:
@@ -42,8 +39,8 @@ concurrency:
 jobs:
   # Decides whether the Ubuntu job runs: on a pull request by its paths, on a push to
   # main by what the pull request already passed. A manual run skips this job, so the
-  # Ubuntu job runs. A pull request's macOS job is skipped by its own condition. Keep the
-  # paths the same as push's paths above; internal/workflows_test.go checks it.
+  # Ubuntu job runs. Keep the paths the same as push's paths above;
+  # internal/workflows_test.go checks it.
   changes:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -153,8 +150,7 @@ jobs:
           scripts/check-no-probe.sh
       # The Go app (S-0060). The page is built above: go:embed needs dist/. No cgo, so
       # no -race. The patterns name the desktop's packages, never apps/daiku-desktop/...
-      # (node_modules holds a Go package). The bundle and launch checks are in the macOS
-      # job below.
+      # (node_modules holds a Go package). The bundle and launch checks are in macos.yml.
       - name: Go app
         env:
           CGO_ENABLED: "0"
@@ -198,45 +194,13 @@ jobs:
           GOFLAGS: -fullpath
         run: go test ./internal
 
-  # Runs on push to main and on workflow_dispatch, not on pull requests: the macOS
-  # runner pool is small, so this waits until after merge unless asked for.
-  macos:
-    name: app bundle (macos-latest)
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: apps/daiku-desktop/.nvmrc
-          cache: npm
-          cache-dependency-path: apps/daiku-desktop/package-lock.json
-      - name: Bundle and launch checks
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          scripts/bundle-macos.sh
-          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
-          test -x apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku
-          apps/daiku-desktop/scripts/check-no-probe.sh apps/daiku-desktop/build/macos/daiku.app/Contents/MacOS/daiku-desktop
-          apps/daiku-desktop/scripts/purego-check.sh --launches 3
-      # Ubuntu skips the *_darwin.go files and their tests.
-      - name: Go checks
-        run: scripts/check-macos.sh desktop
-
   # The required check. A new job goes in its needs. Renaming it needs the main ruleset
   # changed too. A skipped job counts as passed, so always() makes this one run after a
-  # failure or a cancel. Pull requests only: on a push, its failure for a starved macOS
-  # job would make rerun-macos.yml rerun one starved job per attempt.
+  # failure or a cancel. Pull requests only.
   result:
     name: App result
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, app, macos]
+    needs: [changes, app]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -249,5 +213,5 @@ jobs:
             .changes.result == "success" and
             all(.[]; .result == "success" or .result == "skipped") and
             if .changes.outputs.run == "true"
-            then all(del(.changes, .macos)[]; .result == "success")
+            then all(del(.changes)[]; .result == "success")
             else .changes.outputs.run == "false" end' <<<"$NEEDS"

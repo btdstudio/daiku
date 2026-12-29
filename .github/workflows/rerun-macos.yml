@@ -10,7 +10,7 @@ name: Rerun starved macOS jobs
 # macOS jobs to the list.
 on:
   workflow_run:
-    workflows: [CI, App, Release dry run, Release smoke]
+    workflows: [macOS, Release dry run, Release smoke]
     types: [completed]
 
 permissions:
