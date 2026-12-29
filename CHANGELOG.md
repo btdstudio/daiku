@@ -4,6 +4,37 @@ Releases before 0.3.0 were the Go CLI, the last being `v0.2.0`; their notes are 
 this repo's GitHub releases. The `0.3.0-alpha` prereleases were built in
 `btdstudio/daiku-next` before it merged here.
 
+## 0.19.0
+
+`daiku init` tells you what to do next. In the desktop app, you can see which item is
+open and close the groups you don't need.
+
+### Commands
+
+- **`daiku init` ends with next steps** in a new workspace: add a repo, fill in
+  `AGENTS.md`, connect a PM tool (optional), and start an idea, a plan or a build. Each
+  step names its command or file. Running `init` again on a workspace prints none.
+
+### Working with agents
+
+- **The agent text for tests and reviews is more consistent.** The test room's
+  `context.md` no longer tells the tester to write tests that others already cover, and
+  the reviewer also checks new files for skipped tests and loosened limits. Run
+  `daiku update` in each workspace to get it. It skips personas you have edited.
+
+### Desktop app
+
+The app isn't part of the release. Build it from source on macOS.
+
+- **The open item is marked** in the lists and on the board. The list scrolls to it when
+  you open it, come back to the list or open its group. A live update never moves the
+  list.
+- **Groups open and close** from their headers, on Build and Plan. The app remembers the
+  closed ones. "Show fewer" folds a long group again.
+- **Tab reaches every button and link.** Option+Tab now skips them.
+- **In a narrow window, clicking a list row shows the viewer.** Before, the item opened
+  but you stayed on the list.
+
 ## 0.18.1
 
 A security fix for the terminal viewer on Windows, and two smaller fixes. **If you use
