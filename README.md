@@ -1,9 +1,14 @@
 # daiku (大工) 🪚: plan and build in one workspace
 
-daiku scaffolds and maintains an Interpretable Context Methodology (ICM)
-workspace where software work moves through gated phases, each owned by a
-persona, with a human approving every gate. A workspace has a room for each
-kind of work, created the first time it's used:
+daiku is a spec-driven workspace for building software with AI coding agents. It
+takes work from idea to pull request through gated phases, and a human approves
+every gate. Plans, tickets and state are plain files, so you can bring whichever
+agent you already use.
+
+It scaffolds and maintains the workspace using the Interpretable Context
+Methodology (ICM): folders and files tell the agent what to do, and a persona owns
+each phase. A workspace has a room for each kind of work, created the first time
+it's used:
 
 - **plan**: initiatives that take weeks, often span many repos, and need
   research and architecture before anyone writes code. They end in tickets.
