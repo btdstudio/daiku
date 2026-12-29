@@ -26,6 +26,8 @@ export interface PlanTab {
   /** The first failure of the two queries, `view` first, as `failureText` gives it; the
    *  last data stays in the rest. */
   error: string | null;
+  /** `view` has data, which is all ideas and ADRs need. */
+  viewLoaded: boolean;
   /** Both queries have data. */
   loaded: boolean;
   loading: boolean;
@@ -70,6 +72,7 @@ export function usePlanTab(root: string | null): PlanTab {
     ...joined,
     warnings: mergeWarnings(view.warnings, status.warnings),
     error: err ? failureText(err) : null,
+    viewLoaded: view.data !== undefined,
     loaded: view.data !== undefined && status.data !== undefined,
     loading: root !== null && (view.isPending || status.isPending) && !err,
   };

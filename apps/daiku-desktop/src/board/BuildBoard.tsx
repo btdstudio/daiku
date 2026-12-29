@@ -19,6 +19,8 @@ interface Props {
   onSelect: (path: string) => void;
   /** The path of the ticket row to carry the Next badge (S-0023). */
   nextPath?: string | null;
+  /** The open ticket's path, for its card's mark. */
+  openPath?: string | null;
 }
 
 const selectClass =
@@ -38,7 +40,7 @@ function parseRepo(v: string): RepoFilter {
 
 /** The Build board (design D8): five columns of cards, with plan and repo filters
  *  held in local state, back to All when the workspace changes. */
-export function BuildBoard({ root, onSelect, nextPath }: Props) {
+export function BuildBoard({ root, onSelect, nextPath, openPath }: Props) {
   const board = useBuildBoard(root);
   const [filters, setFilters] = useState<{ root: string | null; plan: string; repo: string }>({
     root,
@@ -129,6 +131,7 @@ export function BuildBoard({ root, onSelect, nextPath }: Props) {
                   key={p.ticket.path}
                   placed={p}
                   next={p.row.ticket === nextPath}
+                  current={p.ticket.path === openPath}
                   onSelect={() => onSelect(p.ticket.path)}
                 />
               ))}
@@ -143,17 +146,20 @@ export function BuildBoard({ root, onSelect, nextPath }: Props) {
 function Card({
   placed: { row, ticket: t },
   next,
+  current,
   onSelect,
 }: {
   placed: Placed;
   next: boolean;
+  current: boolean;
   onSelect: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onSelect}
-      className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring"
+      aria-current={current || undefined}
+      className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:border-ink-faint aria-[current=true]:bg-surface-selected"
     >
       <span className="flex items-center gap-2 text-list text-ink">
         <StatusIcon kind={kindOf(row.kind)} icon={row.icon} />

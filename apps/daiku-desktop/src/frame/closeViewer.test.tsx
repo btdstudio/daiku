@@ -101,7 +101,6 @@ describe("closing the viewer's file", () => {
     setWidth(800);
     render(<Host pane="list" />);
     await openTicket();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Viewer" }));
     await screen.findByRole("button", CLOSE);
     expect(view()).toBe("viewer/split");
     close();
@@ -113,7 +112,6 @@ describe("closing the viewer's file", () => {
     setWidth(800);
     render(<Host pane="list" />);
     await openTicket();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Viewer" }));
     await screen.findByRole("button", CLOSE);
     fireEvent.click(screen.getByRole("button", { name: /^Fill window with N-0020/ }));
     expect(view()).toBe("viewer/viewer");
@@ -141,6 +139,11 @@ describe("closing the viewer's file", () => {
     render(<Host pane="viewer" />);
     await openTicket();
     await screen.findByRole("button", CLOSE);
+    // Folded, the overlay stays open over the viewer, its row marked.
+    if (w === 1200) {
+      expect(screen.getByRole("button", { name: "Close list" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^N-0020/ }).getAttribute("aria-current")).toBe("true");
+    }
     close();
     expect(view()).toBe("list/split");
     expect(screen.getByText(EMPTY)).toBeTruthy();

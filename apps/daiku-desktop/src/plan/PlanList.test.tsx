@@ -9,6 +9,7 @@ import { adrRow, fail, ideaRow, ok, plan, planData } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
 import type { Change } from "@/generated/Change";
 import type { AdrRow, IdeaRow } from "@/generated/View";
+import type { Selected } from "@/viewer/selected";
 import { PlanList } from "./PlanList";
 import { usePlanTab } from "./usePlanTab";
 
@@ -31,20 +32,26 @@ const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warning
 
 function show(onSelect = vi.fn(), root = "/w", nextPlan?: string) {
   const client = makeQueryClient();
-  const ui = (r: string) => (
+  const ui = (r: string, selected?: Selected) => (
     <QueryClientProvider client={client}>
       <PlanList
         root={r}
         onFill={() => {}}
         onSelect={onSelect}
         nextPlan={nextPlan}
+        selected={selected}
         collapsed={[]}
         onToggleGroup={() => {}}
       />
     </QueryClientProvider>
   );
   const view = render(ui(root));
-  return { ...view, client, rerootTo: (r: string) => view.rerender(ui(r)) };
+  return {
+    ...view,
+    client,
+    rerootTo: (r: string) => view.rerender(ui(r)),
+    open: (selected: Selected) => view.rerender(ui(root, selected)),
+  };
 }
 
 const group = (name: string) => screen.getByRole("group", { name });
@@ -97,6 +104,25 @@ describe("PlanList", () => {
     expect(screen.queryByText("3 more")).toBeNull();
     rerootTo("/other");
     await waitFor(() => expect(screen.getByText("3 more")).toBeTruthy());
+  });
+
+  it("scrolls to an open idea past the fold without status, and not again when it recovers", async () => {
+    const nine = Array.from({ length: 9 }, (_, i) => ideaRow(i + 1));
+    serve(st([]), nine, [], { status: () => fail("Io", "disk went away") });
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    try {
+      const { client, open } = show();
+      await screen.findByRole("alert");
+      await screen.findByText("Idea 1");
+      open({ kind: "idea", id: 9 });
+      expect(scroll).toHaveBeenCalledTimes(1);
+      serve(st([]), nine, []);
+      await client.refetchQueries();
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      scroll.mockRestore();
+    }
   });
 
   it("says an empty group is empty", async () => {

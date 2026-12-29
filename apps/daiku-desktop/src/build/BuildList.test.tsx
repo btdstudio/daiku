@@ -8,6 +8,7 @@ import { invoke } from "@/lib/bridge";
 import type { TicketView } from "@/generated/TicketView";
 import { building, fail, makeView, ok, row, ticket, ticketsOk as tickets } from "@/board/fixtures";
 import { makeQueryClient } from "@/data/queryClient";
+import type { Selected } from "@/viewer/selected";
 import { BuildList } from "./BuildList";
 
 type Reply = unknown;
@@ -20,13 +21,14 @@ const warns = (data: unknown, warnings: string[]) => ({ schema: 1, data, warning
 
 function show(onSelect = vi.fn(), root = "/w", nextPath: string | null = null) {
   const client = makeQueryClient();
-  const ui = (r: string, collapsed: string[] = []) => (
+  const ui = (r: string, collapsed: string[] = [], selected: Selected | null = null) => (
     <QueryClientProvider client={client}>
       <BuildList
         root={r}
         onFill={() => {}}
         onSelect={onSelect}
         nextPath={nextPath}
+        selected={selected}
         collapsed={collapsed}
         onToggleGroup={() => {}}
       />
@@ -38,6 +40,7 @@ function show(onSelect = vi.fn(), root = "/w", nextPath: string | null = null) {
     client,
     rerootTo: (r: string) => view.rerender(ui(r)),
     collapse: (...names: string[]) => view.rerender(ui(root, names)),
+    open: (selected: Selected | null, ...names: string[]) => view.rerender(ui(root, names, selected)),
   };
 }
 
@@ -140,6 +143,72 @@ describe("BuildList", () => {
     await client.refetchQueries();
     await waitFor(() => expect(screen.queryByText("Title S-09")).toBeNull());
     expect(rowsOf("Draft")).toHaveLength(8);
+  });
+
+  it("marks the open row, and asks it to scroll into view only when the person acts", async () => {
+    const many = Array.from({ length: 11 }, (_, i) =>
+      ticket(`S-${String(i + 1).padStart(2, "0")}`, { status: "draft" }),
+    );
+    const listed = (draft: TicketView[], ready: TicketView[] = []) =>
+      serve(
+        ok(makeView({ columns: { draft: draft.map((t) => row(t, "draft")), ready: ready.map((t) => row(t, "ready")) } })),
+        tickets(many),
+      );
+    listed(many);
+    const item = (n: number): Selected => ({ kind: "ticket", key: (many[n - 1] as TicketView).path });
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    /** The rows asked to scroll since the last call, by ticket id. */
+    const asked = () => {
+      const ids = scroll.mock.contexts.map((el) => (el as Element).textContent?.match(/S-\d\d/)?.[0]);
+      expect(scroll.mock.calls.every(([o]) => JSON.stringify(o) === '{"block":"nearest"}')).toBe(true);
+      scroll.mockClear();
+      return ids;
+    };
+    const current = () =>
+      [...document.querySelectorAll("[aria-current]")].map((el) => el.textContent?.match(/S-\d\d/)?.[0]);
+    try {
+      const { client, open } = show();
+      // Before the rows arrive.
+      const second = item(2);
+      open(second);
+      await screen.findByText("Title S-01");
+      expect(current()).toEqual(["S-02"]);
+      expect(asked()).toEqual(["S-02"]);
+      open(second);
+      expect(asked()).toEqual([]);
+      // The same item, opened again.
+      open(item(2));
+      expect(asked()).toEqual(["S-02"]);
+
+      const tenth = item(10);
+      open(tenth);
+      expect(current()).toEqual(["S-10"]);
+      expect(asked()).toEqual(["S-10"]);
+      fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+      expect(rowsOf("Draft")).toHaveLength(9);
+      expect(screen.queryByText("Title S-10")).toBeNull();
+      expect(asked()).toEqual([]);
+
+      // Closed, the group stays closed. Opening it brings the row into view.
+      const third = item(3);
+      open(third, "draft");
+      expect(within(group("Draft")).getAllByRole("button")).toHaveLength(1);
+      expect(asked()).toEqual([]);
+      open(third);
+      expect(asked()).toEqual(["S-03"]);
+
+      // A live update moves the open ticket to another group.
+      listed(
+        many.filter((t) => t.id !== "S-03"),
+        [many[2] as TicketView],
+      );
+      await client.refetchQueries();
+      await waitFor(() => expect(within(group("Ready")).getByText("S-03")).toBeTruthy());
+      expect(current()).toEqual(["S-03"]);
+      expect(asked()).toEqual([]);
+    } finally {
+      scroll.mockRestore();
+    }
   });
 
   it("shows the lock mark for the holder only, with its phase", async () => {

@@ -8,11 +8,13 @@ interface Props {
   onSelect: (name: string) => void;
   /** The plan's name to carry the Next badge (S-0023). */
   nextPlan?: string | null;
+  /** The open plan's name, for its card's mark. */
+  openPlan?: string | null;
 }
 
 /** The Plan board (design D9): one column per plan phase, each open plan one card in
  *  the column `view` gives it (its current phase, the first when it has none). */
-export function PlanBoard({ root, onSelect, nextPlan }: Props) {
+export function PlanBoard({ root, onSelect, nextPlan, openPlan }: Props) {
   const tab = usePlanTab(root);
   const byColumn = new Map<string, PlanItem[]>(tab.phases.map((p) => [p, []]));
   for (const item of tab.plans) byColumn.get(item.row.column)?.push(item);
@@ -43,7 +45,8 @@ export function PlanBoard({ root, onSelect, nextPlan }: Props) {
                   key={row.name}
                   type="button"
                   onClick={() => onSelect(row.name)}
-                  className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-current={row.name === openPlan || undefined}
+                  className="flex flex-col gap-1 rounded-md border border-line bg-surface-raised p-2 text-left outline-none hover:bg-surface-selected focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:border-ink-faint aria-[current=true]:bg-surface-selected"
                 >
                   <span className="flex items-start gap-2 text-list text-ink">
                     <span className="min-w-0 flex-1 break-words">{row.name}</span>

@@ -61,10 +61,12 @@ export function Frame({ state, dispatch }: Props) {
   });
   if (opened.root !== root) setOpened({ root, sel: null });
   const sel = opened.root === root ? opened.sel : null;
-  const select = (next: Selected) => setOpened({ root, sel: next });
+  const select = (next: Selected) => {
+    setOpened({ root, sel: next });
+    if (fold === "narrow") dispatch({ type: "pane", pane: "viewer" });
+  };
   const onCardSelect = (next: Selected) => {
     select(next);
-    if (fold === "narrow") dispatch({ type: "pane", pane: "viewer" });
     setFocus("split");
   };
   const closeViewer = () => {
@@ -102,7 +104,6 @@ export function Frame({ state, dispatch }: Props) {
     // A plan carries the click count, so a repeat click starts on the nudge's phase again.
     nudgeClicks.current += 1;
     select(t.sel.kind === "plan" ? { ...t.sel, nonce: nudgeClicks.current } : t.sel);
-    if (fold === "narrow") dispatch({ type: "pane", pane: "viewer" });
     if (view.focus === "board") setFocus("split");
   };
 
@@ -118,9 +119,17 @@ export function Frame({ state, dispatch }: Props) {
         onFill={toBoard}
         onSelect={(key) => select({ kind: "ticket", key })}
         nextPath={nudge.nextTicket}
+        selected={sel}
       />
     ) : (
-      <PlanList {...groups} root={root} onFill={toBoard} onSelect={select} nextPlan={nudge.nextPlan} />
+      <PlanList
+        {...groups}
+        root={root}
+        onFill={toBoard}
+        onSelect={select}
+        nextPlan={nudge.nextPlan}
+        selected={sel}
+      />
     );
   const viewerPane = (
     <Viewer
@@ -152,6 +161,7 @@ export function Frame({ state, dispatch }: Props) {
         onShowList={toSplit}
         nextPath={nudge.nextTicket}
         nextPlan={nudge.nextPlan}
+        selected={sel}
       />
     </div>
   );

@@ -443,7 +443,8 @@ open) and the board takes the rest. The panes share the width and run full heigh
 - **Board.** Wide and folded, the terminal stays on the left as its 16px strip, or open
   beside the board. Its state is `panes.board`, apart from List's terminal, and starts
   collapsed. Below 1000px the board fills the window with no strip. Clicking a card
-  returns to List with the item open in the viewer (the Viewer tab when narrow).
+  returns to List with the item open in the viewer (the Viewer tab when narrow). A
+  list row opens the Viewer tab too when narrow.
 - **Tab.** On macOS the app turns on Tab focus for buttons and links everywhere, which
   WebKit leaves off, and Option+Tab then skips them.
 - **Window chrome.** The title bar is hidden, and the title bar and the app name are
@@ -480,6 +481,11 @@ holds the next or the open one. An open group longer than eight rows shows eight
 more", which becomes "Show fewer". That isn't saved: the group folds again when the list
 closes, or when the tab or workspace changes.
 
+The open item's row has the Selected background, and on the board its card has it too,
+with a lighter border that tells it from a hovered card. The row scrolls into view when
+the item is opened, when the list appears and when its group is opened, unfolding the
+group if the row is past eight. A live update only moves the mark.
+
 ### Plan
 
 The list holds three groups, then a heading, in this order. Each has an icon.
@@ -491,7 +497,8 @@ The list holds three groups, then a heading, in this order. Each has an icon.
 | ADRs | scale | every ADR, newest first |
 | References | book | nothing yet: a heading marked "later" |
 
-The first three groups open, close and fold as on Build. References is only a heading.
+The first three groups open, close and fold as on Build, and mark the open item the same
+way, as the board does an open plan. References is only a heading.
 
 The viewer shows a phase strip over the selected plan's files. Each phase has the
 status mark and colour of its gate, with the gate's text beside it. A skipped phase is
@@ -663,7 +670,7 @@ Colours (the `daiku` theme's values; the other themes set the same tokens):
 | Chrome | `surface-chrome` | #1d1d20 | Title bar, rails, list and status bar |
 | Terminal | `surface-terminal` | #141416 | The terminal pane only |
 | Raised | `surface-raised` | #26262a | Cards, the switch track, row hover |
-| Selected | `surface-selected` | #3a3a40 | The active segment of a switch |
+| Selected | `surface-selected` | #3a3a40 | The active segment of a switch, the open item's row and card, card hover |
 | Line | `line` | #2e2e33 | Pane borders and header hairlines |
 | Ink | `ink` | #ececef | Primary text |
 | Ink secondary | `ink-secondary` | #c9c9cf | Body text, list titles |
