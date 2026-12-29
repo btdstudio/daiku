@@ -7,10 +7,7 @@ name: CI
 # rule and the Windows compile.
 # On a push to main the changes job skips the Linux and Windows jobs if the merged pull
 # request already passed them on the same files. Dispatch main to run them anyway.
-# Pull requests run on Ubuntu and Windows only; macOS runs on pushes to main and when
-# this workflow is dispatched on a branch, because macOS runners share a small pool
-# and queue for minutes. Dispatch a branch to get the macOS checks on a pull request:
-#   gh workflow run CI --ref <branch>
+# The macOS checks are in macos.yml.
 on:
   pull_request:
   push:
@@ -159,7 +156,7 @@ jobs:
   # apps/daiku-tui, core has the rest and the fixture checks. The import rules
   # (internal/deps_test.go) run on Linux only, for every system: their tests skip
   # themselves on Windows and macOS in CI.
-  # macOS is not in this matrix on pull requests: see the macos job below.
+  # macOS is not in this matrix: see macos.yml.
   go:
     name: go (${{ matrix.os }}${{ matrix.part != 'all' && format(', {0}', matrix.part) || '' }})
     needs: changes
@@ -252,32 +249,13 @@ jobs:
       - name: build and check the CLI and the viewer
         run: scripts/check-cli.sh ${{ matrix.cli }}
 
-  # macOS goes here, not in the PR matrix: its runner pool is small and a PR job can
-  # wait minutes for one. This job runs on push to main and on workflow_dispatch, so a
-  # macOS-only regression still shows up on main. The lint job covers Linux and Windows
-  # only: no package here has macOS-only files.
-  macos:
-    name: go (macos-latest)
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: macOS checks
-        run: scripts/check-macos.sh core
-
   # The required check. A new job goes in its needs. Renaming it needs the main ruleset
   # changed too. A skipped job counts as passed, so always() makes this one run after a
-  # failure or a cancel. Pull requests only: on a push, its failure for a starved macOS
-  # job would make rerun-macos.yml rerun one starved job per attempt.
+  # failure or a cancel. Pull requests only.
   result:
     name: CI result
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, lint, go, macos]
+    needs: [changes, lint, go]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -290,5 +268,5 @@ jobs:
             .changes.result == "success" and
             all(.[]; .result == "success" or .result == "skipped") and
             if .changes.outputs.run == "true"
-            then all(del(.changes, .macos)[]; .result == "success")
+            then all(del(.changes)[]; .result == "success")
             else .changes.outputs.run == "false" end' <<<"$NEEDS"

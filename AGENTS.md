@@ -360,24 +360,32 @@ their test jobs on a push to `main`, also run
 CI (`ci.yml`) runs these checks for pull requests and pushes to `main` (see below for when
 it skips them). Its `lint` job runs `gofmt`, `go vet` and staticcheck on Linux, after
 checking with a planted file that `GO_PKGS` stays off `node_modules`. Its `go` job runs
-the rest on Linux and Windows. Its separate `macos` job runs on push to `main` and on
-`workflow_dispatch` only, not on pull requests: macOS runners share a small pool and queue
-for minutes. The `macos` job runs `go test` for every package, the `internal/watch` race
-test, the fixture cases, their coverage and the pty harness. The import rules run on Linux
-only. Dispatch a branch to get the `macos` job on a pull request
-(`gh workflow run CI --ref <branch>`). A case added to `fixtures/cases/` is checked from
-then on; there's no list to add it to.
+the rest on Linux and Windows. The import rules run on Linux only. A case added to
+`fixtures/cases/` is checked from then on; there's no list to add it to.
+
+The macOS checks are in `macos.yml`, not in CI or App: macOS runners share a small pool and
+can queue for an hour. It runs when a push to `main` changes `CHANGELOG.md`, which is how a
+release starts, and by hand (`gh workflow run macOS --ref <branch>`, also to check a pull
+request's branch). So a fault that shows only on macOS can sit on `main` until the next
+release.
+
+- `go (macos-latest)` runs `go test` for every package, the `internal/watch` race test,
+  the fixture cases, their coverage and the pty harness.
+- `app bundle (macos-latest)` builds `daiku.app`, runs `check-no-probe.sh` and
+  `purego-check.sh --launches 3`, and runs the desktop's Go checks, because only macOS
+  compiles the `_darwin.go` files.
 
 - `scripts/check-cli.sh [cases] [tui]` builds the CLI and the viewer and checks them, for
   the `go` job and `check-macos.sh core`. `cases` checks both case folders and coverage.
   `tui` builds the viewer and, except on Windows, runs the pty harness. `scripts/step.sh`
   prints its lines and `check-macos.sh`'s.
-- `scripts/check-macos.sh [core] [desktop]` is what the macOS jobs run (the App job also
-  builds the bundle and launches it). `.githooks/pre-push` runs it on a Mac when a push
-  changes Go code or fixtures, picking the parts by path; `git push --no-verify` skips it.
-  Turn the hooks on once per clone: `git config core.hooksPath .githooks`.
+- `scripts/check-macos.sh [core] [bundle] [desktop]` is what both macOS jobs run. With no
+  argument it runs all three parts. `bundle` needs Node, and a screen that is awake and
+  unlocked, because the app opens. `.githooks/pre-push` runs `core` and `desktop` on a Mac
+  when a push changes Go code or fixtures, picking by path; `git push --no-verify` skips
+  it. Turn the hooks on once per clone: `git config core.hooksPath .githooks`.
 - `rerun-macos.yml` reruns the macOS jobs that GitHub cancelled because they had no
-  runner, in CI, App, Release dry run and Release smoke, except runs started by a pull
+  runner, in macOS, Release dry run and Release smoke, except runs started by a pull
   request.
   - A macOS job is one with a `macos` runner label, whatever its name.
   - All starved jobs are rerun: at once, or one per attempt if another job didn't pass.
@@ -402,10 +410,9 @@ then on; there's no list to add it to.
   `changes` job says what it decided and why (`scripts/already-tested.py`).
   - They run when in doubt, and when the push changes `go.mod`, `go.sum` or
     `apps/daiku-desktop/package-lock.json`.
-  - The macOS jobs always run.
-  - To run everything on `main`, start the workflow by hand: `gh workflow run CI --ref main`
-    or `gh workflow run App --ref main`. Rerunning the push's run decides again,
-    so it can skip them again.
+  - To run everything on `main`, start the workflows by hand: `gh workflow run CI --ref main`,
+    `gh workflow run App --ref main` and `gh workflow run macOS --ref main`. Rerunning
+    the push's run of CI or App decides again, so it can skip them again.
   - That also saves the caches again. GitHub can evict a cache, and `main` may not save it
     again until the test jobs run there, which makes pull requests slower.
   - The script looks for the step `tested files are the pull request's own` in the job
@@ -432,11 +439,8 @@ then on; there's no list to add it to.
 `go test ./internal` (the import rules) on Ubuntu, where it also builds the desktop for
 Windows and vets and lints its Windows files, for pull requests and pushes to `main` that
 change the desktop or what it builds on (the paths are under `on.push` in the file). On a push, that
-job is skipped if the pull request already passed it (see above). The macOS job builds the
-bundle, runs `check-no-probe.sh` and `purego-check.sh --launches 3`, and repeats the Go
-checks (without the Windows build and lint), because only macOS compiles the `_darwin.go`
-files. It runs on push to `main` and on `workflow_dispatch` only
-(`gh workflow run App --ref <branch>`).
+job is skipped if the pull request already passed it (see above). The bundle and launch
+checks are in `macos.yml`.
 
 ## Releases
 
@@ -452,9 +456,25 @@ section as the notes. A `-alpha.N` version makes a prerelease.
   and Markdown don't start it.
   It doesn't run on a push to `main`. Start it by hand to check `main` or a branch:
   `gh workflow run "Release dry run" --ref <branch>`.
-- To release: add a `## <version>` section to `CHANGELOG.md`, merge, then an admin
-  pushes the tag `v<version>` on `main`. A tag creates a public release, so ask the
-  owner first. `daiku version` prints the tag's version; a local build prints `dev`.
+- To release:
+  1. Add a `## <version>` section to `CHANGELOG.md` and merge it. This starts the `macOS`
+     workflow on `main`.
+  2. Don't tag until the macOS checks have passed on the commit to be tagged. Either of
+     these is enough:
+     - A green `macOS` run on that commit. A run for an older commit doesn't count. If
+       `main` has moved on, start it again: `gh workflow run macOS --ref main`.
+     - `scripts/check-macos.sh` passes on a Mac, in a clean clone of that commit. Use this
+       when GitHub has no Mac. It needs Go, the Node version in
+       `apps/daiku-desktop/.nvmrc`, and a screen that is awake and unlocked:
+
+       ```sh
+       dir=$(mktemp -d)
+       git clone https://github.com/btdstudio/daiku "$dir"
+       cd "$dir" && git switch --detach <commit> && scripts/check-macos.sh
+       ```
+  3. An admin pushes the tag `v<version>` on `main`. A tag creates a public release, so
+     ask the owner first.
+- `daiku version` prints the tag's version; a local build prints `dev`.
 - A version's `CHANGELOG.md` section is published on its own as the release notes, and a
   release can't be changed once it's published (releases are immutable). So a section
   must not refer to the sections around it. Check it with
