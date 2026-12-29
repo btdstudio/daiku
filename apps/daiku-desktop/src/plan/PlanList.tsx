@@ -13,6 +13,8 @@ interface Props {
   onSelect: (sel: Selected) => void;
   /** The plan's name to carry the Next badge (S-0023). */
   nextPlan?: string | null;
+  /** The open item, for its row's mark. */
+  selected?: Selected | null;
   /** The closed groups' names. */
   collapsed: string[];
   onToggleGroup: (name: string) => void;
@@ -21,14 +23,22 @@ interface Props {
 type GroupName = "Plans" | "Ideas" | "ADRs";
 
 const rowClass =
-  "flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring";
+  "flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-surface-selected";
 
 const headingClass =
   "flex items-center gap-2 px-3 pb-1 pt-3 text-label font-medium uppercase tracking-[var(--tracking-label)] text-ink-muted";
 
 /** The Plan tab's list (design D8): Plans, Ideas, ADRs and a References heading,
  *  each with its icon and count. */
-export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggleGroup }: Props) {
+export function PlanList({
+  root,
+  onFill,
+  onSelect,
+  nextPlan,
+  selected,
+  collapsed,
+  onToggleGroup,
+}: Props) {
   const tab = usePlanTab(root);
 
   function group<T>(
@@ -36,7 +46,8 @@ export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggle
     Icon: LucideIcon,
     items: T[],
     key: (i: T) => string,
-    row: (i: T) => ReactNode,
+    isOpen: (i: T) => boolean,
+    row: (i: T, current: true | undefined) => ReactNode,
   ) {
     return (
       <ListGroup
@@ -46,7 +57,10 @@ export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggle
         icon={<Icon className="size-3.5" />}
         ink="text-ink-muted"
         items={items}
-        row={(i) => <div key={key(i)}>{row(i)}</div>}
+        row={(i, current) => <div key={key(i)}>{row(i, current || undefined)}</div>}
+        selected={selected}
+        isOpen={isOpen}
+        loaded={name === "Plans" ? tab.loaded : tab.viewLoaded}
         collapsed={collapsed.includes(name)}
         onToggle={() => onToggleGroup(name)}
         empty={!tab.loading && <p className="px-3 py-1 text-list text-ink-faint">Nothing here yet</p>}
@@ -65,10 +79,12 @@ export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggle
           List,
           tab.plans,
           (p) => p.row.name,
-          ({ row }) => (
+          (p) => selected?.kind === "plan" && selected.name === p.row.name,
+          ({ row }, current) => (
             <button
               type="button"
               onClick={() => onSelect({ kind: "plan", name: row.name })}
+              aria-current={current}
               className={rowClass}
             >
               <span className="flex items-center gap-2 text-list text-ink">
@@ -87,10 +103,16 @@ export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggle
           Lightbulb,
           tab.ideas,
           (i) => String(i.id),
-          (i) => {
+          (i) => selected?.kind === "idea" && selected.id === i.id,
+          (i, current) => {
             const muted = i.status === "parked" || i.status === "dropped";
             return (
-              <button type="button" onClick={() => onSelect({ kind: "idea", id: i.id })} className={rowClass}>
+              <button
+                type="button"
+                onClick={() => onSelect({ kind: "idea", id: i.id })}
+                aria-current={current}
+                className={rowClass}
+              >
                 <span
                   className={`flex items-baseline gap-2 text-list ${muted ? "text-ink-faint" : "text-ink"}`}
                 >
@@ -107,8 +129,14 @@ export function PlanList({ root, onFill, onSelect, nextPlan, collapsed, onToggle
           Scale,
           tab.adrs,
           (a) => String(a.number),
-          (a) => (
-            <button type="button" onClick={() => onSelect({ kind: "adr", number: a.number })} className={rowClass}>
+          (a) => selected?.kind === "adr" && selected.number === a.number,
+          (a, current) => (
+            <button
+              type="button"
+              onClick={() => onSelect({ kind: "adr", number: a.number })}
+              aria-current={current}
+              className={rowClass}
+            >
               <span className="flex items-baseline gap-2 text-list text-ink">
                 <span className="font-mono text-id text-ink-secondary">
                   {String(a.number).padStart(4, "0")}

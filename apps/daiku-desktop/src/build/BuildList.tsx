@@ -3,6 +3,7 @@ import { QueryFeedback } from "@/data/QueryFeedback";
 import { ListGroup } from "@/frame/ListGroup";
 import { PaneHeader } from "@/frame/PaneHeader";
 import { NextBadge, STATUS_INK, StatusIcon, kindOf } from "@/status/status";
+import type { Selected } from "@/viewer/selected";
 import { Badges } from "./Badges";
 import { COLUMN_LABEL } from "./groups";
 import { useBuildBoard } from "./useBuildBoard";
@@ -14,6 +15,8 @@ interface Props {
   onSelect: (path: string) => void;
   /** The path of the ticket row to carry the Next badge (S-0023). */
   nextPath?: string | null;
+  /** The open item, for its row's mark. */
+  selected?: Selected | null;
   /** The closed groups' names. */
   collapsed: string[];
   onToggleGroup: (name: string) => void;
@@ -21,8 +24,9 @@ interface Props {
 
 /** The Build tab's list (design D7): four groups with status marks, from
  *  `useBuildBoard`. */
-export function BuildList({ root, onFill, onSelect, nextPath, collapsed, onToggleGroup }: Props) {
+export function BuildList({ root, onFill, onSelect, nextPath, selected, collapsed, onToggleGroup }: Props) {
   const board = useBuildBoard(root);
+  const openKey = selected?.kind === "ticket" ? selected.key : null;
 
   const empty = board.tickets.length === 0;
   return (
@@ -55,16 +59,20 @@ export function BuildList({ root, onFill, onSelect, nextPath, collapsed, onToggl
               icon={<StatusIcon kind={g.kind} icon={g.icon} />}
               ink={STATUS_INK[g.kind]}
               items={g.placed}
+              selected={selected}
+              isOpen={({ ticket: t }) => t.path === openKey}
+              loaded={!board.loading}
               collapsed={collapsed.includes(g.column)}
               onToggle={() => onToggleGroup(g.column)}
-              row={({ row, ticket: t }) => {
+              row={({ row, ticket: t }, current) => {
                 const building = g.column === "inBuild" && row.phase !== undefined;
                 return (
                   <button
                     key={t.path}
                     type="button"
                     onClick={() => onSelect(t.path)}
-                    className="flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-current={current || undefined}
+                    className="flex w-full flex-col gap-0.5 px-3 py-1.5 text-left outline-none hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:bg-surface-selected"
                   >
                     <span className="flex items-center gap-2 text-list text-ink">
                       <StatusIcon kind={kindOf(row.kind)} icon={row.icon} />

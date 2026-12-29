@@ -4,7 +4,21 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/bridge", async () => (await import("@/test/bridgeMock")).bridgeMock());
 
 import App from "@/App";
-import { PLAN_PHASES, makeView, ok, row, status, ticket } from "@/board/fixtures";
+import {
+  PLAN_PHASES,
+  adr,
+  adrRow,
+  buildList,
+  idea,
+  ideaRow,
+  makeView,
+  ok,
+  plan,
+  planRow,
+  row,
+  status,
+  ticket,
+} from "@/board/fixtures";
 import { queryClient } from "@/data/queryClient";
 import { defaultView, type ViewState } from "@/frame/viewState";
 import { invoke, openFolder } from "@/lib/bridge";
@@ -184,4 +198,121 @@ it("collapses every group, and keeps it across tabs, workspaces, new work and a 
   await closed("Plan");
   expect(stored.collapsedGroups).toEqual(["nope", "inBuild", "ready", "draft", "done", ...PLAN_GROUPS]);
   window.innerWidth = width;
+});
+
+it("marks only the open item, in the lists and on the board, until it's closed", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 1500;
+  const tickets = ["S-1", "S-2"].map((id) => ticket(id, { status: "draft" }));
+  const [s1, s2] = tickets as [(typeof tickets)[0], (typeof tickets)[0]];
+  // Ten, so the last is behind the fold.
+  const ids = Array.from({ length: 10 }, (_, i) => i + 1);
+  let columns = { draft: [row(s1, "draft"), row(s2, "draft")], closed: [] as ReturnType<typeof row>[] };
+  const base = vi.mocked(invoke).getMockImplementation()!;
+  vi.mocked(invoke).mockImplementation(async (cmd: string, args?: Record<string, unknown>) => {
+    switch (cmd) {
+      case "view":
+        return ok(makeView({ columns, plans: [planRow("4-plan")], ideas: ids.map((i) => ideaRow(i)), adrs: [adrRow(1)] }));
+      case "status":
+        return ok({ ...status([]), plans: [plan("4-plan")], planPhases: PLAN_PHASES });
+      case "tickets_list":
+        return ok({ tickets, unreadable: [] });
+      case "read_ticket":
+        return ok("Text");
+      case "artifacts":
+        return ok(buildList("4-plan"));
+      case "idea_list":
+        return ok(ids.map((i) => idea(i)));
+      case "adr_list":
+        return ok([adr(1)]);
+      default:
+        return base(cmd, args);
+    }
+  });
+
+  /** The text of each marked row or card in a pane. */
+  const marked = (pane: "Build list" | "Plan list" | "Board") =>
+    [...screen.getByRole("region", { name: pane }).querySelectorAll("[aria-current]")].map((el) => el.textContent);
+  const find = (name: RegExp) => screen.findByRole("button", { name });
+  const press = async (name: RegExp) => fireEvent.click(await find(name));
+  const toBoard = () => press(/^Open board$/);
+  const toList = () => press(/^Show list$/);
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  /** The text of each row asked to scroll since the last call. */
+  const asked = () => {
+    const rows = scroll.mock.contexts.map((el) => (el as Element).textContent);
+    scroll.mockClear();
+    return rows;
+  };
+  const tenth = [expect.stringContaining("Idea 10")];
+
+  try {
+    render(<App />);
+    await find(/S-1/);
+    expect(marked("Build list")).toEqual([]);
+    await press(/S-2/);
+    expect(marked("Build list")).toEqual([expect.stringContaining("S-2")]);
+
+    await toBoard();
+    expect(marked("Board")).toEqual([expect.stringContaining("S-2")]);
+    // A card opens its item too.
+    await press(/S-1/);
+    expect(marked("Build list")).toEqual([expect.stringContaining("S-1")]);
+
+    toTab("Plan");
+    await find(/4-plan/);
+    expect(marked("Plan list")).toEqual([]);
+    // The idea and the ADR share a number.
+    await press(/Idea 1/);
+    expect(marked("Plan list")).toEqual([expect.stringContaining("Idea 1")]);
+    await press(/Decision 1/);
+    expect(marked("Plan list")).toEqual([expect.stringContaining("Decision 1")]);
+    // The open row scrolls into view, also when the list comes back folded.
+    await press(/^2 more$/);
+    asked();
+    await press(/Idea 10/);
+    expect(asked()).toEqual(tenth);
+    toTab("Build");
+    toTab("Plan");
+    expect(asked()).toEqual(tenth);
+    await toBoard();
+    await toList();
+    expect(asked()).toEqual(tenth);
+    await press(/4-plan/);
+    expect(marked("Plan list")).toEqual([expect.stringContaining("4-plan")]);
+    await toBoard();
+    expect(marked("Board")).toEqual([expect.stringContaining("4-plan")]);
+    await toList();
+
+    toTab("Build");
+    await find(/S-1/);
+    expect(marked("Build list")).toEqual([]);
+    await press(/S-1/);
+    toTab("Plan");
+    toTab("Build");
+    expect(marked("Build list")).toEqual([expect.stringContaining("S-1")]);
+
+    // Closed has no list group, only a column.
+    columns = { draft: [row(s2, "draft")], closed: [row(s1, "closed")] };
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(marked("Build list")).toEqual([]));
+    await toBoard();
+    expect(marked("Board")).toEqual([expect.stringContaining("S-1")]);
+    await toList();
+
+    await press(/S-2/);
+    await press(/^Close file$/);
+    expect(marked("Build list")).toEqual([]);
+
+    await press(/S-2/);
+    expect(marked("Build list")).toHaveLength(1);
+    for (const name of ["a", "b"]) {
+      fireEvent.click(chip(name)!);
+      await find(/S-2/);
+      expect(marked("Build list")).toEqual([]);
+    }
+  } finally {
+    scroll.mockRestore();
+    window.innerWidth = width;
+  }
 });
