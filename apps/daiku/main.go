@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/btdstudio/daiku/internal/cli"
@@ -48,6 +49,15 @@ func run(args []string) int {
 	}
 }
 
+// nextSteps takes ", in <dir>", or "" for the current folder.
+const nextSteps = `
+next steps%s:
+  add a repo     daiku repo add <name> <remote> --path <folder>
+  edit           AGENTS.md: <project>, <FILL IN>; sync.md: a PM tool (optional)
+  idea or plan   daiku idea new "Title", or daiku change new "Title" for a plan
+  or build       daiku tickets new task "Title" --repo <name> --inbox
+`
+
 func runInit(args []string) int {
 	dir := "."
 	noGit := false
@@ -85,6 +95,14 @@ func runInit(args []string) int {
 		fmt.Fprintln(cli.Stdout, "git init")
 	}
 	fmt.Fprintf(cli.Stdout, "scaffolded daiku workspace in %s\n", dir)
+	// init never replaces the settings file, so writing it means a new workspace.
+	if slices.Contains(rep.Written, icm.WorkspaceDir+"/settings.json") {
+		in := ""
+		if dir != "." {
+			in = ", in " + dir
+		}
+		fmt.Fprintf(cli.Stdout, nextSteps, in)
+	}
 	return 0
 }
 
