@@ -21,6 +21,12 @@ wrote REPOS.json
 wrote AGENTS.md
 git init
 scaffolded daiku workspace in .
+
+next steps:
+  add a repo     daiku repo add <name> <remote> --path <folder>
+  edit           AGENTS.md: <project>, <FILL IN>; sync.md: a PM tool (optional)
+  idea or plan   daiku idea new "Title", or daiku change new "Title" for a plan
+  or build       daiku tickets new task "Title" --repo <name> --inbox
 '''
 changes = [
   "+ d .daiku",

@@ -1,11 +1,4 @@
-# <project> (daiku workspace)
-
-Layer 1 root map (Interpretable Context Methodology). Every agent reads this
-file first, then navigates by the routing below. `CLAUDE.md` imports this
-file; it is harness-agnostic and the single source of truth.
-
-Edits inside daiku's `##` sections are overwritten by `daiku update`. Keep your own
-notes in `## Tech stack & standards`, `## Model routing`, or in sections of your own.
+# my project
 
 ## How to start
 
@@ -131,3 +124,7 @@ For example, in Claude Code: `opus`, `sonnet`, `haiku`.
 ├── plan/                 # the plan room, once `daiku change new` has run
 └── build/                # the build room, once `daiku build new` has run
 ```
+
+## Notes
+
+Our own notes.

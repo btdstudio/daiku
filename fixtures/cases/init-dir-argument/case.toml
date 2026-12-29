@@ -17,16 +17,20 @@ wrote .daiku/settings.json
 wrote STATE.json
 wrote LOG.md
 wrote REPOS.json
-wrote AGENTS.md
 scaffolded daiku workspace in sub
+
+next steps, in sub:
+  add a repo     daiku repo add <name> <remote> --path <folder>
+  edit           AGENTS.md: <project>, <FILL IN>; sync.md: a PM tool (optional)
+  idea or plan   daiku idea new "Title", or daiku change new "Title" for a plan
+  or build       daiku tickets new task "Title" --repo <name> --inbox
 '''
 changes = [
-  "+ d sub",
   "+ d sub/.daiku",
   "+ f sub/.daiku/manifest.json",
   "+ f sub/.daiku/settings.json",
   "+ f sub/.gitignore",
-  "+ f sub/AGENTS.md",
+  "~ f sub/AGENTS.md",
   "+ f sub/CLAUDE.md",
   "+ f sub/LOG.md",
   "+ f sub/README.md",
